@@ -1,16 +1,16 @@
 // Everything that is fitted to the shell of a parked car: which part of the
 // surface is glass, lamp or plastic, where the doors open, and the loose
 // parts from the wheels to the wipers.
-import {spline,outline,smax,smin,ease,clamp,mix,settle} from './solid.mjs'
+import {spline,outline,smax,mix} from './solid.mjs'
 import {kinds} from './kinds.mjs'
-import {sheet,sweep,tube,lathe,block,join,moved,round,unit,plus,minus,times,dot} from './forms.mjs'
+import {sheet,plus} from './forms.mjs'
 import {wheel} from './wheels.mjs'
 import {cabin} from './cabin.mjs'
-const {abs,max,min,sqrt,sin,cos,hypot,PI}=Math
+const {abs,max,sin,cos,PI}=Math
 const K=Object.fromEntries(kinds.map(k=>[k.name,k.id])),span=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n))
 
 export function fittings(s,b){
- const {solid:f,front,rear,axle,belt,side,screen,glassBack,sideG,roofG,screenRun,backRun,hub,arch,face,end}=b
+ const {solid:f,front,rear,axle,belt,screen,glassBack,sideG,roofG,screenRun,backRun,arch}=b
  const w={front:{side:.05,top:.07,base:.03},rear:{side:.085,top:.1,base:.06},side:{top:.068,screen:.1,back:.21,base:.016,r:.08},...s.glass}
  const cuts=[],lines=[],regions=[]
  // Later regions lie on top of earlier ones.
@@ -26,7 +26,6 @@ export function fittings(s,b){
   if(w.side.cut)g=smax(g,w.side.cut(y,z),r)
   return smax(g,belt(z)+base-y,r*.75)
  }
- const low=(k,g)=>k&&region(k,g)
  // Lower trim first, then glass, then lamps.
  if(s.sills)region('plastic',(x,y,z)=>y-s.sills(z,b))
  for(const t of s.trims??[])region(t.kind,(x,y,z)=>t.g(x,y,z,b))
@@ -54,7 +53,7 @@ export function fittings(s,b){
  // Shut lines. Doors are curves of z over y.
  const d=s.doors,line=(q,when,more={})=>lines.push({q,when,...more}),flat=(x,y,z,n)=>x>.4&&n[0]>.25
  if(d){
-  const curves=d.map(c=>typeof c==='function'?y=>c(y,b):spline(c)),foot=s.sill+(s.doorFoot??.055),head=w.side.top-.036
+  const curves=d.map(c=>typeof c==='function'?y=>c(y,b):spline(c)),foot=s.sill+(s.doorFoot??.055)
   const zA=curves[0],zC=curves.at(-1)
   const frame=(x,y,z)=>pane(x,y,z)-(s.frame??.036)
   for(const [i,c] of curves.entries())line((x,y,z)=>z-c(y),(x,y,z,n)=>flat(x,y,z,n)&&y>foot&&frame(x,y,z)<.0005+(y<belt(z)?1:0)&&(y<belt(z)+.02||i>0&&i<curves.length-1&&pane(x,y,z)>0))

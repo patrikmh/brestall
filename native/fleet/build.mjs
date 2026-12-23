@@ -6,14 +6,14 @@ import {writeFileSync} from 'node:fs'
 import {deflateRawSync} from 'node:zlib'
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads'
 import {availableParallelism} from 'node:os'
-import {sample,cut,normalAt,settle,reducer,centre,cross,clamp,mix,ease,smax,smin} from './solid.mjs'
+import {sample,cut,normalAt,reducer,centre,clamp,mix} from './solid.mjs'
 import {shape} from './body.mjs'
 import {models} from './models.mjs'
 import {fittings} from './fittings.mjs'
 import {kinds} from './kinds.mjs'
 import {tracer,openness} from './light.mjs'
 import {blanket} from './snow.mjs'
-const {abs,min,max,sqrt,sin,cos,hypot,round,PI}=Math
+const {abs,min,max,hypot,round}=Math
 
 // A bag of triangles with a normal and a kind for every corner.
 export function bag(){return {p:[],n:[],k:[],f:[]}}

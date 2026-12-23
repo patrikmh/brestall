@@ -1,14 +1,13 @@
 // Fittings that several of the parked cars share.
-import {outline,smax,smin,ease,clamp,mix,spline,settle} from './solid.mjs'
+import {outline,smax,smin,ease,clamp,mix} from './solid.mjs'
 import {kinds} from './kinds.mjs'
-import {sheet,sweep,tube,lathe,block,join,moved,round,unit,plus,minus,times,smooth} from './forms.mjs'
-const {abs,max,min,sqrt,sin,cos,tan,hypot,PI}=Math
+import {sheet,sweep,tube,lathe,block,join,moved,round,unit,plus} from './forms.mjs'
+const {abs,max,min,sqrt,sin,cos,PI}=Math
 const K=Object.fromEntries(kinds.map(k=>[k.name,k.id])),span=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n))
-const brick=(x,y,z,a,b,c,r)=>{const u=abs(x)-a+r,v=abs(y)-b+r,w=abs(z)-c+r;return hypot(max(u,0),max(v,0),max(w,0))+min(max(u,v,w),0)-r}
 
 // Walk along the inside of a lamp outline at a fixed distance from its edge.
 function inner(l,d,from,to,n){
- const g=outline(l.poly,l.r??.015),us=l.poly.map(p=>p[0]),out=[]
+ const g=outline(l.poly,l.r??.015),out=[]
  for(const u of span(from,to,n)){
   // Highest and lowest point of the lens at this station.
   let lo=null,hi=null
@@ -19,11 +18,11 @@ function inner(l,d,from,to,n){
 }
 export function headlamp({units=[],guide='low',size=.034,depth=.05,bezel='dark'}={}){
  return ({l,add,api})=>{
-  const at=(u,y,d)=>{const p=api.onLamp(l,u,y);return p&&plus(p,l.t.dir,d)},g=l.g,us=l.poly.map(p=>p[0]),a=min(...us),b=max(...us)
+  const at=(u,y,d)=>{const p=api.onLamp(l,u,y);return p&&plus(p,l.t.dir,d)},us=l.poly.map(p=>p[0]),a=min(...us),b=max(...us)
   // Housing: a dark shell a few centimetres behind the lens.
   const rows=inner(l,.003,a+.004,b-.004,12).map(([u,lo,hi])=>span(0,1,4).map(t=>{const y=mix(lo,hi,t),e=min(t,1-t)*2;return at(u,y,.006+depth*min(1,2.6*e)*ease(0,.05,min(u-a,b-u)))})).filter(r=>r.every(Boolean))
   if(rows.length>1)add(sheet(rows,bezel,{flip:true}))
-  for(const [i,u] of units.entries()){
+  for(const u of units){
    const q=inner(l,.004,u,u+1e-6,1)[0];if(!q)continue
    const y=(q[1]+q[2])/2,r=min(size,(q[2]-q[1])*.5),c=at(u,y,.028),n=[l.t.dir[0]*-.45,0,-l.t.dir[2]],ax=unit(n)
    add(lathe([[r*1.04,.012],[r,.016],[r*.9,.008],[r*.8,-.012],[r*.72,-.02]],22,'mirror',{at:c,axis:ax}))
@@ -98,7 +97,7 @@ export function plates({s,onEnd},{front,rear,x=0}){
  const out=[];s.plate={}
  for(const [e,y] of [[1,front],[-1,rear]]){
   if(y===undefined)continue
-  const up=onEnd(0,y+.05,e),down=onEnd(0,y-.05,e),deep=e>0?max(up[2],down[2])+.006:min(up[2],down[2])-.006,lean=(up[2]-down[2])/.1
+  const up=onEnd(0,y+.05,e),down=onEnd(0,y-.05,e),deep=e>0?max(up[2],down[2])+.006:min(up[2],down[2])-.006
   s.plate[e>0?'front':'rear']=[y,deep+e*.0075]
   out.push(block([.1355,y,deep],[.271,.122,.012],.004,'plastic'))
  }

@@ -242,7 +242,7 @@ export function reducer(mesh,normals,kinds,weight=.02){
  function run(target,turn=.55,longest=9){
   heap.length=0;for(let v=0;v<N;v++)if(around[v].length)offer(v)
   while(count>target&&heap.length){
-   const [e,v,u,sv,su]=pop()
+   const [,v,u,sv,su]=pop()
    if(stamp[v]!==sv||stamp[u]!==su||locked[v])continue
    if(lines[v].length&&!lines[v].includes(u))continue
    const nu=near(u),both=[...near(v)].filter(w=>nu.has(w)),shared=around[v].filter(i=>alive[i]&&faces[i].includes(u))

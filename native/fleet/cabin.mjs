@@ -1,8 +1,8 @@
 // Seats, dashboard and shelf. Seen through glass, so only the shapes that
 // break the light from the other side are here.
-import {smax,smin,clamp,mix,ease} from './solid.mjs'
+import {smin,mix,ease} from './solid.mjs'
 import {kinds} from './kinds.mjs'
-import {sheet,sweep,tube,lathe,block,join,moved,round,unit} from './forms.mjs'
+import {sheet,tube,lathe,block,moved,unit} from './forms.mjs'
 const {abs,min,max,sin,cos,hypot,PI}=Math
 const K=Object.fromEntries(kinds.map(k=>[k.name,k.id])),span=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n))
 const brick=(x,y,z,a,b,c,r)=>{const u=abs(x)-a+r,v=abs(y)-b+r,w=abs(z)-c+r;return hypot(max(u,0),max(v,0),max(w,0))+min(max(u,v,w),0)-r}

@@ -295,7 +295,7 @@ export function trimFinish(material,options){
 // pane itself only dims the cabin a little. Frost, dried salt and the marks
 // from the wipers decide how much of the inside is hidden.
 export function glazing(material,options){
- const {body}=options,own=surroundings(options)
+ const own=surroundings(options)
  material.userData.shared=true;material.premultipliedAlpha=true
  material.customProgramCacheKey=()=>'glazing'
  material.onBeforeCompile=shader=>{

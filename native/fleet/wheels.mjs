@@ -1,10 +1,10 @@
 // Wheels for the parked cars, axle along x with the outside towards +x. The
 // spokes are carved like the bodies, so every root has a real fillet.
-import {smax,smin,clamp,mix,ease,settle} from './solid.mjs'
+import {smax,smin,mix,ease} from './solid.mjs'
 import {kinds} from './kinds.mjs'
-import {lathe,join,smooth,block,unit} from './forms.mjs'
+import {lathe,join,unit} from './forms.mjs'
 import {winterTyre} from '../../dist/tyres.js'
-const {abs,min,max,sqrt,sin,cos,hypot,atan2,PI,floor}=Math
+const {abs,max,sin,cos,hypot,atan2,PI}=Math
 const K=Object.fromEntries(kinds.map(k=>[k.name,k.id]))
 
 // The winter tyre of the driven cars, stretched to another rim.

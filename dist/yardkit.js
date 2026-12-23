@@ -128,14 +128,14 @@ export function kitMaterial({uniforms,textures,coarse,pane=false,lofty=false}){
   #ifdef USE_INSTANCING
   attribute vec4 instLamp,instTint;
   #endif
-  varying vec4 kitTint,kitLamp;flat varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
+  varying vec4 kitTint,kitLamp;varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
   `+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
   vec4 kitWorld=vec4(transformed,1.);vec3 kitUp=objectNormal;kitTint=tint;kitTint.rgb*=tint.rgb;kitLamp=lamp;
   #ifdef USE_INSTANCING
   kitWorld=instanceMatrix*kitWorld;kitUp=mat3(instanceMatrix)*kitUp;kitLamp*=instLamp;kitTint.rgb*=instTint.rgb;
   #endif
   kitAt=(modelMatrix*kitWorld).xyz;kitTrait=trait;kitUV2=inkUV;kitTop_=smoothstep(.5,.85,normalize(kitUp).y);`)
-  shader.fragmentShader=`${coarse?'#define COARSE_LIGHT\n':''}varying vec4 kitTint,kitLamp;flat varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
+  shader.fragmentShader=`${coarse?'#define COARSE_LIGHT\n':''}varying vec4 kitTint,kitLamp;varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
   uniform sampler2D wearMap,grainMap,driftMap,yardMap,printMap;uniform float day,skyGain,eve;uniform vec3 lampTint,shopTint,coldTint;
   ${siteGLSL}${skyLightGLSL}${keyGLSL}${snowGLSL}${carLightGLSL}
   `+shader.fragmentShader

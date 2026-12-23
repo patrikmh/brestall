@@ -40,6 +40,26 @@ export function read(packed){
 }
 
 // ---- Geometry.
+// A triangle has one material and one view for the shut lines. Where a panel
+// folds in around an opening its corners say different things. There the second
+// one, which lies deepest, decides. Points on such a border are doubled, so
+// that the shader needs no flat values. Those are slow in Safari.
+const ruled=k=>k<4||k>7&&k<11||k===17
+export function single(g){
+ const kind=Array.from(g.kind),view=Array.from(g.view),from=[],faces=g.faces.slice(),extra=new Map()
+ for(let i=0;i<g.n;i++)if(!ruled(kind[i]))view[i]=0
+ for(let i=0;i<faces.length;i+=3){
+  const a=g.faces[i],b=g.faces[i+1],c=g.faces[i+2],k=g.kind[b],w=ruled(k)?g.view[b]===g.view[c]?g.view[b]:g.view[a]:0
+  for(let j=i;j<i+3;j++){
+   const v=g.faces[j];if(kind[v]===k&&view[v]===w)continue
+   const key=(v*32+k)*4+w;let q=extra.get(key)
+   if(q===undefined){q=g.n+from.length;extra.set(key,q);from.push(v);kind.push(k);view.push(w)}
+   faces[j]=q
+  }
+ }
+ const more=(list,wide)=>{const o=new list.constructor((g.n+from.length)*wide);o.set(list);from.forEach((v,i)=>{for(let k=0;k<wide;k++)o[(g.n+i)*wide+k]=list[v*wide+k]});return o}
+ return {n:g.n+from.length,p:more(g.p,3),q:more(g.q,3),kind,view,sky:more(g.sky,1),faces}
+}
 // Collects parts, moved and mirrored, into one mesh.
 function gather(list){
  let n=0,m=0;for(const {g} of list){n+=g.n;m+=g.faces.length}
@@ -71,9 +91,9 @@ function plates(m){
  const n=p.length/3;return {n,p,q,kind:Array(n).fill(PLATE),view,sky:Array(n).fill(205),faces}
 }
 function level(m,i){
- const l=m.levels[i],list=[{g:l.solid},{g:l.solid,mirror:-1},{g:l.one},{g:plates(m)}]
- for(const mirror of [1,-1])for(const e of [1,-1])list.push({g:l.wheel,mirror,move:[m.track,m.wheel,e*m.axle]})
- return {solid:gather(list),glass:l.glass&&gather([{g:l.glass},{g:l.glass,mirror:-1}])}
+ const l=m.levels[i],solid=single(l.solid),wheel=single(l.wheel),glass=l.glass&&single(l.glass),list=[{g:solid},{g:solid,mirror:-1},{g:single(l.one)},{g:plates(m)}]
+ for(const mirror of [1,-1])for(const e of [1,-1])list.push({g:wheel,mirror,move:[m.track,m.wheel,e*m.axle]})
+ return {solid:gather(list),glass:glass&&gather([{g:glass},{g:glass,mirror:-1}])}
 }
 
 // Distances to the shut lines and to the edges of the panes, drawn from the
@@ -180,12 +200,17 @@ function pools(g,m,floor,canvas){
   o.position.set(0,floor+.03,(e>0?m.front:m.rear)+e*(L/2-.45));o.userData.noBatch=true;o.layers.set(1);o.updateMatrix();o.matrixAutoUpdate=false;g.add(o);o.updateMatrixWorld();return [o,tone]
  })
 }
+// Worked out point by point: Safari has no blur in its canvases.
 function contact(m,canvas){
- const W=2*m.half+1,L=m.front-m.rear+1,mid=(m.front+m.rear)/2,k=52
+ const W=2*m.half+1,L=m.front-m.rear+1,mid=(m.front+m.rear)/2,k=52,soft=(d,s)=>1/(1+Math.exp(1.7*d/s))
  const map=canvas(round(W*k),round(L*k),(c,w,h)=>{
-  c.fillStyle='#fff';c.filter='blur(9px)';c.globalAlpha=.62;c.beginPath();c.roundRect(w/2-(m.half-.1)*k,.62*k,(2*m.half-.2)*k,h-1.24*k,.3*k);c.fill()
-  c.filter='blur(3px)';c.globalAlpha=.85
-  for(const x of [-1,1])for(const e of [-1,1])c.fillRect(w/2+x*m.track*k-.11*k,h/2-(e*m.axle-mid)*k-.2*k,.22*k,.4*k)
+  const image=c.createImageData(w,h),a=m.half-.1,b=(m.front-m.rear)/2-.12,r=.3
+  for(let j=0,o=0;j<h;j++)for(let i=0;i<w;i++,o+=4){
+   const x=abs((i+.5)/k-W/2),z=mid+L/2-(j+.5)/k,q=x-a+r,v=abs(z-mid)-b+r
+   const under=.62*soft(hypot(max(q,0),max(v,0))+min(0,max(q,v))-r,.17),tyre=.85*soft(abs(x-m.track)-.11,.058)*soft(abs(abs(z)-m.axle)-.2,.058)
+   image.data[o]=image.data[o+1]=image.data[o+2]=255;image.data[o+3]=round(255*(1-(1-under)*(1-tyre)))
+  }
+  c.putImageData(image,0,0)
  })
  return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x060c16,opacity:.86})
 }
@@ -216,7 +241,7 @@ function simple(scene,rows,byName,std){
   const m=byName[r.model],l=m.levels[2],by=new Map(),g=new T.Group();g.position.set(r.x,0,r.z);g.rotation.y=r.turn
   const list=[{g:l.solid},{g:l.solid,mirror:-1},{g:l.one},{g:plates(m)}];for(const mirror of [1,-1])for(const e of [1,-1])list.push({g:l.wheel,mirror,move:[m.track,m.wheel,e*m.axle]})
   for(const {g:q,mirror=1,move=[0,0,0]} of list)for(let i=0;i<q.faces.length;i+=3){
-   const k=look[q.kind[q.faces[i]]]===undefined?7:q.kind[q.faces[i]],o=by.get(k)??by.set(k,{p:[],n:[]}).get(k)
+   const own=q.kind[q.faces[i+1]],k=look[own]===undefined?7:own,o=by.get(k)??by.set(k,{p:[],n:[]}).get(k)
    for(const j of mirror<0?[0,2,1]:[0,1,2]){const v=q.faces[i+j];o.p.push(mirror*(q.p[v*3]+move[0]),q.p[v*3+1]+move[1],q.p[v*3+2]+move[2]);o.n.push(mirror*q.q[v*3],q.q[v*3+1],q.q[v*3+2])}
   }
   if(r.cover){const s=m.snow[r.cover==='deep'?0:1][1],o={p:[],n:[]};for(const v of s.faces){o.p.push(...s.p.subarray(v*3,v*3+3));o.n.push(...s.q.subarray(v*3,v*3+3))}by.set('snow',o)}

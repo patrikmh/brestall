@@ -1,8 +1,7 @@
 // The snow on a car, carved as a solid of its own on top of the panels. It is
 // softer than the metal below, has a round rim and hangs over the edges.
-import {sample,cut,normalAt,settle,reducer,centre,smax,smin,clamp,mix,ease} from './solid.mjs'
-import {kinds} from './kinds.mjs'
-const {abs,min,max,sqrt,sin,cos,hypot,floor,exp,PI}=Math
+import {sample,cut,normalAt,settle,reducer,smax,clamp,mix,ease} from './solid.mjs'
+const {abs,min,max,sqrt,floor,exp,PI}=Math
 
 // Smooth noise with values around 0, about one bump per unit.
 const roll=(i,j,s)=>{let n=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,1274126177);n=Math.imul(n^n>>>13,1103515245);return ((n^n>>>16)>>>0)/4294967296-.5}

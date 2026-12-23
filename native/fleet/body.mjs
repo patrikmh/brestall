@@ -2,9 +2,9 @@
 // each bounded by a few curves seen from the side, from above and from the
 // front. Positive z is forwards, y is up and x is the distance from the
 // middle. Everything is in metres.
-import {spline,smax,smin,knee,ease,clamp,mix} from './solid.mjs'
-const {abs,max,min,sqrt,sin,cos,tan,hypot,exp,PI}=Math
-const rad=v=>v*PI/180,sq=v=>v*v,bell=v=>exp(-v*v)
+import {spline,smax,smin,knee,ease,mix} from './solid.mjs'
+const {abs,max,sin,cos,hypot,exp,PI}=Math
+const rad=v=>v*PI/180,bell=v=>exp(-v*v)
 
 export function shape(s){
  const belt=spline(s.belt),plan=spline(s.plan),roof=spline(s.roof),nose=spline(s.nose),tail=spline(s.tail)

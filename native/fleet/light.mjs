@@ -1,7 +1,7 @@
 // How much open sky every point of a car sees, traced against its own
 // triangles. Rays that end on the ground count as open, except under the car.
 import {clamp} from './solid.mjs'
-const {abs,min,max,sqrt,sin,cos,hypot,PI,floor}=Math
+const {abs,min,max,sqrt,sin,cos,hypot}=Math
 
 export function tracer(tris){
  // tris: Float64Array of nine numbers per triangle. Median split tree.

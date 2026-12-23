@@ -28,7 +28,7 @@ ${list('vec4',`make_[${stuff.length}]=vec4[${stuff.length}](${stuff.map(([,...v]
 ${list('vec4',`plan[4]=vec4[4](${sheet.views.map(v=>`vec4(${[...v.at,...v.low].map(n)})`)});`)}`
 
 const common=`
-flat varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen;
+varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen;
 uniform sampler2D spray,flecks,crustMap,yardMap;uniform highp sampler2DArray shutMap;
 uniform float layer,day,skyGain;uniform vec4 wear,frame;uniform vec2 turn;
 uniform vec3 lampTint,shopTint,coldTint;uniform vec4 lampSpot[${LAMPS}],lampWay[${LAMPS}];
@@ -103,7 +103,7 @@ function lampUniforms(spots){
   lampWay:{value:Array.from({length:LAMPS},(_,i)=>{const s=spots[i];return new T.Vector4(+(s?.[4]===0),+(s?.[4]===1),+(s?.[4]===2),+!!s?.[5])})}}
 }
 const vertex=shader=>{
- shader.vertexShader='attribute vec4 mark;flat varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen;\n'+shader.vertexShader
+ shader.vertexShader='attribute vec4 mark;varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen;\n'+shader.vertexShader
   .replace('#include <begin_vertex>','#include <begin_vertex>\nmade=mark.xy;skySeen=mark.z/255.;localPos=position;localNor=normal;kitAt=(modelMatrix*vec4(position,1.)).xyz;')
 }
 
