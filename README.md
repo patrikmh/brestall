@@ -1,16 +1,77 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen vid Depot Mantorp. Varje bil har tre trimnivåer.
+Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen vid Depot Mantorp. Varje bil har tre trimnivåer.
 
 ## Starta spelet
 
-Version 16 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 23 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Handkontroll och vibrationer i version 23
+
+Öppna väderknappen eller tryck V. Under **Vibrationer** kan du välja Av, Svag, Normal eller Stark. Valet sparas i webbläsaren. Tryck **Prova** för att känna en kort puls på enheten som visas. Vid första besöket är Normal förvalt, eller Av om du har valt minskad rörelse i systemet.
+
+- **Handkontroll** – anslut den till enheten, öppna spelet och tryck på en knapp. Spelet använder webbläsarens standardlayout. Med Xbox-knappar styr du med vänsterspaken eller styrkorset, gasar med RT och bromsar med LT. Håll LT efter stopp för att backa. A drar handbromsen, Y växlar helljus och B återställer bilen. Meny startar, pausar och återupptar körningen.
+- **Telefon** – styr på skärmen för att välja telefonen om den stöder [Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate). Chrome på Android stöder funktionen. Safari på iPhone kan använda en [kompatibel handkontroll](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/) men saknar stöd för telefonens egen vibrationsmotor.
+- **Under körning** – hjulspinn, förlorat och återvunnet grepp, snödrivor, handbroms, växling, avgassmällar och kollisioner ger olika pulser. Telefonen varierar längden. Handkontroller med två motorer använder den snabba för däck och den tyngre för snö och stötar. Ljudet kan stängas av separat.
+
+Stödet beror på webbläsare, anslutning och hårdvara. Om Prova är grå, välj en styrka över Av och tryck på en knapp på handkontrollen. Om du kan styra men saknar vibrationer, kontrollera även systemets vibrationsinställningar.
+
+## Volvo PV544, 144 och 145 i version 22
+
+[Se karosserna före och efter ändringarna](docs/volvo-form-v22.webp). Bilderna i varje rad har samma kamerainställningar.
+
+| Modell | Längd × bredd × höjd i mm | Hjulbas i mm | Spårvidd fram / bak i mm |
+| --- | --- | --- | --- |
+| PV544 B18, 1964 | 4 450 × 1 590 × 1 560 | 2 600 | 1 295 / 1 315 |
+| 144, 1971 | 4 640 × 1 735 × 1 440 | 2 620 | 1 350 / 1 350 |
+| 145, 1971 | 4 640 × 1 735 × 1 440 | 2 620 | 1 350 / 1 350 |
+
+På PV:n följer bakrutans list takets välvning. Skärmar, huv, baklucka, navkapslar och emblem har fått nya former. På 144 och 145 skiljer sig nu bland annat takavslut, baklyktor och handtag åt. De två extraljusen på 144 tänds med helljuset. Även hjulens kontaktpunkter i körfysiken följer de nya måtten.
+
+Måtten kommer från [Volvos försäljarhandbok, PDF-sida 19](https://volvo1800pictures.com/document/sales_handbook/sales_handbook.pdf#page=19), [PV544 med B18, PDF-sida 11](https://www.solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf#page=11), [140-serien 1971, PDF-sida 19](https://www.240.se/litteratur/RSP50058.pdf#page=19) och [145, PDF-sida 6](https://www.240.se/litteratur/RSP50154_2.pdf#page=6). Längden mäts över stötfångarna, bredden över plåten och höjden till taket. Konturer, överhäng och placering av smådelar är uppskattade från ritningar och fotografier. Kör `node tests/classicBodywork.mjs` för att kontrollera geometrin på båda detaljnivåerna.
+
+Några fotoförlagor är [PV544 hos ClassiCarGarage](https://www.classicargarage.com/archives/volvo-pv-544-b18-1964), [144 De Luxe hos Bidders Highway](https://www.biddershighway.com/sv/auctions/1971-volvo-144-aaz889-1/albums/51aa725e-480b-4085-ac6f-77dea5da4f53) och [145 S hos ERclassics](https://www.erclassics.com/volvo-145s-1971-v2384/). Enskilda bilar kan ha annan extrautrustning än spelmodellerna.
+
+## Tre klassiker i version 21
+
+Tryck vänster från 745 för att välja PV544. Fortsätt åt vänster för 145 och 144. Välj mellan Original, Turbo och Busbygge med T eller trimknappen. Spelet sparar lacken per bil. De nya modellerna byggs i minnet första gången du väljer dem.
+
+[Se alla tre snett bakifrån och framifrån i spelet](docs/volvo-klassiker-v21.webp).
+
+| Förebild | Motor i originalutförande | Så känns den på snön |
+| --- | --- | --- |
+| [Volvo PV544](https://www.volvocars.com/se/cars/legacy-models/pv544/) från 1964 | B18 | Lättast av de tre. Små rattutslag räcker för att fånga sladden. |
+| [Volvo 144](https://www.volvocars.com/se/cars/legacy-models/144/) från 1971 | B20 | Sedanen roterar lättare än kombin när du lättar på gasen. |
+| [Volvo 145](https://www.volvocars.com/se/cars/legacy-models/145/) från 1971 | B20 | Mer tyngd över bakhjulen ger ett lugnare insteg i sladden. |
+
+Alla tre växlar automatiskt i spelet. PV:n har fyra utväxlingar framåt och 140-serien har tre. Motorljuden är simulerade. Körkänsla, trim och instrument är anpassade för spelet. PV:n visar hastighet med ett rött band och 140-serien har en liggande skala med en röd visare. M växlar till varvräknaren. Laddtrycksmätaren syns även i det läget med Turbo och Busbygge.
+
+## Tak och bakstolpar i version 20
+
+[Se alla fyra bilarna före och efter ändringen](docs/volvo-tak-v20.webp). Vänster och höger bild i varje par har samma spelkamera och ljus.
+
+På 245 och 745 delar tak och D-stolpar samma kant. Bakrutornas lutning är kvar från version 19. På 245 sträcker sig sidorutan längre bak och gångjärnen följer taket. På 745 smalnar stolparna av mer upptill och antennen sitter mitt på vänster stolpe.
+
+Alla fyra bilar har fått nya takprofiler och takrännor. Reflexer i direkt solljus tonas ned så att lackens färg syns även ovanifrån.
+
+## Volvo 245 och 745 i version 19
+
+Jämför [245 GL](docs/volvo-245-v19.webp) och [745 GL](docs/volvo-745-v19.webp) i version 18 och 19. Spelkameran har samma position och bildvinkel i båda kolumnerna. Den andra raden förstorar bakpartiet från sidan.
+
+| Modell | Bakruta v18 | Bakruta v19 | Ändrad utrustning i spelet |
+| --- | ---: | ---: | --- |
+| 245 GL | 28,7° | 19,9° | Ventilerade hjulsidor, hel ruta i bakdörren och bakparti utan dragkrok |
+| 745 GL | 18,7° | 13,7° | Tak utan reling, antenn på vänster D-stolpe och draguttag till vänster om kulan |
+
+Vinklarna mäts från lodlinjen mellan bakrutans nedre och övre mittpunkt efter karossens slutliga skalning. De beskriver spelmodellerna. Kameran har passats in mot fotografier med hjälp av hjulcentrum, lyktor och stötfångare. Referensbilarnas utrustning varierar. I spelet har 745 GL kvar stålfälgarna och extraljusen.
+
+Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-placeholder-3/), [snett bakifrån](https://topclassiccarsforsale.com/volvo/382453-1987-volvo-240-wagon-manual-128000-miles-1-owner-from-04081987-2017.html) och [rakt bakifrån](https://www.goo-net-exchange.com/usedcars/VOLVO/240_WAGON/700017569930251211001/). Motsvarande vyer för [745 i profil](https://www.motor1.com/news/730520/volvo-740-1984-1992-history/), [snett bakifrån](https://www.mithosmarket.com/en/volvo-cars/740-gl-10510) och [rakt bakifrån](https://www.alltagsklassiker.de/fahrzeuge/volvo-740-gl-kombi).
 
 ## Körning
 
@@ -28,14 +89,33 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 På mobilen kan du vrida ratten eller dra i sidled för att styra. Tryck på gasen och dra nedåt för att dosera pådraget.
 
+## Motorljud och vinterväglag
+
+Kör `node native/audio.mjs prov.wav` från projektets rot för att jämföra samma 745 och samma pedalrörelser med Original, Turbo och Busbygge. Varje körning är 15 sekunder. Använd ett nytt filnamn varje gång.
+
+- Vid 5 sekunder går bakhjulen ut på is. Bakhjulens hastighet påverkar motorvarv, mätare och ljud.
+- Vid 6,65 sekunder släpper föraren gasen i 200 ms. Laddtrycket styr ventilens pys. Drivlinan avgör om återpådraget ger en avgassmäll.
+- Vid 10 sekunder träffar vänster och höger hjul snövallen vid olika tidpunkter.
+
+Ljudmotorn blandar en simulerad rak fyra med korta, bearbetade [inspelningar från en Volvo 240 DL](dist/art/credits.txt). Original har dämpat avgasljud. Turbo och Busbygge har olika avgassystem, turbinljud och avlastning. Kaross och kameravstånd påverkar klangen. Profilerna är tolkningar för spelet.
+
+`dist/art/vinter.pcm` är 16-bitars little-endian mono i 16 kHz. Den innehåller startmotor (1,00 s), tomgång (3,20 s), insug (1,14 s) och däck i snö (3,32 s). Web Audio fortsätter med enbart syntes om filen saknas. Om AudioWorklet saknas schemaläggs samma stereomix i korta buffertar. Utan Web Audio spelas en enklare varvtalsstyrd slinga per trimnivå. `node native/audio.mjs --loops` återskapar dessa tre WAV-filer.
+
+Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och hjulspinn.
+
 ## Utveckling
 
 `dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren och skriptet som skapar snötexturen.
 
-Bilarna är uppdelade i flera moduler:
+Bilarna är uppdelade i flera moduler.
 
 | Modul | Innehåll |
 | --- | --- |
+| `coachwork.js` | Mått, stolpar och hjulhus |
+| `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
+| `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |
+| `bumpers.js` | Stötfångare och nedre karossplåtar |
+| `tail.js` | Bakljus och blinkers |
 | `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
 | `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
 | `cabin.js` | Kupé, instrument och förare |

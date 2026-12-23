@@ -13,18 +13,27 @@ export class Driveline {
   this.cancel()
  }
  cancel(){
+  this.crossing=0
   this.down=false
   this.hot=0
   this.lift=-1
   this.pop=0
  }
- step(dt,gas,blocked,rpm,pedal,trim){
+ step(dt,gas,blocked,rpm,pedal,trim,partialTrigger=false){
   const demand=trim?sat((rpm-1350)/2340)*pedal:0
   this.spool+=(demand-this.spool)*(1-Math.exp(-dt*(demand>this.spool?(trim===1?6.6:5):12)))
   const target=boostLimit[trim]*this.spool-.48*(1-pedal)
   this.pressure+=(target-this.pressure)*(1-Math.exp(-dt*20))
   this.cooldown=Math.max(0,this.cooldown-dt)
-  if(blocked){
+  const torque=trim===2?1.47+.47*this.spool:trim===1?1.16+.26*this.spool:1
+  // A fast trigger release or squeeze still passes through intermediate
+  // positions. Keep the existing timing window, requiring both endpoints.
+  this.crossing=partialTrigger?this.crossing+dt:0
+  if(!blocked&&partialTrigger&&this.crossing<=.067){
+   if(this.lift>=0)this.lift+=dt
+   return torque
+  }
+  if(blocked||partialTrigger){
    this.hot=0;this.lift=-1
   }else if(gas){
    if(!this.down&&this.lift>=0){
@@ -45,7 +54,7 @@ export class Driveline {
    this.hot=0
   }
   this.down=gas
-  return trim===2?1.47+.47*this.spool:trim===1?1.16+.26*this.spool:1
+  return torque
  }
  takePop(){
   const v=this.pop

@@ -1,139 +1,126 @@
-// Combustion, induction, gear changes and two tyre contact patches.
-// The same processor can run on a Web Audio worklet or a scheduled PCM queue.
-const TAU=Math.PI*2
-const sat=v=>Math.min(1,Math.max(0,v))
-class Band{
- constructor(hz,q,rate){
-  const w=TAU*hz/rate,a=Math.sin(w)/(2*q)
-  this.b=a/(1+a);this.c=2*Math.cos(w)/(1+a);this.d=(a-1)/(1+a)
-  this.x1=this.x2=this.y1=this.y2=0
- }
- step(x){
-  const y=this.b*(x-this.x2)+this.c*this.y1+this.d*this.y2
-  this.x2=this.x1;this.x1=x;this.y2=this.y1;this.y1=y
-  return y
- }
+// The same stereo renderer runs in AudioWorklet, in the queued fallback
+// and in the deterministic PCM tests. An optional bank adds real textures.
+import {Band,Redblock,clip,readBank} from './redblock.js'
+import {Road} from './road-audio.js'
+
+const defaults={
+ session:0,model:745,trim:0,rpm:850,throttle:0,boost:0,gear:1,hand:false,brake:false,
+ speed:0,spin:0,slide:0,slip:0,spinRate:0,grip:.5,plough:0,heave:0,ridgeL:0,ridgeR:0,
+ impact:0,pop:0,ignition:false,flash:0,high:false,wall:0,wallDelay:.08,wallPan:0,roof:0,storm:0,camera:1
 }
 export class Motor{
- constructor(rate){
+ constructor(rate,bank=null){
   this.rate=rate
-  this.rpm=844;this.gas=this.roll=this.ice=this.skid=this.powder=this.lateral=0
-  this.wind=this.turbo=this.air=this.shift=this.click=this.knock=this.hiss=0
-  this.cycle=this.phase=this.cylinder=this.cam=0
-  this.pulse=1;this.firing=[1,.92,.986,.88]
+  this.bank=bank
+  this.controls={...defaults}
+  this.engine=new Redblock(rate)
+  this.road=new Road(rate)
+  this.road.update(defaults,defaults,true)
   this.seed=85241
-  this.controls={rpm:844,throttle:0,grip:.5,speed:0,slip:0,trim:0,plough:0,gear:1,hand:false,impact:0}
-  const band=(f,q)=>new Band(f,q,rate)
-  this.exhaust=band(88,1.08);this.port=band(204,1.34);this.growl=band(370,1.3);this.tappet=band(2190,2.4)
-  this.rumble=band(79,1.13);this.windLo=band(280,.81);this.crunch=band(756,.66);this.spray=band(1710,.63)
-  this.squeal=band(970,4.7);this.rasp=band(3420,1.27);this.clickBand=band(1840,2.3)
-  this.blower=band(3040,2.15)
-  this.block=band(123,1.63);this.intake=band(513,1.74)
-  this.dump=band(1090,.91);this.valve=0
-  this.crack=band(1790,.72);this.shell=band(156,1.36)
-  this.popTime=1;this.bang=0
-  this.release=Math.exp(-10.4/rate)
-  this.pedalLag=1-Math.exp(-81/rate)
-  this.echo=new Float32Array(Math.round(.0487*rate));this.idx=0
-  this.glide=1-Math.exp(-34/rate);this.lag=1-Math.exp(-15/rate)
-  this.valveDecay=Math.exp(-441/rate);this.tickDecay=Math.exp(-91/rate)
-  this.shiftDecay=Math.exp(-19/rate);this.knockDecay=Math.exp(-16/rate);this.airDecay=Math.exp(-7/rate)
+  this.crack=new Band(1790,.72,rate)
+  this.shell=new Band(156,1.36,rate)
+  this.bang=0;this.popTime=1
+  this.envLag=1-Math.exp(-13/rate)
+  this.sceneLag=1-Math.exp(-5/rate)
+  this.echo=new Float32Array(Math.ceil(.25*rate))
+  this.idx=0
+  this.canopy=Math.round(rate*.021)
+  this.openLot=Math.round(rate*.074)
+  this.wallDelay=.08*rate
+  this.wall=this.roof=this.wallPan=this.reflection=0
+  this.proximity=1
+  this.dcL=this.dcR=0
+  this.dcLag=1-Math.exp(-2*Math.PI*16/rate)
  }
  rand(){
   this.seed=(Math.imul(this.seed,1664525)+1013904223)|0
   return this.seed/2147483648
  }
  set(data){
-  let s=this.controls
-  if(data.gear!==undefined&&data.gear!==s.gear&&s.speed>1)this.shift=1
-  if(data.hand!==undefined&&data.hand!==s.hand)this.click=data.hand?1:.63
-  if(data.impact>0)this.knock=Math.max(this.knock,sat(data.impact/8))
-  if(data.pop>0){this.bang=Math.min(1.1,data.pop);this.popTime=0}
-  if(s.trim&&s.throttle>.17&&data.throttle<s.throttle-.079){
-   this.valve=Math.max(this.valve,(s.boost||0)*(.55+.27*s.trim))
+  const prev=this.controls
+  const s={...prev,impact:0,pop:0,ignition:false,...data}
+  const changed=s.session!==prev.session||s.trim!==prev.trim||s.model!==prev.model
+  if(changed){
+   this.echo.fill(0);this.bang=0;this.popTime=1
+   this.wall=s.wall;this.roof=s.roof;this.wallDelay=s.wallDelay*this.rate
   }
-  Object.assign(s,data)
+  // A paused or muted interval is not a pedal edge or a gear change.
+  const before=data.resume?s:prev
+  this.engine.update(s,before,changed)
+  this.road.update(s,before,changed)
+  if(data.pop>0){this.bang=Math.min(1.1,data.pop);this.popTime=0}
+  this.controls=s
+ }
+ combustion(n,v){
+  if(this.popTime>=.32)return 0
+  const t=this.popTime
+  this.popTime+=1/this.rate
+  // Only Driveline.takePop() can trigger a crack. Bypass venting and
+  // automatic gear changes never ignite fuel or restart this envelope.
+  const env=Math.exp(-t*28),edge=Math.exp(-t*132)
+  const kick=Math.sin(6.28318530718*(69*t+.98*(1-env)))*env
+  const slap=t<.041?0:Math.exp(-58*(t-.041))*.28
+  const trim=this.controls.trim
+  const snap=this.crack.step(n*(edge*2+slap))*(trim===2?1.13:trim===1?.86:.48)
+  const shell=this.shell.step(v*(env+slap)+kick*.56)
+  return this.bang*(kick*.78+shell+.54*snap+(.16+.11*trim)*n*(edge+slap))*(1-Math.exp(-t*5300))
  }
  write(L,R){
-  const s=this.controls,rate=this.rate,dt=1/rate,trim=s.trim
-  const road=sat(s.speed/18)**.72,side=sat(Math.abs(s.slip)*1.23+(s.hand?.78:0))*sat(s.speed*.34)
-  const ice=1-sat(s.grip),powder=sat(s.plough*1.52)*sat(s.speed/4)
-  const boost=trim?(.51+.23*trim)*(s.boost??sat((s.rpm-1560)/2650)*s.throttle):0
-  const {sin}=Math
+  const s=this.controls,road=this.road,engine=this.engine,bank=this.bank
+  const echo=this.echo,len=echo.length
+  const delay=Math.max(2,Math.min(len-2,s.wallDelay*this.rate))
+  const gain=s.camera===0?1.13:s.camera===2?.79:1
+  // The PV outlet is closer to the centre line on the left.
+  const tail=s.model===544?-.03:s.model<500?-.047:.047
   for(let i=0;i<L.length;i++){
-   let n=this.rand(),v=this.rand()
-   this.roll+=this.lag*(road-this.roll)
-   this.skid+=this.glide*(side-this.skid)
-   this.ice+=this.lag*(ice-this.ice)
-   this.powder+=this.glide*(powder-this.powder)
-   this.lateral+=this.lag*(s.slip-this.lateral)
-   this.rpm+=this.glide*(s.rpm-this.rpm)
-   this.gas+=this.pedalLag*(s.throttle-this.gas)
-   this.turbo+=this.glide*.7*(boost-this.turbo)
-   this.hiss=Math.max(this.hiss*this.airDecay,this.turbo-boost)
-   this.valve*=this.release;this.shift*=this.shiftDecay;this.click*=this.tickDecay;this.knock*=this.knockDecay
-   this.cam*=this.valveDecay
-   const gas=this.gas*(1-this.shift*.82),rpm=this.rpm,f=sat((rpm-840)/4650)
-   this.cycle=(this.cycle+dt*TAU*1.39)%TAU
-   this.phase+=dt*(rpm+sin(this.cycle)*13+sin(this.cycle*3)*6)*.03333333
-   if(this.phase>=1){
-    this.phase--
-    this.cylinder=(this.cylinder+1)&3
-    this.pulse=this.firing[this.cylinder]*(1+v*(.072-f*.049))
-    this.cam=.65+n*.25
-   }
-   const t=this.phase,theta=t*TAU
-   // Two crank revolutions, four uneven firing pulses. Exhaust and intake
-   // resonances remain fixed as the pitch follows crank speed.
-   let fire=this.pulse*(1/(1+88*t*t)-.157)
-   let low=this.exhaust.step(fire),inlet=this.port.step(fire+gas*.022*v)
-   let rasp=this.growl.step(fire*(.93+.18*n))
-   let tick=this.tappet.step(n*this.cam)
-   const overtone=.047*sin(theta)+.058*sin(theta*2-.55)+.029*sin(theta*3+.33)+.037*sin((t+this.cylinder)*Math.PI)
-   let motor=(.43+.4*gas+.11*f+trim*.047)*(.83*low+.48*inlet+(.13+.29*gas+.076*trim)*rasp+overtone)
-   motor+=tick*(.164-.05*f)+this.shift*.048*sin(theta*.5+Math.PI*this.cylinder)
-   this.air=(this.air+dt*TAU*(755+rpm*.113+this.turbo*342))%TAU
-   // Long exhaust pipe, low off-throttle vibration, induction bark and
-   // recirculation. Valve noise responds to boost before the lift.
-   const coast=(1-gas)*f
-   motor+=this.block.step(fire*(.9+n*.14))*(.29+.28*coast+.1*trim)
-   motor+=this.intake.step(v*.53+fire)*gas*(.11+.17*f)
-   motor+=this.blower.step(n)*(.023*gas+.068*this.turbo+.15*this.hiss)+.0075*this.turbo*sin(this.air)
-   motor+=this.dump.step(v)*(.42+.15*sin(theta*.5))*this.valve
-   let bang=0
-   if(this.popTime<.32){
-    const t=this.popTime
-    this.popTime+=dt
-    // Ignition crack, decelerating pressure wave, brief reflection off
-    // the apron. The previous-frame event cannot retrigger this envelope.
-    const env=Math.exp(-t*28),edge=Math.exp(-t*132)
-    const kick=sin(TAU*(69*t+.98*(1-env)))*env
-    const slap=t<.041?0:Math.exp(-58*(t-.041))*.28
-    const snap=this.crack.step(n*(edge*2+slap))
-    const shell=this.shell.step(v*(env+slap)+kick*.56)
-    bang=this.bang*(kick*.78+shell+.54*snap+.32*n*(edge+slap))*(1-Math.exp(-t*5300))
-   }
-   const wind=this.windLo.step(n)*this.roll*this.roll*.28
-   const bass=this.rumble.step(v)*(.34*this.roll+.84*this.powder+2*this.knock+.23*this.shift)
-   const crackle=this.crunch.step(v)*(.15*this.roll*(1-this.ice)+.32*this.powder+.19*this.skid+.42*this.knock)
-   const tread=this.spray.step(n)*(.074*this.roll+.128*this.skid+.148*this.powder)
-   const skid=this.squeal.step(n)*this.skid*(.12+.31*this.ice)
-   const high=this.rasp.step(v)*(.055*this.ice*this.roll+.056*this.skid+.05*this.powder)
-   const clack=this.clickBand.step(v)*(.48*this.click+.1*this.knock)
-   const stereo=Math.min(.29,Math.max(-.29,this.lateral*.3))
-   const centre=motor+wind+bass+skid+clack+bang
-   const channel=bang*.061+(crackle-tread)*.3+(crackle+tread)*stereo+high*.5
-   const mono=centre+crackle+tread+high,back=this.echo[this.idx]
-   this.echo[this.idx]=mono+.18*back
-   if(++this.idx===this.echo.length)this.idx=0
-   const l=mono+channel+.088*back,r=mono-channel+.116*back
-   L[i]=l/(.888+Math.abs(l));if(R)R[i]=r/(.888+Math.abs(r))
+   const n=this.rand(),v=this.rand()
+   const motor=engine.step(s,n,v,bank)
+   road.step(s,this.rand(),this.rand(),this.rand(),this.rand(),bank)
+   const bang=this.combustion(n,v)
+   this.proximity+=this.sceneLag*(gain-this.proximity)
+   this.wall+=this.envLag*(s.wall-this.wall)
+   this.wallPan+=this.envLag*(s.wallPan-this.wallPan)
+   this.roof+=this.envLag*(s.roof-this.roof)
+   this.wallDelay+=this.envLag*(delay-this.wallDelay)
+   // A moving delay tap for the shop facade plus early reflections under
+   // the filling station roof. Interpolate through fractional samples.
+   let k=this.idx-this.wallDelay
+   if(k<0)k+=len
+   const j=k|0,fromWall=echo[j]+(echo[j+1===len?0:j+1]-echo[j])*(k-j)
+   this.reflection+=.28*(fromWall-this.reflection)
+   const wall=.39*this.reflection*this.wall
+   let near=this.idx-this.canopy,far=this.idx-this.openLot
+   if(near<0)near+=len
+   if(far<0)far+=len
+   const roof=.31*this.roof*echo[near],lot=.082*echo[far]
+   const source=motor+bang
+   echo[this.idx]=source+.21*(road.l+road.r)
+   if(++this.idx===len)this.idx=0
+   const centre=source*this.proximity+wall+roof+lot
+   const side=wall*this.wallPan*.69+tail*source+.13*roof-.19*lot
+   const l=centre+road.l-side,r=centre+road.r+side
+   // A bounded soft knee gives the pop headroom even on a mono phone.
+   // Remove the DC component of the asymmetric cylinder pulses after
+   // waveshaping. A 16 Hz corner retains the fundamental at idle.
+   const a=l/(.819+Math.abs(l)),b=r/(.819+Math.abs(r))
+   this.dcL+=this.dcLag*(a-this.dcL)
+   this.dcR+=this.dcLag*(b-this.dcR)
+   L[i]=a-this.dcL
+   if(R)R[i]=b-this.dcR
   }
  }
 }
 if(typeof registerProcessor==='function'){
  registerProcessor('snow-motor',class extends AudioWorkletProcessor{
-  constructor(){super();this.unit=new Motor(sampleRate);this.sent=false;this.port.onmessage=e=>this.unit.set(e.data)}
+  constructor(options){
+   super()
+   this.unit=new Motor(sampleRate,options?.processorOptions?.samples)
+   this.sent=false
+   this.port.onmessage=e=>{
+    if(e.data.samples)this.unit.bank=e.data.samples
+    else this.unit.set(e.data)
+   }
+  }
   process(_,out){
    this.unit.write(out[0][0],out[0][1])
    if(!this.sent){this.sent=true;this.port.postMessage('ready')}
@@ -141,13 +128,37 @@ if(typeof registerProcessor==='function'){
   }
  })
 }
+
+let bankPromise,loaded
+export function preloadMotor(){
+ if(!bankPromise)bankPromise=fetch(new URL('./art/vinter.pcm',import.meta.url))
+  .then(r=>r.ok?r.arrayBuffer():null)
+  .then(buf=>loaded=readBank(buf))
+  .catch(()=>null)
+ return bankPromise
+}
 // The media player starts on the actual tap. It keeps playing if an embedded
 // browser cannot run Web Audio. Switch only after its audio clock advances.
 export function createMotor(report=()=>{}){
  let ctx,master,primary,queued,next=0,timer,live=false,paused=false,latest,started=false
- let wakeTime=0,clock=0,usingMedia=false,failed=false,attempt=0
+ let wakeTime=0,lastHeard=0,clock=0,usingMedia=false,failed=false,attempt=0
  const media=document.getElementById('backupEngine')
  const mediaOK=!!media?.play
+ let mediaTrim=0,pendingStart=false
+ const loops=['motor','turbo','busbygge']
+ const scheduled=new Set()
+ // Never stall the graph waiting for an optional texture download.
+ if(!loaded&&typeof fetch==='function')preloadMotor().then(samples=>{
+  if(!samples)return
+  if(queued)queued.bank=samples
+  if(primary)primary.port.postMessage({samples})
+ })
+ function prime(){
+  const initial={...latest,ignition:pendingStart,resume:true}
+  pendingStart=false
+  if(primary)primary.port.postMessage(initial)
+  if(queued)queued.set(initial)
+ }
  const audible=()=>live&&!paused
  function stopMedia(){
   if(!usingMedia)return
@@ -157,15 +168,20 @@ export function createMotor(report=()=>{}){
  function status(){
   if(!audible())return
   const working=ctx&&ctx.state==='running'&&ctx.currentTime>clock+.025&&started
-  if(working){stopMedia();report('playing')}
-  else if(mediaOK&&usingMedia&&!media.paused&&media.readyState>=2)report('playing')
-  else if(performance.now()-wakeTime>850)report('blocked')
+  // A looping HTMLAudioElement can briefly report HAVE_METADATA at
+  // its loop boundary. Only show retry after sustained loss of playback.
+  const now=performance.now()
+  if(working)stopMedia()
+  if(working||(mediaOK&&usingMedia&&!media.paused&&media.readyState>=2)){
+   lastHeard=now
+   report('playing')
+  }else if(now-Math.max(wakeTime,lastHeard)>850)report('blocked')
  }
  function makeQueue(){
   if(!ctx||queued)return
   if(primary){primary.disconnect();primary=null}
-  queued=new Motor(ctx.sampleRate)
-  if(latest)queued.set(latest)
+  queued=new Motor(ctx.sampleRate,loaded)
+  prime()
   next=0
  }
  function pump(){
@@ -181,7 +197,10 @@ export function createMotor(report=()=>{}){
       const b=ctx.createBuffer(2,n,ctx.sampleRate)
       queued.write(b.getChannelData(0),b.getChannelData(1))
       const source=ctx.createBufferSource()
-      source.buffer=b;source.connect(master);source.start(next)
+      source.buffer=b;source.connect(master)
+      scheduled.add(source)
+      source.onended=()=>scheduled.delete(source)
+      source.start(next)
       next+=n/ctx.sampleRate
      }
      started=true
@@ -195,11 +214,11 @@ export function createMotor(report=()=>{}){
    try{
     await ctx.audioWorklet.addModule(new URL('./motor.js',import.meta.url))
     if(queued)return
-    const node=new AudioWorkletNode(ctx,'snow-motor',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]})
+    const node=new AudioWorkletNode(ctx,'snow-motor',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{samples:loaded}})
     primary=node
     node.port.onmessage=()=>{if(primary===node){started=true;status()}}
     node.onprocessorerror=()=>{started=false;makeQueue()}
-    if(latest)node.port.postMessage(latest)
+    prime()
     node.connect(master)
     return
    }catch{}
@@ -218,7 +237,7 @@ export function createMotor(report=()=>{}){
     try{ctx=new Audio({latencyHint:'interactive'})}catch{ctx=new Audio()}
     master=ctx.createGain();master.gain.value=0
     const presence=ctx.createBiquadFilter()
-    presence.type='peaking';presence.frequency.value=470;presence.Q.value=.72;presence.gain.value=4
+    presence.type='peaking';presence.frequency.value=407;presence.Q.value=.75;presence.gain.value=1.45
     master.connect(presence);presence.connect(ctx.destination)
     startGraph().catch(()=>{failed=true})
    }catch{failed=true;ctx=null}
@@ -226,8 +245,14 @@ export function createMotor(report=()=>{}){
   if(mediaOK&&(!started||failed||ctx?.state!=='running')){
    usingMedia=true
    try{
+    const trim=latest?.trim??0
+    if(trim!==mediaTrim){
+     media.src=new URL('./art/'+loops[trim]+'.wav',import.meta.url).href
+     mediaTrim=trim
+    }
     media.loop=true;media.preservesPitch=false
-    media.playbackRate=.76
+    media.playbackRate=.68
+    try{media.volume=failed?.84:.19}catch{}
     const ticket=++attempt
     media.play()?.catch(()=>{if(ticket===attempt)status()})
    }catch{usingMedia=false}
@@ -237,7 +262,7 @@ export function createMotor(report=()=>{}){
    try{
     ctx.resume().catch(()=>{})
     master.gain.cancelScheduledValues(clock)
-    master.gain.setTargetAtTime(1.05,clock,.013)
+    master.gain.setTargetAtTime(.955,clock,.013)
    }catch{}
   }
   clearInterval(timer);timer=setInterval(pump,23);pump()
@@ -248,20 +273,37 @@ export function createMotor(report=()=>{}){
   try{
    master.gain.cancelScheduledValues(ctx.currentTime)
    master.gain.setTargetAtTime(0,ctx.currentTime,.009)
+   // Flush buffered PCM while fading out. Do not replay old wheel or
+   // ignition events when resuming, or on entering with another model.
+   for(const source of scheduled)source.stop?.(ctx.currentTime+.043)
+   scheduled.clear();next=0
    const which=attempt
    setTimeout(()=>{if(which===attempt&&!audible())ctx.suspend().catch(()=>{})},55)
   }catch{}
  }
  return {
   set(d){
-   latest=d.pop?{...d,pop:0}:d
+   latest={...d,pop:0,impact:0,ignition:false}
+   if(d.ignition)pendingStart=true
    if(!audible())return
-   if(primary)primary.port.postMessage(d)
-   if(queued)queued.set(d)
-   if(usingMedia)try{media.playbackRate=Math.max(.7,Math.min(3.2,d.rpm/1210))}catch{}
+   if(primary||queued){
+    if(primary)primary.port.postMessage(d)
+    if(queued)queued.set(d)
+    pendingStart=false
+   }
+   if(usingMedia)try{
+    media.playbackRate=Math.max(.58,Math.min(3.6,d.rpm/1610))
+    if(failed||performance.now()-wakeTime>520)media.volume=.56+.37*d.throttle
+   }catch{}
   },
-  active(on){live=on;paused=false;if(on)wake(true);else hush()},
+  active(on){
+   live=on;paused=false
+   if(on){
+    if(primary||queued)prime()
+    wake(true)
+   }else{pendingStart=false;hush()}
+  },
   pause(){paused=true;hush()},
-  unlock(){if(!live)return;let was=paused;paused=false;wake(was)}
+  unlock(){if(!live)return;let was=paused;paused=false;if(was&&(primary||queued))prime();wake(was)}
  }
 }

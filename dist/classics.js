@@ -1,0 +1,14 @@
+// Swedish Volvo sales drawings. Distances in metres from the midpoint
+// between axles. RSP50058 (1971) p. 19, RSP50154_2 p. 6 and
+// solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf (B18) p. 11.
+// Rolling radii are loaded tyre estimates for the winter road simulation.
+const series={width:1.735,length:4.64,base:2.62,frontTrack:1.35,rearTrack:1.35,rolling:.319}
+export const classicSpecs={
+ 144:{...series,height:1.44,engine:'B20',year:1971},
+ 145:{...series,height:1.44,engine:'B20',year:1971},
+ 544:{width:1.59,length:4.45,height:1.56,base:2.60,frontTrack:1.295,rearTrack:1.315,rolling:.32,engine:'B18',year:1964,opening:[1.055,1.405],plainGlass:true}
+}
+
+// The first four indices also identify saved paint and odometer settings.
+export const models=[745,244,245,744,144,145,544]
+export const modelName=id=>'Volvo '+(id===544?'PV544':classicSpecs[id]?id:id+' GL')

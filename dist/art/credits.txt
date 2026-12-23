@@ -1,4 +1,4 @@
-Vintersladd – material (CC0)
+Bre’ställ – grafik (CC0)
 Poly Haven | Snow 01 | https://polyhaven.com/a/snow_01
 Poly Haven | Asphalt 02 | https://polyhaven.com/a/asphalt_02
 Poly Haven | Evening Road 01 (Pure Sky) | https://polyhaven.com/a/evening_road_01_puresky
@@ -10,3 +10,19 @@ Poly Haven | Modular Airduct Rectangular 01 | https://polyhaven.com/a/modular_ai
 Poly Haven | Exterior Aircon Unit | https://polyhaven.com/a/exterior_aircon_unit
 Poly Haven | Industrial Wall Lamp | https://polyhaven.com/a/industrial_wall_lamp
 Adapted glTF assets, optimised geometry and packed textures for real-time rendering.
+
+Ljud i vinter.pcm, motor.wav, turbo.wav och busbygge.wav
+
+Två inspelningar av j_soundeffects från Freesound används under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Engine Start Idle Rev Shut Off (From Outside Hood Open) on 1990 Volvo 240 DL
+https://freesound.org/people/j_soundeffects/sounds/639226/
+Engine Start Idle Rev Shut Off (From Outside Hood Closed) on 1990 Volvo 240 DL
+https://freesound.org/people/j_soundeffects/sounds/639227/
+
+Korta utdrag har klippts, filtrerats, nivåjusterats, samplats om och loopats
+för startmotor, tomgång och insug. Reservljuden kombinerar dessa ljud med
+den simulerade motorn. Turboljudet är simulerat.
+
+Däck mot snö använder också en bearbetad, genererad ljudeffekt från OpenAI.

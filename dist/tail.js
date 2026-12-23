@@ -2,6 +2,17 @@ import * as T from './three.module.js'
 import {mergeGeometries} from './geometry.js'
 import {corner,insert,flankWidth,softwarePane} from './corners.js'
 
+// Volvo 240 Swedish handbook TP 2827/1 pp. 62–63, Volvo 740 1989
+// pp. 75–76. Row order is bottom to top. Columns run from the plate
+// to the wing. Fog lamps remain unpowered in this lighting mode.
+const combined=0,brake=1,reverse=2,signal=3,dark=4,running=5
+export const rearLayouts={
+ 244:[[running,running,dark],[brake,reverse,signal]],
+ 245:[[combined],[signal],[reverse],[dark]],
+ 744:[[dark,running,combined],[dark,reverse,signal]],
+ 745:[[combined],[signal],[reverse],[dark]]
+}
+
 // One draw for the two complete assemblies, with independent circuits.
 // The same physical glass carries both the reflection and the light
 // transmitted from the recessed bulb. Only the filament switches on/off.
@@ -28,13 +39,13 @@ const fragmentShader=`
   vec3 N=normalize(face),V=normalize(eye);
   float incidence=max(0.,dot(N,V));
   vec3 R=(vec4(reflect(-V,N),0.)*viewMatrix).xyz;
-  // 0 position light, 1 brake, 2 reverse, 3 indicator, 4 unlit red.
+  // Combined 21/5 W, brake, reverse, turn, dark reflector/fog, 5 W only.
   float code=mode.x;
-  bool tail=code<.5,stop=abs(code-1.)<.1,clear=abs(code-2.)<.1,amber=abs(code-3.)<.1;
-  bool wraps=estate>.5||tail||amber;
+  bool tail=code<.5,positionOnly=code>4.5,stop=abs(code-1.)<.1,clear=abs(code-2.)<.1,amber=abs(code-3.)<.1;
+  bool wraps=estate>.5||tail||amber||(early>.5&&abs(code-4.)<.1);
   float u=coord.x,v=coord.y;
-  float cx=wraps?mix(.276,.31,estate):.5;
-  float cy=tail&&estate>.5?.613:.5;
+  float cx=wraps?mix(mix(.293,.243,early),.313,estate):.5;
+  float cy=tail&&estate>.5?.627:.5;
   vec2 p=vec2((u-cx)*(wraps?3.62:2.22),2.*(v-cy));
   float side=wraps?smoothstep(.42,.91,u):0.;
   float edge=min(min(u,1.-u)*(wraps?2.45:1.28),min(v,1.-v));
@@ -47,6 +58,15 @@ const fragmentShader=`
   float bounce=fract(52.982*fract(dot(floor(coord*vec2(613.,231.)),vec2(.06711,.005837))));
   vec2 q=p+vec2(.098*R.x*mode.y,.13*R.y)+ribs*.036;
   float radius=length(q);
+  // Prismatic ribs break up the reflection of the metal cup. Two
+  // concentric shoulders and a darker return remain visible when off.
+  float cup=exp(-abs(radius-.637)*18.);
+  float inside=exp(-abs(radius-.422)*32.);
+  float cutoff=1.-smoothstep(.835,1.08,radius);
+  float lower=1.-smoothstep(.31,.74,v);
+  float foil=cos(68.*v+3.1*R.y)*aa.y;
+  float shaft=exp(-abs(q.x+.12)*15.)*exp(-abs(q.y)*1.71);
+  float vertical=cos(6.283185*floor(23.*u)/4.)*aa.x;
   float bowl=exp(-2.6*dot(q,q));
   float prism=(.47+.37*ribs.x+.12*ribs.y+.09*dimple);
   float flute=.5+.5*cos(31.*u+R.x*2.+3.*ribs.x);
@@ -55,23 +75,44 @@ const fragmentShader=`
   float bands=1.-.23*line(v-.125,.009)-.25*line(v-.9,.011);
   float rim=(.32+.68*smoothstep(.009,.079,edge))*(1.-.21*side*side);
   vec3 dye=clear?vec3(.344,.398,.413):amber?vec3(.659,.118,.0017):vec3(.178,.0018,.0051);
-  if(code>3.5)dye*=.81;
-  float para=.21+.66*bowl+.21*flute+.31*stray+bandsY+.042*dimple;
+  if(code>3.5&&!positionOnly)dye*=.81+.14*estate;
+  // Ribs in the larger estate lens break up the reflection. The
+  // reflector is deeper than the clear reversing-light cell above it.
+  if(estate>.5){
+   float bevel=smoothstep(.03,.13,v)*(1.-smoothstep(.88,.985,v));
+   dye*=mix(.72,1.,bevel)*(.92+.12*flute);
+   if(amber)dye*=vec3(1.,.79,.65);
+  }
+  float para=.124+.59*bowl+.203*flute+.31*stray+bandsY+.042*dimple;
+  para+=.269*cutoff+.29*cup*(.42+.46*lower+.47*ribs.x)+.32*shaft+.084*foil+.111*vertical;
   vec3 color=dye*(.33+.79*day)*(.37+.64*para+.15*emboss);
   color*=bands*(.81+.23*emboss+.19*prism-.064*side+.072*bounce);
   if(clear)color+=vec3(.16,.18,.184)*(.39+.61*day)*(.64+.49*emboss+.23*prism);
-  float watts=tail?.83+stopLamp*.64:stop?stopLamp*4.85:clear?reverseLamp*4.9:amber&&signalSide*mode.y>.5?4.6:0.;
+  vec3 spec=clear?vec3(.52,.63,.694):amber?vec3(.916,.432,.048):vec3(.8,.046,.023);
+  color+=spec*(.24+.76*day)*(.113*cup+.057*inside+.066*shaft)*(.67+.43*prism+.18*ribs.y);
+  float watts=tail?.66+stopLamp*4.13:positionOnly?.558:stop?stopLamp*4.7:clear?reverseLamp*4.9:amber&&signalSide*mode.y>.5?4.6:0.;
+  // Daylight washes out the running filament. Keep the extra stop,
+  // reverse and indicator currents independent of that bias.
+  if(tail)watts-=.42*day*estate;
   vec3 tint=clear?vec3(1.,.823,.543):amber?vec3(1.,.233,.0022):vec3(1.,.005,.0013);
   float filament=exp(-31.*dot(q,q));
   float cluster=exp(-4.2*dot(q,q))*(.48+.38*prism+.34*emboss)+.37*exp(-abs(q.y)*4.3-abs(q.x)*1.6);
   float power=(.105+.105*prism+.093*emboss+.86*cluster+.072*bounce)*(.98-.62*side);
   color+=tint*power*watts;
   color+=mix(tint,vec3(1.,.77,.47),amber||clear?.76:.27)*filament*(.65+.65*prism+.42*emboss)*watts;
+  // The fluted reflector is below the tail lamp on the estate,
+  // beside the bulb on the saloon. No diode array on either series.
+  if(code>3.5 && !positionOnly && v<.998 && estate<.5){
+   float facets=.51+.31*dimple+.18*cos((u+v)*93.)*aa.x*aa.y;
+   color=mix(color,vec3(.214,.0024,.006)*(.52+.81*facets)*(.36+.77*day),.47);
+  }
   if(tail&&estate>.5){
-   float cut=mix(.306,.221,early);
+   float cut=mix(.348,.217,early);
    float ref=1.-smoothstep(cut-.011,cut+.011,v);
-   color=mix(color,vec3(.216,.0007,.003)*(.72+.18*dimple+.47*day),ref);
+   float catEye=.71+.21*dimple+.13*cos((u+v)*97.)*aa.x*aa.y;
+   color=mix(color,vec3(.157,.0007,.003)*(catEye+.46*day),ref);
    color*=1.-.68*line(v-cut,.014);
+   color+=vec3(.045,.018,.009)*line(v-cut+.032,.006);
   }
   color*=rim;
   // The ridges are behind the polished outer skin. Its reflected sky
@@ -81,7 +122,7 @@ const fragmentShader=`
   float edgeLight=exp(-abs(R.y-.36)*38.);
   float glint=pow(max(0.,dot(R,normalize(vec3(.48,.35,.8)))),164.);
   float shine=(.37+.63*day)*(.044*sky+.027*horizon+.095*edgeLight+.18*pow(1.-incidence,4.)+.36*glint);
-  color+=vec3(.62,.74,.94)*shine*(.68+.21*window+.12*bounce);
+  color+=vec3(.62,.74,.94)*shine*(.55+.28*window+.14*bounce);
   color+=vec3(.087,.071,.061)*line(v-.959,.008)*(.63+day);
   color+=vec3(.059,.071,.095)*line(v-.933,.012)*(.46+.7*flute);
   color+=vec3(.10,.091,.088)*(line(u-.027,.004)+line(u-.98,.005))*(.31+.53*day);
@@ -90,7 +131,7 @@ const fragmentShader=`
   // prisms merge into a legible filament when viewed from behind.
   float opticBand=exp(-abs(v-.727)*18.)*(.42+.58*flute);
   float lowerEdge=exp(-abs(v-.079)*36.);
-  vec3 flare=vec3(1.,.112,.024)*float(tail)+vec3(1.,.29,.041)*float(amber)+
+  vec3 flare=vec3(1.,.112,.024)*float(tail||positionOnly)+vec3(1.,.29,.041)*float(amber)+
                vec3(1.,.934,.729)*float(clear)+vec3(1.,.047,.011)*float(stop);
   color+=flare*watts*(.097*opticBand+.033*lowerEdge+.26*exp(-dot(q,q)*8.))*(1.-.83*side);
   color+=vec3(.039,.045,.054)*window*flute*rim;
@@ -103,23 +144,24 @@ const fragmentShader=`
 `
 export function tailAssembly(opts){
  const {body,loft,mesh,indicators,old,wagon,day,gpu,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs}=opts
+ const model=(old?240:740)+(wagon?5:4),layout=rearLayouts[model]
  const sections=[]
  const bus={day,stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0},estate:{value:+wagon},early:{value:+old}}
  const glass=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:bus}):null
  body.userData.rear.bus=bus
- const div=wagon?(old?[.505,.615,.705,.78,.896]:[.501,.617,.698,.775,.895]):(old?[.52,.622,.725]:[.535,.646,.747])
- const lo=div[0],hi=div.at(-1),x0=old?.318:.304
+ const div=wagon?(old?[.517,.628,.7,.767,.867]:[.516,.63,.707,.776,.888]):(old?[.518,.625,.738]:[.53,.639,.747])
+ const lo=div[0],hi=div.at(-1),x0=old?.342:.304
  for(const s of [-1,1]){
   const panel=corner({...opts,s,x0,lo,hi})
   const {strip,rim,pane,section,flip}=panel
-  const materials=[red,brakeChamber,backChamber,indicators[s===-1?0:1],unlitRed]
+  const materials=[red,brakeChamber,backChamber,indicators[s===-1?0:1],unlitRed,red]
   function glassCell(row,role,col=0,last=0){
    const notch=wagon?.0016:row===0?.0022:.0054
    const bottom=div[row]+(row?notch:.0015),top=div[row+1]-(row===div.length-2?.0015:wagon?.0016:.0054)
    const part=pane(bottom,top,glass||materials[role],col,last)
    if(!gpu){
-    const on=[()=>bus.stopLamp.value,()=>bus.stopLamp.value,()=>bus.reverseLamp.value,()=>bus.signalSide.value===s,null]
-    softwarePane(part,['tail','stop','back','amber','red'][role],wagon||role===0||role===3,on[role])
+    const on=[()=>bus.stopLamp.value,()=>bus.stopLamp.value,()=>bus.reverseLamp.value,()=>bus.signalSide.value===s,null,null]
+    softwarePane(part,['tail','stop','back','amber','red','running'][role],wagon||col===2,on[role])
     return
    }
    const g=part.geometry,n=g.attributes.position.count,channel=new Float32Array(n*2)
@@ -127,13 +169,13 @@ export function tailAssembly(opts){
    g.setAttribute('circuit',new T.BufferAttribute(channel,2))
    sections.push(g);part.removeFromParent()
   }
+  layout.forEach((roles,j)=>roles.forEach((role,i)=>glassCell(j,role,i,i+1<roles.length?i+1:0)))
   if(wagon){
-   ;[0,3,2,1].forEach((role,i)=>glassCell(i,role))
    for(let i=1;i<4;i++)rim(div[i]-.0015,div[i]+.0015,-.0017,mould)
   }else{
-   ;[[4,1,0],[4,2,3]].forEach((roles,j)=>roles.forEach((role,i)=>glassCell(j,role,i,i<2?i+1:0)))
    const y=div[1]
-   strip([[y-.0054,-.002],[y-.0036,.0001],[y+.0028,.0002],[y+.0054,-.002]],old?alloy:rubber)
+   strip([[y-.0054,-.002],[y-.0036,.0011],[y+.0028,.0012],[y+.0054,-.002]],old?bright:rubber)
+   if(gpu&&old)strip([[y,.0015],[y+.0016,.0015],[y+.003,.0008]],bright)
   }
   strip([[lo-.005,-.004],[lo-.002,-.0005],[lo+.002,-.0015]],rubber)
   strip([[hi-.002,-.0015],[hi+.002,-.0005],[hi+.005,-.004]],gap)
@@ -206,10 +248,12 @@ export function tailAssembly(opts){
    insert(body,loft,[[.751,0],[.754,.009],[.768,.01],[.776,.004]].map(bead),mould,flip)
    insert(body,loft,[[.766,.01],[.77,.011],[.775,.007]].map(bead),bright,flip)
   }
-  const pos=s*(wagon?.794:.723)
-  tails.push(glow(body,pos,wagon?.575:(lo+div[1])/2,2.395,.475,.345,0xff1302,.38))
-  stops.push(glow(body,wagon?pos:s*.523,wagon?.836:(lo+div[1])/2,2.397,wagon?.60:.715,.5,0xff1402,0))
-  backs.push(glow(body,wagon?pos:s*.52,wagon?.75:(div[1]+hi)/2,2.397,.66,.51,0xfff6d4,0))
+  const pos=s*(wagon?.794:old?.503:.721)
+  const brakeX=model===244?s*.427:pos
+  const stopY=model===244?(div[1]+hi)*.5:wagon?.581:(lo+div[1])/2
+  tails.push(glow(body,pos,wagon?.581:(lo+div[1])/2,2.395,.475,.345,0xff1302,.38))
+  stops.push(glow(body,brakeX,stopY,2.397,wagon?.49:.533,.41,0xff1402,0))
+  backs.push(glow(body,wagon?pos:s*(old?.59:.515),wagon?.741:(div[1]+hi)/2,2.397,.66,.51,0xfff6d4,0))
  }
  if(gpu)mesh(body,mergeGeometries(sections),glass)
 }

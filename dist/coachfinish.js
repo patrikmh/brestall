@@ -13,8 +13,11 @@ export const slush=`
 // tread, while the load of the car stays at the bottom: the tread is pressed
 // flat against the road there and the sidewall bulges above it.
 export function wheelPatina(material,pickup,texture,rolling,day){
- material.customProgramCacheKey=()=>'winter-wheel'
+ // Only compile the polished cover pass for chromed vintage parts.
+ const polished=pickup.hub>0&&material.metalness>.55
+ material.customProgramCacheKey=()=>polished?'winter-cap':'winter-wheel'
  material.onBeforeCompile=shader=>{
+  if(polished)shader.uniforms.capRadius={value:pickup.hub}
   shader.uniforms.packedIce=pickup;shader.uniforms.rimeMap={value:texture}
   shader.uniforms.rollingRadius={value:rolling};shader.uniforms.noon=day
   shader.vertexShader='varying vec3 hub;uniform float rollingRadius;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -43,17 +46,36 @@ export function wheelPatina(material,pickup,texture,rolling,day){
    float pixel=fwidth(turn*150.);
    diffuseColor.rgb*=1.-.55*tread*(1.-floorOfGroove)*(1.-smoothstep(.05,.09+pixel,blade))*(1.-smoothstep(.25,.7,pixel));
    // Packed snow in the grooves, a grey bloom on the wall, salt on the rim.
-   float packed=floorOfGroove*smoothstep(.62-.3*packedIce,.82-.26*packedIce,.35+.6*lace.b+.1*grains.g);
+   float grooveSnow=floorOfGroove*smoothstep(.62-.3*packedIce,.82-.26*packedIce,.35+.6*lace.b+.1*grains.g);
    float bloom=rubberWall*(1.-tread)*(.09+.2*packedIce)*smoothstep(.3,.72,grains.b);
    float scuffed=tread*(1.-floorOfGroove)*(.05+.3*packedIce)*smoothstep(.42,.75,grains.b);
    float lip=exp(-abs(radius-.197)*170.)*smoothstep(.4,.7,grains.b)*(.22+.4*packedIce);
    float salt=barrel*(.05+.12*packedIce)*smoothstep(.32,.72,grains.b);
    float dust=clamp(bloom+scuffed+lip+salt,0.,.8);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.37,.385),dust);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.77,.85),packed*.92);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.77,.85),grooveSnow*.92);
    diffuseColor.rgb*=1.+.24*(grains.g-.5);
-   roughnessFactor=clamp(mix(roughnessFactor+.16*(grains.r-.5),.93,max(dust,packed)),.1,.97);
-  `).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(dust,packed);')
+   roughnessFactor=clamp(mix(roughnessFactor+.16*(grains.r-.5),.93,max(dust,grooveSnow)),.1,.97);
+  `).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(dust,grooveSnow);')
    .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nradiance*=mix(1.7,1.12,noon);')
+  if(polished){
+   shader.fragmentShader='uniform float capRadius;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   // Reflections stick to the horizon as the embossed hub rotates.
+   vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+   float lipMask=smoothstep(.192,.199,radius);
+   float cap=(1.-smoothstep(capRadius-.002,capRadius+.002,radius))*smoothstep(.119,.135,abs(hub.x));
+   float enamel=1.-smoothstep(.15,.43,abs(diffuseColor.r-diffuseColor.b));
+   float hedge=.036*sin(23.*r.z+5.*r.x)+.022*cos(63.*r.x-4.*r.z);
+   float road=1.-smoothstep(-.39,-.089,r.y+hedge);
+   float skyline=smoothstep(.005,.237,r.y-.036*r.x-hedge);
+   float gleam=exp(-19.*abs(r.y-.23+.076*r.x));
+   vec3 winter=vec3(.29,.335,.415)*road+vec3(.46,.547,.687)*skyline+vec3(.34,.31,.217)*gleam;
+   winter*=.96+.12*sin(10.*r.x+1.6*r.z);
+   float stamp=smoothstep(.38,.724,diffuseColor.r);
+   winter*=.19+.81*stamp;
+   vec3 echo=outgoingLight*(.28+.28*skyline)+winter*(.88*noon+.088);
+   outgoingLight=mix(outgoingLight,echo,max(cap,lipMask*.5)*enamel*(1.-dust));
+   #include <opaque_fragment>`)
+  }
  }
 }

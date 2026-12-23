@@ -4,12 +4,20 @@
 // The 700 baseline uses the GLE. Inertia, CG height, tyre curves and converter
 // are game estimates, not measured vehicle data. All forces below are per kg.
 const chassis={
+ 144:[1265,.53,1.203],145:[1350,.50,1.267],544:[1060,.54,1.106],
  244:[1347,.53,1.235],245:[1391,.51,1.308],
  744:[1339,.56,1.285],745:[1397,.53,1.366]
 }
 const {sin,cos,abs,min,max,sign,atan,atan2,tan,sqrt,exp,PI}=Math
 const clip=(v,l=0,h=1)=>max(l,min(h,v))
-const axleRatio=[0,2.45,1.45,1,.69]
+// Speeds are selected automatically on every car, including the PV's
+// M40. Index zero is reverse. The 140 uses a three-speed Borg-Warner.
+// B18A and M40: solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf
+// B20A and BW35: Volvo MY71 handbook and 240.se/litteratur/tp11470.pdf
+const aw=[2.22,2.45,1.45,1,.69],bw35=[2.09,2.39,1.45,1],m40=[3.25,3.13,1.99,1.36,1]
+const b230={peak:184,at:3030,fall:2940,idle:840,stall:2220,shift:5000}
+const b20={peak:157,at:2300,fall:2170,idle:735,stall:2200,shift:4700}
+const b18={peak:137,at:3000,fall:1650,idle:770,stall:1840,shift:4650}
 export const travel=PI*3.5
 function approach(v,target,k,dt){return v+(target-v)*(1-exp(-k*dt))}
 export class Chassis{
@@ -19,10 +27,16 @@ export class Chassis{
   const {base,frontTrack,rearTrack,rolling}=spec
   this.mass=kg;this.share=share;this.inertia=radius*radius
   this.base=base;this.offset=(share-.5)*base;this.rolling=rolling
-  this.cgHeight=old?.518:.506
-  this.steeringRatio=old?17.3:16.9
-  this.lock=atan(base/(sqrt(((old?4.9:4.95)-.0925)**2-base**2)-frontTrack/2))
-  this.final=old?3.73:3.91
+  const pv=model===544,series140=model===144||model===145
+  this.engine=pv?b18:series140?b20:b230
+  this.gears=pv?m40:series140?bw35:aw
+  this.cgHeight=pv?.55:series140?.526:old?.518:.506
+  this.track=pv||series140?(frontTrack+rearTrack)/2:1.43
+  this.compliance=pv?1.26:series140?1.12:1
+  this.steeringRatio=pv?16.5:series140?18.4:old?17.3:16.9
+  const turnRadius=pv?4.9:series140?4.625:old?4.9:4.95
+  this.lock=atan(base/(sqrt((turnRadius-.0925)**2-base**2)-frontTrack/2))
+  this.final=pv||series140?4.1:old?3.73:3.91
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
    this.contacts.push({front,s,x:s*(front?frontTrack:rearTrack)*.5,
@@ -33,7 +47,7 @@ export class Chassis{
  reset(){
   this.driveUtil=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
-  this.gear=1;this.rpm=850
+  this.gear=1;this.rpm=this.engine===b230?850:this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
   for(const t of this.contacts){t.alpha=t.velocity=t.angle=t.bank=0;t.grip=.5;t.weight=.25}
  }
@@ -61,7 +75,7 @@ export class Chassis{
  step(dt,u,v,x,z,sn,cs,surface,gas,mult,trim,brake,hand,reverse,plough){
   const V=abs(u),speed=Math.hypot(u,v)
   this.slip=atan2(v,max(1.6,V))
-  const fwd=this.base*.5,latTransfer=clip(this.sway*this.cgHeight/(9.81*1.43),-.19,.19)
+  const fwd=this.base*.5,latTransfer=clip(this.sway*this.cgHeight/(9.81*this.track),-.19,.19)
   const frontShare=clip(this.share-this.surge*this.cgHeight/(9.81*this.base),.34,.69)
   const live=clip((speed-.65)/2.5),dynamic=live*live*(3-2*live)
   let rearCap=0,frontCap=0,snow=0
@@ -80,11 +94,15 @@ export class Chassis{
   }
   this.grip=snow*.25;this.mu=(frontCap+rearCap)/9.81
   this.shift=max(0,this.shift-dt);this.lockout=max(0,this.lockout-dt)
+  const {engine,gears}=this
   const final=trim?3.73:this.final
-  const ratio=(reverse?2.22:axleRatio[this.gear])*final
+  const ratio=gears[reverse?0:this.gear]*final
   const crank=ratio*30/(PI*this.rolling)
-  const torque=184*(1-.18*min(1.28,((this.rpm-3030)/2940)**2))
-  const conversion=1+.32*clip(1-V/6)
+  // The older pushrod fours lose torque sooner at high revs. Keep
+  // a broader high end for the two modified builds of each engine.
+  const span=this.rpm<engine.at?2940:engine.fall+trim*(2940-engine.fall)*.36
+  const torque=engine.peak*(1-.18*min(engine===b230?1.28:3.1,((this.rpm-engine.at)/span)**2))
+  const conversion=gears===m40?1:1+.32*clip(1-V/6)
   const demand=brake||hand?0:gas*mult*torque*ratio*.89*conversion/(this.rolling*this.mass)*
    (reverse?.61*clip(1-V/8):1)*(1-.63*clip(this.shift/.13))*clip((6320-this.rpm)/380)
   // Excess wheel torque feeds rear tyre slip, engine speed and snow spray.
@@ -111,7 +129,7 @@ export class Chassis{
    const brush=(1-(1-norm)**3)*(1-(.24-.13*t.grip)*clip((a-peak)*2.5))
    let fx=0
    if(locked)fx=-.83*t.cap*clip(along*1.8,-1,1)
-   else if(brake)fx=-(t.front?.94:.81)*t.cap*clip(along*3,-1,1)
+   else if(brake)fx=-(t.front?.94:.81)*t.cap*clip(along*3,-1,1)*brake
    else if(!t.front){
     const limit=(.865+.061*breakaway+.015*trim)*t.cap
     // An open axle shares torque. Added preload on the tuned cars allows
@@ -151,20 +169,36 @@ export class Chassis{
   this.slide=clip((skid-.042)*2.91+breakaway*.23)
   this.surge=approach(this.surge,ax,9.3,dt)
   this.sway=approach(this.sway,clip(ay,-6,6),10,dt)
-  this.dRoll+=dt*((this.sway*.0138-this.roll)*105-12.4*this.dRoll)
-  this.dPitch+=dt*((this.surge*.0109-this.pitch)*124-14*this.dPitch)
+  // Softer springs on the tall classics, with slower body recovery.
+  this.dRoll+=dt*((this.sway*.0138*this.compliance-this.roll)*105-12.4*this.dRoll)/this.compliance
+  this.dPitch+=dt*((this.surge*.0109*this.compliance-this.pitch)*124-14*this.dPitch)/this.compliance
   this.roll+=dt*this.dRoll;this.pitch+=dt*this.dPitch
+  // Both the tachometer and the audio use the same crank speed. At low
+  // speed the usual converter stall floor used to swallow the first part
+  // of the flare. Blend between stall and coupled speed as the rear tyres
+  // spin up. Do not count spin twice or rev from lateral sliding alone.
   const coupled=(V+this.spin)*crank
-  const stall=840+gas*(1380+130*trim)
-  const converter=max(stall,coupled+gas*max(115,410-13*V))
+  const stall=engine.idle+gas*(engine.stall-engine.idle+130*trim)
+  const rollingRPM=coupled+(gears===m40?0:gas*max(115,410-13*V))
+  const flare=hand||brake||reverse?0:clip(this.spin/5)*gas
+  const window=flare*1580
+  const transition=window>0?clip(1-abs(stall-rollingRPM)/window):0
+  const converter=max(stall,rollingRPM)+.25*window*transition*transition
   // Don't skip gears when the back wheels light up on ice.
   if(reverse)this.gear=1
   else if(!this.lockout&&!hand){
    let g=this.gear
-   if(g<4&&coupled>3140+gas*1860&&V*crank>2550+880*gas-439*breakaway*clip(1-abs(this.steer)*4)&&abs(slip)<.48)g++
+   // The short M40 first gear would otherwise upshift on wheelspin at
+   // suburban speeds. Wait for the road speed to catch up with the crank.
+   const minRoadRPM=gears===m40?2940+940*gas:2550+880*gas-439*breakaway*clip(1-abs(this.steer)*4)
+   const shiftRPM=3140+gas*((trim?5000:engine.shift)-3140)
+   if(g<gears.length-1&&coupled>shiftRPM&&V*crank>minRoadRPM&&abs(slip)<.48)g++
    else if(g>1&&V*crank<1090+gas*617)g--
-   if(g!==this.gear){this.gear=g;this.shift=.152;this.lockout=.58}
+   if(g!==this.gear){this.gear=g;this.shift=gears===m40?.194:.152;this.lockout=.58}
   }
-  this.rpm=approach(this.rpm,clip(hand?stall:converter,810,6200),gas>.48?12:7.8,dt)
+  // Unloaded revs rise quickly. Catching grip couples the driveline
+  // again faster than an ordinary lift, independent of display FPS.
+  const response=(gas>.48?12:7.8)+(converter>this.rpm?9*flare:5*this.driveUtil)
+  this.rpm=approach(this.rpm,clip(hand?stall:converter,engine.idle-30,6200),response,dt)
  }
 }

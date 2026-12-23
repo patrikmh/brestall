@@ -54,7 +54,7 @@ export function treeArt(big){
 }
 
 export function forest({R,scene,uniforms,trees,at,coarse}){
- const sheet=new T.CanvasTexture(treeArt(coarse?1:2));Object.assign(sheet,{colorSpace:T.NoColorSpace,premultiplyAlpha:true,anisotropy:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const art=treeArt(coarse?1:2),sheet=new T.CanvasTexture(art);Object.assign(sheet,{colorSpace:T.NoColorSpace,premultiplyAlpha:true,anisotropy:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  // part: 0 bark, 1 needles, 2 twigs, 3 birch bark, 4 lying snow
  function model(build){
   const p=[],n=[],u=[],q=[],f=[]
@@ -63,11 +63,21 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A).normalize(),s=new T.Vector3(d.z,.1,-d.x).cross(d).normalize(),t=d.clone().cross(s),start=p.length/3
    for(let i=0;i<=m;i++){const w=i/m*2*PI,x=s.clone().multiplyScalar(cos(w)).addScaledVector(t,sin(w));vert(...A.clone().addScaledVector(x,r0).toArray(),...x.toArray(),i/m,a[1],part);vert(...B.clone().addScaledVector(x,r1).toArray(),...x.toArray(),i/m,b[1],part);if(i){const o=start+i*2;f.push(o-2,o,o-1,o-1,o,o+1)}}
   }
-  // A card that grows from a and bends down on its way to b.
-  const card=(a,b,w,sag,part,rows=2,roll=0)=>{
-   const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),s=new T.Vector3(-d.z,0,d.x).normalize(),up=s.clone().cross(d).normalize();s.applyAxisAngle(d.clone().normalize(),roll);up.applyAxisAngle(d.clone().normalize(),roll)
-   const start=p.length/3,o=part===1?0:.5
-   for(let j=0;j<=rows;j++){const t=j/rows,m=A.clone().addScaledVector(d,t);m.y-=sag*t*t;for(const k of [-1,1]){const e=m.clone().addScaledVector(s,k*w/2);vert(e.x,e.y-(part===1?.12*w:0),e.z,up.x+d.x*.25,up.y,up.z+d.z*.25,o+.25+k*.243,.985-.97*t,part)}if(j){const i=start+j*2;f.push(i-2,i-1,i,i-1,i+1,i)}}
+  // A card that grows from a and bends down on its way to b. A bough has a
+  // ridge, and its side shoots hang down from there like a comb.
+  const card=(a,b,w,sag,part,rows=2,roll=0,hang=0)=>{
+   const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),axis=d.clone().normalize(),s=new T.Vector3(-d.z,0,d.x).normalize(),up=s.clone().cross(d).normalize()
+   if(up.y<0)up.negate()
+   s.applyAxisAngle(axis,roll);up.applyAxisAngle(axis,roll)
+   const start=p.length/3,o=part===1?0:.5,sides=hang?[-1,0,1]:[-1,1],m=sides.length
+   for(let j=0;j<=rows;j++){
+    const t=j/rows,c=A.clone().addScaledVector(d,t);c.y-=sag*t*t
+    sides.forEach((k,i)=>{
+     const e=c.clone().addScaledVector(s,k*w/2),h=hang*w*abs(k)
+     vert(e.x,e.y-h,e.z,up.x+d.x*.25+s.x*k*hang*1.6,up.y+s.y*k*hang*1.6,up.z+d.z*.25+s.z*k*hang*1.6,o+.25+k*.243,.012+.97*t,part)
+     if(j&&i){const q=start+j*m+i;f.push(q-m-1,q-m,q-1,q-m,q,q-1)}
+    })
+   }
   }
   build({stem,card,vert,f})
   const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('part',new T.Float32BufferAttribute(q,1));g.setIndex(f);return g
@@ -78,10 +88,10 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   stem([0,-.03,0],[0,.97,0],.016,.002,0,6)
   const n=coarse?84:148
   for(let i=0;i<n;i++){
-   const t=i/(n-1),y=.05+.9*t**.95,a=i*2.39996+v+.6*(rand()-.5),r=(.225*(1-t)**.78+.014)*(.62+.56*rand()),lift=-.42+1.2*t**1.6+.22*(rand()-.5)
-   card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.56+.2*rand())+.012,r*(.26+.2*rand())*(1-t*.7),1,2,.5*(rand()-.5))
+   const t=i/(n-1),y=.045+.915*t**.95,a=i*2.39996+v+.6*(rand()-.5),r=(.205*(1-t)**.82+.016)*(.66+.5*rand()),lift=-.46+1.25*t**1.6+.2*(rand()-.5)
+   card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.62+.2*rand())+.012,r*(.2+.18*rand())*(1-t*.8),1,2,(i%2?1:-1)*(.1+.35*rand()),.34-.16*t)
   }
-  for(let j=0;j<4;j++){const a=j*PI/2+.4;card([0,.93,0],[cos(a)*.012,1.03,sin(a)*.012],.045,0,1,1,j)}
+  for(let j=0;j<3;j++){const a=j*PI/3+.4;card([0,.945,0],[cos(a)*.004,1.03,sin(a)*.004],.026,0,1,1,j)}
  })
  const birch=v=>model(({stem,card})=>{
   const lean=.03*(rand()-.5);let x=0,z=0,y=-.02,r=.0135
@@ -106,6 +116,11 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  vec3 misted(vec3 c,vec3 w){vec3 r=w-cameraPosition;float f=length(r)*fogDensity;return mix(c,hazeAt(r),1.-exp(-f*f));}`
  // Colour of each part. Boughs carry their snow on top and are dark below.
  const skin=`
+ float speck(vec2 p){
+  vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
+  vec4 h=fract(sin(vec4(dot(i,vec2(12.9898,78.233)),dot(i+vec2(1.,0.),vec2(12.9898,78.233)),dot(i+vec2(0.,1.),vec2(12.9898,78.233)),dot(i+1.,vec2(12.9898,78.233))))*43758.5453);
+  return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+ }
  vec4 bark(float part,vec2 uv,vec3 n,vec3 w,bool top,float seed){
   float a=1.;vec3 c;
   if(part<.5){c=vec3(.052,.036,.026)*(.6+.8*fract(sin(dot(floor(vec2(uv.x*9.,uv.y*160.)),vec2(12.9,78.2)))*437.5));}
@@ -118,8 +133,25 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    else{a=t.b;c=mix(green*.9,vec3(.15,.18,.22),white*.22);}
   }
   else if(part<2.5){vec4 t=texture2D(sheet,uv);a=t.a;c=mix(vec3(.10,.072,.066),vec3(.56,.60,.66),t.r/max(.05,t.a)*.92);}
-  else{float ring=fract(sin(floor(uv.y*130.+seed)*91.7)*431.3),low=1.-smoothstep(.02,.2,uv.y);c=mix(vec3(.60,.59,.56),vec3(.05,.045,.045),clamp(step(.72,ring)*step(.35,fract(uv.x*2.+ring*7.))+low*.75,0.,1.));c=mix(c,vec3(.75,.79,.84),smoothstep(.2,.8,-n.x*.8-n.z*.3)*.5);}
+  else{
+   // White bark with dark lens-shaped scars, coarse and split at the root.
+   float grit=speck(vec2(uv.x*22.,uv.y*240.)+seed),low=1.-smoothstep(.01,.16,uv.y+.05*speck(vec2(uv.x*6.+seed,uv.y*18.)));
+   c=vec3(.60,.59,.56)*(.86+.2*grit);
+   for(int i=0;i<2;i++){
+    vec2 q=vec2(uv.x*(i==0?2.:3.),uv.y*(i==0?24.:70.)+seed*3.7+float(i)*.37),cell=floor(q),r=fract(sin(vec2(dot(cell,vec2(12.9898,78.233)),dot(cell,vec2(39.35,11.135))))*43758.5453),f=(fract(q)-.5-(r-.5)*vec2(0.,.4))*vec2(2.3-r.x,i==0?5.8-3.*r.y:3.4);
+    float soft=max(.09,fwidth(q.y)*3.),lens=abs(f.y)+f.x*f.x*.5+.34*(speck(vec2(uv.x*17.,uv.y*95.)+r*9.)-.5);
+    c=mix(c,vec3(.05,.045,.043),step(i==0?.45:.6,r.x)*(1.-smoothstep(.36-soft,.36+soft,lens)));
+   }
+   c=mix(c,vec3(.055,.048,.045)*(.7+.7*grit),low*smoothstep(.12,.55,low*.75+.6*speck(vec2(uv.x*9.,uv.y*52.)+3.)-.35));
+   c=mix(c,vec3(.75,.79,.84),smoothstep(.2,.8,-n.x*.8-n.z*.3)*.5);
+  }
   return vec4(c,a);
+ }`
+ // Up close the edge of every needle is sharp. Bare twigs that are finer than
+ // a pixel let through as much of the sky as there is between them.
+ const edge=`float cover(float a,float fine){
+  float crisp=clamp((a-.34)/max(fwidth(a),.06)+.5,0.,1.),grain=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)-.5;
+  return clamp(mix(crisp,min(1.,a*1.12)+grain*${coarse?'.42':'.22'}*step(.03,a),fine),0.,1.);
  }`
  const shared={...uniforms,sheet:{value:sheet}}
  const near=new T.ShaderMaterial({uniforms:shared,side:T.DoubleSide,alphaToCoverage:true,
@@ -142,14 +174,14 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   #else
   ${lit}
   #endif
-  ${skin}
+  ${skin}${edge}
   void main(){
    vec3 m=normalize(n)*(gl_FrontFacing?1.:-1.);bool top=m.y>0.;
    vec4 c=bark(floor(part_+.5),uv_,m,w,top,seed);
-   if(part_>.5&&part_<2.5)c.a=clamp((c.a-.36)/max(fwidth(c.a),.06)+.5,0.,1.);
+   if(part_>.5&&part_<2.5)c.a=cover(c.a,part_>1.5?smoothstep(.6,2.2,length(fwidth(uv_))*${art.width}.):0.);
    if(c.a<.08)discard;
    #ifdef PLAIN
-   gl_FragColor=vec4(sqrt(c.rgb),1.);
+   gl_FragColor=BARE==1?vec4(sqrt(c.rgb)*c.a,c.a):vec4(sqrt(c.rgb),1.);
    #else
    m=normalize(m+vec3(0.,.35,0.));
    gl_FragColor=vec4(misted(shine(c.rgb,m,w,.35+.65*hollow,lamp,part_>.5&&part_<2.5?1.:0.),w),c.a);
@@ -160,14 +192,18 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  {
   const cam=new T.OrthographicCamera(-.275,.275,1.06,-.04,.1,10),studio=new T.Scene;cam.position.z=5
   const old=R.getClearColor(new T.Color),alpha=R.getClearAlpha();R.setClearColor(0x101010,0)
-  const plain=near.clone();plain.defines={PLAIN:1};plain.uniforms={sheet:shared.sheet,seconds:{value:0},storm:{value:0}}
+  // Twigs are laid over one another, so the picture keeps the sky between them.
+  const plain=[0,1].map(bare=>{
+   const m=near.clone();m.defines={PLAIN:1,BARE:bare};m.uniforms={sheet:shared.sheet,seconds:{value:0},storm:{value:0}}
+   return bare?Object.assign(m,{alphaToCoverage:false,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}):m
+  })
   R.setRenderTarget(shots);R.clear();const auto=R.autoClear;R.autoClear=false
-  kinds.forEach((g,i)=>{const m=new T.Mesh(g,plain);if(i>3)m.scale.setScalar(.62);studio.clear();studio.add(m);shots.viewport.set(i*cell[0],0,...cell);shots.scissor.set(i*cell[0],0,...cell);shots.scissorTest=true;R.setRenderTarget(shots);R.render(studio,cam)})
+  kinds.forEach((g,i)=>{const m=new T.Mesh(g,plain[+(i>1)]);if(i>3)m.scale.setScalar(.62);studio.clear();studio.add(m);shots.viewport.set(i*cell[0],0,...cell);shots.scissor.set(i*cell[0],0,...cell);shots.scissorTest=true;R.setRenderTarget(shots);R.render(studio,cam)})
   shots.scissorTest=false;shots.viewport.set(0,0,shots.width,shots.height)
-  R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);plain.dispose()
+  R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
  }
  // Trees beyond the site fill the skyline.
- const all=trees.map(([x,z,h,type,up=0],i)=>({x,z,y:at(x,z)*.6-.05+up,h,kind:type*2+i%2}))
+ const all=trees.map(([x,z,h,type,,up=0],i)=>({x,z,y:at(x,z)*.6-.05+up,h,kind:type*2+i%2}))
  const cx=site.x0+site.w/2,cz=site.z0+site.h/2
  for(let i=0,n=coarse?520:1150;i<n;i++){
   const a=i*2.399963,r=1+.75*rand()**1.4,x=cx+cos(a)*(site.w/2+14)*r*1.12,z=cz+sin(a)*(site.h/2+14)*r*1.08,h=9+10*rand()
@@ -182,17 +218,17 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  const flat=new T.InstancedBufferGeometry,quad=new T.PlaneGeometry(1,1);flat.index=quad.index;flat.setAttribute('position',quad.attributes.position);flat.setAttribute('uv',quad.attributes.uv)
  flat.setAttribute('spot',new T.InstancedBufferAttribute(spot,4));flat.setAttribute('info',new T.InstancedBufferAttribute(info,4));flat.instanceCount=N
  const cards=new T.Mesh(flat,new T.ShaderMaterial({uniforms:{...shared,shots:{value:shots.texture},reach:{value:reach}},alphaToCoverage:true,
-  vertexShader:`attribute vec4 spot,info;varying vec3 w,side;varying vec2 uv_;varying float lamp,across;uniform float reach;
+  vertexShader:`attribute vec4 spot,info;varying vec3 w,side;varying vec2 uv_;varying float lamp,across,bare;uniform float reach;
   void main(){
    vec2 q=cameraPosition.xz-spot.xz;float d=length(q);vec2 f=q/max(d,.01);side=vec3(f.y,0.,-f.x);
    float k=spot.w/info.w;vec3 p=spot.xyz+side*(position.x*.55*k*(info.z>.5?1.:-1.))+vec3(0.,(position.y+.5)*1.1*k-.04*k,0.);
    if(d<reach-1.5)p.y=-90.;
-   w=p;across=position.x*2.;lamp=info.x;uv_=vec2((uv.x+info.y)/${kinds.length}.,uv.y);
+   w=p;across=position.x*2.;lamp=info.x;bare=step(1.5,info.y);uv_=vec2((uv.x+info.y)/${kinds.length}.,uv.y);
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   }`,
-  fragmentShader:`varying vec3 w,side;varying vec2 uv_;varying float lamp,across;uniform sampler2D shots;${lit}
+  fragmentShader:`varying vec3 w,side;varying vec2 uv_;varying float lamp,across,bare;uniform sampler2D shots;${lit}${edge}
   void main(){
-   vec4 t=texture2D(shots,uv_);t.rgb/=max(t.a,.12);t.a=clamp((t.a-.34)/max(fwidth(t.a),.05)+.5,0.,1.);if(t.a<.08)discard;
+   vec4 t=texture2D(shots,uv_);t.rgb/=max(t.a,.12);t.a=cover(t.a,bare);if(t.a<.08)discard;
    vec3 v=normalize(cameraPosition-w),n=normalize(side*across*.8+v*.55+vec3(0.,.45,0.));
    gl_FragColor=vec4(misted(shine(t.rgb*t.rgb,n,w,.72,lamp,.6),w),t.a);
   }`}))

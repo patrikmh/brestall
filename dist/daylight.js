@@ -51,7 +51,11 @@ vec3 skyline(vec3 c,vec3 n,float fine,out float hidden){
 // Stars, moon and sun are left out when the sky is measured as a light source.
 vec3 heaven(vec3 n,float discs){
  float h=max(0.,n.y),fine=max(.00012,fwidth(n.y)*.75);
- vec3 skyCol=texture2D(clouds,vec2(.5+atan(n.x,-n.z)/6.283185,.5+asin(h)/3.141593)).rgb;
+ // The two ends of the cloud picture meet in the south. The step in the angle
+ // there must not count as a slope, or a blurred line shows in the sky.
+ vec2 at=vec2(.5+atan(n.x,-n.z)/6.283185,.5+asin(h)/3.141593),along=dFdx(at),down=dFdy(at);
+ along.x-=floor(along.x+.5);down.x-=floor(down.x+.5);
+ vec3 skyCol=textureGrad(clouds,at,along,down).rgb;
  vec3 tint=mix(vec3(.43,.56,.77),vec3(.11,.18,.34),smoothstep(.0,.54,h));
  vec3 c=mix(vec3(.34,.45,.61),tint*skyCol*1.08+vec3(.02,.04,.076),smoothstep(-.05,.05,n.y));
  // Thin winter air. Deep blue overhead, milky towards the horizon.
@@ -64,7 +68,7 @@ vec3 heaven(vec3 n,float discs){
  skyNight+=vec3(.069,.075,.096)*(skyCol.g-.41)*cloudCover;
  float disc=max(0.,dot(n,raySun));
  float halo=pow(disc,8.)*(1.-cloudCover*.76);
- float above=smoothstep(.015,.07,n.y);
+ float above=smoothstep(-.004,.03,n.y);
  // Below the horizon lie white fields.
  c=mix(c,mix(vec3(.70,.755,.80),skyDay,above),day);
  c=mix(c,mix(vec3(.085,.125,.195),skyNight,above),night);
