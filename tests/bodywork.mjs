@@ -35,7 +35,8 @@ for(const [id,spec] of Object.entries(variants)){
   // Check the silhouette after scaling the whole shell, including
   // the taper at the D-pillars. Ranges protect the two game models
   // from converging again, not a claim of factory glass dimensions.
-  const stations=[point(lo,0),point(hi,0),point(.205,edge(.205)),point(.84,edge(.84))]
+  const stations=[point(lo,0),point(hi,0),point(.205,edge(.205)),point(.84,edge(.84)),
+   point((lo+hi)/2,0),point((lo+hi)/2,.55),point(lo,seam(lo)),point(hi,seam(hi))]
   const mock=new T.Group(),pane=new T.BufferGeometry()
   mock.userData.outlet=new T.Vector3(0,.15,2.52)
   pane.setAttribute('position',new T.Float32BufferAttribute(stations.flat(),3))
@@ -45,10 +46,20 @@ for(const [id,spec] of Object.entries(variants)){
   const {position:p,normal:n}=pane.attributes
   const height=p.getY(1)-p.getY(0),rake=p.getZ(0)-p.getZ(1)
   const width=p.getX(2)*2*mock.scale.x,ratio=p.getX(3)/p.getX(2)
-  assert.ok(old?height>.455&&height<.48:height>.505&&height<.535,id+' glass height')
-  assert.ok(old?rake>.24&&rake<.27:rake>.16&&rake<.19,id+' rear rake')
-  assert.ok(old?width>1.27&&width<1.32:width>1.34&&width<1.39,id+' glass width')
-  assert.ok(old?ratio>.813&&ratio<.854:ratio>.86&&ratio<.9,id+' upper taper')
+  const degrees=(front,back)=>Math.atan2(p.getZ(front)-p.getZ(back),p.getY(back)-p.getY(front))*180/Math.PI
+  const centre=degrees(0,1),post=degrees(6,7)
+  const bow=p.getZ(4)-p.getZ(5)
+  const crown=p.getZ(4)-(p.getZ(0)+p.getZ(1))/2
+  // Check both the centre and the door shut line. Straightening only
+  // the glass would leave the outer silhouette unchanged in profile.
+  assert.ok(old?height>.415&&height<.44:height>.49&&height<.51,id+' glass height')
+  assert.ok(old?rake>.145&&rake<.166:rake>.11&&rake<.133,id+' rear setback')
+  assert.ok(old?centre>19&&centre<21:centre>13&&centre<15,id+' backlight angle')
+  assert.ok(Math.abs(centre-post)<1.5,id+' D-post follows glass')
+  assert.ok(bow>.004&&bow<.013,id+' transverse camber')
+  assert.ok(crown>0&&crown<.007,id+' vertical camber')
+  assert.ok(old?width>1.24&&width<1.27:width>1.34&&width<1.39,id+' glass width')
+  assert.ok(old?ratio>.85&&ratio<.88:ratio>.86&&ratio<.9,id+' upper taper')
   for(let i=0;i<n.count;i++){
    assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<1e-5)
   }

@@ -91,6 +91,9 @@ const fragmentShader=`
   vec3 spec=clear?vec3(.52,.63,.694):amber?vec3(.916,.432,.048):vec3(.8,.046,.023);
   color+=spec*(.24+.76*day)*(.113*cup+.057*inside+.066*shaft)*(.67+.43*prism+.18*ribs.y);
   float watts=tail?.66+stopLamp*4.13:positionOnly?.558:stop?stopLamp*4.7:clear?reverseLamp*4.9:amber&&signalSide*mode.y>.5?4.6:0.;
+  // Daylight washes out the running filament. Keep the extra stop,
+  // reverse and indicator currents independent of that bias.
+  if(tail)watts-=.42*day*estate;
   vec3 tint=clear?vec3(1.,.823,.543):amber?vec3(1.,.233,.0022):vec3(1.,.005,.0013);
   float filament=exp(-31.*dot(q,q));
   float cluster=exp(-4.2*dot(q,q))*(.48+.38*prism+.34*emboss)+.37*exp(-abs(q.y)*4.3-abs(q.x)*1.6);
@@ -104,7 +107,7 @@ const fragmentShader=`
    color=mix(color,vec3(.214,.0024,.006)*(.52+.81*facets)*(.36+.77*day),.47);
   }
   if(tail&&estate>.5){
-   float cut=mix(.31,.24,early);
+   float cut=mix(.348,.217,early);
    float ref=1.-smoothstep(cut-.011,cut+.011,v);
    float catEye=.71+.21*dimple+.13*cos((u+v)*97.)*aa.x*aa.y;
    color=mix(color,vec3(.157,.0007,.003)*(catEye+.46*day),ref);
@@ -146,7 +149,7 @@ export function tailAssembly(opts){
  const bus={day,stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0},estate:{value:+wagon},early:{value:+old}}
  const glass=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:bus}):null
  body.userData.rear.bus=bus
- const div=wagon?(old?[.511,.633,.706,.782,.881]:[.512,.629,.707,.777,.892]):(old?[.518,.625,.738]:[.53,.639,.747])
+ const div=wagon?(old?[.517,.628,.7,.767,.867]:[.516,.63,.707,.776,.888]):(old?[.518,.625,.738]:[.53,.639,.747])
  const lo=div[0],hi=div.at(-1),x0=old?.342:.304
  for(const s of [-1,1]){
   const panel=corner({...opts,s,x0,lo,hi})

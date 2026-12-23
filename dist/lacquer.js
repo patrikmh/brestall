@@ -111,7 +111,7 @@ const reflections=`
 // right beside them, never on the entire tailgate.
 const spill=`
  float tailMask=smoothstep(2.218,2.305,along);
- // Body coordinates have already been lowered by calibrate(). Locate the
+ // Body coordinates have already been adjusted by calibrate(). Locate the
  // light pools in the original panel coordinates shared with tailAssembly.
  float panelY=h+panelDrop;
  float plateY=mix(mix(.634,.626,earlyCar),mix(.709,.724,earlyCar),stationWagon);
@@ -276,18 +276,18 @@ export function glazing(material,options){
  float haze=.05+.16*smoothstep(.5,.75,lace)*(1.-smoothstep(0.,.27,rim));
  // Two overlapping sweeps on the windscreen, one on the tailgate.
  vec2 a=vec2(localPos.x*noseSign+.12,h-.94)*vec2(1.,1.16),b=vec2(localPos.x*noseSign-.55,h-.94)*vec2(1.,1.16);
- vec2 blade=vec2(localPos.x-.014*earlyCar,(h-edgeBase-mix(.049,-.016,earlyCar))*1.047);
- float sweep=windscreen*min(length(a),length(b))+(1.-windscreen)*length(blade)-mix(.575,.545,windscreen);
+ vec2 blade=vec2(localPos.x-.014*earlyCar,(h-edgeBase-mix(.045,-.016,earlyCar))*1.047);
+ float sweep=windscreen*min(length(a),length(b))+(1.-windscreen)*length(blade)-mix(mix(.49,.54,earlyCar),.545,windscreen);
  float wiped=max(windscreen,rearPane*stationWagon)*step(sill,h);
  float line=wiped*(1.-smoothstep(.003,.017,abs(sweep)))*(.35+.65*grain);
  float clean=wiped*(1.-smoothstep(-.012,.004,sweep));
  float dried=(.09+.34*smoothstep(.12,.7,speck)*(1.-.6*rearPane)+.2*(grain-.33))*(1.-.93*clean);
  // Thirteen heater wires melt narrow bands across the rear window.
- vec2 heating=mix(vec2(.018*earlyCar,.465-.069*earlyCar),mix(vec2(.022,.482),vec2(.032,.435),earlyCar),stationWagon);
+ vec2 heating=mix(vec2(.018*earlyCar,.465-.069*earlyCar),mix(vec2(.021,.48),vec2(.036,.409),earlyCar),stationWagon);
  float heater=(h-edgeBase-heating.x)*14./heating.y;
  float wire=.5+.5*cos(6.283185*heater);
  haze+=rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth(heater))));
- float cover=clamp(max(ice*.9,haze*(1.-.8*clean)+.42*dried+.3*line),0.,.93);
+ float cover=clamp(max(ice*.9,haze*(1.-.8*clean)+.42*dried+(.3-.196*stationWagon*rearPane)*line),0.,.93);
  diffuseColor.rgb=mix(vec3(.31,.32,.335),vec3(.56,.655,.77),clamp(ice+haze*2.2,0.,1.));
  roughnessFactor=mix(.06,.7,cover);`)
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=0.;')
@@ -306,12 +306,12 @@ export function glazing(material,options){
  // The long side lights and tailgate pick up the blue horizon above
  // the car. Keep the centre brake light visible through the heated pane.
  float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
- float tint=mix(.2,.27,rearPane)+.05*(1.-ends)+cargo*(.237+.15*smoothstep(.86,1.28,h));
+ float tint=mix(.2,.27,rearPane)+.05*(1.-ends)+cargo*(.122+.085*smoothstep(.86,1.28,h));
  vec3 horizon=mix(vec3(.026,.06,.113),vec3(.098,.189,.244),noon);
  float band=smoothstep(.01,.13,ray.y)*(1.-.73*smoothstep(.26,.65,ray.y));
  // Retain the warm reflection of the lamps in the side panes.
  gloss*=1.+cargo*(.18+.31*(1.-noon));
- gloss+=horizon*(.045+.135*band)*cargo*openRay*(1.-cover);
+ gloss+=horizon*(.032+.158*band)*cargo*openRay*(1.-cover);
  gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*.4,vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
    .replace('#include <fog_fragment>',`
  #ifdef USE_FOG

@@ -7,37 +7,37 @@ const xs=[-1,-.974,-.917,-.8,-.6,-.36,0,.36,.6,.8,.917,.974,1]
 export function backDoor(old,base,back,top){
  // Measure along the rake. The sides of the 200 bow out above the
  // waist, then tuck in quite quickly at the two exposed hinges.
- const bottom=old?.895:.9,lo=old?.039:.01,hi=old?.945:.967
+ const bottom=old?.895:.9,lo=old?.053:.008,hi=old?.935:.967
  function seam(t){
-  return gateLine(old,.914)-(old?.128:.113)*t+(old?.032:.019)*4*t*(1-t)
+  return gateLine(old,.914)-(old?.123:.124)*t+(old?.023:.012)*4*t*(1-t)
  }
  function point(t,x,d=0){
-  const u=x/seam(t),bow=(old?.031:.039)*(1-u*u)
+  const u=x/seam(t),bow=(old?.013:.015)*(1-u*u)
   // Reflected highlights follow both the transverse bow and the slight
   // double curvature of the stamped header and sill.
-  const crown=old?mix(.017*u*u,.011*(1-u*u),t):mix(.003*u*u,.005*(1-u*u),t)
-  const bend=4*t*(1-t)*(old?.013:.011)
-  return [x,mix(bottom,top,t)+crown,mix(base,back,t)+mix(.052,.026,t)+bow+bend+d]
+  const crown=old?mix(.011*u*u,.013*(1-u*u),t):mix(.002*u*u,.012*(1-u*u),t)
+  const bend=4*t*(1-t)*(old?.003:.004)
+  return [x,mix(bottom,top,t)+crown,mix(base,back,t)+mix(.056,.035,t)+bow+bend+d]
  }
  function edge(t){
   const low=t<(lo+hi)*.5
-  const r=old?(low?.188:.152):(low?.024:.049)
+  const r=old?(low?.165:.134):(low?.017:.041)
   const e=max(0,min(t-lo,hi-t))/r
   const cut=r*(top-bottom)*(1-sqrt(1-max(0,1-e)**2))
-  return seam(t)-(old?.059+.008*t:.012)-cut
+  return seam(t)-(old?.08-.006*t:.01)-cut
  }
  return {lo,hi,seam,point,edge}
 }
 export function estateGlass(ctx){
- const {body,old,base,back,top,loft,tube,box,cyl,rounded,paint,mould,rubber,bright,glass,gap,alloy,gpu,software}=ctx
+ const {body,old,base,back,top,dWidth,loft,tube,box,cyl,rounded,paint,mould,rubber,bright,glass,gap,alloy,gpu,software}=ctx
  const {seam,point,edge,lo,hi}=backDoor(old,base,back,top)
  const ts=(gpu?[0,.003,.01,.024,.047,.079,.12,.17,.27,.46,.66,.82,.88,.92,.952,.977,.99,.997,1]:[0,.01,.05,.12,.22,.52,.78,.9,.95,.99,1]).map(t=>mix(lo,hi,t))
- const levels=[-.015,0,...ts,1,1.027],screen=(t,u,d=0)=>point(t,u*edge(t),d)
+ const levels=[-.015,0,...ts,1,1.016],screen=(t,u,d=0)=>point(t,u*edge(t),d)
  const p=loft(body,ts.map(t=>xs.map(u=>screen(t,u))),glass)
  const contact=t=>edge(t)-(old?.031:.032+.047*t)
  // Copper is printed directly on the glass. Use the same camber and
  // an inset strip instead of a round tube standing proud of the pane.
- const trace=(t,x)=>point(t,x,-.002)
+ const trace=(t,x)=>point(t,x,-.0013)
  if(!gpu)software(p,ts,xs,lo,hi)
  for(const s of [-1,1]){
   // The door skin ends at the joint. The D-post rounds away from
@@ -49,11 +49,12 @@ export function estateGlass(ctx){
    return [border(t,-.024),[end[0]+s*.005,end[1],end[2]-.01],
     [end[0]+s*.01,end[1],end[2]-.002],[s*middle,end[1],end[2]-.004],
     [s*(w-.027),end[1],z+.021],[s*(w-.011),end[1],z+.003],
-    [s*w,end[1],z-.029],[s*(w+.001),end[1],z-.107],[s*(w-.006),end[1],z-.141]]
+    [s*w,end[1],z-.029],[s*(w-.002),end[1],z-.68*dWidth],
+    [s*(w-.016),end[1],z-.93*dWidth]]
   }),paint)
   const rim=ts.map(t=>[screen(t,s,-.009),screen(t,s,.002),point(t,s*mix(edge(t),seam(t),.5),.004),border(t,.002),border(t,-.016)])
   loft(body,rim,paint)
-  tube(body,levels.map(t=>border(t,.003)),old?.0038:.0046,gap)
+  tube(body,levels.slice(0,-1).map(t=>border(t,.003)),old?.0036:.0037,gap)
   tube(body,ts.map(t=>screen(t,s,.005)),old?.017:.007,rubber)
   if(old&&gpu)tube(body,ts.map(t=>screen(t,s,.022)),.0052,bright)
   if(!old){
@@ -67,12 +68,12 @@ export function estateGlass(ctx){
   }
  }
  for(const low of [false,true]){
-  const t=low?lo:hi,end=low?-.038:1.04
+  const t=low?lo:hi,end=low?-.04:1.04
   loft(body,[0,.15,.41,.76,1].map(f=>xs.map(u=>{
    const h=mix(t,end,f)
    const x=u*seam(h)
    const pos=point(h,x,.002-(low?.006:.026)*f**3)
-   if(low)pos[2]=mix(pos[2],2.373+.012*(1-u*u),f)
+   if(low)pos[2]=mix(pos[2],2.37+.007*(1-u*u),f)
    return pos
   })),paint)
   tube(body,xs.map(u=>screen(t,u,.005)),old?.017:.006,rubber)
@@ -98,43 +99,57 @@ export function estateGlass(ctx){
  }
  // A hinged off-glass arm on the 245. The 745 spindle passes through
  // the lower black band. Keep the rubber blade tangent to the screen.
- const pivot=old?-.019:.097,track=old?.125:.136,ox=old?.014:.002
- const pin=old?[ox,.884,2.394]:point(pivot,ox,.018)
+ const pivot=old?-.019:.09,track=old?.131:.088,ox=old?.014:.002
+ const pin=old?[ox,.884,2.394]:point(pivot,ox,.023)
  cyl(body,...pin,.024,.037,mould,14).rotation.x=.5*PI
- const arm=[ [ox,pin[1],pin[2]+.025],point(old?.032:.111,-.049,.047),
-  point(track+.006,-.124,.043),point(track+.012,-.249,.032)]
+ const arm=[ [ox,pin[1],pin[2]+.025],point(old?.037:.094,-.049,.047),
+  point(track+.006,-.124,.048),point(track+.012,-.249,.037)]
  tube(body,arm,.009,mould)
- const blade=[-.567,-.452,-.323,-.21,-.087,.026]
+ const blade=[old?-.535:-.49,-.438,-.323,-.21,-.087,.009]
  tube(body,blade.map(x=>point(track-.005,x,.01)),.006,rubber)
  if(gpu){
   tube(body,blade.map(x=>point(track+.004,x,.018)),.0052,mould)
   tube(body,arm.slice(0,3),.011,mould)
-  for(const x of [-.411,-.142]){
+  for(const x of [old?-.411:-.366,-.142]){
    tube(body,[point(track,x-.116,.014),point(track+.008,x,.024),point(track,x+.116,.014)],.0037,mould)
   }
-  tube(body,[-.411,-.257,-.142].map(x=>point(track+.01,x,.025)),.0058,mould)
+  tube(body,[old?-.411:-.366,-.257,-.142].map(x=>point(track+.01,x,.025)),.0058,mould)
   rounded(body,-.249,arm[3][1],arm[3][2],.067,.016,.018,mould,.004)
-  cyl(body,ox,pin[1],pin[2]+.026,.012,.009,rubber,12).rotation.x=.5*PI
+  cyl(body,ox,pin[1],pin[2]+.026,.014,.009,rubber,12).rotation.x=.5*PI
+  cyl(body,ox,pin[1],pin[2]+.031,.008,.003,mould,6).rotation.x=.5*PI
+  // Stainless splines catching daylight on the top of the blade.
+  tube(body,blade.map(x=>point(track+.01,x,.02)),.0016,alloy)
  }
  // Exposed cast hinge knuckles on the 245, internal hinges on the 745.
  if(old)for(const s of [-1,1]){
-  const x=s*.589
-  rounded(body,x,1.453,back-.032,.073,.035,.149,rubber,.012)
-  rounded(body,x,1.47,back-.044,.069,.028,.141,alloy,.013)
-  rounded(body,x,1.438,back+.041,.061,.059,.042,alloy,.011).rotation.x=-.31
-  cyl(body,x,1.455,back+.024,.016,.079,bright,14).rotation.z=PI*.5
-  if(gpu)for(const u of [-1,1])box(body,x+.019*u,1.455,back+.039,.003,.025,.004,rubber)
+  const x=s*.592
+  // Rubber plinth, die-cast saddle, knuckle and narrow folding leaf.
+  rounded(body,x,1.462,back-.032,.065,.028,.147,rubber,.009)
+  rounded(body,x,1.476,back-.044,.059,.022,.126,alloy,.01)
+  rounded(body,x,1.452,back+.039,.046,.048,.032,bright,.008).rotation.x=-.29
+  cyl(body,x,1.468,back+.026,.013,.067,bright,14).rotation.z=PI*.5
+  if(gpu){
+   for(const u of [-1,1]){
+    box(body,x+.016*u,1.468,back+.038,.003,.022,.006,rubber)
+    cyl(body,x+.034*u,1.468,back+.026,.006,.003,mould,10).rotation.z=PI*.5
+   }
+   box(body,x,1.444,back+.057,.033,.004,.005,alloy)
+  }
  }
- const spout=point(old?.993:1.007,0,.009)
- rounded(body,...spout,.03,.021,.022,mould,.008)
+ const spout=point(old?1.006:1.027,old?0:.253,.008)
+ rounded(body,...spout,.024,.021,.022,mould,.006)
+ if(gpu){
+  cyl(body,spout[0],spout[1]-.003,spout[2]+.011,.005,.005,rubber,8).rotation.x=.5*PI
+  box(body,spout[0],spout[1]+.005,spout[2]+.011,.016,.002,.003,alloy)
+ }
  // Cover the rolled upper edge of the opening all the way to the roof.
- loft(body,[[.982,.002],[1.028,.002],[1.061,-.012],[1.086,-.043],[1.097,-.086]].map(([t,d])=>
+ loft(body,[[.982,.002],[1.037,.002],[1.079,-.008],[1.103,-.026],[1.119,-.065]].map(([t,d])=>
   xs.map(u=>{
    const p=point(t,u*mix(seam(t)+.004,.738,max(0,(t-1)*10)),d)
-   p[1]-=.028*u**6*max(0,(t-1)*10)
+   p[1]-=.036*u**6*min(1,max(0,(t-1)*10))
    return p
   })),paint)
- tube(body,xs.map(u=>point(1.001,u*seam(1),.004)),.0035,gap)
+ tube(body,xs.map(u=>point(1.001,u*seam(1),.004)),.0027,gap)
  // Stepped pressing on the inside of the tailgate. It keeps bright
  // scenery out of the gap between the load cover and the backlight.
  const lining=[-.055,.001,.039].map(t=>xs.map(u=>{
@@ -145,7 +160,7 @@ export function estateGlass(ctx){
  loft(body,lining,gap)
  // The parcel-area stop lamp is low behind the glass on these cars.
  // Its housing has a broad foot sitting on the tailgate trim.
- const bt=old?.212:.191
+ const bt=old?.175:.192
  const pos=point(bt,0,gpu?-.02:.006)
  rounded(body,0,pos[1]-.008,pos[2]-(gpu?.039:.053),.215,.098,.076,rubber,.012)
  rounded(body,0,pos[1]-.054,pos[2]-.047,.242,.029,.094,mould,.007)

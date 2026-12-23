@@ -1,4 +1,4 @@
-import {backlight,coldSky,sideGlass} from './glasslite.js'
+import {backlight,coldSky,sideGlass,glWheelCover} from './glasslite.js'
 import {carShade,casterMesh} from './occlusion.js'
 import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
 import {cabin} from './cabin.js'
@@ -436,7 +436,7 @@ function build(model,color){
  const sidePane=R.isWebGLRenderer?glass:new T.MeshBasicMaterial({map:sideGlass(canvas,wagon,old)})
  const sedan240=model===244
  const width=old?.884:.895,top=old?1.423:1.408
- const {roofEnd:back,sillEnd:base,screen:fw,header:front,bPost:b,cPost:c}=spec
+ const {roofEnd:back,sillEnd:base,screen:fw,header:front,bPost:b,cPost:c,dWidth}=spec
  let gap=std(0x090a0d,.38,.12,{side:T.DoubleSide})
  // Rounded, slightly crowned fenders with actual openings for the wheels.
  let zlist=[-2.32,-2.27,-2.22,-2.175,-2.16,-2.11,-1.89]
@@ -525,7 +525,7 @@ function build(model,color){
    let heights=zz===c?[.288,.388,.458,.516,.568,.618,.668,.701,.731,.749,.815,.864,.894]:[.278,.38,.53,.73,.855,.903]
    tube(body,heights.map(h=>[s*(sideX(h)+.007),h,zz+(zz===c?min(0,ax-Math.sqrt(max(.044,.447**2-max(0,h-.317)**2))-c)*cl((.73-h)/.045,0,1):.012*(.8-h))]),.0041,gap)}
   doorFurniture({body,old,s,b,c,fw,loft,box,cyl,tube,rounded,bright,rubber,mould,alloy,gap,paint,std,gpu:R.isWebGLRenderer,park,clouds,day:climate.day})
-  const {bLean=.051,cLean,dWidth}=spec
+  const {bLean=.051,cLean}=spec
   const sillEnd=base-(wagon?dWidth:0)
   rounded(body,s*.858,.908,(fw+sillEnd)*.5,.026,.028,sillEnd-fw,rubber)
   rounded(body,s*.86,.923,(fw+sillEnd)*.5,.017,.006,sillEnd-fw,old?bright:alloy)
@@ -535,9 +535,9 @@ function build(model,color){
     return [[s*(ws(h)+(m===paint?.019:.008)),h,a-wide/2],[s*(ws(h)+(m===paint?.023:.012)),h,a],[s*(ws(h)+(m===paint?.019:.008)),h,a+wide/2]]})
    loft(body,pts,m)}
   frame(fw,front,old?.079:.089,paint)
-  frame(b,b+bLean,old?.106:.121,gap)
+  frame(b,b+bLean,wagon?(old?.078:.101):old?.106:.121,gap)
   frame(b-.009,b+bLean-.009,old?.042:.069,old?mould:paint)
-  if(wagon)frame(c,c-cLean,old?.088:.106,paint)
+  if(wagon)frame(c,c-cLean,old?.071:.085,paint)
   if(sedan240){
    // Each station sets the height and the rear edge of the side glass.
    // Return the painted metal into the backlight instead of laying a
@@ -567,8 +567,8 @@ function build(model,color){
    // The D-pillar wraps into the rubber around the load-area glass.
    // Keep the bottom corner wide on the 700 and rake the 200 forward.
    const post=[.91,.944,.982,1.103,1.228,top-.097,top-.039,top+.001].map(h=>{
-    const t=(h-.91)/(top-.91),z=mix(base,back,t),w=ws(h)+.017
-    return [[s*(w-.019),h,z-dWidth-.011],[s*(w-.001),h,z-dWidth],
+    const t=(h-.91)/(top-.91),z=mix(base,back,t),w=ws(h)+.014
+    return [[s*(w-.013),h,z-dWidth-.004],[s*(w-.001),h,z-dWidth+.005],
      [s*(w+.002),h,z-dWidth+.014],[s*w,h,z-.021],[s*(w-.005),h,z-.004]]
    })
    loft(body,post,paint)
@@ -589,14 +589,17 @@ function build(model,color){
     channel([[c+.054,low,old?.044:.022],[base-dWidth,low,old?.073:.032],
      [back-dWidth,high,old?.069:.035],[c+.055-cLean,high,old?.038:.021]],old)
    }
-   const q0=wagon?c-(old?.226:.189):.964
-   const q1=q0-(wagon?(old?.048:.031):.024)
-   const points=[.936,1.027,1.33,top-.026].map(h=>{
-    let u=mix(q0,q1,(h-.936)/.45)
-    return [[u-.022,.009],[u-.018,.019],[u+.015,.02],[u+.021,.009]].map(([z,d])=>[s*(ws(h)+d),h,z])
-   })
-   loft(body,points,gap)
-   if(R.isWebGLRenderer)tube(body,points.map(row=>row[1]),.004,old?alloy:mould)
+   // Single roll-down pane on the 245. The 745 has a fixed quarter light.
+   if(!old||!wagon){
+    const q0=wagon?c-.25:.964
+    const q1=q0-(wagon?.006:.024)
+    const points=[.936,1.027,1.33,top-.026].map(h=>{
+     let u=mix(q0,q1,(h-.936)/.45)
+     return [[u-.022,.009],[u-.018,.019],[u+.015,.02],[u+.021,.009]].map(([z,d])=>[s*(ws(h)+d),h,z])
+    })
+    loft(body,points,gap)
+    if(R.isWebGLRenderer)tube(body,points.map(row=>row[1]),.004,old?alloy:mould)
+   }
    if(!wagon){
     frame(c,c-.114,.063,paint)
     for(let edge of [-1,1])tube(body,[.932,1.102,1.272,1.382].map(h=>[s*(ws(h)+.023),h,c+.036*edge-(h-.925)*.237]),.007,mould)
@@ -608,19 +611,28 @@ function build(model,color){
   if(wagon){
    if(old){
     // Louvered extractor immediately behind the rear quarter window.
-    const ventZ=2.08
+    const ventZ=2.108
     rounded(body,s*.874,.841,ventZ,.02,.071,.18,rubber,.009)
     rounded(body,s*.882,.841,ventZ,.006,.064,.173,gap,.003)
     for(let i=-6;i<=6;i++){
      rounded(body,s*.886,.841,ventZ+.012*i,.009,.061,.0044,0x494848,.001).rotation.y=s*.23
     }
    }else{
-    // Black vertical insert at the back end of the roof gutter.
-    loft(body,[[1.287,back-.026],[1.331,back-.045],[1.379,back-.062]].map(([h,z])=>
-     [[s*(ws(h)+.024),h,z-.027],[s*(ws(h)+.025),h,z+.008]]),gap)
+    // Telescoping whip and its angled foot on the left D-pillar.
+    if(s<0){
+     const u=-.777,y=1.332,z=back-.066
+     cyl(body,u,y,z,.027,.039,rubber,16).rotation.z=pi/2
+     cyl(body,u-.021,y,z,.019,.012,alloy,16).rotation.z=pi/2
+     rounded(body,u-.029,y+.009,z,.027,.044,.026,mould,.01)
+     const mast=t=>[u-.032+.02*t,y+.014+t*.323,z+.054*t]
+     tube(body,[mast(0),mast(.12)],.009,mould)
+     tube(body,[mast(.1),mast(.52)],.0046,alloy)
+     tube(body,[mast(.52),mast(1)],.0032,bright)
+     rounded(body,...mast(1),.012,.018,.012,mould,.005)
+    }
    }
   }
-  if(s===(old?1:-1))fillerDoor({body,s,old,loft,paint,gap})
+  if(s===(old?1:-1))fillerDoor({body,s,old,wagon,loft,paint,gap})
  }
 
   let sides=[0,.09,.31,.52,.71,.85,1].map(t=>[0,.13,.29,.45,.57,.72,.88,1].map(u=>{
@@ -642,7 +654,7 @@ function build(model,color){
  let samples=[-1,-.974,-.905,-.73,-.47,-.25,0,.25,.47,.73,.905,.974,1]
  const headers=[]
  let highStop
- if(wagon)highStop=estateGlass({body,old,base,back,top,loft,tube,box,cyl,rounded,paint,mould,rubber,bright,glass,gap,alloy,gpu:R.isWebGLRenderer,
+ if(wagon)highStop=estateGlass({body,old,base,back,top,dWidth,loft,tube,box,cyl,rounded,paint,mould,rubber,bright,glass,gap,alloy,gpu:R.isWebGLRenderer,
   software(pane,cuts,samples,lo,hi){
    pane.material=new T.MeshBasicMaterial({map:backlight(canvas,true,old)})
    const uv=pane.geometry.attributes.uv
@@ -733,20 +745,23 @@ function build(model,color){
    tube(body,points.map(([x,y,z])=>[x+side*.006,y+.002,z]),.005,bright)
   }
  }else if(wagon){
-  // The gutter is formed from the same stations as the crown. The
-  // stainless bead folds back along the 245 A-pillar rather than
-  // floating above the sheet metal like a second luggage rail.
+  // The gutter follows the crown. The stainless bead folds back along
+  // the 245 A-pillar and rolls in at the rear corner.
   const stations=[[front-.017,.048,-.021],[front+.009,.032,-.009],
    [front+.054,.017,.001],[front+.156,.008,.009],[.24,0,.014],
-   [.74,old?.001:0,.013],[1.24,old?.006:.002,.011],
-   [back-.384,old?.013:.007,.007],[back-.136,.019,.004],
-   [back-.063,.026,0],[back-.021,.034,-.006],[back+.016,.052,-.014]]
+   [.74,0,.014],[1.24,.001,.013],
+   [back-.384,old?.005:.003,.012],[back-.136,old?.009:.006,.01],
+   [back-.063,.012,.008],[back-.032,.019,.004],[back+.003,.033,-.006]]
   roofSkin=stations.map(([z,bend,hem])=>samples.map(k=>{
    const crown=spec.stockRoof-bend
    return [.75*k,crown-(crown-top-hem)*(.64*k*k+.36*k**14),z]
   }))
   for(let s of [-1,1]){
-   const edge=stations.map(([z,_,hem])=>[s*.751,top+hem,z])
+   // Tuck the end cap into the D-post and roll the last few mm down.
+   const edge=stations.map(([z,_,hem])=>{
+    const lip=cl((z-back+.056)/.059,0,1)
+    return [s*(.751-.021*lip),top+hem-.006*lip,z-.007*lip]
+   })
    loft(body,edge.map(([x,y,z])=>[[x-s*.024,y+.015,z],[x,y,z],[x+s*.003,y-.014,z],
     [x,y-.025,z],[x-s*.012,top-.036,z],[x-s*.036,top-.047,z]]),paint)
    const flange=edge.map(([x,y,z])=>[x+s*.006,y-.002,z])
@@ -771,20 +786,12 @@ function build(model,color){
   if(sedan240)continue
   if(!wagon)tube(body,[[s*.716,top+.037,front],[s*.715,top+.053,.1],[s*.713,top+.037,back]],.011,paint)
   if(wagon&&!old){
-   // Continuous raised rail with a radiused bend returning into the
-   // two rubber feet, visible in the chase view above the tailgate.
-   const x=s*.605
-   const rail=[[-.105,1.473],[-.098,1.497],[-.081,1.516],[-.056,1.532],
-    [-.021,1.539],[.064,1.542],[.58,1.547],[1.307,1.548],[1.763,1.545],
-    [1.821,1.542],[1.857,1.534],[1.885,1.516],[1.898,1.495],[1.905,1.466]]
-   tube(body,rail.map(([z,y])=>[x,y-.003,z]),.0165,bright)
-   for(const z of [-.09,1.893]){
-    const f=z<1?1:-1
-    rounded(body,x,1.458,z+.029*f,.071,.043,.177,rubber,.015)
-    rounded(body,x,1.474,z+.026*f,.059,.034,.151,mould,.012)
-    rounded(body,x,1.488,z,.047,.029,.064,alloy,.01)
-    if(R.isWebGLRenderer)for(const d of [-.038,.079])cyl(body,x,1.492,z+d*f,.006,.003,steel,8)
-   }
+   // Smooth estate roof with a turned-down end to the rain channel.
+   // Bare GL roof as in the two side and three-quarter references.
+   const lip=[[s*.756,top+.011,back-.166],[s*.747,top+.003,back-.032],
+    [s*.736,top-.01,back-.003],[s*.73,top-.018,back+.001]]
+   tube(body,lip,.008,mould)
+   if(R.isWebGLRenderer)tube(body,lip.slice(1),.003,alloy)
   }
  }
  bonnet({body,loft,tube,old,fw,paint,gap})
@@ -834,7 +841,7 @@ function build(model,color){
    // The glass sits lower in the 700 door. Roll the panel back
    // underneath the chrome strip so the two corners never clip it.
    return [x+Math.sign(x)*(gateLine(old,y)-W)*cl((abs(x)-.414)/.25,0,1),
-    y-.031*crown,z-.022*crown*(x/.742)**2]
+    y-.031*crown,z-.009*crown*(x/.742)**2]
   })
   const ph=old?.724:.708,well=(w,h,r,z)=>shell(ph,z,w,h,r)
   // Two sets of draw radii: the early upright plate panel and the wider,
@@ -901,12 +908,16 @@ function build(model,color){
   rounded(body,s*.125,y,z,.075,.015,.025,black,.004)
   box(body,s*.125,y-.007,z+.012,.063,.005,.009,flat(0xffefb7))}
  if(wagon){
-  const y=old?.584:.836
+  const y=old?.579:.823
   if(old){
    // Black pad under a separate chrome pull with a right-hand barrel.
-   rounded(body,0,y-.008,2.383,.326,.047,.021,rubber,.007)
-   rounded(body,0,y+.004,2.411,.346,.023,.032,bright,.009,2)
-   rounded(body,0,y+.012,2.426,.32,.005,.004,alloy,.002)
+   rounded(body,0,y-.008,2.382,.37,.047,.021,rubber,.007)
+   rounded(body,0,y+.004,2.411,.36,.027,.032,bright,.009,2)
+   rounded(body,0,y+.012,2.426,.347,.005,.004,alloy,.002)
+   if(R.isWebGLRenderer)for(const d of [-1,1]){
+    box(body,d*.058,y-.01,2.426,.004,.013,.005,rubber)
+    cyl(body,d*.168,y+.004,2.43,.004,.004,alloy,8).rotation.x=.5*pi
+   }
    for(let q of [-1,1])rounded(body,q*.168,y+.004,2.403,.027,.03,.053,bright,.01)
    rounded(body,0,y-.02,2.402,.097,.026,.022,mould,.006)
   }else{
@@ -915,13 +926,13 @@ function build(model,color){
    rounded(body,0,y,2.405,.432,.048,.029,alloy,.008)
    rounded(body,0,y+.001,2.413,.268,.044,.024,mould,.008)
    rounded(body,0,y+.021,2.417,.433,.004,.005,bright,.001)
-   rounded(body,0,.509,2.376,1.401,.019,.024,rubber,.006)
+   rounded(body,0,.509,2.376,1.401,.013,.024,rubber,.005)
    for(let q of [-1,1]){
     rounded(body,q*.172,y,2.421,.078,.036,.009,bright,.004)
     box(body,q*.162,y-.027,2.4,.06,.004,.021,flat(0xffe8b3))
    }
   }
-  const lock=old?.221:.092,depth=old?2.381:2.429
+  const lock=old?.224:.111,depth=old?2.381:2.429
   for(const [d,r,m] of [[0,.017,mould],[.004,.014,bright],[.008,.01,alloy]])cyl(body,lock,y,depth+d,r,.009,m,18).rotation.x=pi/2
   box(body,lock,y,depth+.013,.0027,.012,.002,gap)
  }else{
@@ -946,21 +957,31 @@ function build(model,color){
    cyl(body,.815,.957,1.884,.009,.023,alloy,10)
    cyl(body,.815,1.373,1.884,.003,.848,black,8)
    cyl(body,.815,1.801,1.884,.005,.012,rubber,8)}}
- let hy=wagon?(old?.567:.586):old?.837:.838,hz=wagon?2.38:2.367
+ let hy=wagon?(old?.584:.603):old?.837:.838,hz=wagon?2.38:2.367
  if(R.isWebGLRenderer){
-  let chrome=std(0xecefe9,.197,.54,{emissive:0xafa998,emissiveIntensity:.31})
-  for(const [stamp,x] of [['VOLVO',wagon?-.555:-.606],[old?'240 GL':'740 GL',wagon?.55:.61]]){
+  let chrome=std(wagon?0xb7bdc3:0xecefe9,.197,wagon?.78:.54,{emissive:0xafa998,emissiveIntensity:wagon?.105:.31})
+  for(const [stamp,x] of [['VOLVO',wagon?(old?-.538:-.583):-.606],[old?'240 GL':'740 GL',wagon?(old?.539:.565):.61]]){
    const geo=badgeGeometry(stamp,stamp==='VOLVO'?(wagon?.239:.242):.246,stamp==='VOLVO'?.038:.035)
    const stamped=mesh(body,geo,chrome,x,hy,hz+.0025)
-   const shadow=mesh(body,geo.clone(),gap,x,hy-.0027,hz-.0009)
-   shadow.scale.set(1.015,1.126,1)
+   const shadow=mesh(body,geo.clone(),gap,x,hy-(wagon?.0039:.0027),hz-.0009)
+   shadow.scale.set(1.015,wagon?1.24:1.126,1)
   }
  }else{
  label(body,-.49,hy,hz,.336,.087,'VOLVO','#f6f5f0')
  label(body,.485,hy,hz,.295,.084,old?'240 GL':'740 GL','#eee5d9')}
  tailAssembly({body,loft,mesh,deckEdge,indicators:rearIndicators,old,wagon,day:climate.day,gpu:!!R.isWebGLRenderer,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs})
+ const flapAngle=wagon?(old?-.347:-.246):-.113
+ const flapY=wagon?(old?.274:.253):.221,flapZ=ax+(wagon?.399:.387)
  for(let s of [-1,1]){
-  rounded(body,s*(halfTrack(spec,1)*1.046),.221,ax+.387,.218,.268,.022,rubber).rotation.x=-.113
+  const cx=s*halfTrack(spec,1)*1.046
+  rounded(body,cx,flapY,flapZ,.218,.268,.022,rubber).rotation.x=flapAngle
+  if(wagon&&R.isWebGLRenderer){
+   if(old)rounded(body,s*.75,.227,-ax+.395,.188,.186,.018,rubber,.006).rotation.x=-.41
+   // Ribbed bottom edge, captive washers and a mounting strap.
+   const flap=(v,d)=>[flapY+v*cos(flapAngle)-d*sin(flapAngle),flapZ+v*sin(flapAngle)+d*cos(flapAngle)]
+   for(const v of [-.118,-.108,.066])box(body,cx,...flap(v,.011),.196,.004,.005,mould).rotation.x=flapAngle
+   for(const sign of [-1,1])cyl(body,cx+.072*sign,...flap(.064,.014),.006,.005,alloy,8).rotation.x=pi*.5+flapAngle
+  }
  }
  frontUnit.fit(body,model,paint,fw)
  rounded(body,0,.378,old?-2.488:-2.478,.543,.124,.018,shadowTrim,.006)
@@ -969,34 +990,67 @@ function build(model,color){
   let mat=new T.MeshStandardMaterial({map:canvas(512,92,(c,w,h)=>{
    c.fillStyle='#11151c';c.fillRect(0,0,w,h);c.fillStyle='#c9c8b7';c.font='bold 74px Georgia';c.textAlign='center';c.fillText('V O L V O',256,73,468)
   }),roughness:.72})
-  for(const s of [-1,1])mesh(body,new T.PlaneGeometry(.171,.034),mat,s*halfTrack(spec,1)*1.046,.129,ax+.409).rotation.x=-.113
+  for(const s of [-1,1])mesh(body,new T.PlaneGeometry(.171,.034),mat,s*halfTrack(spec,1)*1.046,
+   wagon?flapY-.081*cos(flapAngle)-.012*sin(flapAngle):.129,
+   wagon?flapZ-.081*sin(flapAngle)+.012*cos(flapAngle):ax+.409).rotation.x=flapAngle
  }
  // Exhaust bore, silencer, towbar, knee joint and polished ball.
  let pipeSide=old?-1:1,tipX=pipeSide*(wagon?(old?.717:.673):old?.623:.612)
- const radius=old?.0265:.0285
- rounded(body,pipeSide*.389,.218,1.96,.513,.152,.429,mould,.044)
+ const radius=wagon?(old?.0285:.031):old?.0265:.0285
+ if(wagon){
+  // The silencer is tucked crosswise under the load floor. The axle,
+  // driveshaft and pressed sill seams show below the doors in profile.
+  rounded(body,pipeSide*.319,.274,1.988,.516,.117,.336,mould,.052)
+  if(R.isWebGLRenderer){
+   for(const s of [-1,1]){
+    rounded(body,s*.565,.229,0,.083,.086,2*ax-.104,rubber,.014)
+    rounded(body,s*.79,.245,0,.018,.046,2*ax-.753,mould,.006)
+    if(old){
+     rounded(body,s*.87,.322,0,.016,.009,2*ax-.766,alloy,.003)
+     // Rolled return between the mud flap and the bumper end.
+     const lower=[[1.719,.214],[1.784,.203],[1.973,.21],[2.133,.239],[2.27,.284],[2.352,.331]]
+     const skirt=lower.map(([z,h])=>[[s*.852,.344,z],[s*.843,h+.031,z],
+      [s*.832,h+.008,z],[s*.802,h,z],[s*.642,h+.009,z]])
+     loft(body,s>0?skirt.reverse():skirt,mould)
+    }
+    tube(body,[[s*.573,.215,.726],[s*.548,.2,.961],[s*.545,.27,ax]],.026,rubber)
+   }
+   cyl(body,0,.287,ax,.051,1.344,mould,14).rotation.z=pi/2
+   rounded(body,0,.27,ax,.267,.239,.293,rubber,.083)
+   tube(body,[[0,.221,-.93],[0,.225,.46],[0,.27,ax]],.041,rubber)
+   tube(body,[[pipeSide*.257,.218,-1],[pipeSide*.256,.212,.97],[pipeSide*.293,.319,ax],[pipeSide*.312,.241,1.93]],.028,mould)
+  }
+ }else rounded(body,pipeSide*.389,.218,1.96,.513,.152,.429,mould,.044)
  // Follow the crosswise bend beneath the valance. The rolled edge and
  // black bore share the tip tangent with the condensation emitter.
- const tipY=wagon?(old?.171:.194):old?.159:.157
+ const tipY=wagon?(old?.208:.222):old?.159:.157
  let tip=[[pipeSide*.274,.209,2.033],[pipeSide*.306,.202,2.213],[pipeSide*.369,.199,2.274],
-  [tipX-pipeSide*.169,wagon?.208:.195,2.304],[tipX-pipeSide*.058,wagon?tipY+.017:.186,2.338],[tipX-pipeSide*.016,tipY+.012,2.419],[tipX,tipY,2.51]]
+  [tipX-pipeSide*.169,wagon?.235:.195,2.304],[tipX-pipeSide*.058,wagon?tipY+.017:.186,2.338],[tipX-pipeSide*.016,tipY+.012,2.419],[tipX,tipY,2.51]]
  tube(body,tip,radius,std(0x7d7770,.43,.58))
  tube(body,tip.slice(-3),radius+.0009,std(0x91918b,.385,.66))
  const endMatrix=new T.Quaternion().setFromUnitVectors(new V(0,0,1),new V(pipeSide*.016,-.012,.091).normalize())
  let lip=mesh(body,new T.TorusGeometry(radius,.0028,6,24),steel,tipX,tipY,2.51)
  lip.quaternion.copy(endMatrix)
- const bore=cyl(body,tipX,tipY,2.51,radius-.001,.003,0x040505,22)
+ const bore=cyl(body,tipX,tipY,wagon?2.512:2.51,radius-.001,wagon?.004:.003,0x040505,22)
  bore.quaternion.copy(endMatrix);bore.rotateX(pi/2)
  body.userData.outlet=new V(tipX,tipY-.002,2.525)
- tube(body,[[0,.221,2.254],[0,.209,2.464],[0,.241,2.538],[0,.331,2.551]],.037,mould)
- mesh(body,new T.SphereGeometry(.033,16,10),alloy,0,.349,2.551)
- if(R.isWebGLRenderer){
-  // Trailer connector, hinged dust cover and the machined neck of the ball.
-  rounded(body,.087,.216,2.417,.207,.082,.043,mould,.014)
-  cyl(body,.146,.221,2.46,.049,.069,mould,20).rotation.x=pi/2
-  cyl(body,.146,.221,2.499,.045,.009,black,20).rotation.x=pi/2
-  rounded(body,.146,.256,2.501,.061,.012,.017,steel,.004)
-  cyl(body,0,.32,2.551,.026,.024,steel,16)
+ if(model!==245){
+  // On the 745 the plug lives on the left of the raised swan neck.
+  const side=wagon?-1:1,ball=wagon?.391:.349,plug=wagon?.275:.221
+  tube(body,[[0,.221,2.254],[0,.209,2.464],[0,.241,2.538],[0,ball-(wagon?.038:.018),2.551]],wagon?.028:.037,mould)
+  mesh(body,new T.SphereGeometry(wagon?.028:.033,16,10),alloy,0,ball,2.551)
+  if(R.isWebGLRenderer){
+   rounded(body,side*.087,plug-.005,2.417,.207,.082,.043,mould,.014)
+   cyl(body,side*.146,plug,2.46,.049,.069,mould,20).rotation.x=pi/2
+   cyl(body,side*.146,plug,2.499,.045,.009,black,20).rotation.x=pi/2
+   rounded(body,side*.146,plug+.035,2.501,.061,.012,.017,steel,.004)
+   cyl(body,0,ball-.029,2.551,wagon?.021:.026,.024,steel,16)
+   if(wagon){
+    cyl(body,0,ball-.054,2.551,.031,.009,alloy,16)
+    box(body,-.066,plug,2.449,.015,.072,.016,0x972d19)
+    for(const k of [-1,1])cyl(body,-.036,plug+.026*k,2.45,.006,.006,alloy,6).rotation.x=pi/2
+   }
+  }
  }
 
  // Letter moulds sit between raised shoulders and bead protection.
@@ -1017,6 +1071,19 @@ function build(model,color){
   }
  }),transparent:true,depthWrite:false,alphaTest:.1}):null
  // Sidewalls, bead, stamped steel rim, valve and five lugs.
+ // Narrow vent slots run around a smooth, slightly domed GL cover.
+ // The 745 keeps its exposed winter steels and separate five-bolt centre.
+ const glCap=model===245?(R.isWebGLRenderer?new T.MeshStandardMaterial({
+  map:canvas(256,256,(c,w,h)=>{
+   c.clearRect(0,0,w,h)
+   c.strokeStyle='#5e6061';c.lineWidth=7
+   c.beginPath();c.arc(119,134,85,0,2*pi);c.stroke()
+   c.beginPath();c.moveTo(179,74);c.lineTo(211,42);c.lineTo(211,65)
+   c.moveTo(211,42);c.lineTo(188,42);c.stroke()
+   c.fillStyle='#b9bbbc';c.fillRect(0,103,w,55)
+   c.fillStyle='#1a1e21';c.font='900 48px Georgia, serif';c.textAlign='center'
+   c.fillText('VOLVO',w/2,147,229)
+  }),alphaTest:.5,roughness:.43,metalness:.27}):new T.MeshBasicMaterial({map:glWheelCover(canvas)})):null
  const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
@@ -1032,13 +1099,35 @@ function build(model,color){
    for(let i of [-1,1])tor(.283,.039,rubber,i*.064)
    rim(.269,.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
   }
-  let stamped=model===745||model===244,classic=model===244,disc=model===245
+  let stamped=model===745||model===244,classic=model===244
   rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
   tor(.199,.008,bright,.105)
   // Dished steel centre, vent slots, rim lips, lugs and separate hubcaps.
   let wheelSilver=std(0xa6aaac,.319,.5),hub=std(0xbac0bf,.27,.68)
-  if(stamped||disc){
-   const enamel=classic?std(0xb7b9b5,.41,.42):disc?wheelSilver:std(0x747979,.47,.44)
+  if(glCap&&!R.isWebGLRenderer){
+   mesh(wheel,new T.CircleGeometry(.196,N),glCap,s*.131,0,0).rotation.y=s*pi*.5
+  }else if(glCap){
+   // The radial bridges fold into the shadow behind the vents.
+   const spins=20
+   const skin=(profile,m,n=N)=>{
+    const rows=Array.from({length:n+1},(_,j)=>{
+     const a=2*pi*j/n
+     return profile.map(([r,d])=>[s*d,r*sin(a),r*cos(a)])
+    })
+    loft(wheel,s>0?rows.reverse():rows,m)
+   }
+   skin([[.001,.151],[.05,.151],[.054,.151],[.06,.146],[.118,.137],[.137,.134],[.145,.131],[.147,.119]],wheelSilver)
+   skin([[.179,.116],[.182,.127],[.186,.129],[.195,.128],[.199,.121],[.201,.112]],wheelSilver)
+   for(let j=0;j<spins;j++){
+    const a=2*pi*j/spins
+    const rows=[[-.04,.113],[-.034,.13],[0,.131],[.034,.13],[.04,.113]].map(([u,d])=>
+     [[.144,d],[.16,d-.001],[.184,d-.004]].map(([r,v])=>[s*v,r*sin(a+u),r*cos(a+u)]))
+    loft(wheel,s>0?rows.reverse():rows,wheelSilver)
+   }
+   tor(.146,.0026,bright,.13);tor(.182,.0024,bright,.126);tor(.056,.0024,mould,.15)
+   mesh(wheel,new T.PlaneGeometry(.099,.099),glCap,s*.153,0,0).rotation.y=s*pi*.5
+  }else if(stamped){
+   const enamel=classic?std(0xb7b9b5,.41,.42):std(0x747979,.47,.44)
    if(R.isWebGLRenderer){
     // Curved stamped sections either side of the ventilation holes.
     function dish(profile,a=0,len=2*pi,tess=N,m=enamel){
@@ -1064,21 +1153,12 @@ function build(model,color){
      let a=i*pi/6
      cyl(wheel,s*.115,sin(a)*.143,cos(a)*.143,.019,.005,shadowTrim,10).rotation.z=pi/2}
    }
-   if(disc){
-    tor(.111,.009,bright,.139);rim(.109,.021,hub,.141);tor(.08,.004,alloy,.152)
-    rim(.048,.011,mould,.153);rim(.037,.013,bright,.158)
-    if(R.isWebGLRenderer){
-     let disk=mesh(wheel,new T.PlaneGeometry(.057,.057),new T.MeshBasicMaterial({map:shield}),s*.165,0,0)
-     disk.rotation.y=s*pi*.5
-    }
-   }else{
-    rim(.046,.025,mould,.139);rim(.038,.013,classic?alloy:steel,.15);tor(.031,.003,bright,.157)
-    for(let i=0;i<5;i++){
-     let a=i*2*pi/5,y=sin(a)*.07,z=cos(a)*.07
-     cyl(wheel,s*.131,y,z,.017,.007,mould,10).rotation.z=pi/2
-     cyl(wheel,s*.144,y,z,.011,.019,alloy,6).rotation.z=pi/2
-     cyl(wheel,s*.154,y,z,.006,.003,steel,6).rotation.z=pi/2
-    }
+   rim(.046,.025,mould,.139);rim(.038,.013,classic?alloy:steel,.15);tor(.031,.003,bright,.157)
+   for(let i=0;i<5;i++){
+    let a=i*2*pi/5,y=sin(a)*.07,z=cos(a)*.07
+    cyl(wheel,s*.131,y,z,.017,.007,mould,10).rotation.z=pi/2
+    cyl(wheel,s*.144,y,z,.011,.019,alloy,6).rotation.z=pi/2
+    cyl(wheel,s*.154,y,z,.006,.003,steel,6).rotation.z=pi/2
    }
   }else{
    let count=16,rad=.126
@@ -1102,13 +1182,14 @@ function build(model,color){
     let disc=mesh(wheel,new T.PlaneGeometry(.049,.049),new T.MeshBasicMaterial({map:shield,transparent:true,color:0x9ca5ab}),s*x0,0,0)
     disc.rotation.y=s*pi*.5
    }
-   for(let j=0;j<5;j++){
+   if(!glCap)for(let j=0;j<5;j++){
     const a=pi*.4*j
     if(stamped)box(wheel,s*.152,.069*sin(a),.069*cos(a),.006,.007,.006,0x313336).rotation.x=-a
     else cyl(wheel,s*.148,.071*sin(a),.071*cos(a),.008,.007,alloy,6).rotation.z=pi/2
    }
   }
-  cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
+  if(glCap)cyl(wheel,s*.126,.16,.026,.0048,.033,rubber,8).rotation.z=pi/2
+  else cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
   if(sidewall){
    mesh(wheel,band,sidewall).rotation.y=s*pi*.5
    box(wheel,s*.125,-.198,0,.014,.013,.052,alloy)

@@ -192,8 +192,9 @@ export function estateStrips({body,s,old,fw,b,c,ax,loft,bright,alloy,gap,mould})
 
 // Thin return on the filler door, with a folded edge and a finger recess.
 // Follow the changing camber of the wing under the door.
-export function fillerDoor({body,s,old,loft,paint,gap}){
- const z=old?1.856:1.812,h=old?.624:.709,w=old?.084:.091,a=old?.073:.07
+export function fillerDoor({body,s,old,wagon,loft,paint,gap}){
+ const z=old?(wagon?1.768:1.856):wagon?1.825:1.812,h=old?(wagon?.68:.624):.709
+ const w=old?.084:wagon?.071:.091,a=old?.073:wagon?.089:.07
  const ring=(inset,d)=>{
   let points=[]
   for(let i=0;i<4;i++)for(let j=0;j<=4;j++){
@@ -213,6 +214,13 @@ export function fillerDoor({body,s,old,loft,paint,gap}){
   return points.concat([points[0]])
  }
  loft(body,[ring(-.003,.0001),ring(-.001,.002),ring(.004,.0024),ring(.008,.0001)],gap)
+ if(wagon){
+  // Vertical catch and fingernail relief on the trailing edge.
+  const pad=(v,u,d)=>[s*(flankWidth(old,z+u,h+v)+d),h+v,z+u]
+  const edge=w-.012
+  loft(body,[-.021,-.014,.014,.021].map(t=>[pad(t,edge-.005,.009),pad(t,edge+.003,.009)]),gap)
+  loft(body,[-.016,-.011,.011,.016].map(t=>[pad(t,edge-.006,.008),pad(t,edge-.002,.013),pad(t,edge+.001,.009)]),paint)
+ }
  const inner=ring(.048,.006)
  loft(body,[ring(.002,.0022),ring(.003,.004),ring(.007,.005),ring(.02,.005),inner,
   inner.map(([x,y,l])=>[s*(flankWidth(old,z,h)+.006),h,l])],paint)

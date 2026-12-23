@@ -9,7 +9,7 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
  const returnLift=(z,y)=>{
   const t=Math.min(1,Math.max(0,(z-1.785)/.484))
   const k=Math.min(1,Math.max(0,(y-.25)/.207))
-  return (.002+(old?.013:.034)*t*t*(3-2*t))*(.21+.79*k)
+  return (.002+(old?-.009:.024)*t*t*(3-2*t))*(.21+.79*k)
  }
  for(const sign of [-1,1]){
   const rear=sign>0
@@ -34,7 +34,7 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
   half.push([side,2.181,pi/2,0],[side-.003,end+.058,pi/2,0],[side-.005,end+.018,pi/2,0],[side-.01,end+.005,1.98,0],[side-.026,end,2.94,0],[.819,end,pi,0])
   const path=[...half.slice(1).reverse().map(([x,z,a,r])=>[-x,z,-a,r]),...half]
   const estate=rear&&wagon
-  const rise=estate?(old?.008:0):old?(rear?.012:.004):rear?-.005:0
+  const rise=estate?(old?.025:.014):old?(rear?.012:.004):rear?-.005:0
   const pts=rear?path.reverse():path
   function wrap(profile,mat){
    loft(body,pts.map(([x,z,a,r])=>profile.map(([d,y])=>{
@@ -49,7 +49,7 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
     return [x+sin(a)*d,height,sign*(z+cos(a)*d)]
    })),mat)
   }
-  const low=estate?(old?.308:.302):old?.30:.308
+  const low=estate?(old?.321:.309):old?.30:.308
   wrap([[-.095,low+.012],[-.045,low-.002],[-.023,low],[-.012,low+.006],[-.003,low+.019],
    [.002,.348],[.004,.378],[.003,.386],[-.004,.389],[-.004,.401],[.004,.403],[.005,.434],[.004,.447],[-.003,.458],[-.013,.467],[-.031,.471],[-.077,.473],[-.121,.473],[-.205,.467]],skin)
   wrap([[.001,.388],[.002,.39],[.001,.395],[-.002,.398],[-.002,.4]],rubber)
@@ -78,7 +78,7 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
    if(wagon){
     // Separate valance. Rolling the whole extrusion around the last
     // corner produced a triangular spike underneath each end cap.
-    const bottom=old?.254:.228
+    const bottom=old?.278:.255
     const cross=[[-.025,low+.024],[-.034,low+.002],[-.05,low-.009],
      [-.062,low-.021],[-.071,bottom+.014],[-.092,bottom+.002],[-.15,bottom]]
     const skirt=pts.filter(([x,z,a,r])=>z>=2.181&&!r)
@@ -90,7 +90,7 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
     if(!old)wrap([[-.004,.458],[.0005,.455],[.002,.449],[.003,.445]],rubber)
    }else wrap([[-.156,.251],[-.117,.252],[-.091,.258],[-.076,.267],[-.052,.28],[-.027,low+.009]],old?rubber:grey)
    rounded(body,0,.467,2.34,1.56,.034,.069,rubber,.009)
-   rounded(body,0,.254,2.127,1.336,.125,.441,rubber,.035)
+   rounded(body,0,wagon?.285:.254,2.127,1.336,wagon?.083:.125,.441,rubber,.035)
    if(!old&&gpu){
     rounded(body,0,.25,2.354,.79,.055,.069,shadowTrim,.011)
     for(let i=-5;i<=5;i++)box(body,i*.069,.25,2.389,.006,.046,.006,bead)

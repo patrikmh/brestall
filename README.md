@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo 244, 245, 744 eller 745, ställ
 
 ## Starta spelet
 
-Version 18 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 19 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -14,12 +14,16 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## Volvo 245 och 745
 
-Jämför [245 GL](docs/volvo-245-v18.webp) och [745 GL](docs/volvo-745-v18.webp) före och efter ändringarna. Bilderna visar samma kameravinklar i version 17 och 18.
+Jämför [245 GL](docs/volvo-245-v19.webp) och [745 GL](docs/volvo-745-v19.webp) i version 18 och 19. Spelkameran har samma position och bildvinkel i båda kolumnerna. Den andra raden förstorar bakpartiet från sidan.
 
-- **245 GL** har en högre, rundad bakruta med blank list, utanpåliggande gångjärn och ett bredare handtag under registreringsskylten.
-- **745 GL** har en rakare baklucka, en bred svart kant i bakrutan och en stötfångare som följer sidolisten fram till hjulhuset.
+| Modell | Bakruta v18 | Bakruta v19 | Ändrad utrustning i spelet |
+| --- | ---: | ---: | --- |
+| 245 GL | 28,7° | 19,9° | Ventilerade hjulsidor, hel ruta i bakdörren och bakparti utan dragkrok |
+| 745 GL | 18,7° | 13,7° | Tak utan reling, antenn på vänster D-stolpe och draguttag till vänster om kulan |
 
-Båda modellerna är byggda efter fotografier. Karossmåtten styr spelets grundform. Rutornas konturer och utrustningen är tolkningar av bilar från sent 1980-tal.
+Vinklarna mäts från lodlinjen mellan bakrutans nedre och övre mittpunkt efter karossens slutliga skalning. De beskriver spelmodellerna. Kameran har passats in mot fotografier med hjälp av hjulcentrum, lyktor och stötfångare. Referensbilarnas utrustning varierar. I spelet har 745 GL kvar stålfälgarna och extraljusen.
+
+Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-placeholder-3/), [snett bakifrån](https://topclassiccarsforsale.com/volvo/382453-1987-volvo-240-wagon-manual-128000-miles-1-owner-from-04081987-2017.html) och [rakt bakifrån](https://www.goo-net-exchange.com/usedcars/VOLVO/240_WAGON/700017569930251211001/). Motsvarande vyer för [745 i profil](https://www.motor1.com/news/730520/volvo-740-1984-1992-history/), [snett bakifrån](https://www.mithosmarket.com/en/volvo-cars/740-gl-10510) och [rakt bakifrån](https://www.alltagsklassiker.de/fahrzeuge/volvo-740-gl-kombi).
 
 ## Körning
 

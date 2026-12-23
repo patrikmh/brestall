@@ -5,11 +5,11 @@ const two={width:1.72,base:2.65,frontTrack:1.43,rearTrack:1.36,nose:2.29}
 const seven={width:1.76,base:2.77,frontTrack:1.47,rearTrack:1.46,nose:2.288}
 export const variants={
  244:{...two,length:4.82,height:1.438,rolling:.311,stockRoof:1.498,bPost:.282,cPost:1.137,screen:-.698,header:-.205,roofEnd:1.166,sillEnd:1.581},
- 245:{...two,length:4.84,height:1.450,rolling:.322,stockRoof:1.501,bLean:.024,cLean:.122,dWidth:.119,bPost:.282,cPost:1.103,screen:-.698,header:-.205,roofEnd:2.064,sillEnd:2.307},
+ 245:{...two,length:4.84,height:1.450,rolling:.322,stockRoof:1.501,bLean:.019,cLean:.117,dWidth:.091,bPost:.324,cPost:1.169,screen:-.69,header:-.236,roofEnd:2.155,sillEnd:2.307},
  744:{...seven,length:4.785,height:1.410,rolling:.316,stockRoof:1.481,bPost:.270,cPost:1.193,screen:-.79,header:-.174,roofEnd:1.265,sillEnd:1.608},
- 745:{...seven,length:4.785,height:1.435,rolling:.316,stockRoof:1.481,bLean:.085,cLean:.099,dWidth:.151,bPost:.270,cPost:1.224,screen:-.79,header:-.174,roofEnd:2.147,sillEnd:2.305}
+ 745:{...seven,length:4.785,height:1.435,rolling:.316,stockRoof:1.481,bLean:.073,cLean:.086,dWidth:.132,bPost:.257,cPost:1.188,screen:-.79,header:-.204,roofEnd:2.198,sillEnd:2.305}
 }
-export const waistDrop=(old,estate)=>old?(estate?.023:.012):(estate?.063:.041)
+export const waistDrop=(old,estate)=>old?(estate?-.01:.012):(estate?.039:.041)
 const clamp=t=>Math.max(0,Math.min(1,t))
 const ramp=u=>{const x=clamp(u);return x*x*(3-2*x)}
 const slopeOf=u=>u<=0||u>=1?0:6*u*(1-u)
@@ -32,12 +32,13 @@ export function calibrate(body,spec,T,cube){
  const lead=limit-nose,trail=length-nose-limit
  const rise=old?.003:-.006
  const estate=spec.roofEnd>2
- // The 700 has a noticeably lower waist than the 200. A single smooth
+ // The 700 has a lower waist than the 200. A negative drop lifts the
+ // 245 shoulder into line with the top of the lamps. A single smooth
  // deformation keeps the tailgate, jambs, lenses and bumper registered.
  // Anchor the arches and leave the tow hitch, tyres and exhaust alone.
  const drop=waistDrop(old,estate)
  const dy=(height-rise-stockRoof)/(stockRoof-.91)
- const hood=old?.043:.066
+ const hood=estate?(old?.022:.052):old?.043:.066
  const a=ax+.431,b=2.225,span=b-a
  const v=new T.Vector3(),n=new T.Vector3(),rot=new T.Quaternion(),iRot=rot.clone(),local=new T.Matrix4()
  function form(v,n){
@@ -59,10 +60,14 @@ export function calibrate(body,spec,T,cube){
   let tx=1,ty=0,tz=0
   if(estate&&z>1.44&&y>.91){
    const u=(z-1.44)/.766,h=(y-.91)/.548
-   const pull=old?.046:.029,amount=ramp(u)*pull
-   tx-=amount*ramp(h)
-   ty=-v.x*amount*slopeOf(h)/.548
-   tz=-v.x*pull*slopeOf(u)*ramp(h)/.766
+   // The section is fullest at shoulder height and rolls inward near
+   // the roof. Both ends of the extra round have a horizontal tangent.
+   const pull=old?.027:.034,round=old?.012:.024,k=clamp(h)
+   const profile=pull*ramp(h)-round*16*k*k*(1-k)*(1-k)
+   const derivative=pull*slopeOf(h)-round*32*k*(1-k)*(1-2*k)
+   tx-=ramp(u)*profile
+   ty=-v.x*ramp(u)*derivative/.548
+   tz=-v.x*slopeOf(u)*profile/.766
    v.x*=tx
   }
   if(n){

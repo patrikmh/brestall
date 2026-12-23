@@ -26,15 +26,15 @@ export function backlight(canvas,wagon,old){
   for(let n=0;n<9600;n++){
    const x=rand()*w,y=rand()*h
    const gap=Math.min(x,w-x,y,h-y)
-   const wipe=wagon&&Math.hypot(x-268,(y-143)*1.24)<197
+   const wipe=wagon&&Math.hypot(x-(old?261:256),(y-(old?166:150))*1.12)<(old?211:187)
    if(rand()<(wipe?.87:.5)&&gap>8)continue
    const a=(.081+Math.max(0,24-gap)*.026)*(wipe?.4:1)
    c.fillStyle='rgba(201,221,238,'+a+')'
    c.fillRect(x,y,rand()*3,rand()*3)
   }
   if(wagon){
-   c.beginPath();c.arc(268,151,old?176:184,Math.PI,Math.PI*2)
-   c.strokeStyle='#bbc8db50';c.lineWidth=2;c.stroke()
+   c.beginPath();c.ellipse(old?261:256,old?166:150,old?211:187,old?188:167,0,Math.PI,Math.PI*2)
+   c.strokeStyle='#bbc8db27';c.lineWidth=1.6;c.stroke()
   }
  })
 }
@@ -70,8 +70,17 @@ export function sideGlass(canvas,wagon,old){
    for(let j=0;j<3;j++)c.fillRect(-17,34+j*8,34,4)
    c.restore()
   }
-  c.fillStyle='#19273782';c.fillRect(w*(wagon?.369:.462),0,17,h)
-  if(wagon)c.fillRect(368,0,16,h)
+  // A hint of the opposite posts through the glass. The actual
+  // near-side B/C posts and 700 quarter divider are solid geometry.
+  if(wagon){
+   c.fillStyle='#1724324d'
+   for(const [top,base] of old?[[134,176],[288,311]]:[[124,175],[296,314]]){
+    c.beginPath();c.moveTo(top,0);c.lineTo(top+11,0)
+    c.lineTo(base+13,h);c.lineTo(base,h);c.closePath();c.fill()
+   }
+  }else{
+   c.fillStyle='#19273782';c.fillRect(w*.462,0,17,h)
+  }
   c.fillStyle='#a1c7d41b'
   c.beginPath();c.moveTo(0,31);c.lineTo(w,8);c.lineTo(w,47);c.lineTo(0,79);c.fill()
   c.fillStyle='#ccdceb1c'
@@ -80,5 +89,26 @@ export function sideGlass(canvas,wagon,old){
    const off=y**5*(old?32:27)
    c.fillRect(x,(i%3?h-off:off),1.25,1.14)
   }
+ })
+}
+
+// One small shared map for the 245 when using the software rasterizer.
+// The disk rotates with the wheel and replaces 48 separate vent cylinders.
+export function glWheelCover(canvas){
+ return canvas(256,256,(c,w,h)=>{
+  c.translate(w/2,h/2)
+  const tone=c.createRadialGradient(-33,-39,8,0,0,130)
+  for(const [u,v] of [[0,'#c7c9c7'],[.7,'#959a9e'],[.95,'#b5b7ba'],[1,'#64696e']])tone.addColorStop(u,v)
+  c.fillStyle=tone;c.fillRect(-128,-128,256,256)
+  for(let j=0;j<20;j++){
+   c.rotate(Math.PI/10)
+   c.strokeStyle='#20262c';c.lineWidth=20
+   c.beginPath();c.arc(0,0,104,-.123,.123);c.stroke()
+  }
+  for(const [r,col] of [[37,'#585e62'],[88,'#d7dcde'],[118,'#edf2f4']]){
+   c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke()
+  }
+  c.fillStyle='#363a3c';c.font='bold 17px Georgia, serif';c.textAlign='center'
+  c.fillText('VOLVO',0,6,64)
  })
 }
