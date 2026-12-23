@@ -216,7 +216,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   const kernel=[1,2/3,2/3,2/3,.25,.25,.25,.25,.25],norm=[.282095,.488603,.488603,.488603,1.092548,1.092548,.315392,1.092548,.546274]
   // The eye adapts to blue light, so snow in the shade of a clear day still
   // reads as white. When the sun has gone the blue is what makes it cold.
-  const {day,night}=climate,blue=1-day.value,rich=.7+.3*blue,tint=[1.05-.14*blue,1+.025*blue,.93+.14*blue]
+  const {day,night}=climate,blue=1-day.value,rich=.7+.3*blue,tint=[1.05-.17*blue,1+.045*blue,.93+.14*blue]
   const adapt=c=>{const grey=.24*c[0]+.69*c[1]+.07*c[2];return c.map((x,k)=>Math.max(0,grey+(x-grey)*rich)*tint[k])}
   // Low light from the side brings out every ripple, so what the first bands
   // cannot hold of the afterglow is given back to the terms that lean.

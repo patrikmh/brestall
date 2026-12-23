@@ -77,7 +77,7 @@ export const heaps=[[69,121,6.4,5.4,2.9],[-71.5,121,4.6,6,2.3],[73.5,-31,3.4,9,2
  [133,232,5,3.8,2],[25,59.6,5.6,2.6,1.6]]
 // Poles of the power line along the big road.
 export const poles=[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300].map(x=>[x,152.6])
-export const zones=[{name:'Parkeringen',at:[43,24,.16]},{name:'Lastbilarna',at:[38,112,1.36]},{name:'Macken',at:[118,37,-PI/2]},{name:'Baksidan',at:[-58,-202.4,-1.05]}]
+export const zones=[{name:'Parkeringen',at:[43,24,.16]},{name:'Lastbilarna',at:[38,112,1.36]},{name:'Macken',at:[152,38,-2.51]},{name:'Baksidan',at:[-58,-202.4,-1.05]}]
 
 // Everything that can be hit, as centre and half size.
 export function obstacles(){
