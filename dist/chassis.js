@@ -33,9 +33,10 @@ const b20={peak:157,at:2300,fall:2170,idle:735,stall:2200,shift:4700}
 const b18={peak:137,at:3000,fall:1650,idle:770,stall:1840,shift:4650}
 // How the rear answers the throttle. Kick is the yaw acceleration of a stab at
 // the pedal, scrub how much sideways grip a spinning tyre gives away, dig the
-// push from snow thrown backwards, and hold what keeps a slide from growing on
+// push from snow thrown backwards, side the hold of the snow that piles up
+// against the tyres of a sliding car, and hold what keeps a slide from growing on
 // its own past from (radians). Swap helps a flick from one side to the other.
-const rear={studs:.56,kick:4.6,scrub:.45,dig:.21,from:.47,hold:1.75,swap:3,calm:2.2}
+const rear={studs:.56,kick:4.6,scrub:.45,dig:.23,side:1.6,from:.47,hold:1.75,swap:3,calm:2.2}
 // How fast the throttle follows the thumb, down and up.
 export const pedalRate=gas=>gas?42:33
 export const travel=PI*3.5
@@ -255,6 +256,9 @@ export class Chassis{
   const drag=.123+.00186*speed*speed+.088*this.grip+plough*(.4+.6*plough)*min(speed*.31,1.8)
   ax-=clip(u/dt,-drag,drag)
   ay-=clip(v,-5,5)*plough*.25
+  // Snow piles up along the tyres of a car that slides sideways. It holds both
+  // axles alike, so the car carves round without straightening up by itself.
+  if(free)ay-=rear.side*sign(v)*clip((abs(v)-.5)/2.8)*(.25+.75*this.grip)*dynamic
   const slip=this.slip,drift=clip((abs(slip)-.067)*2.7)*dynamic
   const counter=clip(-this.steer*sign(slip)*3)
   // Modest stability assistance for digital controls. Lifting restores
