@@ -2283,7 +2283,7 @@ function sampleMap(t){
  return t.userData.bitmap
 }
 const paintFloor=softwareFloor()
-const cullVP=new T.Frustum(),cc=new T.Matrix4(),screenMVP=new T.Matrix4(),snorm=new T.Matrix3(),temp=new T.Vector3(),tempCol=new T.Color(),projected=[]
+const cullVP=new T.Frustum(),cc=new T.Matrix4(),screenMVP=new T.Matrix4(),print=new T.Matrix4(),snorm=new T.Matrix3(),temp=new T.Vector3(),tempCol=new T.Color(),projected=[]
 // Dispatch after physics and camera placement. The CPU can update the
 // lights, instruments and all snow particles while the workers shade ice.
 let job=null
@@ -2347,10 +2347,10 @@ function present(){
 // Blend tyre prints only once the asynchronous ground strips have joined
 // the foreground. Reject distant and out-of-frame quads before projecting.
 for(let i=max(0,mark-450);i<mark;i++){
- marks.getMatrixAt(i%1800,m)
- temp.setFromMatrixPosition(m).applyMatrix4(mat)
+ marks.getMatrixAt(i%1800,print)
+ temp.setFromMatrixPosition(print).applyMatrix4(mat)
  if(temp.z>-.66||temp.z< -58||abs(temp.x)>1-W*.5*temp.z/f||abs(temp.y)>1-H*.5*temp.z/f)continue
- draw(marks,m)
+ draw(marks,print)
 }
 c.putImageData(img,0,0);speedFilter()
 function spot(x,y,z,size,color){

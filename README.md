@@ -158,6 +158,8 @@ Bilarna är uppdelade i flera moduler.
 | `coachfinish.js` | Fälgar och slask |
 | `fleet.js` | De parkerade bilarna |
 
+Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.
+
 Omgivningen byggs av de här modulerna.
 
 | Modul | Innehåll |
@@ -175,8 +177,6 @@ Omgivningen byggs av de här modulerna.
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
 
 Flyttar du något i `site.js` kan du köra `node tests/site.mjs`. Testet kontrollerar att startplatserna är fria, att vägarna är öppna och att alla platser går att nå.
-
-Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.
 
 Kör testerna med Node.js 24.
 
