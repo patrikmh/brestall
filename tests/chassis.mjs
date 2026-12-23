@@ -9,13 +9,13 @@ import './audio.mjs'
 const variants={...later,...classicSpecs}
 const {abs,sin,cos,max,min,hypot}=Math
 const close=(a,b,tol=1e-6)=>assert(abs(a-b)<=tol,`Expected ${b}, measured ${a}`)
-const simulate=(model,trim,patch,control,start,seconds,hz=120)=>{
+const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
  const car=new Chassis(model,variants[model]),engine=new Driveline()
  let u=start,v=0,s=0,dt=1/hz,pedal=0,lastG=1,changes=0
  let peak=0,pops=0,lock=-1,pressure=-1,maxRpm=0
  for(let i=0;i<seconds*hz;i++){
-  const t=i/hz,[turn,gas,hand=false,brake=false,back=false]=control(t,engine)
-  car.rack(dt,turn,false,false,u)
+  const t=i/hz,[turn,gas,hand=false,brake=false,back=false]=control(t,engine,car)
+  car.rack(dt,turn,false,analogue,u)
   pedal+=(gas-pedal)*(1-Math.exp(-dt*(gas?22:33)))
   const factor=engine.step(dt,!!gas,hand||brake||back||gas>0&&gas<.87,car.rpm,pedal,trim)
   car.step(dt,u,v,0,-s,0,1,patch,pedal,factor,trim,brake,hand,back,0)
@@ -35,6 +35,29 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120)=>{
 
 const ice=()=>0,snow=()=>1
 close(travel/Math.PI,3.5)
+// At full stick the rack reaches the original parking lock. At speed,
+// small thumb movements should be precise but still allow a fast catch.
+const roadSpeed=40/3.6
+for(const hz of [120,144,180]){
+ const rack=new Chassis(745,variants[745])
+ function hold(request,speed,seconds=1){
+  for(let i=0;i<Math.round(seconds*hz);i++)rack.rack(1/hz,request,false,true,speed)
+  return rack.steer
+ }
+ close(hold(1,2),1)
+ const fine=hold(.2,roadSpeed),half=hold(.5,roadSpeed),full=hold(1,roadSpeed)
+ assert(fine>.06&&fine<.105&&half>2.5*fine&&half<.4*full)
+ assert(full>.76&&full<.9)
+ assert(hold(1,18)<full)
+ hold(1,roadSpeed)
+ rack.slip=.28
+ assert(hold(-1,roadSpeed,.117)<-.2,'countersteer too slow')
+ assert(hold(-1,roadSpeed)<-full,'need extra lock to catch a slide')
+ assert(abs(hold(0,roadSpeed,.12))<.13)
+ // No steering without player input even when the body still slips.
+ close(hold(0,roadSpeed),0)
+}
+const catches=[]
 for(const m of models){
  const rack=new Chassis(m,variants[m])
  for(let i=0;i<70;i++)rack.rack(1/120,1,true,false,0)
@@ -53,6 +76,21 @@ for(const m of models){
  const drift=dir=>t=>t<.2?[0,.2]:t<.86?[dir*.68,1]:t<1.53?[-dir*.71,.19]:[0,.12]
  const peaks=[]
  for(const tr of [0,1,2]){
+  for(const path of [snow,ice,()=>.5]){
+   let start,catchTime
+   const manoeuvre=drift(1)
+   const course=(t,engine,car)=>{
+    if(t>=.86){
+     start??=t
+     if(car.omega<=0)catchTime??=t-start
+    }
+    return manoeuvre(t)
+   }
+   const run=simulate(m,tr,path,course,roadSpeed,5,120,true)
+   assert(run.peak>.095&&abs(run.final)<.022,'stick slide and recovery on '+m)
+   assert(catchTime>0&&catchTime<.45,'yaw reversal on '+m)
+   catches.push(catchTime)
+  }
   for(const path of [snow,ice]){
    const launch=simulate(m,tr,path,()=>[0,1],0,18)
    assert(launch.changes>0&&launch.maxRpm>=3800&&launch.pops===0)
@@ -80,6 +118,9 @@ for(const m of models){
  }
  console.log(m,'lock',diameter.toFixed(2),'peak slide (deg)',peaks.map(x=>+x.toFixed(1)),'stopping m',snowStop.s.toFixed(1),iceStop.s.toFixed(1))
 }
+const meanCatch=catches.reduce((a,b)=>a+b,0)/catches.length
+assert(meanCatch<.32)
+console.log('PASS analogue steering at 40 km/h,',catches.length,'drifts, mean yaw reversal',Math.round(meanCatch*1000),'ms')
 
 function release(ticks,hot=60,rpm=4500,block=false){
  const u=new Driveline()

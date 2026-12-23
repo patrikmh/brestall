@@ -41,3 +41,65 @@ for(const [w,h,touch] of [[1440,900,false],[1920,1080,false],[844,390,true],[667
  if(w===1920)assert(widths[1]>.22 && widths[1]<.26)
 }
 console.log('Rear camera projections',count)
+
+// Compare motion on the road in a representative landscape viewport, using
+// the actual perspective transform rather than raw FOV or a blur uniform.
+function cruise(kmh,level=1,hz=30){
+ const view=chase(),cam=new T.PerspectiveCamera(54,844/390,.05,320)
+ view.intensity=level
+ const dt=1/hz,speed=kmh/3.6
+ for(let i=0;i<3*hz;i++){
+  const z=(3*hz-1-i)*speed*dt
+  view.pose(cam,dt,true,0,z,0,speed,0,0,0,0,0,dt*i,true)
+  view.update(cam,dt,true,0,z,0,speed,dt*i,0,0)
+ }
+ // Intersect a lower-right ray with y=0. Track that patch of snow
+ // as seen by a camera advancing for 1/30 s.
+ const hit=new T.Vector3(.82,-.97,.5).unproject(cam).sub(cam.position)
+ hit.multiplyScalar(-cam.position.y/hit.y).add(cam.position)
+ hit.z+=speed/30
+ const pixels=(hit.project(cam).x-.82)*422
+ const width=point.set(.94,.4,2.4).project(cam).x
+ const exposure=view.U.shutter.value*dt
+ return {pixels,exposure,width,fov:cam.fov,distance:cam.position.z}
+}
+const still=cruise(0),slow=cruise(20),driving=cruise(40),fast=cruise(65)
+assert.equal(still.exposure,0)
+assert.ok(slow.fov>still.fov+1&&slow.exposure>.003)
+assert.ok(driving.fov>slow.fov+3&&fast.fov>driving.fov)
+assert.ok(fast.pixels>driving.pixels&&driving.pixels>36)
+assert.ok(driving.distance-still.distance<1&&driving.width>still.width*.7)
+const off=cruise(40,0),strong=cruise(40,1.54)
+assert.equal(off.exposure,0)
+assert.equal(off.fov,still.fov)
+assert.ok(strong.fov>driving.fov&&strong.exposure>driving.exposure)
+for(const hz of [60,120]){
+ const moving=cruise(40,1,hz)
+ assert.ok(Math.abs(moving.exposure-driving.exposure)<.0001)
+ assert.ok(Math.abs(moving.pixels-driving.pixels)<.02)
+}
+
+// Let a low-speed slide run through opposite lock while the camera catches
+// up. Body angle, direction of travel and yaw rate can all disagree here.
+for(const [w,h] of [[844,390],[344,882]])for(const level of [0,1.54]){
+ const view=chase(),cam=new T.PerspectiveCamera(54,w/h,.05,320)
+ view.view=0
+ view.intensity=level
+ let prior
+ for(let i=0;i<240;i++){
+  const t=i/30,angle=1.36*Math.sin(1.72*t),speed=8+4*Math.sin(1.19*t)
+  view.pose(cam,1/30,true,0,0,0,speed,1.1*Math.cos(1.72*t),angle*.39,.045,.055,.28,t,true,angle)
+  if(prior!==undefined)assert.ok(Math.abs(cam.fov-prior)<2.1,'lens jump')
+  prior=cam.fov
+  cam.updateMatrixWorld()
+  const c=Math.cos(angle),s=Math.sin(angle)
+  for(const x of [-.94,.94])for(const z of [-2.56,2.56])for(const y of [.16,1.57]){
+   point.set(x*c+z*s,y,z*c-x*s).project(cam)
+   assert.ok(Math.abs(point.x)<.95&&point.y>-.338&&point.y<.68,'slide outside safe area')
+  }
+ }
+ view.reset()
+ assert.equal(view.stretch,0)
+ assert.equal(view.U.shutter.value,0)
+}
+console.log('PASS speed response, foreground motion, exposure and steering transitions')

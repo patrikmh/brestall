@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import {thumbsticks} from '../dist/thumbsticks.js'
+
+const elements={},captures=new Set()
+function get(id){
+ const classes=new Set()
+ return elements[id]??={
+  dataset:{},style:{},classList:{
+   add:k=>classes.add(k),remove:k=>classes.delete(k),
+   toggle:(k,on)=>on?classes.add(k):classes.delete(k)
+  },
+  setAttribute(k,v){this[k]=v},
+  setPointerCapture:k=>captures.add(k),
+  hasPointerCapture:k=>captures.has(k),
+  releasePointerCapture:k=>captures.delete(k),
+  getBoundingClientRect:()=>id==='hand'?{left:600,top:150,width:60,height:60}:
+   {left:id==='steerBase'?20:640,top:200,width:160,height:160}
+ }
+}
+let enabled=false,cancels=0,starts=0
+const s=thumbsticks({get,enabled:()=>enabled,begin:()=>starts++,cancel:()=>cancels++})
+const send=(name,type,pointerId,clientX,clientY,button=0)=>
+ get(name)['onpointer'+type]({type:'pointer'+type,pointerId,clientX,clientY,button})
+const left=(...args)=>send('steerZone',...args)
+const right=(...args)=>send('driveZone',...args)
+const hand=(...args)=>send('hand',...args)
+const state=()=>[s.steer,s.pedal,s.hand]
+left('down',0,50,280)
+enabled=true
+right('down',1,720,224,2)
+assert.equal(starts,0)
+left('down',0,100,280)
+right('down',1,720,280)
+left('move',0,102,108)
+right('move',1,830,278)
+assert.deepEqual(state(),[0,0,false],'dead zone, independent of perpendicular drift')
+left('move',0,75,280)
+right('move',1,720,255)
+assert.ok(s.steer>.45&&s.steer<.51&&s.steer===s.pedal)
+left('down',3,175,280)
+right('up',3)
+assert.equal(starts,2)
+assert.ok(s.steering&&s.steer===s.pedal)
+left('move',0,161,280)
+right('move',1,720,210)
+assert.deepEqual(state(),[-1,1,false])
+assert.equal(get('steerZone')['aria-valuenow'],'100')
+right('move',1,630,180)
+assert.deepEqual(state(),[-1,0,true],'slide to hand brake, preserving steering')
+assert.equal(cancels,1)
+right('move',1,664,180)
+assert.ok(s.hand,'hysteresis at edge')
+hand('down',2,630,180)
+right('move',1,720,210)
+assert.deepEqual(state(),[-1,1,true],'separate finger still holding hand brake')
+hand('up',2)
+assert.deepEqual(state(),[-1,1,false])
+right('move',1,720,280)
+assert.equal(s.pedal,0)
+right('move',1,720,305)
+assert.ok(s.pedal<-.45&&s.pedal>-.51)
+right('move',1,720,344)
+s.draw(-.5,-1,true,false)
+assert.equal(get('lowLabel').textContent,'BACK')
+assert.equal(get('steerIcon').style.transform,'rotate(56deg)')
+assert.equal(get('driveZone')['aria-valuenow'],'-100')
+left('up',0)
+assert.deepEqual(state(),[0,-1,false])
+right('cancel',1)
+assert.equal(cancels,2)
+assert.deepEqual(state(),[0,0,false])
+assert.equal(captures.size,0)
+
+left('down',4,48,280)
+right('down',5,720,222)
+assert.deepEqual(state(),[1,1,false],'tap arrows for immediate full input')
+get('driveZone').onlostpointercapture({pointerId:5,type:'lostpointercapture'})
+assert.deepEqual(state(),[1,0,false])
+assert.equal(cancels,3)
+right('down',5,720,218)
+right('move',5,629,177)
+right('up',5)
+assert.deepEqual(state(),[1,0,false],'release inside hand brake')
+left('up',4)
+left('down',6,203,287)
+assert.equal(s.steer,0,'starting outside the disc sets a relative centre')
+left('move',6,140,283)
+right('down',7,720,345)
+hand('down',8,630,180)
+assert.deepEqual(state(),[1,-1,true])
+s.clear()
+assert.equal(captures.size,0)
+assert.deepEqual(state(),[0,0,false])
+assert.equal(get('lowLabel').textContent,'BROMS')
+assert.equal(get('hand')['aria-pressed'],'false')
+right('move',7,720,205)
+assert.equal(s.pedal,0,'stale pointer after blur or restart')
+s.draw(.35,-.65,false,true)
+assert.equal(get('steerZone')['aria-valuenow'],'-35')
+assert.equal(get('driveZone')['aria-valuenow'],'-65')
+assert.equal(get('hand')['aria-pressed'],'true')
+assert.deepEqual(state(),[0,0,false],'controller feedback does not latch touch input')
+console.log('Twin sticks, proportional pedals, handbrake and pointer ownership OK')
