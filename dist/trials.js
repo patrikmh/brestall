@@ -51,7 +51,7 @@ for(let q=15;q<=58;q+=7)poles.push({...besideBend(q,.75),trial:'vallen',gate:-1}
 export const cleared=[[post[0],post[1],22,2.4],[box.x,box.z,9],[37.6,-9,6],[39.6,3,6],...gates.map(g=>[g.x,g.z,8]),...gates.slice(1).map((g,i)=>[-32,(g.z+gates[i].z)/2,7])]
 
 const decimal=(v,n)=>v.toFixed(n).replace('.',',')
-export const shown=(id,score)=>id==='stolpen'?decimal(floor(score*10+1e-6)/10,1)+' varv':id==='portar'?floor(score)+' av 5':id==='vallen'?floor(score)+' m':Math.round(score)+' poäng'
+export const shown=(id,score)=>id==='stolpen'?decimal(floor(score*10+1e-6)/10,1)+' varv':id==='portar'?floor(score)+' av 5'+(score%1?', '+decimal(60*(1-score%1/.99),1)+' s':''):id==='vallen'?floor(score)+' m':Math.round(score)+' poäng'
 export const medal=(t,score)=>t.medals.filter(m=>score>=m-1e-9).length
 
 // edge(x,z): metres from the ploughed edge, positive on the road. saved holds
@@ -101,8 +101,8 @@ export function createTrials({edge,saved={},keep=()=>{}}){
     }
    },
    pass(t,car,c){
-    const g=run.next,slid=max(...slips.map(s=>s[1]),abs(car.slip))>SLIDE
-    run.marks.push(!c.inside?'miss':slid?'ok':'dry');run.check={g,wait:.45,slid}
+    const slid=max(...slips.map(s=>s[1]),abs(car.slip))>SLIDE
+    run.marks.push(!c.inside?'miss':slid?'ok':'dry')
     if(c.inside&&slid){run.score++;say('point',{id:t.id})}else say('miss',{id:t.id})
     run.next+=run.step
    },
@@ -124,7 +124,8 @@ export function createTrials({edge,saved={},keep=()=>{}}){
      run.end=run.time
     }else if(run.time>run.end+.5){
      const time=run.end,touched=run.marks.filter(m=>m==='hit').length,dry=run.marks.filter(m=>m==='dry').length
-     // A whole gate always beats a faster time. The time settles a draw.
+     // A whole gate always beats a faster time. The time settles a draw and is
+     // kept as the decimals of the result.
      finish(run.score+(run.score>0?max(0,1-time/60)*.99:0),decimal(time,1)+' s'+(touched?touched>1?`, ${touched} pinnar nuddade`:', en pinne nuddad':dry?dry>1?`, ${dry} portar utan sladd`:', en port utan sladd':''),shown('portar',run.score))
     }
    },

@@ -114,6 +114,6 @@ for(const t of trials){
  const game=fresh();drive(game,round(10),{speed:7,slide:()=>.5,seconds:5});assert.equal(game.running,'stolpen')
  game.reset();assert.equal(game.running,null);assert.equal(game.view(),null)
 }
-assert.equal(shown('stolpen',1.99),'1,9 varv');assert.equal(shown('rutan',87.6),'88 poäng');assert.equal(shown('portar',4.7),'4 av 5')
+assert.equal(shown('stolpen',1.99),'1,9 varv');assert.equal(shown('rutan',87.6),'88 poäng');assert.equal(shown('portar',4),'4 av 5');assert.equal(shown('portar',4+(1-12.3/60)*.99),'4 av 5, 12,3 s')
 assert(onBend(92,64).out>5&&onBend(82,72).out<-4)
 console.log('PASS four challenges: laps, gates, handbrake box and bank,',poles.length,'poles in the clear')

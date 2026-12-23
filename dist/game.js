@@ -1695,9 +1695,9 @@ function judge(dt){
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  board.draw(referee.view())
 }
-// Start over. In the middle of a challenge, or right after one, that means the
-// same challenge again.
-function restart(){const v=referee.view();if(v&&v.state!=='near')jumpTo(v.t.at);else reset()}
+// Start over. As long as the plate shows a challenge that means the start of
+// the challenge, and from there the start of the game.
+function restart(){const t=referee.view()?.t;if(t&&hypot(x-t.at[0],z-t.at[1])>2)jumpTo(t.at);else reset()}
 function jumpTo(at){
  if(!playing)show(true);else reset()
  ;[x,z,yaw]=at;view=yaw
