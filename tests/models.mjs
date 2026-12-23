@@ -1,3 +1,4 @@
+import {classicSpecs} from "../dist/classics.js"
 import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
 import {casterMesh} from '../dist/occlusion.js'
@@ -61,3 +62,20 @@ const caster=casterMesh(body,[glass]),geometry=caster.geometry??caster
 geometry.computeBoundingBox()
 assert(geometry.boundingBox.max.y<1&&geometry.boundingBox.max.z>1.9,'shadow proxy has the wrong parts')
 console.log('PASS car parts',budget.map((_,i)=>triangles(winterTyre(i))))
+
+// Paint exists before the lamp housings are fitted. The shader must read
+// their final positions when it compiles and skip later-model body offsets.
+for(const [id,classic] of Object.entries(classicSpecs)){
+ const shell=new T.Group()
+ shell.userData.classic=classic
+ const options={body:shell,old:true,wagon:id==='145',climate:{}}
+ const enamel=lacquer(new T.MeshPhysicalMaterial(),options)
+ shell.userData.plateY=.602
+ shell.userData.classicLights={rear:[.73,.65,2.24],reverse:[.71,.7,2.26]}
+ const paint=shaderFor(enamel).uniforms,glazed=shaderFor(glazing(new T.MeshPhysicalMaterial(),options)).uniforms
+ assert.equal(paint.panelDrop.value,0)
+ assert.equal(paint.axle.value,classic.base/2)
+ assert.equal(paint.plateDatum.value[0],.602)
+ assert.deepEqual(paint.rearOptics.value,[.73,.65,.71,.7])
+ assert.deepEqual(glazed.glassFeatures.value,[id==='544'?0:1,0])
+}

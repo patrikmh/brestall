@@ -1,10 +1,12 @@
 // Run from the repository root with node tests/chassis.mjs (Node 24).
 import assert from 'node:assert/strict'
 import {Chassis,travel} from '../dist/chassis.js'
-import {variants} from '../dist/coachwork.js'
+import {variants as later} from '../dist/coachwork.js'
+import {classicSpecs,models} from '../dist/classics.js'
 import {Driveline} from '../dist/driveline.js'
 // Keep the driveline and its sound checks together under npm test.
 import './audio.mjs'
+const variants={...later,...classicSpecs}
 const {abs,sin,cos,max,min,hypot}=Math
 const close=(a,b,tol=1e-6)=>assert(abs(a-b)<=tol,`Expected ${b}, measured ${a}`)
 const simulate=(model,trim,patch,control,start,seconds,hz=120)=>{
@@ -25,7 +27,7 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120)=>{
   pressure=max(pressure,engine.pressure)
   if(car.gear!==lastG){assert(t-lock>=.57);changes++;lastG=car.gear;lock=t}
   assert(Number.isFinite(u+v+car.omega+car.rpm+car.roll+car.pitch))
-  assert(abs(car.omega)<=2.36&&car.gear>0&&car.gear<=4&&car.rpm<=6200)
+  assert(abs(car.omega)<=2.36&&car.gear>0&&car.gear<car.gears.length&&car.rpm<=6200)
   peak=max(peak,abs(car.slip))
  }
  return {u,v,peak,final:car.slip,s,pops,changes,pressure,maxRpm}
@@ -33,12 +35,14 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120)=>{
 
 const ice=()=>0,snow=()=>1
 close(travel/Math.PI,3.5)
-for(const m of [244,245,744,745]){
+for(const m of models){
  const rack=new Chassis(m,variants[m])
  for(let i=0;i<70;i++)rack.rack(1/120,1,true,false,0)
  const wheel=rack.contacts[2]
  const diameter=2*(rack.base/Math.sin(wheel.angle)+.0925)
- close(diameter,m<500?9.8:9.9)
+ const early=m===144||m===145
+ close(diameter,early?9.25:(m===544||m<500)?9.8:9.9)
+ assert.equal(rack.gears.length-1,early?3:4)
  assert(rack.contacts[0].angle>wheel.angle)
  for(let i=0;i<120;i++)rack.rack(1/120,0,false,false,8)
  close(rack.steer,0)
@@ -93,4 +97,4 @@ function release(ticks,hot=60,rpm=4500,block=false){
 for(const t of [0,1,9,11,33,50,100])close(release(t),0)
 for(const t of [12,21,32])assert(release(t,35,3800)>0)
 close(release(21,34),0);close(release(21,44,3799),0);close(release(21,60,4300,true),0)
-console.log('PASS 4 body styles, 3 tunes, 2 surfaces, boost, launch, brakes, turn symmetry, catch, reverse and timed lift')
+console.log('PASS',models.length,'body styles, 3 tunes, 2 surfaces, boost, launch, brakes, turn symmetry, catch, reverse and timed lift')

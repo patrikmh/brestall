@@ -1,16 +1,30 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen vid Depot Mantorp. Varje bil har tre trimnivåer.
+Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen vid Depot Mantorp. Varje bil har tre trimnivåer.
 
 ## Starta spelet
 
-Version 20 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 21 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Tre klassiker i version 21
+
+Tryck vänster från 745 för att välja PV544. Fortsätt åt vänster för 145 och 144. Välj mellan Original, Turbo och Busbygge med T eller trimknappen. Spelet sparar lacken per bil. De nya modellerna byggs i minnet första gången du väljer dem.
+
+[Se alla tre snett bakifrån och framifrån i spelet](docs/volvo-klassiker-v21.webp).
+
+| Förebild | Motor i originalutförande | Så känns den på snön |
+| --- | --- | --- |
+| [Volvo PV544](https://www.volvocars.com/se/cars/legacy-models/pv544/) från 1964 | B18 | Lättast av de tre. Små rattutslag räcker för att fånga sladden. |
+| [Volvo 144](https://www.volvocars.com/se/cars/legacy-models/144/) från 1971 | B20 | Sedanen roterar lättare än kombin när du lättar på gasen. |
+| [Volvo 145](https://www.volvocars.com/se/cars/legacy-models/145/) från 1971 | B20 | Mer tyngd över bakhjulen ger ett lugnare insteg i sladden. |
+
+Alla tre växlar automatiskt i spelet. PV:n har fyra utväxlingar framåt och 140-serien har tre. Motorljuden är simulerade. Körkänsla, trim och instrument är anpassade för spelet. PV:n visar hastighet med ett rött band och 140-serien har en liggande skala med en röd visare. M växlar till varvräknaren. Laddtrycksmätaren syns även i det läget med Turbo och Busbygge.
 
 ## Tak och bakstolpar i version 20
 

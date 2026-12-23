@@ -50,7 +50,9 @@ const declare=`
 uniform sampler2D spray,flecks,crustMap;
 uniform float stationWagon,earlyCar,noon,midnight,overcast,noseSign,axle,panelDrop;
 uniform vec4 residue;
-uniform vec2 pigment,opening;
+uniform vec2 pigment,opening,glassFeatures;
+uniform vec4 rearOptics;
+uniform vec2 plateDatum;
 varying vec3 localPos,localNor;
 ${panelMapping}${localLights}
 `
@@ -118,11 +120,12 @@ const reflections=`
 // The brake lamps, reversing lamps and number plate light spill on the metal
 // right beside them, never on the entire tailgate.
 const spill=`
- float tailMask=smoothstep(2.218,2.305,along);
+ float tailMask=smoothstep(plateDatum.y-.087,plateDatum.y,along);
  // Body coordinates have already been adjusted by calibrate(). Locate the
  // light pools in the original panel coordinates shared with tailAssembly.
  float panelY=h+panelDrop;
  float plateY=mix(mix(.634,.626,earlyCar),mix(.709,.724,earlyCar),stationWagon);
+ if(plateDatum.x>0.)plateY=plateDatum.x;
  vec2 plate=vec2(across,panelY-plateY);
  vec2 edgeOfPlate=max(abs(plate)-vec2(.268,.063),vec2(0.));
  outgoingLight*=1.-tailMask*.38*exp(-length(edgeOfPlate)*46.);
@@ -134,6 +137,10 @@ const spill=`
  vec2 brake=vec2(mix(mix(.721,.427,earlyCar),.795,stationWagon),mix(mix(.585,.682,earlyCar),.581,stationWagon));
  vec2 reversing=vec2(mix(mix(.515,.59,earlyCar),.792,stationWagon),mix(.692,.743,stationWagon));
  vec2 running=vec2(mix(mix(.643,.501,earlyCar),.78,stationWagon),.575);
+ if(plateDatum.x>0.){
+  brake=running=rearOptics.xy;
+  reversing=rearOptics.zw;
+ }
  vec2 panel=vec2(across,panelY);
  vec3 lit=vec3(.108,.065,.022)*exp(-15.*abs(across-.124)-21.*abs(plate.y+.043))
   +vec3(.199,.003,.001)*exp(-12.4*length(panel-running))
@@ -150,10 +157,13 @@ export function setPigment(material,metallic){
 }
 
 const surroundings=({climate,spray,flecks,crust,body,old,wagon,parked,residue,sill=.905,header=1.372})=>({
- panelDrop:{value:body?waistDrop(old,wagon):0},
- opening:{value:[sill+.02+.02*!!old,header]},
+ panelDrop:{value:body&&!body.userData.classic?waistDrop(old,wagon):0},
+ // The PV has a high waist and plain glass. None of the early shells
+ // carries the later high-mounted stop lamp behind the rear window.
+ opening:{value:body?.userData.classic?.opening??[sill+.02+.02*!!old,header]},
+ glassFeatures:{value:[+!body?.userData.classic?.plainGlass,+!body?.userData.classic]},
  spray:{value:spray},flecks:{value:flecks},crustMap:{value:crust},stationWagon:{value:+!!wagon},earlyCar:{value:+!!old},
- noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:parked?-1:1},axle:{value:parked||1.33+.055*!old},
+ noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:parked?-1:1},axle:{value:body?.userData.classic?body.userData.classic.base*.5:parked||1.33+.055*!old},
  residue:body?.userData.residue??residue,pigment:{value:[0,0]}})
 const varyings=shader=>{
  shader.vertexShader='varying vec3 localPos,localNor;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;localNor=normal;')
@@ -165,6 +175,10 @@ export function lacquer(material,options){
  setPigment(material,metallic)
  material.customProgramCacheKey=()=>'lacquer-'+(body?'driven':'parked')
  material.onBeforeCompile=shader=>{
+  // The actual lamp and plate positions are known once the shell is built.
+  const lamps=body?.userData.classicLights
+  own.plateDatum={value:lamps?[body.userData.plateY,lamps.rear[2]-.064]:[0,2.305]}
+  own.rearOptics={value:lamps?[...lamps.rear.slice(0,2),...lamps.reverse.slice(0,2)]:[0,0,0,0]}
   Object.assign(shader.uniforms,own);varyings(shader)
   shader.fragmentShader=declare+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',layers)
@@ -294,7 +308,7 @@ export function glazing(material,options){
  vec2 heating=mix(vec2(.018*earlyCar,.465-.069*earlyCar),mix(vec2(.021,.48),vec2(.036,.409),earlyCar),stationWagon);
  float heater=(h-edgeBase-heating.x)*14./heating.y;
  float wire=.5+.5*cos(6.283185*heater);
- haze+=rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth(heater))));
+ haze+=glassFeatures.x*rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth(heater))));
  float cover=clamp(max(ice*.9,haze*(1.-.8*clean)+.42*dried+(.3-.196*stationWagon*rearPane)*line),0.,.93);
  diffuseColor.rgb=mix(vec3(.31,.32,.335),vec3(.56,.655,.77),clamp(ice+haze*2.2,0.,1.));
  roughnessFactor=mix(.06,.7,cover);`)
@@ -310,7 +324,7 @@ export function glazing(material,options){
  float mirror=clamp(.075+.93*f*f*facing,0.,1.);
  vec3 gloss=(radiance*openRay+min(yardLights(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
  vec3 crystals=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*cover;
- crystals+=vec3(.248,.003,.001)*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
+ crystals+=vec3(.248,.003,.001)*glassFeatures.y*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
  // The long side lights and tailgate pick up the blue horizon above
  // the car. Keep the centre brake light visible through the heated pane.
  float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
