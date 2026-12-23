@@ -131,11 +131,12 @@ for(const trim of [0,1,2]){
 const c0=new Chassis(745,variants[745])
 const w=Array.from({length:4},()=>({powder:0,bank:0}))
 const scene=(x,z)=>surroundings(c0,w,x,z,0)
-assert.equal(scene(0,129).roof,1)
-assert.equal(scene(0,117).roof,0)
-assert(scene(0,-68).wall>scene(0,-51).wall)
-assert.equal(scene(0,0).wall,0)
-assert.equal(scene(48,-70).wallPan<0,true)
+// Under the canopy at Hedvägen, beside it, and round the walls of the shop.
+assert.equal(scene(168,63.6).roof,1)
+assert.equal(scene(154,63.6).roof,0)
+assert(scene(20,-68).wall>scene(20,-51).wall)
+assert.equal(scene(20,0).wall,0)
+assert.equal(scene(84,-90).wallPan<0,true)
 
 // Fixed ground speed and pedal. Only the REAR wheels cross the ice.
 // Check the actual wheel and crank velocities, plus the audio follower.

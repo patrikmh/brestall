@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {lampSites} from './site.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 function step(a,b,t){const p=clamp((t-a)/(b-a),0,1);return p*p*(3-2*p)}
 const smooth=(a,b,k,dt)=>a+(b-a)*-Math.expm1(-k*dt)
@@ -15,8 +16,7 @@ export function chase(){
   softness:{value:0}
  }
  let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,follow=0,bounce=0,kick=0,previousSpeed=null
- const shafts=[[-58,15.7,-34],[0,15.7,-34],[58,15.7,-34],[-58,15.7,34],[0,15.7,34],[58,15.7,34],
- [-51.53,8.35,88],[51.53,8.35,88]].map(([x,y,z])=>({pos:new T.Vector3(x,y,z),score:0}))
+ const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
  const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=follow=bounce=kick=0;previousSpeed=null;U.shutter.value=U.softness.value=0}
  function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip){
   const k=live?level:0
@@ -114,7 +114,7 @@ export function chase(){
   shafts.sort((a,b)=>a.score-b.score)
   for(let i=0;i<4;i++){
    const light=shafts[i],q=light.pos
-   U.mastLights.value[i].set(q.x,q.y,q.z,1-step(2900,7800,light.score))
+   U.mastLights.value[i].set(q.x,q.y,q.z,(q.y>10?1:.6)*(1-step(2900,7800,light.score)))
   }
  }
  return {pose,update,U,reset,set view(i){mode=i},get view(){return mode},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
@@ -174,7 +174,7 @@ vec3 scattering(float z){
     warmth+=pool*mastLights[i].w*min(1.,t*.123);
    }
  }
- vec3 result=vec3(.39,.153,.037)*warmth*fog*(1.-.95*day);
+ vec3 result=vec3(.37,.205,.088)*warmth*fog*(1.-.95*day);
  // The near beam is thin on dipped headlights. A high beam illuminates
  // an expanding volume, including in an oblique view of the car.
  if(airborne>.01){

@@ -77,25 +77,8 @@ export function doorFurniture(ctx){
  loft(body,[ring(.861,-.012),ring(.859,-.004),ring(.82,-.006),ring(.806,-.012)],gap)
  const mirror=body.userData.wingGlass??=std(0x8198a8,.078,.907,{envMapIntensity:1.98,side:T.DoubleSide})
  mirror.userData.shared=true
- if(gpu&&s===-1){
-  // Sample the existing sky and distant buildings at the glass normal.
-  // This adds no cameras or extra rendering of the parking lot.
-  mirror.customProgramCacheKey=()=>'silvered-wing'
-  mirror.onBeforeCompile=shader=>{
-   shader.uniforms.mirrorSky={value:ctx.clouds}
-   shader.uniforms.mirrorLand={value:ctx.park}
-   shader.uniforms.sunHeight=ctx.day
-   shader.fragmentShader='uniform sampler2D mirrorSky,mirrorLand; uniform float sunHeight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec3 dir=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-    float a=atan(dir.x,-dir.z)/6.283185;
-    vec3 sky=texture2D(mirrorSky,vec2(.5+a,.50+asin(clamp(dir.y,0.,.999))/3.141593)).rgb;
-    vec3 buildings=texture2D(mirrorLand,vec2(.123+a,.165+clamp(dir.y*2.46,-.134,.79))).rgb;
-    vec3 reflection=mix(buildings*buildings,sky*sky,smoothstep(.011,.174,dir.y));
-    reflection=mix(reflection,vec3(.317,.39,.472),1.-smoothstep(-.215,-.016,dir.y));
-    outgoingLight=outgoingLight*.37+reflection*vec3(.56,.73,.81)*(.18+.82*sunHeight);
-    #include <opaque_fragment>`)
-  }
- }
+ // The probe around the car holds the real surroundings, so the glass shows
+ // the shop, the lamps and the forest without a shader of its own.
  const silver=loft(body,[ring(.834,-.004),ring(.53,-.002),ring(.002,-.001)],mirror)
  const {position,normal}=silver.geometry.attributes
  for(let i=0;i<position.count;i++){

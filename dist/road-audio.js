@@ -1,11 +1,14 @@
 import {Band,clip,sample} from './redblock.js'
+import {halls,station} from './site.js'
 
 // Evaluate the four tyre contacts on the game thread, in wheel order
-// LF, LR, RF, RR. Transmit numbers only. Coordinates in road.js and game.js
-// put the canopy at (0,129) and the store front at z = -75.
+// LF, LR, RF, RR. Transmit numbers only. The walls of the shop answer and
+// the canopies at the filling station close in the sound, both from the plan.
+const [shopX,shopZ,shopW,shopH]=halls.depot
+const under=(x,z,a,b,w,h)=>clip((w-Math.abs(x-a))*.56)*clip((h-Math.abs(z-b))*.56)
 export function surroundings(chassis,wheels,x,z,view){
  const [lf,lr,rf,rr]=chassis.contacts
- const wallX=Math.max(-80,Math.min(42,x))-x,wallZ=-75-z
+ const wallX=Math.max(shopX-shopW,Math.min(shopX+shopW,x))-x,wallZ=Math.max(shopZ-shopH,Math.min(shopZ+shopH,z))-z
  const wallDist=Math.hypot(wallX,wallZ)
  return {
   spin:chassis.spin,slide:chassis.slide,spinRate:chassis.omega,shifting:chassis.shift>0,
@@ -17,7 +20,7 @@ export function surroundings(chassis,wheels,x,z,view){
   ridgeR:Math.max(wheels[2].bank,wheels[3].bank),
   wall:clip(1-wallDist/34),wallDelay:2*Math.min(34,wallDist)/337,
   wallPan:(Math.cos(view)*wallX-Math.sin(view)*wallZ)/Math.max(wallDist,1),
-  roof:clip((12.3-Math.abs(x))*.56)*clip((7-Math.abs(z-129))*.56)
+  roof:Math.max(under(x,z,station.x,station.z,5.5,10.9),under(x,z,...station.truck,2.7,7.5))
  }
 }
 

@@ -96,7 +96,8 @@ export function parked({g,type,x,col,metallic=0,weather,finish,std,flat,mesh,tub
  const coat=weather(base,false,ax,outlineOf),glass=weather(std(0x243849,.166,.61,{side:T.DoubleSide,transparent:gpu,depthWrite:!gpu}),true,ax,outlineOf)
  if(gpu)glass.forceSinglePass=true
  const red=std(0xa01113,.24,.25),ice=gpu?snowCap(firn):std(0xd8e6ee,.77,.02,{side:T.DoubleSide}),orange=std(0xe78416,.3),smoke=std(0x354053,.25,.5),head=std(0xbcced3,.14,.56),chrome=std(0xcfd4d8,.22,.59),shadow=std(0x0b121a,.7,.04,{side:T.DoubleSide})
- g.rotation.y=([-65,-24,-61,1.6].includes(x)?PI:0)+sin(x)*.088
+ // Nobody parks quite straight.
+ g.rotation.y+=sin(x)*.05
  // Station, belt, roofline and half width at the drip rail.
  const points=lc?[[-f,.985,1.12,.84],[-2.192,1.08,1.31,.84],[-2.133,1.09,1.789,.775],[-2.052,1.09,1.852,.77],[-1.95,1.09,1.87,.77],[.54,1.09,1.87,.77],[.699,1.09,1.841,.76],[1.179,1.088,1.126,.805],[2.125,1.064,1.124,.788],[f,1.006,1.067,.742]]:
  van?[[-f,1.06,2.0,.86],[-2.64,1.1,2.09,.865],[-2.45,1.11,2.13,.87],[-.6,1.12,2.155,.875],[1.05,1.12,2.14,.87],[1.34,1.115,2.075,.86],[2.17,1.09,1.17,.88],[2.42,1.03,1.09,.86],[f,.9,.94,.8]]:

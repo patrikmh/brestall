@@ -46,26 +46,6 @@ export function snowfallStream(geometry,capacity){
  }
 }
 
-// Both channels are sampled at the very same UV, LOD and anisotropy.
-// Reuse the otherwise discarded blue channel in each normal map. The red
-// height channel on the ploughed banks and both normal components survive.
-export function packSurface(normal,colour){
- const w=normal.image.width,h=normal.image.height
- if(!w||!h||colour.image.width!==w||colour.image.height!==h)return false
- const c=document.createElement('canvas')
- c.width=w;c.height=h
- const ctx=c.getContext('2d',{willReadFrequently:true})
- ctx.drawImage(colour.image,0,0)
- const source=ctx.getImageData(0,0,w,h).data
- ctx.drawImage(normal.image,0,0)
- const map=ctx.getImageData(0,0,w,h)
- for(let i=2;i<map.data.length;i+=4)map.data[i]=source[i-1]
- ctx.putImageData(map,0,0)
- normal.image=c
- normal.needsUpdate=true
- return true
-}
-
 // One interleaved stream instead of uploading the (usually nearly empty)
 // span between the first and last live particles in the simulation ring.
 export function sprayStream(geometry,capacity){

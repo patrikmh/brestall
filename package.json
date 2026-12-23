@@ -3,6 +3,6 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node tests/chassis.mjs && node tests/view.mjs && node tests/bodywork.mjs && node tests/models.mjs && node tests/classics.mjs && node tests/classicBodywork.mjs && node tests/gamepad.mjs && node tests/thumbsticks.mjs && node tests/haptics.mjs"
+    "test": "node tests/chassis.mjs && node tests/view.mjs && node tests/bodywork.mjs && node tests/models.mjs && node tests/classics.mjs && node tests/classicBodywork.mjs && node tests/gamepad.mjs && node tests/thumbsticks.mjs && node tests/haptics.mjs && node tests/audio.mjs && node tests/site.mjs"
   }
 }
