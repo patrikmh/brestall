@@ -11,17 +11,21 @@ const icons={
 }
 export function scoreboard({get,again}){
  const el=Object.fromEntries(['trial','trialIcon','trialName','trialNote','trialScore','trialMarks','trialBar'].map(n=>[n,get(n)])),old={}
- const set=(name,key,value)=>{const k=name+key;if(old[k]===value)return;old[k]=value;if(key==='text')el[name].textContent=value;else if(key==='html')el[name].innerHTML=value;else if(key==='hidden')el[name].hidden=value;else if(key==='bar')el[name].style.transform='scaleX('+value+')';else el[name].dataset[key]=value}
+ const set=(name,key,value)=>{const k=name+key;if(old[k]===value)return;old[k]=value;if(key==='text')el[name].textContent=value;else if(key==='html')el[name].innerHTML=value;else if(key==='hidden')el[name].hidden=value;else if(key==='bar')el[name].style.transform='scaleX('+value+')';else if(key==='live')el[name].setAttribute('aria-live',value);else el[name].dataset[key]=value}
  let shownTrial=null
  // In portrait the plate hangs under the instruments, whatever their size.
- const place=()=>{const r=get('dial').getBoundingClientRect?.();el.trial.style.setProperty('--under',(r?.height?r.bottom:58)+'px')}
+ // Without instruments it hangs under the round buttons.
+ const dial=get('dial'),place=()=>{const r=dial.getBoundingClientRect?.();r?.height?el.trial.style.setProperty('--under',r.bottom+'px'):el.trial.style.removeProperty('--under')}
  globalThis.addEventListener?.('resize',()=>setTimeout(place,60))
- el.trial.onclick=()=>{if(el.trial.dataset.state==='done')again(shownTrial)}
+ if(globalThis.ResizeObserver)new ResizeObserver(place).observe(dial)
+ // Let go of the focus, or the handbrake on the space bar would press again.
+ el.trial.onclick=()=>{el.trial.blur();if(el.trial.dataset.state==='done')again(shownTrial)}
  function draw(v){
   if(v&&el.trial.hidden)place()
   set('trial','hidden',!v)
   if(!v)return
-  const {t,state}=v;shownTrial=t
+  // What is read aloud: the task and the result, not every metre on the way.
+  const {t,state}=v;shownTrial=t;set('trialNote','live',state==='run'?'off':'polite')
   set('trial','state',state);set('trialIcon','html',icons[t.id])
   if(state==='near'){
    set('trialName','text',t.name);set('trialNote','text',t.rule);set('trial','medal',v.best?.medal??0)

@@ -26,7 +26,7 @@ Kör fram till en gul skylt. Högst upp i bild står vad du ska göra, och förs
 | Plogvallen | Håll bakvagnen intill vallen genom kurvan på Hedvägen. | 12 m | 22 m | 34 m |
 
 - **Resultat** – webbläsaren sparar ditt bästa. Tryck V för att se det och för att flytta bilen till en utmaning.
-- **Försök igen** – tryck på resultatet, omstartsknappen, R eller B på handkontrollen. Då börjar samma utmaning om.
+- **Försök igen** – tryck på resultatet, omstartsknappen, R eller B på handkontrollen. Då börjar samma utmaning om. Fortsätter du att sladda runt stolpen eller längs vallen startar nästa försök efter ett par sekunder.
 - **Pinnarna** – viker sig när bilen kör på dem och fjädrar upp igen.
 
 Reglerna och platserna finns i `trials.js`. Kör `node tests/trials.mjs` när du har ändrat något där.
@@ -38,6 +38,7 @@ Reglerna och platserna finns i `trials.js`. Kör `node tests/trials.mjs` när du
 - **Gasen** – ge full gas i en lätt sväng i 35 km/h. Bakvagnen släpper efter knappt 0,2 sekunder, mot ungefär 0,3 tidigare. På is drar bilen bättre från stillastående, och grund snö bromsar mindre.
 - **Sladden** – med halvt rattutslag och full gas ställer sig bilen i en sladd på ungefär 30 grader och håller farten kring 35 km/h. Snön som packas mot däcken gör att den svänger runt i sladden. Fullt utslag ger en snurr. Släpper du allt rätar bilen upp sig.
 - **Byta sida** – styr emot ordentligt och gasa igen, så går bilen från en sladd åt vänster till en åt höger på drygt en sekund.
+- **Rakt fram** – med ratten i mitten håller bilen kursen, även på full gas över isfläckar. En sladd börjar när du rör ratten.
 - **Munkar** – fullt utslag och full gas från stillastående. Bilen går runt på drygt fyra sekunder.
 - **Kameran** – ligger lågt och nära när bilen står still. När du gasar drar bilen ifrån, linsen vidgas och marken rusar förbi. Lösa snökorn blir till streck.
 - **Ljudet** – dubbar, snö och vind växer med farten och hörs även i en mobilhögtalare.

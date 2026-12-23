@@ -53,18 +53,24 @@ export const cleared=[[post[0],post[1],22,2.4],[box.x,box.z,9],[37.6,-9,6],[39.6
 const decimal=(v,n)=>v.toFixed(n).replace('.',',')
 export const shown=(id,score)=>id==='stolpen'?decimal(floor(score*10+1e-6)/10,1)+' varv':id==='portar'?floor(score)+' av 5'+(score%1?', '+decimal(60*(1-score%1/.99),1)+' s':''):id==='vallen'?floor(score)+' m':Math.round(score)+' poäng'
 export const medal=(t,score)=>t.medals.filter(m=>score>=m-1e-9).length
+// What an earlier visit has left behind. Anything else than a result is thrown
+// away, and the medals follow the limits as they are now.
+const tidy=old=>Object.fromEntries(trials.flatMap(t=>{const score=old?.[t.id]?.score;return score>0&&Number.isFinite(score)?[[t.id,{score,medal:medal(t,score)}]]:[]}))
 
 // edge(x,z): metres from the ploughed edge, positive on the road. saved holds
 // the best results and keep is called when one of them is beaten.
-export function createTrials({edge,saved={},keep=()=>{}}){
+export function createTrials({edge,saved:old=null,keep=()=>{}}){
+ const saved=tidy(old)
  let run=null,near=null,after=null,rest=0,last=null,events=[]
  const slips=[]
  const say=(kind,data={})=>events.push({kind,...data})
- function begin(t,data){run={t,time:0,loose:0,score:0,best:0,note:'',...data};after=null;say('start',{id:t.id})}
+ function begin(t,data){run={t,time:0,loose:0,score:0,best:0,...data};after=null;say('start',{id:t.id})}
  function finish(score,note,text=shown(run.t.id,score)){
   const {t}=run,got=medal(t,score),before=saved[t.id],record=score>0&&(!before||score>before.score+1e-6)
   if(record){saved[t.id]={score,medal:got};keep(saved)}
-  after={t,score,medal:got,record:record&&!!before,first:record&&!before,note,text,time:0};run=null;rest=.8
+  // The result stays for a while before the next attempt can begin, also when
+  // the car goes on sliding.
+  after={t,score,medal:got,record:record&&!!before,note,text,time:0};run=null;rest=2.2
   say('end',{id:t.id,medal:got,record})
  }
  const drop=()=>{run=null;rest=.5}
@@ -101,9 +107,9 @@ export function createTrials({edge,saved={},keep=()=>{}}){
     }
    },
    pass(t,car,c){
-    const slid=max(...slips.map(s=>s[1]),abs(car.slip))>SLIDE
-    run.marks.push(!c.inside?'miss':slid?'ok':'dry')
-    if(c.inside&&slid){run.score++;say('point',{id:t.id})}else say('miss',{id:t.id})
+    const slid=max(...slips.map(s=>s[1]),abs(car.slip))>SLIDE,mark=!c.inside?'miss':!slid?'dry':run.spoilt===run.marks.length?'hit':'ok'
+    run.marks.push(mark);run.spoilt=undefined
+    if(mark==='ok'){run.score++;say('point',{id:t.id})}else say('miss',{id:t.id})
     run.next+=run.step
    },
    step(t,car,dt){
@@ -115,11 +121,7 @@ export function createTrials({edge,saved={},keep=()=>{}}){
     const g=t.gates[run.next]
     if(g){
      const c=crossing(g,car)
-     if(c&&c.way===run.step*sign(t.gates[1].z-t.gates[0].z)){
-      this.pass(t,car,c)
-      const k=run.marks.length-1;if(run.spoilt===k&&run.marks[k]==='ok'){run.marks[k]='hit';run.score--}
-      run.spoilt=undefined
-     }
+     if(c&&c.way===run.step*sign(t.gates[1].z-t.gates[0].z))this.pass(t,car,c)
      if(run.time>45||hypot(car.x-g.x,car.z-g.z)>46)return run.marks.length>1?finish(run.score,'Avbruten'):drop()
      run.end=run.time
     }else if(run.time>run.end+.5){
@@ -135,7 +137,7 @@ export function createTrials({edge,saved={},keep=()=>{}}){
    distance(t,car){const [a,b]=inBox(t.box,car);return abs(a)>11?1e3:max(0,abs(b)-t.box.run-14)},
    ready(t,car){
     const [a,b]=inBox(t.box,car),[,q]=inBox(t.box,last??car),r=t.box.run
-    if(abs(a)<9)for(const s of [1,-1])if(s*q>r&&s*b<=r&&car.speed>4.4)begin(t,{side:s,yaw:car.yaw,turned:0,hand:false,still:0,hit:new Set})
+    if(abs(a)<9)for(const s of [1,-1])if(s*q>r&&s*b<=r&&car.speed>4.4)begin(t,{side:s,turned:0,hand:false,still:0,hit:new Set})
    },
    step(t,car,dt){
     const [a,b]=inBox(t.box,car)
@@ -179,11 +181,11 @@ export function createTrials({edge,saved={},keep=()=>{}}){
   return (dz*car.vx-dx*car.vz)/d2
  }
  // The line between two poles, crossed since the last step. All of them lie
- // straight across the course, along x.
+ // straight across the course, along x. Far beside the poles is a miss too.
  function crossing(g,car){
   if(!last||(last.z-g.z)*(car.z-g.z)>0||last.z===car.z)return null
-  const x=last.x+(car.x-last.x)*(g.z-last.z)/(car.z-last.z),off=abs(x-g.x)
-  return off>14?null:{inside:off<g.wide/2,way:sign(car.z-last.z)}
+  const x=last.x+(car.x-last.x)*(g.z-last.z)/(car.z-last.z)
+  return {inside:abs(x-g.x)<g.wide/2,way:sign(car.z-last.z)}
  }
  // Across and along the box, seen from its middle.
  function inBox(b,car){const c=cos(b.way),s=sin(b.way),dx=car.x-b.x,dz=car.z-b.z;return [dx*c-dz*s,dx*s+dz*c]}

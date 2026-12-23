@@ -71,15 +71,18 @@ export function springPoles({mesh,rows}){
    const o=state[i],dx=p.x-car.x,dz=p.z-car.z
    if(!o.lean&&!o.speed&&abs(dx)+abs(dz)>7)return
    const a=dx*c-dz*s,b=dx*s+dz*c,side=.93-abs(a),end=2.38-abs(b)
-   if(side>0&&end>0&&car.speed>.2){
+   if(side>0&&end>0){
     // Bent out by whichever side of the car it touches, and along with it.
     if(o.lean<.2){
-     const l=max(.1,car.speed),w=side<end?.8:0;o.u=car.vx/l+w*c*Math.sign(a);o.v=car.vz/l-w*s*Math.sign(a)
-     const n=hypot(o.u,o.v)||1;o.u/=n;o.v/=n;hits++
+     const l=max(.1,car.speed),w=side<end||car.speed<.3?.8:0;o.u=car.vx/l+w*c*Math.sign(a);o.v=car.vz/l-w*s*Math.sign(a)
+     const n=hypot(o.u,o.v)||1;o.u/=n;o.v/=n;if(!o.touch)hits++
     }
-    o.lean=min(1.42,o.lean+dt*(4+car.speed*1.1));o.speed=0
+    o.touch=true
+    // A moving car knocks it flat. A car that has stopped on it holds it down
+    // as far as it stands in over the pole.
+    o.lean=max(o.lean,min(car.speed>.6?1.42:Math.atan2(min(side,end)+.25,.55),o.lean+dt*(4+car.speed*1.1)));o.speed=0
    }else if(o.lean||o.speed){
-    o.speed+=dt*(-88*o.lean-4.4*o.speed);o.lean+=dt*o.speed
+    o.touch=false;o.speed+=dt*(-88*o.lean-4.4*o.speed);o.lean+=dt*o.speed
     if(abs(o.lean)<.004&&abs(o.speed)<.04)o.lean=o.speed=0
    }else return
    moved=true

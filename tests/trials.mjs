@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import * as S from '../dist/site.js'
 import {createTrials,trials,poles,cleared,onBend,shown} from '../dist/trials.js'
+import {springPoles} from '../dist/courses.js'
 
 const {PI,abs,sin,cos,hypot,atan2,min,max}=Math,plan=S.survey(),things=S.obstacles(),dt=1/60
-const [rutan,stolpen,portar,vallen]=trials
+const [rutan,stolpen,,vallen]=trials
 const gap=(x,z)=>min(...things.map(([a,b,w,h])=>hypot(max(0,abs(x-a)-w),max(0,abs(z-b)-h))))
 // Nothing solid stands in a course and the places to start from are free.
 for(const t of trials){
@@ -69,6 +70,12 @@ for(const [from,to] of [[72,-60],[-52,75]]){
  assert.equal(miss.ends[0].text,'4 av 5')
  const brush=drive(fresh(),weave(72,-60,z=>z<-2&&z>-24?2.8*Math.min(1,(-2-z)/6,(z+24)/6):0),{speed:9,slide:()=>.2,seconds:13.5})
  assert.equal(brush.ends[0].text,'4 av 5');assert.match(brush.ends[0].note,/en pinne nuddad/)
+ // The gate with the pole never rings, although the car went between the poles.
+ assert.equal(brush.events.filter(e=>e.kind==='point').length,4)
+ // Far beside two gates and back again. They count as missed, and the rest go on.
+ const wide=drive(fresh(),weave(72,-60,z=>z<50&&z>-8?22*Math.min(1,(50-z)/10,(z+8)/10):0),{speed:9,slide:()=>.35,seconds:13.5})
+ assert.equal(wide.ends.length,1);assert.equal(wide.ends[0].text,'3 av 5')
+ assert.deepEqual(wide.views.filter(v=>v?.state==='run').at(-1).marks,['ok','miss','miss','ok','ok'])
  // Faster beats slower with the same number of gates, but never one more gate.
  const slow=drive(fresh(),weave(72,-60),{speed:7,slide:()=>.3,seconds:18}).ends[0],quick=drive(fresh(),weave(72,-60),{speed:10,slide:()=>.3,seconds:13}).ends[0]
  assert(quick.score>slow.score&&slow.score>miss.ends[0].score)
@@ -108,6 +115,26 @@ for(const t of trials){
  const game=fresh({[t.id]:{score:t.medals[0],medal:1}}),[x,z,yaw]=t.at,still={x,z,yaw,vx:0,vz:0,speed:0,slip:0,hand:false,impact:0}
  game.update(dt,still);assert.equal(game.view()?.t.id,t.id);assert.equal(game.view().state,'near');assert.equal(game.view().best.medal,1)
  game.update(dt,{...still,x:20,z:110});assert.equal(game.view(),null)
+}
+// The result stays for two seconds, also when the next slide has begun.
+{
+ const out=drive(fresh(),round(10),{speed:7,slide:t=>t>1&&t<9||t>10?.5:0,seconds:16}),done=out.views.filter(v=>v?.state==='done').length*dt
+ assert(done>2&&done<3.2,'result shown for '+done+' s');assert.equal(out.views.at(-1).state,'run')
+}
+// Whatever the browser has kept, only results come back, with today's medals.
+for(const junk of [null,7,'x',[],[1],{rutan:5,stolpen:{score:'2'},portar:{score:NaN,medal:3},vallen:null,other:{score:3}}]){
+ const game=fresh(junk);assert.deepEqual(game.saved,{});drive(game,round(10),{speed:7,slide:t=>t>1&&t<14?.5:0,seconds:18});assert(game.kept().stolpen.score>1)
+}
+assert.deepEqual(fresh({rutan:{score:70,medal:3}}).saved,{rutan:{score:70,medal:2}})
+// A pole gives way, stays down under a car that stops on it and stands up again.
+{
+ let sent=0;const lean=poles.map(()=>0),mesh={instanceMatrix:{set needsUpdate(v){sent++}},setMatrixAt(i,M){lean[i]=Math.acos(min(1,M.elements[5]))}}
+ const spring=springPoles({mesh,rows:poles.map(p=>[p.x,0,p.z,0])}),p=poles.filter(p=>p.trial==='rutan').sort((a,b)=>b.z-a.z)[0],i=poles.indexOf(p)
+ let hits=0,z=p.z+6;const go=(v,seconds)=>{for(let t=0;t<seconds;t+=dt){z-=v*dt;hits+=spring(dt,{x:p.x+.5,z,yaw:0,vx:0,vz:-v,speed:v})}}
+ go(3,1.6);assert.equal(hits,1);assert(lean[i]>.6,'knocked over '+lean[i])
+ for(let k=0;k<4;k++){go(0,1);assert(lean[i]>.6,'stays down '+lean[i])}
+ assert.equal(hits,1);go(4,5);assert(lean[i]<.01,'up again '+lean[i]);const still=sent;go(0,1);assert.equal(sent,still)
+ assert(lean.every((a,k)=>k===i||a<.01),'only the pole that was hit')
 }
 // Leaving is always allowed, and a new session starts without anything left over.
 {
