@@ -1,5 +1,5 @@
 import {snowRadiance} from './snowlight.js'
-import {site,halls,station,shelters,heaps,masts,trucks,zones} from './site.js'
+import {site,halls,station,shelters,masts,trucks,zones} from './site.js'
 import * as T from './three.module.js'
 
 const {min,max,sin,cos,sqrt,abs,hypot,floor,exp}=Math

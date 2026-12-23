@@ -1,6 +1,5 @@
 import * as T from './three.module.js'
 import {snowRadiance} from './snowlight.js'
-import {siteGLSL} from './site.js'
 
 // Snow that the wind lifts: long, low ribbons that chase each other over the
 // ground around the car, gusts that blow off roofs and banks, and warm air

@@ -166,7 +166,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
  patchFog()
  const look={...climate,clouds:{value:clouds}}
  const sky=new T.Mesh(new T.SphereGeometry(260,40,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:look,
-  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);}',
+  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(v,1.)).xyww;}',
   fragmentShader:`varying vec3 v;${heavens}
   void main(){gl_FragColor=vec4(heaven(normalize(v),1.),1.);}`}))
  scene.add(sky)

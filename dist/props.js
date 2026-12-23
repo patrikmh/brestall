@@ -1,10 +1,10 @@
 import * as T from './three.module.js'
 import {paint,paints as P,lettering} from './yardkit.js'
-import {masts,streetLamps,shelters,planters,hedges,flagpoles,trucks,halls,heaps} from './site.js'
+import {masts,streetLamps,shelters,planters,hedges,flagpoles,trucks,halls} from './site.js'
 
 // What stands on the car park: lamps, trolley shelters, planters, flags,
 // artics and the grill. at(x,z) gives the height of the snow.
-const {sin,cos,PI,max,min,abs,hypot,floor}=Math
+const {sin,cos,PI,max,min,abs,floor}=Math
 export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  let k=8123;const rand=()=>((k=(k*9301+49297)%233280)/233280)
  const parking=(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1a63ad');g.addColorStop(1,'#0d3f85');c.fillStyle='#eef2f2';c.fillRect(0,0,w,h);c.fillStyle=g;c.fillRect(9,9,w-18,h-18);c.font='900 268px Arial';c.fillStyle='#fbfdff';c.textAlign='center';c.fillText('P',w/2+3,h/2+96)}
@@ -63,6 +63,17 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   p.box(.13,1.04,.555,.1,.075,.09,mark,{r:.014});p.box(.13,1.05,.602,.05,.012,.004,P.black,{r:0});for(let i=0;i<6;i++)p.box(.185+.008*i,1.0-.05*sin(i*.55),.55-i*.03,.012,.018,.02,P.zinc,{r:0})
   p.box(0,.845,-.442,.3,.1,.012,mark,{rx:-.06});p.box(0,.7,.36,.36,.3,.014,seat,{rx:.12});p.box(0,.93,.38,.37,.05,.02,mark)
  })
+ // Trolleys that stand inside another one only show their handle and rim.
+ const nested=kit.prototype(p=>{
+  const W=t=>.205+.055*t,pt=(s,t,h)=>[s*(W(t)+.012*h),.5+h*(.36+.07*t),-.4+t*.8+(1-t)*-.03*h],line=(a,b,r=.0032)=>p.bar(a,b,r,wire,3)
+  for(const s of [-1,1]){
+   for(let i=0;i<=6;i++)line(pt(s,i/6,0),pt(s,i/6,1));for(const h of [.33,.66])line(pt(s,0,h),pt(s,1,h));p.bar(pt(s,0,1),pt(s,1,1),.007,wire,4);p.bar(pt(s,0,0),pt(s,1,0),.006,wire,4)
+   for(const [a,b] of [[[s*.17,.2,-.43],[s*.265,.17,.36]],[[s*.265,.17,.36],[s*.266,.55,.4]],[[s*.266,.55,.4],[s*.25,1.02,.55]],[[s*.2,.17,-.33],[s*.2,.49,-.37]]])p.bar(a,b,.0125,wire,4)
+   for(const z of [-.33,.33]){const X=s*(z<0?.205:.262);p.cyl(X,.061,z+.035,.061,.03,P.rubber,{rz:PI/2,n:8});p.box(X,.12,z+.018,.045,.07,.04,P.zinc,{r:0})}
+  }
+  for(let i=-3;i<=3;i++){const u=i/3.4;line([u*W(1),.5,.4],[u*(W(1)+.012),.93,.4])}p.bar(pt(-1,1,1),pt(1,1,1),.007,wire,4);p.bar(pt(-1,0,1),pt(1,0,1),.007,wire,4)
+  p.cyl(0,1.025,.555,.0165,.5,grip,{rz:PI/2,n:7});for(const s of [-1,1])p.box(s*.252,1.02,.55,.045,.05,.06,P.yellow,{r:0});p.box(.13,1.04,.555,.1,.075,.09,mark,{r:0});p.box(0,.7,.36,.36,.3,.014,seat,{rx:.12,r:0});p.box(0,.93,.38,.37,.05,.02,mark,{r:0})
+ })
  const far=kit.prototype(p=>{
   for(const s of [-1,1]){p.box(s*.24,.7,0,.012,.34,.78,wire,{r:0});p.box(s*.25,.2,0,.03,.05,.72,wire,{r:0});p.box(s*.262,.6,.42,.025,.84,.03,wire,{r:0});p.box(s*.23,.07,0,.03,.13,.7,P.rubber,{r:0})}
   p.box(0,.68,-.4,.44,.36,.012,wire,{r:0});p.box(0,.51,0,.46,.012,.78,wire,{r:0});p.box(0,1.02,.555,.52,.04,.04,grip,{r:0});p.box(0,.72,.37,.38,.3,.014,seat,{r:0})
@@ -71,7 +82,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  const pairs=[],loose=[]
  const swap=[]
  function rows(x,z,list,snowy){
-  const near=kit.repeat(cart,list,{fine:true}),rough=kit.repeat(far,list,{cast:false})
+  const near=[[cart,list.filter(p=>p[7]!==1)],[nested,list.filter(p=>p[7]===1)]].filter(q=>q[1].length).map(([shape,some])=>kit.repeat(shape,some,{fine:true})),rough=kit.repeat(far,list,{cast:false})
   rough.layers.set(0)
   swap.push({x,z,near,rough});if(snowy.length)pairs.push(...snowy)
  }
@@ -101,7 +112,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   g.cap(0,2.86,1.57,4.1,.13,.1,{nz:2,nx:20})
   for(const s of [-1,1]){g.box(s*1.21,2.62,.28,1.45,.06,.17,P.iron);g.box(s*1.21,2.58,.28,1.38,.03,.12,P.tube);kit.light(x+s*1.21,2.5,z+.28,.34,1)}
   const list=[],white=[]
-  for(let j=0;j<7;j++){const m=1+floor(rand()*5.6);if(j===4&&n%3===1)continue;for(let c=0;c<m;c++){const p=[x-2.142+j*.714,at(x-2.142+j*.714,z-.8+c*.31)*.7+.012,z-.78+c*.31,.024*(rand()-.5)];list.push(p);if(c===m-1&&rand()<.6)white.push(p)}}
+  for(let j=0;j<7;j++){const m=1+floor(rand()*5.6);if(j===4&&n%3===1)continue;for(let c=0;c<m;c++){const p=[x-2.142+j*.714,at(x-2.142+j*.714,z-.8+c*.31)*.7+.012,z-.78+c*.31,.024*(rand()-.5),1,0,0,c<m-1?1:0];list.push(p);if(c===m-1&&rand()<.6)white.push(p)}}
   if(n<3){const p=[x+3.6,at(x+3.6,z+2.2)*.55,z+2.2,-.5-n];list.push(p);white.push(p)}
   rows(x,z,list,white)
  })

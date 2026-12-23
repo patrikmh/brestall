@@ -7,7 +7,7 @@ import {site,lampSites} from './site.js'
 // Spruces under snow, birches in hoar frost and bushes in the fields. Close by
 // they are built from branches. Further off every tree is a flat picture of
 // the same model, photographed once when the game starts.
-const {sin,cos,PI,max,min,hypot,sqrt,floor}=Math
+const {sin,cos,PI,max,min,abs,hypot,sqrt,floor}=Math
 let k=4177;const rand=()=>((k=(k*9301+49297)%233280)/233280)
 // Two pictures on one sheet: a spruce bough under snow and a spray of twigs.
 // Red is how pale a spot is, green the snow that lies on top and blue the
@@ -41,19 +41,15 @@ export function treeArt(big){
   for(let j=floor(path.length*from);j<path.length*to;j+=4){const [x,y,,t]=path[j];if(rand()<.9)cushion(x+4*(rand()-.5),y+4*(rand()-.5),wide*(1-.6*t)*(.55+.7*rand()))}
  }
  c.globalCompositeOperation='source-over'
- // The twigs get a sheet of their own first, so that they can fade out
- // before they reach the edge.
- const own=document.createElement('canvas');own.width=own.height=512*big;const d=own.getContext('2d');d.scale(big,big);d.lineCap='round'
+ // Bare twigs under hoar frost. None may reach the edge of the picture.
  function spray(x,y,a,l,w){
-  if(l<10)return
+  if(l<11)return
   const x1=x+cos(a)*l,y1=y+sin(a)*l,g=floor(80+120*rand())
-  d.strokeStyle='rgb('+g+','+g+','+g+')';d.lineWidth=w;d.beginPath();d.moveTo(x,y);d.quadraticCurveTo((x+x1)/2+l*.09*(rand()-.5),(y+y1)/2,x1,y1);d.stroke()
-  const n=l>50?3:2;for(let i=0;i<n;i++)spray(x+(x1-x)*(.45+.55*(i+1)/n),y+(y1-y)*(.45+.55*(i+1)/n),a+(rand()-.5)*1.15+(i%2?.22:-.22),l*(.57+.2*rand()),max(1.2,w*.66))
+  if(abs(x1-768)>246||y1<10||y1>511)return spray(x,y,a+(x1>768?-.35:.35)*(y1<10?2:1),l*.6,w)
+  c.strokeStyle='rgb('+g+','+g+','+g+')';c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+x1)/2+l*.09*(rand()-.5),(y+y1)/2,x1,y1);c.stroke()
+  const n=l>60?3:2;for(let i=0;i<n;i++)spray(x+(x1-x)*(.45+.55*(i+1)/n),y+(y1-y)*(.45+.55*(i+1)/n),a+(rand()-.5)*1.1+(i%2?.2:-.2),l*(.56+.2*rand()),max(1.2,w*.66))
  }
- for(let i=0;i<8;i++)spray(256+(i-3.5)*7,508,-PI/2+(i-3.5)*.13+(rand()-.5)*.12,128+30*rand(),4.2)
- const edge=d.createRadialGradient(256,292,150,256,292,236);edge.addColorStop(0,'#fff');edge.addColorStop(1,'#fff0');d.globalCompositeOperation='destination-in';d.fillStyle=edge;d.beginPath();d.rect(0,0,512,300);d.fill()
- // Below the middle only the sides need it.
- c.drawImage(own,512,0,512,512)
+ for(let i=0;i<6;i++)spray(768+(i-2.5)*8,508,-PI/2+(i-2.5)*.15+(rand()-.5)*.12,126+30*rand(),4.2)
  return art
 }
 

@@ -8,7 +8,7 @@ import {site,siteGLSL,masts,streetLamps,station,shelters,doorways} from './site.
 //   red    sodium light from the masts       green  tungsten from the shop
 //   blue   cold light from the filling station
 //   alpha  how much of the sky the ground can see
-const {sin,cos,PI,sqrt,ceil,max,min}=Math
+const {sin,cos,PI,sqrt,max,min}=Math
 export const CAST=3
 const area={w:site.w,h:site.h}
 // Lamps under the canopies and on the walls, shared with the models of them.

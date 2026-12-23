@@ -91,9 +91,9 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  const middle=[halls.depot[0],halls.depot[1]]
  function update(cam){
   kit.update(cam);woods.update(cam)
-  for(const s of swap){const d=hypot(cam.position.x-s.x,cam.position.z-s.z),on=d<(s.wide??(coarse?17:30))*max(1,.8/Math.tan(cam.fov*PI/360));s.near.visible=on||s.wide>0;s.rough.visible=!on||s.wide>0&&false}
+  for(const s of swap){const d=hypot(cam.position.x-s.x,cam.position.z-s.z),on=d<(s.wide??(coarse?15:26))*max(1,.8/Math.tan(cam.fov*PI/360));for(const m of s.near)m.visible=on;s.rough.visible=!on}
  }
  // While shadows are traced nothing may be hidden.
- function show(on){kit.show(on);if(on)for(const s of swap){s.near.visible=true;s.rough.visible=false}}
+ function show(on){kit.show(on);if(on)for(const s of swap){for(const m of s.near)m.visible=true;s.rough.visible=false}}
  return {kit,update,show,middle}
 }

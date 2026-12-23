@@ -9,12 +9,19 @@ typedef unsigned int u32;
 __attribute__((import_module("math"),import_name("exp"))) double exponential(double);
 __attribute__((import_module("math"),import_name("atan"))) double arctan(double);
 
-static u32 terrain[1024*1024],sky[1024*512],out[996*350];
-static u8 mask[512*512],field[768*928];
+// The site in metres: the same numbers as in site.js.
+#define X0 -144
+#define Z0 -312
+#define WIDE 464
+#define TALL 560
+#define FW (WIDE*4)
+#define FH (TALL*4)
+static u32 terrain[1024*1024],sky[1024*512],out[996*350],chart[WIDE*2*TALL*2];
+static u8 mask[512*512],field[FW*FH];
 static double m[16],grain[91];
 static int columns[996];
 EX(buffer) u32 buffer(int n){
- static void *ptr[]={terrain,sky,mask,field,m,out};
+ static void *ptr[]={terrain,sky,mask,field,m,out,chart};
  return (u32)ptr[n];
 }
 EX(init) void init(void){
@@ -29,10 +36,10 @@ static inline u32 pack(double r,double g,double b){
  return 0xff000000|(u32)min(255,max(0,r))|((u32)min(255,max(0,g))<<8)|((u32)min(255,max(0,b))<<16);
 }
 static inline double snow(double x,double z){
- double u=x*4+384,v=z*4+320;
- if(!(u>=0&&u<767&&v>=0&&v<927))return 0;
- int i=(int)u,j=(int)v,k=j*768+i;
- return .0028*lerp(lerp(field[k],field[k+1],u-i),lerp(field[k+768],field[k+769],u-i),v-j);
+ double u=(x-X0)*4,v=(z-Z0)*4;
+ if(!(u>=0&&u<FW-1&&v>=0&&v<FH-1))return 0;
+ int i=(int)u,j=(int)v,k=j*FW+i;
+ return .0028*lerp(lerp(field[k],field[k+1],u-i),lerp(field[k+FW],field[k+FW+1],u-i),v-j);
 }
 EX(rows) void rows(int w,int h,int first,int stride,double ex,double ey,double ez,
   double f,double rot,double x,double z,double fx,double fz,double beam,int reverse,
@@ -57,18 +64,23 @@ EX(rows) void rows(int w,int h,int first,int stride,double ex,double ey,double e
   u32 random=row*937,step=1597+row;
   for(int i=0;i<w;i++,px+=dx,pz+=dz,random+=step){
    double a=px-x,b=pz-z,along=a*fx+b*fz,t=abs(a*fz-b*fx);
-   double U=px-58*jsround(px/58),Q=abs(pz)-34,q=max(0,1-(U*U+Q*Q)/633);
-   double l=q*q*q*light*1.22;
+   double noise=grain[random%91],jag=noise*.045,cu=(px+jag-X0)*2+.5,cv=(pz-jag-Z0)*2+.5;
+   u32 spot=cu>=0&&cv>=0&&cu<WIDE*2&&cv<TALL*2?chart[(int)cv*WIDE*2+(int)cu]:0;
+   double l=(spot&255)*.005*light;
    double de=snow(px,pz),slope=de>.012?(de-snow(px-.203,pz-.245))*302:0;
    double s=1;
-   if(de<1./24){
+   if(de<1./24&&spot>>16){
     double ix=px*4+512,iz=pz*4+512;
     int j=(int)ix,r=(int)iz,d0=(r&511)*512,d1=((r+1)&511)*512,A=j&511,B=(j+1)&511;
     double blend=lerp(lerp(mask[d0+A],mask[d0+B],ix-j),lerp(mask[d1+A],mask[d1+B],ix-j),iz-r);
     s=max(sat((blend-108)/28),de*24);
    }
-   double g=(s*.59+.41)*107+min(de*117,17)-min(19,max(-19,slope*.69))+grain[random%91];
-   if(abs(px-3*jsround(px/3))<.055&&abs(pz-16*jsround(pz/16))<5)g+=32*(1-.83*s);
+   double g=(s*.59+.41)*107+min(de*117,17)-min(19,max(-19,slope*.69))+noise;
+   g-=spot>>8&255;
+   if(px>-73&&px<74&&pz>-63&&pz<(px<30?-7:-23)){
+    double row=abs((px+66)-16*floor((px+66)/16)-8),b=(pz+62)/2.6;
+    if(row<.055||(row<5&&abs(b-jsround(b))*2.6<.055))g+=32*(1-.83*s);
+   }
    u32 sample=terrain[((int)((px+128)*186)&1023)+1024*((int)((pz+128)*186)&1023)];
    double ice=0;
    if(s<1){
@@ -81,15 +93,6 @@ EX(rows) void rows(int w,int h,int first,int stride,double ex,double ey,double e
    if(D<28){
     int ridge=terrain[((int)(px*39+pz*13+8192)&1023)+1024*((int)(pz*347-px*97+65536)&1023)]&255;
     g+=sat(1-D/28)*(s*((ridge-184)*.24+sat((powder-28)*.12)*12)-slope*.11+((int)(sample>>24)-127)*.147);
-   }
-   if(pz>68){
-    double sx=max(0,abs(px)-24),sz=max(0,pz-93),dist=abs(sqrt(sx*sx+sz*sz)-23);
-    if(abs(abs(dist-3.1)-.79)<.255)g-=26;
-    if(abs(px)<11&&abs(pz-129)<5.5)g+=33;
-    if(pz>69){
-     double u=abs(px)-51.53,vv=pz-88,pool=max(0,1-(u*u+vv*vv)/179);
-     l=max(l,.89*pool*pool*pool);
-    }
    }
    if(along>2&&along<76){
     if(along<25)g+=(68-along*2.5)*sat(1.9+along*.215-t)*min(1,along-2);

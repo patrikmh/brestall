@@ -161,7 +161,7 @@ vec3 scattering(float z){
     warmth+=pool*mastLights[i].w*min(1.,t*.123);
    }
  }
- vec3 result=vec3(.39,.153,.037)*warmth*fog*(1.-.95*day);
+ vec3 result=vec3(.37,.205,.088)*warmth*fog*(1.-.95*day);
  // The near beam is thin on dipped headlights. A high beam illuminates
  // an expanding volume, including in an oblique view of the car.
  if(airborne>.01){

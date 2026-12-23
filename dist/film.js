@@ -34,7 +34,7 @@ export function createFilm({R,coarse,rig,climate}){
  const shrink=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,defines:coarse?{}:{WIDE_TAPS:1},
   uniforms:{source:{value:null},texel:{value:new T.Vector2},first:{value:false}},
   fragmentShader:`varying vec2 vUV;uniform sampler2D source;uniform vec2 texel;uniform bool first;
-  vec3 at(float x,float y){return min(texture2D(source,vUV+vec2(x,y)*texel).rgb,vec3(90.));}
+  vec3 at(float x,float y){return min(max(vec3(0.),texture2D(source,vUV+vec2(x,y)*texel).rgb),vec3(90.));}
   // Weight every group by its brightness so single glints do not flicker.
   vec4 fair(vec3 c,float w){if(first)w/=1.+dot(c,vec3(.24,.69,.07));return vec4(c*w,w);}
   void main(){

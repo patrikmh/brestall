@@ -4,7 +4,7 @@ import {stationPanels,truckPanels} from './yardlight.js'
 
 // The filling station at Hedvägen: a canopy over two islands, a second one for
 // artics, the shop, the price sign and the pillar with air and water.
-const {sin,cos,PI,min,max}=Math
+const {sin,cos,PI}=Math
 export function fuelstation({kit,rooms,coarse,at}){
  const navy=paint(0x0b2f42,.38,.3),mint=paint(0x2fd0bd,.4,0,'light',{glow:1.9}),mintLit=paint(0x2fd0bd,.42,0),panel=paint(0xe8ecee,.5,.05),grey=paint(0x9aa4aa,.4,.45),amber=paint(0xf39a2a,.45)
  const logo=(c,W,H)=>{

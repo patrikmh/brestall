@@ -21,14 +21,15 @@ import {snowfallStream,sprayStream} from './streams.js'
 import {testDrive} from './testdrive.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
-import {softwareFloor} from './software.js'
+import {softwareFloor,siteChart} from './software.js'
 import {prepareWorld} from './visibility.js'
 import {variants,calibrate,halfTrack} from './coachwork.js'
 import {snowRadiance,grainsVertex,grainsFragment} from './snowlight.js'
 import {chase} from './optics.js'
 import {parked} from './fleet.js'
+import {thinned} from './thin.js'
 import {openGarage} from './garage.js'
-import {survey,woods,obstacles as siteObstacles,masts,lampSites,limit,zones} from './site.js'
+import {survey,woods,obstacles as siteObstacles,masts,lampSites,zones} from './site.js'
 import {groundMesh} from './groundmesh.js'
 import {buildWorld} from './scenery.js'
 import {reserveScenery} from './reserve.js'
@@ -44,7 +45,7 @@ import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
 import * as T from './three.module.js'
-const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.05,320),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
+const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.05,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
 document.body.prepend(R.domElement)
 const isTouch=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches
 const rig=chase()
@@ -91,7 +92,7 @@ const now=performance.now(),stable=previousEye.distanceToSquared(cam.position)<.
 if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height&&stable&&now-lastReflection<(playing?31:46))return
 lastReflection=now;previousEye.copy(cam.position);previousView.copy(cam.quaternion)
 target.setSize(w,height)
-mirrored.copy(cam);mirrored.layers.set(0);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
+mirrored.copy(cam);mirrored.far=130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
 mirrored.lookAt(reflectAim.add(mirrored.position));mirrored.updateMatrixWorld()
 mirrorView.multiplyMatrices(mirrored.projectionMatrix,mirrored.matrixWorldInverse)
 ground.visible=marks.visible=false
@@ -109,10 +110,9 @@ let car,body,red,wheels,tails,models=[745,244,245,744],choice=0,trim=0
 // Compose solid parts once so each material needs only one draw per moving group.
 // Vertex colour batches preserve paint differences without a draw call per part.
 // Animated objects, mapped materials, the interactive cars and glass stay separate.
-// Use world coordinates on the merged shells and local coordinates on cart prototypes.
 // Roughness and colour are sampled separately, preserving the underlying enamel tint.
-function scuff(m,type,staticWorld){
- m.customProgramCacheKey=()=>'patina-'+type+staticWorld
+function scuff(m,type){
+ m.customProgramCacheKey=()=>'patina-'+type
  m.onBeforeCompile=shader=>{
   shader.uniforms.snowDirt={value:firn};shader.uniforms.outdoorDay=climate.day
   shader.uniforms.pitting={value:roadMap}
@@ -130,29 +130,7 @@ function scuff(m,type,staticWorld){
    float rust=smoothstep(.57,.846,oxide+.37*runoff+.24*grain)*.33;
    diffuseColor.rgb*=clamp(.988+grain*.38+.13*(oxide-.41)-splash*.245-runoff*.106,.48,1.31);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.181,.089,.043),rust*(.34+.66*splash));
-   ${staticWorld?`
-   diffuseColor.rgb*=1.-.49*exp(-max(0.,exposed.y)*5.5)-.108*rimWet;
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.789,.92),.69*crest);
-   roughnessFactor+=.39*crest-.17*rimWet;
-   `:''}
-   ${staticWorld?`
-   // Raised ribs on warehouse panels, dirty freeze line at the base,
-   // traces of zinc streaks and a dry crust on narrow horizontal ledges.
-   float vertical=1.-smoothstep(.25,.68,abs(upFace));
-   float nearHall=smoothstep(69.,74.,-exposed.z);
-   float yard=smoothstep(87.,96.,abs(exposed.x))+smoothstep(142.,154.,exposed.z);
-   float board=(abs(exposed.x)>99.?exposed.z:exposed.x)*5.5;
-   float crease=fract(board);
-   float rib=1.-smoothstep(.03,.13+fwidth(board)*.42,abs(crease-.245));
-   float relief=smoothstep(.35,.52,crease)*(1.-smoothstep(.65,.84,crease));
-   float ironWall=vertical*min(1.,nearHall+yard)*(1.-smoothstep(.22,.74,fwidth(board)));
-   diffuseColor.rgb*=1.+ironWall*(relief*.132-.323*rib);
-   vec3 spatter=texture2D(snowDirt,panelUV*.412).rgb;
-   float sleet=smoothstep(.39,.66,spatter.b+grain*.39);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.65,.749),sleet*.29*exp(-abs(exposed.y-.211)*6.));
-   diffuseColor.rgb*=1.+vertical*(spatter.b-.49)*.163;
-   roughnessFactor+=.09*vertical*(spatter.g-.47);
-   `:slush}
+   ${slush}
    float graze=abs(dot(normalize(vViewPosition),normalize(vNormal)));
    float wear=texture2D(pitting,panelUV*vec2(1.48,5.1)).r;
    float sandband=1.-smoothstep(.18,.612,exposed.y);
@@ -164,29 +142,25 @@ function scuff(m,type,staticWorld){
  }
 }
 
-function batchSolids(parent,staticWorld=false,pickup=null,driven=false){
+function batchSolids(parent,pickup=null,driven=false){
  if(!R.isWebGLRenderer)return
  let packs=new Map()
  parent.updateMatrixWorld(true)
  function pick(o){
   let m=o.material
   if(!o.isMesh||o.isInstancedMesh||o.userData.noBatch||!m||m.map||m.transparent||m.vertexColors||m.userData?.shared||m.side===T.BackSide||!m.isMeshStandardMaterial&&!m.isMeshBasicMaterial)return
-  let region=staticWorld?Math.round(o.matrixWorld.elements[12]/50)+' '+Math.round(o.matrixWorld.elements[14]/42):'local'
   let type=m.isMeshBasicMaterial?'flat':m.metalness>.55?'gloss':m.metalness>.16?'satin':'matte'
-  let key=region+type
-  if(!packs.has(key))packs.set(key,{type,items:[]})
-  packs.get(key).items.push(o)
+  if(!packs.has(type))packs.set(type,{type,items:[]})
+  packs.get(type).items.push(o)
  }
- if(staticWorld){
-  for(let o of [...parent.children])if(!cars.some(c=>o===c.car))o.traverse(pick)
- }else parent.children.forEach(pick)
+ parent.children.forEach(pick)
  for(let {type,items} of packs.values()){
   if(items.length<2)continue
   let list=[],double=false
   for(let o of items){
    let m=o.material,p=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
    double=double||m.side===T.DoubleSide
-   p.applyMatrix4(staticWorld?o.matrixWorld:o.matrix)
+   p.applyMatrix4(o.matrix)
    let n=p.attributes.position.count,color=new Float32Array(n*3)
    for(let j=0;j<n;j++)m.color.toArray(color,j*3)
    p.setAttribute('color',new T.BufferAttribute(color,3))
@@ -199,7 +173,7 @@ function batchSolids(parent,staticWorld=false,pickup=null,driven=false){
    if(type!=='flat'){
     if(pickup)wheelPatina(m,pickup,firn,pickup.radius,climate.day)
     else if(driven)trimFinish(m,{climate,spray:roadMap,flecks:drops,crust:firn,residue:parkedSalt,...driven})
-    else scuff(m,type,staticWorld)
+    else scuff(m,type)
     if(pickup||driven)shade.attach(m,driven?.seen)
    }
    m.vertexColors=true;m.side=double?T.DoubleSide:T.FrontSide
@@ -962,7 +936,7 @@ function build(model,color){
    box(wheel,s*.125,-.198,0,.014,.013,.052,alloy)
    box(wheel,s*.134,-.196,.006,.003,.016,.009,steel)
   }
-  fuse(wheel);batchSolids(wheel,false,pickup)
+  fuse(wheel);batchSolids(wheel,pickup)
  }
  if(R.isWebGLRenderer){
   const {rs}=cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shade,model,old,wagon,spec,top})
@@ -997,7 +971,7 @@ function build(model,color){
  // The shadow maps are redrawn while driving and leave out the seats.
  const hidden=R.isWebGLRenderer?{caster:casterMesh(body),silhouette:casterMesh(body,body.children.filter(o=>o.userData.cabin))}:{}
  for(const m of Object.values(hidden))body.add(m)
- fuse(body);batchSolids(body,false,null,{body,old,wagon})
+ fuse(body);batchSolids(body,null,{body,old,wagon})
  calibrate(body,spec,T,cube)
  for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
  body.userData.spec=spec
@@ -1089,6 +1063,7 @@ const parkShadow=new T.MeshBasicMaterial({map:occlusion,depthWrite:false,transpa
 const parkedTyre=R.isWebGLRenderer?winterTyre(2):null
 // Slots in front of the shop: sixteen metres between the columns, cars nose to
 // nose across the line in the middle.
+const distant=[]
 const bay=(column,side,row)=>[-58+16*column+side*2.6,-60.7+2.6*row,side*pi/2]
 for(const [[x,z,turn],col,metallic,type] of [
  [bay(1,1,0),0xd9d3bb,0,'Toyota'],[bay(1,-1,3),0x193950,.7,'Saab'],[bay(2,1,1),0xeeeeee,0,'Van'],[bay(2,-1,2),0xad2c1e,0,'Saab'],
@@ -1099,10 +1074,22 @@ for(const [[x,z,turn],col,metallic,type] of [
  obstacles.push([x,z,(across?l:w)*.5,(across?w:l)*.5])
  if(R.isWebGLRenderer){let shadow=mesh(g,new T.PlaneGeometry(w*1.65,l*1.29),parkShadow,0,.079,0);shadow.rotation.x=-pi/2}
  parked({g,type,x,col,metallic,weather,finish(o,options){
-  batchSolids(o,false,null,options)
+  batchSolids(o,null,options)
   // The blurred reflection in the ice only needs the outer panels.
   for(const part of o.children)if(part.userData.noBatch)part.layers.set(isTouch?1:0)
  },std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,tyreShape:parkedTyre,firn,shade,R,isTouch})
+ if(R.isWebGLRenderer){
+  const full=g.children.filter(o=>!(o.isMesh&&o.material===parkShadow)),light=thinned(g,isTouch?.16:.11)
+  light.visible=false;g.add(light);distant.push({x,z,full,light})
+ }
+}
+// A parked car far away is a few pixels wide and does not need its cabin.
+function thinCars(){
+ const reach=(isTouch?26:46)*max(1,.8/Math.tan(cam.fov*pi/360))
+ for(const c of distant){
+  const far=hypot(cam.position.x-c.x,cam.position.z-c.z)>reach
+  if(c.light.visible!==far){c.light.visible=far;for(const o of c.full)o.visible=!far}
+ }
 }
 if(!world){fuse(scene)}
 
@@ -1208,8 +1195,8 @@ function skyChange(hour,weather){
  if(daylight){
   daylight.change(hour)
   const eve=glare.eve.value=1-.935*day
-  glare.lampTint.value.set(1,.71,.41).multiplyScalar((.74+.36*night)*eve)
-  glare.shopTint.value.set(1,.65,.35).multiplyScalar(.78*eve+.03)
+  glare.lampTint.value.set(1,.75+.04*night,.47+.08*night).multiplyScalar((.74+.36*night)*eve)
+  glare.shopTint.value.set(1,.73,.46).multiplyScalar(.78*eve+.03)
   glare.coldTint.value.set(.64,.87,1).multiplyScalar(1.35*eve+.02)
   glare.fogDensity.value=scene.fog.density
  }
@@ -1815,7 +1802,7 @@ function drawFrame(dt){
  scene.userData.bake()
  reflect()
  frontUnit.aim(cam,body)
- world.update(cam)
+ world.update(cam);thinCars()
  land.prepare(cam)
  if(numSnow)uploadStorm(cam,flakes,flakeType,numSnow,x,z)
  film.resize()
@@ -1942,7 +1929,7 @@ if(gl)return new T.WebGLRenderer({canvas:el,context:gl,antialias:false,depth:fal
 const terrain=terrainPool()
 let c=el.getContext('2d'),W,H,img,buf,depth,fast=null,output
 const pending=makeRaster().then(r=>{fast=r}).catch(()=>{fast=null})
-let sweep=null,veil=null,exposure=null,bankBatch=null
+let sweep=null,veil=null,exposure=null,chart=null
 function speedFilter(){
  const weight=rig.stretch
  if(weight<.036||!playing||overlay)return
@@ -2060,9 +2047,10 @@ const cullVP=new T.Frustum(),cc=new T.Matrix4(),screenMVP=new T.Matrix4(),snorm=
 // lights, instruments and all snow particles while the workers shade ice.
 let job=null
 function launchFloor(cam){
+ chart??=siteChart(plan)
  if(!terrain)return
  cam.updateMatrixWorld()
- job=terrain.start(W,H,cam.position,cam.matrixWorld.elements,H*.5/Math.tan(cam.fov*Math.PI/360),x,z,-sin(yaw),-cos(yaw),beam,reverse,uni.br.value,climate.day.value,pixels,data,pack.texture)
+ job=terrain.start(W,H,cam.position,cam.matrixWorld.elements,H*.5/Math.tan(cam.fov*Math.PI/360),x,z,-sin(yaw),-cos(yaw),beam,reverse,uni.br.value,climate.day.value,pixels,data,pack.texture,chart)
 }
 function render(scene,cam){
 updateWorld(car)
@@ -2075,7 +2063,7 @@ if(fast){
 depth.fill(0,0,W*H);cullVP.setFromProjectionMatrix(cc.multiplyMatrices(cam.projectionMatrix,mat))
 let fx=-sin(yaw),fz=-cos(yaw)
 
-if(!job)paintFloor(buf,W,H,eye,e,f,x,z,fx,fz,beam,reverse,uni.br.value,climate.day.value,pixels,data,pack.texture)
+if(!job)paintFloor(buf,W,H,eye,e,f,x,z,fx,fz,beam,reverse,uni.br.value,climate.day.value,pixels,data,pack.texture,chart)
 function proj(p){let q=-1/p.z;return [W/2+p.x*f*q,H/2-p.y*f*q,q]}
 
 function draw(o,m){
@@ -2104,17 +2092,6 @@ for(let i=0;i<(idx?idx.length:att.count);i+=3){
  tri(pts[a],pts[b],pts[d],shine,a,g.attributes.normal,ma,e,f)
 }}
 scene.traverseVisible(o=>{if(!o.isMesh||o==sky||o==ground||o.isInstancedMesh||!cullVP.intersectsObject(o))return;draw(o,o.matrixWorld)})
-let m=new T.Matrix4
-
-if(!bankBatch){
- bankBatch=banks.filter(([a,b,c],i)=>i%3==0&&(c<69||abs(abs(a)-47)>11)).map(([x,y,z,w,h,d])=>{
-  const bankMatrix=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
-  if(!rock.boundingSphere)rock.computeBoundingSphere()
-  return {matrix:bankMatrix,sphere:rock.boundingSphere.clone().applyMatrix4(bankMatrix),
-    geometry:rock,material:{color:new T.Color(0xc3d7fa)}}
- })
-}
-for(const bank of bankBatch)if(cullVP.intersectsSphere(bank.sphere))draw(bank,bank.matrix)
 if(job){
  const target=img
  return job.then(rows=>{

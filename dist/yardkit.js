@@ -1,6 +1,6 @@
 import * as T from './three.module.js'
 import {CAST} from './yardlight.js'
-import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
+import {skyLightGLSL,keyGLSL} from './daylight.js'
 import {snowGLSL,carLightGLSL} from './snowfield.js'
 import {siteGLSL,lampSites} from './site.js'
 
@@ -440,21 +440,38 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
   tiles.clear();print.needsUpdate=true
  }
  // Repeat a prototype. rows are x, y, z and heading, tones an optional colour.
- function repeat(proto,rows,{tones,fine=false,cast=true,pane=false,extra}={}){
-  const g=proto.clone(),n=rows.length,lamp=new Uint8Array(n*4),tint=new Uint8Array(n*4).fill(255),sum=[0,0,0]
-  const m=new T.InstancedMesh(g,pane?glass:solid,n)
+ // With near, only the ones within that distance are drawn, at most so many.
+ const swarms=[]
+ function repeat(proto,rows,{tones,fine=false,cast=true,pane=false,near=0,most=rows.length}={}){
+  const g=proto.clone(),n=rows.length,lamp=new Uint8Array(n*4),tint=new Uint8Array(n*4).fill(255),sum=[0,0,0],spots=new Float32Array(n*16),M=new T.Matrix4
   rows.forEach(([x,y,z,a=0,scale=1,rx=0,rz=0],i)=>{
-   m.setMatrixAt(i,new T.Matrix4().compose(o.set(x,y,z),q.setFromEuler(e.set(rx,a,rz,'YXZ')),v.setScalar(scale)))
+   M.compose(o.set(x,y,z),q.setFromEuler(e.set(rx,a,rz,'YXZ')),v.setScalar(scale)).toArray(spots,i*16)
    lampAt(x,y+1,z,0,.72,.0,lights,sum);const side=[...sum]
    for(let k=0;k<3;k++)lamp[i*4+k]=min(255,sqrt(side[k]*1.1/2.5)*255)
    lamp[i*4+3]=255
    if(tones){colour.setHex(tones[i%tones.length]);tint.set([colour.r*255,colour.g*255,colour.b*255,255],i*4)}
   })
-  g.setAttribute('instLamp',new T.InstancedBufferAttribute(lamp,4,true));g.setAttribute('instTint',new T.InstancedBufferAttribute(tint,4,true))
+  const size=near?min(most,n):n,m=new T.InstancedMesh(g,pane?glass:solid,size)
+  const own=near?new Uint8Array(size*4):lamp,paint_=near?new Uint8Array(size*4).fill(255):tint
+  g.setAttribute('instLamp',new T.InstancedBufferAttribute(own,4,true));g.setAttribute('instTint',new T.InstancedBufferAttribute(paint_,4,true))
+  if(near){m.count=0;m.frustumCulled=false;swarms.push({m,near,spots,lamp,tint,n,x:1e9,z:1e9})}else m.instanceMatrix.array.set(spots)
   m.userData.noBatch=true;m.matrixAutoUpdate=false
   if(fine)m.layers.set(1)
   if(cast)m.layers.enable(CAST)
   scene.add(m);return m
+ }
+ // They grow out of the snow at the rim, so nobody sees them arrive.
+ function gather(s,x,z){
+  if(hypot(x-s.x,z-s.z)<s.near*.05)return
+  s.x=x;s.z=z
+  const {m,spots,n}=s,at=m.instanceMatrix.array,own=m.geometry.attributes.instLamp,paint_=m.geometry.attributes.instTint;let k=0
+  for(let i=0;i<n&&k<m.instanceMatrix.count;i++){
+   const d=hypot(spots[i*16+12]-x,spots[i*16+14]-z);if(d>s.near)continue
+   const f=min(1,(s.near-d)/(s.near*.3));for(let j=0;j<16;j++)at[k*16+j]=spots[i*16+j]*(j<12?f:1)
+   for(let j=0;j<4;j++){own.array[k*4+j]=s.lamp[i*4+j];paint_.array[k*4+j]=s.tint[i*4+j]}
+   k++
+  }
+  m.count=k;m.instanceMatrix.needsUpdate=own.needsUpdate=paint_.needsUpdate=true
  }
  // Hide details that would be smaller than a pixel.
  const reach=coarse?44:78
@@ -462,6 +479,7 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
  function show(on){all=on;for(const d of details)d.m.visible=on||d.seen!==false}
  function update(cam){
   const {x,z}=cam.position,zoom=min(1.4,.8/Math.tan(cam.fov*PI/360))
+  for(const s of swarms)gather(s,x,z)
   for(const d of details){
    d.seen=hypot(max(d.x0-x,0,x-d.x1),max(d.z0-z,0,z-d.z1))<reach*max(1,zoom)
    if(!all)d.m.visible=d.seen

@@ -20,7 +20,7 @@ export function terrainPool(){
   crew.length=0
   settle(null)
  }
- function launch(pixels,mask,texture){
+ function launch(pixels,mask,texture,chart){
   try{
    revision=texture.version
    for(let lane=0;lane<count;lane++){
@@ -33,7 +33,7 @@ export function terrainPool(){
      rows[lane]=data
      if(--waiting===0)settle(rows)
     }
-    worker.postMessage({init:true,lane,count,pixels:{sky:pixels.sky,terrain:pixels.terrain},mask,field:texture.image.data})
+    worker.postMessage({init:true,lane,count,pixels:{sky:pixels.sky,terrain:pixels.terrain},mask,field:texture.image.data,chart})
    }
   }catch{fail()}
  }
@@ -42,11 +42,11 @@ export function terrainPool(){
    patch={bytes:bytes.slice(0,width*height),left,top,width,height,version}
   }else patch=null
  }
- function start(w,h,eye,e,f,x,z,fx,fz,beam,reverse,brake,day,pixels,mask,texture){
+ function start(w,h,eye,e,f,x,z,fx,fz,beam,reverse,brake,day,pixels,mask,texture,chart){
   if(failed||!pixels.sky||waiting)return
   if(!pixels.terrain&&pixels.snow&&pixels.road&&pixels.ice)packMaps(pixels)
   if(!pixels.terrain)return
-  if(!crew.length)launch(pixels,mask,texture)
+  if(!crew.length)launch(pixels,mask,texture,chart)
   if(ready!==count)return
   const version=texture.version
   const change=revision+1===version&&patch?.version===version?patch:null

@@ -345,7 +345,7 @@ void main(){
   #endif
   float up=clamp(dot(V,broad),0.,1.),f=.022+(max(.9-rough*1.05,.05)-.022)*pow(1.-up,4.4);
   f*=gloss*(1.-.55*hoar)*(1.-.5*(1.-under));
-  c=c*(1.-f)+min(ref,vec3(14.))*f;
+  c=c*(1.-f)+min(vec3(14.),max(vec3(0.),ref))*f;
  }
  // Backlit snow glows, and crystals answer to the sun, the masts and the car.
  float against=pow(max(0.,dot(-V,toKey)),5.)*pow(1.-max(0.,V.y),3.);

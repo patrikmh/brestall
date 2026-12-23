@@ -1,16 +1,42 @@
-// Software path for devices without WebGL2. Use the same grid, texels and
-// light equations as before, with one packed surface sample per pixel.
+import {site,lampSites,station} from './site.js'
+
+// Software path for devices without WebGL2. The snow has the same grid as in
+// the real renderer, with one packed surface sample per pixel. What the plan
+// says about roads and lamps is worked out once into a chart of the site.
 const {abs,min,max,round,floor,atan,atan2,sqrt,exp}=Math
+export const span={w:site.w*4,h:site.h*4,x:-site.x0*4,z:-site.z0*4}
 function sat(v){return max(0,min(1,v))}
 function mix(a,b,r){return a+(b-a)*r}
 function snowDepth(input,x,z){
- const u=x*4+384,v=z*4+320,i=floor(u),j=floor(v)
- if(i<0||i>=767||j<0||j>=927)return 0
- const k=j*768+i
- return .0028*mix(mix(input[k],input[k+1],u-i),mix(input[k+768],input[k+769],u-i),v-j)
+ const u=x*4+span.x,v=z*4+span.z,i=floor(u),j=floor(v),w=span.w
+ if(i<0||i>=w-1||j<0||j>=span.h-1)return 0
+ const k=j*w+i
+ return .0028*mix(mix(input[k],input[k+1],u-i),mix(input[k+w],input[k+w+1],u-i),v-j)
 }
 function rgb(r,g,b){
  return 0xff000000|min(255,max(0,r))|min(255,max(0,g))<<8|min(255,max(0,b))<<16
+}
+// Two cells per metre. Lowest byte: light from the lamps. Next: how much
+// darker a wheel track is. Then whether the plough has been here at all.
+export function siteChart({W,H,ground,across,kind}){
+ const chart=new Uint32Array(W*H),lamps=[...lampSites.map(([x,,z,power])=>power>.9?[x,z,900,1.1]:[x,z,270,.85]),[station.x,station.z,240,.8]]
+ for(let k=0;k<W*H;k++){
+  let dark=0
+  const lane=max(kind[k*4],kind[k*4+1])/255
+  if(lane){
+   const off=abs(across[k]),half=kind[k*4+3]/16,mid=kind[k*4+1]>kind[k*4]?off<half*.54?half*.335:half*.755:half*.5
+   dark=30*lane*max(0,1-max(0,abs(abs(off-mid)-.79)-.12)/.28)
+  }
+  chart[k]=round(dark)<<8|(ground[k]<.4?1:0)<<16
+ }
+ for(const [x,z,reach,power] of lamps){
+  const r=sqrt(reach),i0=max(0,floor((x-r-site.x0)*2)),i1=min(W-1,floor((x+r-site.x0)*2)),j1=min(H-1,floor((z+r-site.z0)*2))
+  for(let j=max(0,floor((z-r-site.z0)*2));j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const q=max(0,1-((site.x0+i/2-x)**2+(site.z0+j/2-z)**2)/reach),l=min(255,round(q*q*q*power*200)),k=j*W+i
+   if(l>(chart[k]&255))chart[k]=chart[k]&~255|l
+  }
+ }
+ return chart
 }
 export function packMaps(pixels){
  const tex=new Uint32Array(1024*1024)
@@ -28,7 +54,7 @@ export function packMaps(pixels){
 }
 export function softwareFloor(){
  let tex=null,skyX=null,grain=null,width=0,height=0,cache=null,previous=null
- return function paint(buf,W,H,eye,e,f,x,z,fx,fz,beam,reverse,brake,day,pixels,data,texture,first=0,stride=1){
+ return function paint(buf,W,H,eye,e,f,x,z,fx,fz,beam,reverse,brake,day,pixels,data,texture,chart,first=0,stride=1){
   if(!tex&&pixels.snow&&pixels.road&&pixels.ice)tex=packMaps(pixels)
   if(!tex&&pixels.terrain)tex=pixels.terrain
   if(W!==width||H!==height){
@@ -43,6 +69,7 @@ export function softwareFloor(){
   previous=key
   if(stable&&cache){buf.set(cache);return}
   cache=null
+  const wide=site.w*2,tall=site.h*2
   const sky=pixels.sky,raw=texture.image.data,rot=512+atan2(-e[8],e[10])*163
   const light=1-.83*day,rearLight=brake*126+66
   if(sky)for(let i=0;i<W;i++)skyX[i]=(rot+atan((i-W/2)/f)*163)&1023
@@ -65,18 +92,25 @@ export function softwareFloor(){
    const dx=e[0]*D/f,dz=e[2]*D/f
    for(let i=0;i<W;i++,px+=dx,pz+=dz){
     const a=px-x,b=pz-z,h=a*fx+b*fz,t=abs(a*fz-b*fx)
-    const U=px-58*round(px/58),Q=abs(pz)-34,q=max(0,1-(U*U+Q*Q)/633)
-    let l=q*q*q*light*1.22
+    // A little noise in the position hides that the chart has square cells.
+    const jag=grain[offset+i]*.045,ci=floor((px+jag-site.x0)*2+.5),cj=floor((pz-jag-site.z0)*2+.5)
+    const spot=ci<0||cj<0||ci>=wide||cj>=tall?0:chart[cj*wide+ci]
+    const l=(spot&255)*.005*light
     const de=snowDepth(raw,px,pz)
     const slope=de>.012?(de-snowDepth(raw,px-.203,pz-.245))*302:0
     let s=1
-    if(de<1/24){
+    if(de<1/24&&spot>>>16){
      const ix=px*4+512,iz=pz*4+512,J=ix|0,K=iz|0,D0=(K&511)*512,D1=((K+1)&511)*512,A=J&511,B=(J+1)&511
      const blend=mix(mix(data[D0+A],data[D0+B],ix-J),mix(data[D1+A],data[D1+B],ix-J),iz-K)
      s=max(sat((blend-108)/28),de*24)
     }
     let g=(s*.59+.41)*107+min(de*117,17)-min(19,max(-19,slope*.69))+grain[offset+i]
-    if(abs(px-3*round(px/3))<.055&&abs(pz-16*round(pz/16))<5)g+=32*(1-.83*s)
+    g-=spot>>>8&255
+    if(px>-73&&px<74&&pz>-63&&pz<(px<30?-7:-23)){
+     // Bays in front of the shop.
+     const row=abs((px+66)-16*floor((px+66)/16)-8),b=(pz+62)/2.6
+     if(row<.055||row<5&&abs(b-round(b))*2.6<.055)g+=32*(1-.83*s)
+    }
     if(tex){
      const sample=tex[(((px+128)*186)&1023)+1024*(((pz+128)*186)&1023)]
      let ice=0
@@ -91,16 +125,6 @@ export function softwareFloor(){
       // direction in metres so the grain stays put as the camera moves.
       const ridge=tex[(((px*39+pz*13+8192)|0)&1023)+1024*(((pz*347-px*97+65536)|0)&1023)]&255
       g+=sat(1-D/28)*(s*((ridge-184)*.24+sat((powder-28)*.12)*12)-slope*.11+((sample>>>24)-127)*.147)
-     }
-    }
-    if(pz>68){
-     const sx=max(0,abs(px)-24),sz=max(0,pz-93)
-     const dist=abs(sqrt(sx*sx+sz*sz)-23)
-     if(abs(abs(dist-3.1)-.79)<.255)g-=26
-     if(abs(px)<11&&abs(pz-129)<5.5)g+=33
-     if(pz>69){
-      const pool=max(0,1-((abs(px)-51.53)**2+(pz-88)**2)/179)
-      l=max(l,.89*pool*pool*pool)
      }
     }
     if(h>2&&h<76){
