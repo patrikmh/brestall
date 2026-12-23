@@ -77,6 +77,21 @@ void main(){
   col*=1.-.23*line(abs(p.x)-.73,.005);
   col*=.6+.4*smoothstep(.02,.153,rim);
   col+=.27*line(rim-.05,.009);
+  if(kind>1.1){
+   // Fluted E-code round glass, with shallow corrugations above the
+   // cutoff, a smooth peripheral lip and an iodide bulb shield.
+   float radius=length(p);
+   float inner=1.-smoothstep(.79,.88,radius);
+   float glassCut=abs(p.y+.17+.115*max(0.,-p.x));
+   float flute=ribs(uv.x*33.+.5*step(.16,p.y));
+   float diff=step(.16,p.y)+step(-.49,p.y);
+   float rings=line(radius-.884,.018)+.57*line(radius-.937,.012);
+   float lens=smoothstep(.76,.97,radius);
+   float coreShade=1.-smoothstep(.112,.131,length(q+vec2(.0,.053)));
+   col*=1.-inner*(.075*(2.-diff)+.09*flute+.16*line(glassCut,.016)+.36*day*coreShade*(1.-powerBeam));
+   col+=vec3(.12,.15,.19)*inner*max(0.,flute)+vec3(.49,.53,.58)*rings;
+   col*=1.-.39*lens;
+  }
   if(!fog){
    float bottom=1.-smoothstep(.0,.076,uv.y);
    col+=vec3(.27,.29,.26)*bottom;
@@ -131,10 +146,12 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  // reflector plane before batching, so both lens shapes use the same ribs.
  const round=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{day,powerBeam,
   kind:{value:1.25},early:{value:1},turnSignal:{value:0}},side:T.DoubleSide}):flat(0xffdcab)
- round.userData.shared=true
- function addRound(body,[x,y,z]){
+ const driving=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{day,powerBeam,
+  kind:{value:1},early:{value:1},turnSignal:{value:0}},side:T.DoubleSide}):flat(0x92979c)
+ round.userData.shared=driving.userData.shared=true
+ function addRound(body,[x,y,z],aux){
   if(gpu)for(const lens of body.children){
-   if(lens.material!==round)continue
+   if(lens.material!==round&&lens.material!==driving)continue
    const g=lens.geometry,p=new T.Vector3(),{position,uv}=g.attributes
    lens.updateMatrix()
    const bounds=new T.Box3()
@@ -144,7 +161,10 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
     bounds.getParameter(p,p);uv.setXY(i,1-p.x,p.y)
    }
   }
-  for(const s of [-1,1])hot.push([lensFlare(body,s*x,y,z-.063,.7,.42,0xffe1ad,0),false])
+  for(const s of [-1,1]){
+   hot.push([lensFlare(body,s*x,y,z-.063,.7,.42,0xffe1ad,0),false])
+   if(aux)hot.push([lensFlare(body,s*aux[0],aux[1],aux[2]-.021,.59,.33,0xffeacd,0),true])
+  }
  }
  const smoked=std(0x151719,.32,.21),chrome=std(0xe4e4de,.15,.78),graphite=std(0x34363a,.4,.21)
  const turns=[{value:0},{value:0}],side=[std(0xcb620b,.25,.23,{emissive:0xff7c06}),std(0xcb620b,.25,.23,{emissive:0xff7c06})]
@@ -180,7 +200,10 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  }
  function update(beam,indicator=0){
   powerBeam.value=beam
-  if(!gpu)round.color.set(beam>.5?0xfffee7:0xffdcab)
+  if(!gpu){
+   round.color.set(beam>.5?0xfffee7:0xffdcab)
+   driving.color.set(beam>.5?0xfef1ae:0x92979c)
+  }
   for(let i=0;i<2;i++){
    const lit=Number(indicator===i*2-1)
    turns[i].value=lit;side[i].emissiveIntensity=lit?2.54:.056
@@ -305,5 +328,5 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
   }
  }
- return {fit,update,powerBeam,aim,round,addRound}
+ return {fit,update,powerBeam,aim,round,driving,addRound}
 }

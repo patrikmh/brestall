@@ -1,7 +1,7 @@
 import {backlight,coldSky,sideGlass,glWheelCover} from './glasslite.js'
 import {carShade,casterMesh} from './occlusion.js'
 import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
-import {cabin} from './cabin.js'
+import {cabin,seatDriver} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
 import {windSheets} from './spindrift.js'
 import {bakeYard,yardGLSL,shopGLSL} from './yard.js'
@@ -449,10 +449,14 @@ function build(model,color){
   const make=model===544?pv544:series140
   make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
-   unlitRed,indicators:rearIndicators,headlamp:frontUnit.round,shield,...fittings})
+   unlitRed,indicators:rearIndicators,headlamp:frontUnit.round,driving:frontUnit.driving,shield,...fittings})
   body.userData.rear.bus={stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0}}
   const {front,rear,reverse}=body.userData.classicLights
-  frontUnit.addRound(body,front)
+  frontUnit.addRound(body,front,body.userData.classicLights.aux)
+  if(R.isWebGLRenderer){
+   seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b:model===544?.514:.194,dark:gap})
+   if(body.userData.rs)fuse(body.userData.rs)
+  }
   for(const s of [-1,1]){
    const [x,y,z]=rear,[u,v,w]=reverse
    tails.push(glow(body,s*x,y,z+.016,.37,.31,0xff2605,.51))
@@ -1060,7 +1064,7 @@ function build(model,color){
    }
   }
   stamp('VINTER  •  NORD',0,.116,23,213)
-  stamp(vintage?'165 R15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
+  stamp(model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
   for(let k of [-1,1])for(let i=-5;i<=5;i++){
    c.save();c.rotate(k*pi*.5+.068*i);c.fillStyle=i%2?'#333741':'#1c1c21';c.fillRect(-2,-236,4,19);c.restore()
   }
@@ -1079,11 +1083,14 @@ function build(model,color){
    c.fillStyle='#1a1e21';c.font='900 48px Georgia, serif';c.textAlign='center'
    c.fillText('VOLVO',w/2,147,229)
   }),alphaTest:.5,roughness:.43,metalness:.27}):new T.MeshBasicMaterial({map:glWheelCover(canvas)})):null
+ // The painted PV rims follow the selected colour, with a satin finish.
+ const coat=model===544?std(color,.43,.21,{side:T.DoubleSide,envMapIntensity:1.04}):null
+ if(coat){coat.color=paint.color;coat.userData.shared=true}
  const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
   wheel.scale.set(vintage?.785:old?.896:.932,spec.rolling/.323,spec.rolling/.323)
-  const pickup={value:.058,radius:spec.rolling}
+  const pickup={value:.058,radius:spec.rolling,hub:model===544?.123:vintage?.096:0}
   wheels.push({pivot,wheel,z,radius:spec.rolling,pickup})
   let N=R.isWebGLRenderer?(isTouch?28:40):24
   let rim=(r,d,m,q=0)=>{let a=cyl(wheel,s*q,0,0,r,d,m,N);a.rotation.z=pi/2}
@@ -1095,12 +1102,14 @@ function build(model,color){
    rim(.269,.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
   }
   let stamped=model===745||model===244,classic=model===244
-  rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
-  tor(.199,.008,bright,.105)
+  if(!vintage){
+   rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
+   tor(.199,.008,bright,.105)
+  }
   // Dished steel centre, vent slots, rim lips, lugs and separate hubcaps.
   let wheelSilver=std(0xa6aaac,.319,.5),hub=std(0xbac0bf,.27,.68)
   if(vintage){
-   classicWheel({model,s,wheel,loft,tor,rim,cyl,box,T,gpu:R.isWebGLRenderer,bright,alloy,mould,shadowTrim,std})
+   classicWheel({model,s,wheel,loft,tor,rim,T,gpu:R.isWebGLRenderer,bright,mould,shadowTrim,std,coat})
   }else if(glCap&&!R.isWebGLRenderer){
    mesh(wheel,new T.CircleGeometry(.196,N),glCap,s*.131,0,0).rotation.y=s*pi*.5
   }else if(glCap){
@@ -2178,8 +2187,10 @@ function updateBeams(){
  flash=indicatorPhase()
  for(let i=0;i<2;i++){
   const m=rearIndicators[i],lit=flash===i*2-1
-  m.emissiveIntensity=lit?3.65:.166
-  if(!R.isWebGLRenderer)m.color.set(lit?0xffe379:0xdd6e09)
+  // Older amber glass is dark when the filament is cold.
+  const vintage=!!classicSpecs[models[choice]]
+  m.emissiveIntensity=lit?3.65:vintage?.022:.166
+  m.color.set(!R.isWebGLRenderer&&lit?0xffe379:vintage?0xb54b09:R.isWebGLRenderer?0xff7108:0xdd6e09)
  }
  uni.flash.value=flash;body.userData.rear.bus.signalSide.value=flash;frontUnit.update(beam,flash)
 }
