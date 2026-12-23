@@ -1,7 +1,11 @@
 import {backlight,coldSky,sideGlass} from './glasslite.js'
+import {carShade,casterMesh} from './occlusion.js'
+import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
+import {cabin} from './cabin.js'
+import {winterTyre,sidewallBand} from './tyres.js'
 import {windSheets} from './spindrift.js'
 import {bakeYard,yardGLSL,shopGLSL} from './yard.js'
-import {winterUniforms,enamel,windowFinish,slush,wheelPatina} from './coachfinish.js'
+import {slush,wheelPatina} from './coachfinish.js'
 import {previousTraffic,windCrust,snowRelief} from './snowfinish.js'
 import {bonnet} from './nose.js'
 import {bumpers} from './bumpers.js'
@@ -207,7 +211,7 @@ function scuff(m,type,staticWorld){
  }
 }
 
-function batchSolids(parent,staticWorld=false,pickup=null){
+function batchSolids(parent,staticWorld=false,pickup=null,driven=false){
  if(!R.isWebGLRenderer)return
  let packs=new Map()
  parent.updateMatrixWorld(true)
@@ -241,8 +245,10 @@ function batchSolids(parent,staticWorld=false,pickup=null){
   if(g){
    let m=type==='flat'?flat(0xffffff):type==='gloss'?std(0xffffff,.235,.77):type==='satin'?std(0xffffff,.33,.32):std(0xffffff,.54,.088)
    if(type!=='flat'){
-    if(pickup)wheelPatina(m,pickup,firn)
+    if(pickup)wheelPatina(m,pickup,firn,pickup.radius,climate.day)
+    else if(driven)trimFinish(m,{climate,spray:roadMap,flecks:drops,crust:firn,residue:parkedSalt,...driven})
     else scuff(m,type,staticWorld)
+    if(pickup||driven)shade.attach(m,driven?.seen)
    }
    m.vertexColors=true;m.side=double?T.DoubleSide:T.FrontSide
    items.forEach(o=>o.removeFromParent())
@@ -389,183 +395,16 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  }
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
-const parkedSalt={value:new T.Vector4(.16,.18,0,0)}
+const parkedSalt={value:new T.Vector4(.3,.34,0,0)}
+const shade=carShade({R,climate,coarse:isTouch})
+// Finish for a car: lacquer on the panels, frosted glazing in the windows.
 function weather(m,glass=false,body=null,old=false,wagon=false){
  if(!R.isWebGLRenderer)return m
- m.userData.shared=true
- m.customProgramCacheKey=()=>glass?'frost':'salt'
- m.onBeforeCompile=shader=>{
- shader.uniforms.residue=body?.userData.residue??parkedSalt
- shader.uniforms.crustMap={value:firn}
- shader.uniforms.earlyCar={value:+old}
- shader.uniforms.stationWagon={value:+wagon}
- shader.uniforms.spray={value:roadMap};shader.uniforms.flecks={value:drops}
- shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;')
- shader.fragmentShader=winterUniforms+'varying vec3 localPos; uniform sampler2D spray,flecks;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
- #include <roughnessmap_fragment>
- vec2 co=vec2(localPos.x+localPos.z,localPos.y);
- float grain=texture2D(spray,co*vec2(.77,1.56)).g;
- float splash=texture2D(spray,co*vec2(2.4,.74)).g;
- float sn=texture2D(spray,co*vec2(.383,.39)).r;
- float dirt=smoothstep(.315,.547,grain*.63+splash*.48);
- float drizzle=smoothstep(.264,.619,texture2D(spray,co*vec2(4.,.278)).r);
- float grainSalt=smoothstep(.321,.576,sn*.87+splash*.34);
- float boot=abs(localPos.z)>2.24?1.:0.;
- float isRear=smoothstep(1.86,2.28,localPos.z);
- float h=localPos.y;
- ${glass?`
- float baseLine=.913-mix(mix(.041,.063,stationWagon),mix(.012,.023,stationWagon),earlyCar);
- float rim=1.-smoothstep(.0,.087,min(h-baseLine,1.343-h));
- float frost=smoothstep(.367,.782,sn*.56+dirt*.34+grain*.25)*rim;
- diffuseColor.rgb+=vec3(.084,.116,.157)*frost;
- float crystal=smoothstep(.25,.68,texture2D(flecks,co*vec2(.793,1.655)).r+.17*grain);
- float drip=texture2D(flecks,co*vec2(2.42,.489)).r;
- float freeze=rim*clamp(.142+1.4*crystal+.189*drip,0.,1.);
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.691,.786),freeze*.29);
- roughnessFactor+=.18*frost+.28*freeze+.083*drip;
- float dust=(rim+.08)*(.022+.145*dirt+.09*drizzle);
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.42,.46),dust);
- roughnessFactor+=dust;
- `:`
- float along=localPos.z;
- float crust=smoothstep(.386,.663,sn*.64+grain*.59);
- float gritEdge=exp(-abs(h-.417-sin(along*4.8)*.026-sn*.124-.075*drizzle)*29.);
- float edgeCap=smoothstep(1.405,1.485,h)*smoothstep(.498,.704,abs(localPos.x));
- float speckle=texture2D(flecks,vec2(localPos.x+.61*along,h+.763*along)*2.17).r;
- float enamel=.8*edgeCap*crust+.17*gritEdge*crust;
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.756,.848),enamel);
- roughnessFactor+=.42*enamel-.042*speckle;
- float sprayTrail=exp(-abs(abs(along)-1.36)*2.65);
- float run=texture2D(spray,co*vec2(1.9,.24)+vec2(0.,along*.037)).r;
- float saltLine=.463+.165*sprayTrail+.14*grain+.24*(run-.53);
- float wetDirt=(1.-smoothstep(.26,saltLine+.16,h))*(.14+.27*dirt+.235*drizzle+.33*grainSalt);
- float bead=smoothstep(.58,.773,splash*.46+sn*.59);
- float dip=co.x+along*along*.012;
- float speck=texture2D(flecks,vec2(dip*.612,h*1.224+.184*along)).r;
- float deposit=(1.-smoothstep(.36,.794+.086*sprayTrail,h))*(.36+sprayTrail*.55+.33*run);
- float salt=wetDirt+bead*(1.-smoothstep(.42,.88,h))*.21+deposit*speck;
- diffuseColor.rgb*=1.-.33*speck*deposit;
- salt+=isRear*(1.-smoothstep(.72,1.13,h))*(dirt*.096+.042*drizzle);
- diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.085,.069,.056),vec3(.29,.268,.24),.32+.51*run+.21*bead),min(.86,salt));
- roughnessFactor=clamp(roughnessFactor+salt*.87+grain*.052,.16,.92);
- diffuseColor.rgb*=mix(.63,1.,smoothstep(.26,.95,h));
- `}`)
- shader.uniforms.weatherSky={value:clouds};shader.uniforms.nearPark={value:park};shader.uniforms.noon=climate.day;shader.uniforms.incident=climate.raySun;shader.uniforms.overcast=climate.cloudCover;shader.uniforms.midnight=climate.night
- shader.fragmentShader='uniform sampler2D weatherSky,nearPark; uniform float noon,midnight,overcast; uniform vec3 incident;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
- vec3 eyeRay=normalize(vViewPosition);
- float winterLight=.58+noon*.42-midnight*.34;
- float nearField=1.-smoothstep(.004,.033,length(fwidth(localPos)));
- float micro=texture2D(flecks,(localPos.xz+localPos.y*vec2(.7,1.3))*1.38).r;
- float gritZone=smoothstep(.57,.84,abs(localPos.x))*(1.-smoothstep(.31,.82,h));
- float grainS=texture2D(spray,co*vec2(.371,1.81)+vec2(.166*localPos.z,h*h*.34)).r;
- vec3 refl=normalize(inverseTransformDirection(reflect(-eyeRay,normal),viewMatrix));
- vec3 eyeWorld=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
- float fogSky=smoothstep(-.075,.061,refl.y);
- vec3 sheen=texture2D(weatherSky,vec2(.5+atan(refl.x,-refl.z)/6.283185,.50+asin(clamp(refl.y,.0,.999))/3.141593)).rgb;
- vec2 parkUV=vec2(.123+atan(refl.x,-refl.z)/6.283185,.165+clamp(refl.y*2.46,-.134,.79));
- vec3 buildings=texture2D(nearPark,parkUV).rgb;
- float fresnel=pow(1.-clamp(dot(normal,eyeRay),0.,1.),3.);
- float blink=0.;
- // Project the illuminated façade only onto surfaces facing the store.
- float distanceToStore=(-74.45-eyeWorld.z)/min(-.0001,refl.z);
- vec2 hit=eyeWorld.xy+refl.xy*distanceToStore;
- vec2 frontEdge=abs(hit-vec2(-45.,5.72));
- float signBand=(1.-smoothstep(12.,14.1,frontEdge.x))*(1.-smoothstep(1.28,1.67,frontEdge.y));
- vec2 pane=abs(hit-vec2(-19.,2.15));
- float paneBand=(1.-smoothstep(58.,62.,pane.x))*(1.-smoothstep(1.4,2.1,pane.y));
- vec3 frontRadiance=(vec3(.65,.35,.048)*signBand+vec3(.16,.109,.075)*paneBand*(.5+.5*cos(hit.x*2.094)))*step(.0,distanceToStore)*smoothstep(.12,.35,-refl.z);
-
- for(int i=0;i<6;i++){
-   vec3 lampVector=vec3(float(i/2-1)*58.,15.85,mod(float(i),2.)*68.-34.)-eyeWorld;
-   float hot=max(0.,dot(normalize(lampVector),refl));
-   blink+= (.84*pow(hot,1510.)+.126*pow(hot,128.)) / (1.+.001*dot(lampVector,lampVector));
- }
- // Reflected LED fascias and the rows of recessed lights over the fuel islands.
- float ceilDist=(4.49-eyeWorld.y)/max(.0001,refl.y);
- vec2 ceilPoint=abs(eyeWorld.xz+refl.xz*ceilDist-vec2(0.,129.));
- float roofGlow=(1.-smoothstep(10.24,11.37,ceilPoint.x))*(1.-smoothstep(5.1,5.87,ceilPoint.y))*smoothstep(.0,.13,refl.y);
- frontRadiance+=roofGlow*(vec3(.033,.23,.222)*smoothstep(4.62,5.24,ceilPoint.y)+vec3(.57,.84,.93)*exp(-abs(ceilPoint.y-3.35)*4.57)*(.58+.42*cos(ceilPoint.x*1.65)));
- // Reflections of the shorter approach lights on the connecting road.
- vec3 roadVector=vec3(eyeWorld.x<0.?-51.53:51.53,8.35,88.)-eyeWorld;
- float lampDot=max(0.,dot(normalize(roadVector),refl));
- blink+=(1.04*pow(lampDot,791.)+.173*pow(lampDot,54.))/(1.+.009*dot(roadVector,roadVector));
- float sideTint=smoothstep(.72,.875,abs(localPos.x));
- float dull=clamp(roughnessFactor,0.,.95);
- float polish=smoothstep(.34,.62,.48*splash+.48*grain+.15*sn);
- outgoingLight+=frontRadiance*(1.-dull)*(.18+.71*fresnel)*(.6+.4*polish);
- float skyline=exp(-abs(refl.y-.051)*12.5);
- float ribbon=exp(-abs(refl.y-.033)*41.);
- float lightLine=pow(max(0.,dot(refl,incident)),459.)*noon*(1.-overcast);
- float whiteSky=smoothstep(.024,.125,refl.y)*(1.-smoothstep(.16,.88,refl.y));
- vec3 reflectionLine=(vec3(.124,.163,.216)*ribbon+vec3(.083,.103,.144)*whiteSky)*(.33+.84*fresnel+.24*sheen.r);
- outgoingLight+=reflectionLine*(1.-dull)*winterLight+lightLine*vec3(.922,.755,.512)*(1.-dull);
- float fromLow=1.-smoothstep(-.348,-.052,refl.y);
- outgoingLight+=vec3(.076,.097,.132)*fromLow*(1.-dull)*winterLight*(.36+fresnel*.87);
- blink*=1.-noon*.917;
- float grad=smoothstep(.15,.83,buildings.r*.8+buildings.g*.55);
- outgoingLight+=vec3(.039,.065,.114)*(grad*.67+.11)*skyline*(.65+fresnel)*(.92-dull);
- vec3 gloss=(.11+.17*fresnel)*sheen*sheen*vec3(.69,.85,1.08)*fogSky;
- outgoingLight+=(1.-dull)*(gloss*${glass?'.79':'.95'}+blink*vec3(1.,.61,.27));
- ${glass?`
- float grime=smoothstep(.46,.681,grain*.76+splash*.48);
- float polar=abs(dot(eyeRay,normal));
- outgoingLight=outgoingLight/(1.+outgoingLight*1.72);
- outgoingLight*=vec3(.414,.591,.734);
- float frostRim=exp(-abs(h-baseLine)*28.)+exp(-abs(h-1.343)*48.);
- float clearArc=length(vec2(localPos.x-.014*earlyCar,(h-baseLine-mix(.034,.009,earlyCar))*1.047));
- float rimScrape=stationWagon*(1.-smoothstep(.0,.013,abs(clearArc-.578)));
- float defog=smoothstep(.955,1.06,h)*(1.-smoothstep(1.256,1.36,h));
- float dew=smoothstep(.366,.703,grain*.62+.47*splash+.35*drizzle)*frostRim;
- outgoingLight+=vec3(.16,.202,.263)*(.131*dew+.08*rimScrape*isRear+.292*micro*nearField*frostRim);
- outgoingLight+=vec3(.054,.096,.142)*skyline*(.41+.47*fresnel)*winterLight;
- outgoingLight+=vec3(.019,.032,.054)*whiteSky*(.64+.47*sheen.g);
- outgoingLight*=.95+.054*defog;
- outgoingLight+=buildings*buildings*vec3(.107,.155,.191)*(.65+1.03*fresnel)*(.85+.21*polish-grime*.29);
- float topSeal=smoothstep(1.34,1.413,h);
- outgoingLight*=1.-topSeal*.44;
- float wipe=1.-smoothstep(.59,.62,length(vec2(localPos.x-.014*earlyCar,(h-baseLine-mix(.034,.009,earlyCar))*1.047)));
- float grit=(1.-wipe*isRear*stationWagon)*grime;
- outgoingLight+=vec3(.024,.045,.059)*grit*(.33+.67*noon);
- diffuseColor.a=clamp(diffuseColor.a+rim*.12+grit*.13+fresnel*.16,.51,.91);
- ${windowFinish}
- `:`
- // The painted hollow under each 700 handle is shadowed on its upper lip.
- if(earlyCar<.5 && abs(localPos.x)>.883 && h>.716 && h<.88){
-  float dz=min(abs(localPos.z-.126),abs(localPos.z-mix(1.049,1.037,stationWagon)));
-  float center=mix(.789,.771,stationWagon);
-  vec2 rel=abs(vec2(dz/.055,(h-center)/.035));
-  float bowl=1.-smoothstep(.42,1.04,dot(rel*rel,rel));
-  outgoingLight*=1.-bowl*(.33+.36*smoothstep(center-.014,center+.009,h));
- }
- vec3 gt=buildings*buildings*vec3(.104,.145,.186);
- outgoingLight+=gt*(.16+fresnel*.91)*(1.-dull)*(.36+.92*polish);
- outgoingLight+=vec3(.236,.209,.185)*speck*deposit;
- float stream=exp(-abs(h-.354-.095*sn-.03*sin(.85*localPos.z)) * 11.6);
- float saltFan=smoothstep(.04,.44,grainS)*stream*gritZone*(.51+.65*speck);
- outgoingLight=mix(outgoingLight,vec3(.158,.146,.133)*winterLight,.374*saltFan);
- outgoingLight+=vec3(.071,.077,.081)*speckle*nearField*gritZone;
- float flakeLight=smoothstep(.51,.68,splash*.76+grain*.55+.33*micro);
- outgoingLight+=vec3(.036,.038,.041)*(flakeLight-.41)*nearField*(.31+skyline+.93*blink)*winterLight;
- float seam=1.-smoothstep(.002,.021,abs(h-.856));
- outgoingLight+=.008*seam;
- float sideCurve=smoothstep(.78,.85,abs(localPos.x))*(1.-smoothstep(.88,.9,h));
- float archAO=smoothstep(.29,.397,h)*(1.-smoothstep(.362,.457,length(vec2(abs(localPos.z)-1.356,h-.318))));
- outgoingLight*=1.-archAO*.235*sideCurve;
- outgoingLight+=sideCurve*vec3(.011,.016,.024)*smoothstep(.38,.655,h)*(1.-smoothstep(.64,.84,h))*(.4+grad+blink);
- float baseSnow=(.5+.5*grainSalt)*smoothstep(.07,.28,sn)*sideCurve*(1.-smoothstep(.28,.565,h));
- outgoingLight+=vec3(.047,.054,.062)*baseSnow*(.42+.5*drizzle);
- float lip=1.-smoothstep(.0,.034,abs(localPos.y-.908));
- float frost=smoothstep(.424,.703,splash*.75+grain*.57)*lip;
- float pile=smoothstep(1.374,1.451,localPos.y)*smoothstep(.45,.707,sn*.7+grain*.5+splash*.3);
- float arch=length(vec2(abs(localPos.z)-1.385,h-.317));
- float chip=(1.-smoothstep(.012,.036,abs(arch-.383)))*smoothstep(.84,.9,abs(localPos.x))*smoothstep(.495,.616,grain*.56+splash*.77);
- outgoingLight=mix(outgoingLight,vec3(.135,.040,.009),chip*.8);
- outgoingLight=mix(outgoingLight,vec3(.37,.45,.57),(.58+.42*noon)*max(frost*.392,pile*.196));
- ${enamel}
- `}
- #include <opaque_fragment>`)
-
- }
+ const parked=typeof body==='number'
+ const place={climate,spray:roadMap,flecks:drops,crust:firn,...parked?{parked:body,residue:parkedSalt,...old}:{body,old,wagon}}
+ if(glass)glazing(m,place)
+ else lacquer(m,{...place,metallic:m.userData.metallic})
+ if(!parked)shade.attach(m)
  return m
 }
 const steeringFace=R.isWebGLRenderer?new T.MeshBasicMaterial({map:loader.load('./art/r-sport.webp'),alphaTest:.5,color:0xbbbbc0}):null
@@ -588,8 +427,8 @@ function build(model,color){
  const stops=[],backs=[]
  body.userData.rear={red,brakeChamber,backChamber,stops,backs}
  body.userData.residue={value:new T.Vector4(.043,.043,0,0)}
- let paint=weather(new T.MeshPhysicalMaterial({color,metalness:old?.164:.386,roughness:old?.265:.211,clearcoat:.91,clearcoatRoughness:old?.185:.139,envMapIntensity:1.06,side:T.DoubleSide}),false,body,old,wagon)
- let glass=weather(std(0x10212e,.155,.33,{transparent:true,opacity:.512,side:T.DoubleSide,envMapIntensity:.91,depthWrite:false}),true,body,old,wagon)
+ let paint=weather(new T.MeshPhysicalMaterial({color,metalness:.12,roughness:.46,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.5,side:T.DoubleSide}),false,body,old,wagon)
+ let glass=weather(std(0x10212e,.155,.33,{transparent:true,opacity:.512,side:T.DoubleSide,envMapIntensity:1,depthWrite:false}),true,body,old,wagon)
  paint.userData.carFinish=true
  glass.forceSinglePass=true
  // The 244's rain channel sweeps into a rounded quarter light. The
@@ -780,7 +619,7 @@ function build(model,color){
   if(sedan240){
    tube(body,[[s*.845,.912,base+.008],[s*.821,1.031,base-.093],
     [s*.772,1.26,back+.136],[s*.745,1.393,back+.025],[s*.741,1.413,back-.005]],.013,paint)
-  }else if(!wagon)tube(body,[[s*.722,top,back],[s*.837,.91,base]],.022,paint)
+  }else if(!wagon&&!R.isWebGLRenderer)tube(body,[[s*.722,top,back],[s*.837,.91,base]],.022,paint)
   if(!sedan240){
    tube(body,[[s*.739,top+.018,front],[s*.74,top+.022,back]],.011,old?bright:mould)
    tube(body,[[s*.735,top-.004,front],[s*.738,top+.003,.32],[s*.738,top-.002,back]],.023,paint)
@@ -789,6 +628,7 @@ function build(model,color){
  }
  // Shaped glass, rubber gaskets, rear demister, hood & roof pressings.
  let samples=[-1,-.974,-.905,-.73,-.47,-.25,0,.25,.47,.73,.905,.974,1]
+ const headers=[]
  let highStop
  if(wagon)highStop=estateGlass({body,old,base,back,top,loft,tube,box,cyl,rounded,paint,mould,rubber,bright,glass,gap,alloy,gpu:R.isWebGLRenderer,
   software(pane,cuts,samples,lo,hi){
@@ -798,8 +638,7 @@ function build(model,color){
   }})
  for(let rear of wagon?[false]:[false,true]){
   let s=rear?1:-1,start=rear?base:fw,stop=rear?back:front
-  // Rounded screen corners and a painted return around the aperture. The 245
-  // has an inset backlight, the 745 glass sits much closer to the D pillars.
+  // Rounded front and saloon rear screens with painted returns.
   let sedanScreen=rear&&sedan240
   let lo=sedanScreen?.063:rear?.043:.014,hi=sedanScreen?.94:rear?.948:.971
   function screen(t,k,d=0){
@@ -827,15 +666,24 @@ function build(model,color){
    let edges=[-.016,...cuts,1.022].map(t=>{let [x,y,z]=screen(t,k),outer=(.848-.108*t)*k
     return [[x,y,z],[mix(x,outer,.68),y,z+s*.009],[outer,y,mix(start,stop,t)+s*.014]]})
    loft(body,edges,paint)
+   // Metal between the rear pillar and the backlight. The side glass used to
+   // show through as a small triangle below the gutter.
+   if(rear&&!sedan240&&R.isWebGLRenderer)loft(body,[0,.2,.4,.6,.75,.88,.97,1.035].map(t=>{
+    const h=mix(.914,top,t),edge=.839-.224*(h-.917),z=mix(base,back,min(1,t))
+    const b=[k*(.838-.108*t),h,mix(start,stop,t)+s*.0175]
+    return [[k*(edge+.011),h,z-.03],[k*(edge+.0165),h,z-.012],[k*(edge+.0155),h,z+.004],[k*(edge+.007),h,z+.0155],[mix(k*(edge+.007),b[0],.6),h,mix(z+.0155,b[2],.6)+.002],b]
+   }),paint)
    tube(body,cuts.map(t=>screen(t,k,.005)),rear?.013:.015,rubber)
    if(old)tube(body,cuts.map(t=>screen(t,k,.018)),sedanScreen?.0068:.0052,bright)
   }
   for(let t of [lo,hi]){
    let border=t===lo?-.018:1.027
-   loft(body,[0,.28,.75,1].map(f=>samples.map(k=>{
+   const surround=[0,.28,.75,1].map(f=>samples.map(k=>{
     let [x,y,z]=screen(t,k),q=mix(t,border,f)
     return [mix(x,k*(.843-.112*q),f),mix(.914,top,q),z+(q-t)*(stop-start)+s*f*(.014-.017*k*k)]
-   })),paint)
+   }))
+   loft(body,surround,paint)
+   if(t===hi)headers.push(surround[3])
    tube(body,samples.map(k=>screen(t,k,.007)),rear?.013:.014,rubber)
    if(old)tube(body,samples.map(k=>screen(t,k,.019)),sedanScreen?.0068:.0047,bright)
   }
@@ -853,6 +701,7 @@ function build(model,color){
    tube(body,blade,.007,rubber)
    tube(body,[screen(.031,off/.812+.191,.018),screen(.067,off/.812+.145,.026),screen(.143,off/.812,.024)],.008,mould)}
  }
+ let roofSkin
  if(sedan240){
   // The roof is slightly crowned front to back. Roll off the rear
   // corners and drop the gutters toward the C pillars.
@@ -861,7 +710,7 @@ function build(model,color){
    [.918,1.486,1.417],[1.015,1.478,1.412],[1.095,1.469,1.409],
    [1.144,1.458,1.405],[1.177,1.437,1.401],[1.193,1.414,1.389]]
   let crown=(z,y,hem,k)=>[k*.75,y-(y-hem)*(.58*k*k+.42*k**14),z+cl((z-.98)/.2,0,1)*.044*(1-k*k)]
-  loft(body,arch.map(([z,y,hem])=>samples.map(k=>crown(z,y,hem,k))),paint)
+  roofSkin=arch.map(([z,y,hem])=>samples.map(k=>crown(z,y,hem,k)))
   for(let side of [-1,1]){
    let gutter=arch.slice(0,-2)
    loft(body,gutter.map(([z,y,hem])=>[[side*.727,hem+.029,z],[side*.749,hem+.003,z],
@@ -871,9 +720,18 @@ function build(model,color){
    tube(body,points,.009,mould)
    tube(body,points.map(([x,y,z])=>[x+side*.006,y+.002,z]),.005,bright)
   }
- }else loft(body,[front-.012,front+.017,front+.112,.21,back-.126,back-.027,back+.015].map((z,i)=>samples.map(k=>{
+ }else roofSkin=[front-.012,front+.017,front+.112,.21,back-.126,back-.027,back+.015].map((z,i)=>samples.map(k=>{
   let bend=[.051,.026,.008,0,.009,.026,.051][i]
-  return [.749*k,top+(old?.078:.073)-.033*k*k-.031*Math.pow(k,16)-bend,z]})),paint)
+  return [.749*k,top+(old?.078:.073)-.033*k*k-.031*Math.pow(k,16)-bend,z]}))
+ // Carry the skin down to the painted surround of both screens. The crown is
+ // higher than the glass in the middle and used to leave a slit there.
+ // Estate tailgates already carry a rolled flange up to the roof.
+ for(const [i,to] of headers.entries()){
+  const end=i?roofSkin.length-1:0
+  const roofEdge=roofSkin[end],dir=end?1:-1
+  loft(body,[roofEdge,...[.45,1].map(f=>roofEdge.map(([x,y,z],i)=>[mix(x,to[i][0],f),mix(y,to[i][1]-.002,f),mix(z,to[i][2],f)+dir*.006*Math.sin(f*pi)]))],paint)
+ }
+ loft(body,roofSkin,paint)
  for(let s of [-1,1]){
   if(sedan240)continue
   tube(body,[[s*.716,top+.037,front],[s*.715,top+.053,.1],[s*.713,top+.037,back]],.011,paint)
@@ -1130,18 +988,21 @@ function build(model,color){
   }
  }),transparent:true,depthWrite:false,alphaTest:.1}):null
  // Sidewalls, bead, stamped steel rim, valve and five lugs.
+ const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
   wheel.scale.set(old?.896:.932,spec.rolling/.323,spec.rolling/.323)
-  const pickup={value:.058}
+  const pickup={value:.058,radius:spec.rolling}
   wheels.push({pivot,wheel,z,radius:spec.rolling,pickup})
   let N=R.isWebGLRenderer?(isTouch?28:40):24
   let rim=(r,d,m,q=0)=>{let a=cyl(wheel,s*q,0,0,r,d,m,N);a.rotation.z=pi/2}
   let tor=(r,d,m,q)=>{let a=mesh(wheel,new T.TorusGeometry(r,d,isTouch?4:6,N),m,s*q,0,0);a.rotation.y=pi/2}
-  rim(.322,.145,rubber)
-  if(R.isWebGLRenderer){for(let radius of [.218,.241,.287,.298])tor(radius,.0024,mould,.104);rim(.205,.012,shadowTrim,.099)}
-  for(let i of [-1,1])tor(.283,.039,rubber,i*.064)
-  rim(.269,.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
+  if(tyreShape)mesh(wheel,tyreShape,rubber).rotation.x=s*.13+z
+  else{
+   rim(.322,.145,rubber)
+   for(let i of [-1,1])tor(.283,.039,rubber,i*.064)
+   rim(.269,.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
+  }
   let stamped=model===745||model===244,classic=model===244,disc=model===245
   rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
   tor(.199,.008,bright,.105)
@@ -1220,72 +1081,28 @@ function build(model,color){
   }
   cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
   if(sidewall){
-   mesh(wheel,new T.RingGeometry(.24,.298,52),sidewall,s*.109,0,0).rotation.y=s*pi*.5
+   mesh(wheel,band,sidewall).rotation.y=s*pi*.5
    box(wheel,s*.125,-.198,0,.014,.013,.052,alloy)
    box(wheel,s*.134,-.196,.006,.003,.016,.009,steel)
-  }
-  if(R.isWebGLRenderer)for(let i=0;i<52;i++){
-   let a=i*pi/26
-   for(let j of [-1,1]){
-    let b=a+j*.022
-    let tread=box(wheel,j*.043,.319*sin(b),.319*cos(b),.092,.018,.009,((i*7+j*19+56)%17<2)?0x68717d:mould)
-    tread.rotation.order='XYZ';tread.rotation.x=-b;tread.rotation.z=j*.32
-   }
   }
   fuse(wheel);batchSolids(wheel,false,pickup)
   if(!R.isWebGLRenderer)batchFittings(wheel)
  }
- // The CPU renderer paints the cabin on opaque UV-mapped glass.
- // Only the transparent WebGL windows can expose the seats underneath.
  if(R.isWebGLRenderer){
-  rounded(body,0,.909,fw+.159,1.48,.124,.303,mould,.048)
-  for(let s of [-1,1])for(let z of [.114,.978]){
-   rounded(body,s*.387,.863,z,.516,.491,.161,0x231e21,.054,2).rotation.x=.109
-   for(let i of [-1,1])cyl(body,s*.387+i*.091,1.132,z,.009,.165,alloy,8)
-   const head=old?0x262325:0x272731,wx=old?.152:.164
-   for(let k of [-1,1]){
-    rounded(body,s*.387+k*(wx-.024),1.208,z,.047,.165,.099,head,.02,2)
-    rounded(body,s*.387,1.208+.071*k,z,2*wx-.026,.042,.101,head,.019,2)
-   }
-   for(let j of [-1,0,1])rounded(body,s*.387,1.208+j*.034,z,2*wx-.06,.017,.089,head,.008)
-  }
-  // Matt parcel shelf in the shade of the roof. It cannot catch the
-  // full street lamp reflection through a closed steel roof.
-  const carpet=flat(wagon?0x191c24:0x1f2229)
-  if(wagon)rounded(body,0,.899,1.611,1.524,.069,1.26,carpet)
-  else rounded(body,0,.887,1.302,1.545,.043,.481,carpet)
-  const weave=flat(0x282b30)
-  for(const s of [-1,1]){
-   const y=wagon?.937:.912,z=wagon?1.92:1.324
-   rounded(body,.583*s,y,z,.218,.019,wagon?.43:.215,weave,.007)
-   for(let j=-3;j<=3;j++)box(body,s*.583+.022*j,y+.01,z,.009,.005,wagon?.374:.169,carpet)
-  }
-  // Dashboard, steering wheel with spokes, belt catches, and the headliner.
-  rounded(body,0,top-.009,(front+back)*.5,1.434,.034,back-front,0x35383c,.013)
-  rounded(body,-.387,.974,fw+.226,.502,.127,.252,rubber,.053,2)
-  const mount=group(body,-.378,1.039,-.371)
-  mount.rotation.x=-.56
-  const rs=group(mount)
-  body.userData.rs=rs
-  let sw=mesh(rs,new T.TorusGeometry(.175,.0178,9,42),rubber)
-  rounded(rs,0,.009,0,.183,.059,.038,mould,.018)
-  for(let s of [-1,1]){
-   tube(rs,[[s*.064,.01,0],[s*.121,.006,0],[s*.17,0,0]],.016,mould)
-   tube(rs,[[s*.078,.012,0],[s*.021,-.054,0],[s*.01,-.166,0]],.013,mould)
-  }
-  fuse(rs)
+  const {rs}=cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shade,model,old,wagon,spec,top})
+  fuse(rs);fuse(rs.parent)
   mesh(rs,new T.PlaneGeometry(.389,.389),steeringFace,0,0,.021)
-  rounded(body,0,1.30,front+.049,.245,.073,.054,shadowTrim,.023)
-  tube(body,[[0,1.393,front+.048],[0,1.3,front+.048]],.01,mould)
-  for(let s of [-1,1]){
-   rounded(body,s*.71,1.152,b+.017,.066,.451,.04,mould,.016)
-   tube(body,[[s*.709,1.278,b+.021],[s*.645,1.149,b+.18],[s*.616,.916,b+.257]],.016,mould)
-  }
  }
  const brakeLight=rounded(body,...highStop,wagon?.164:.198,.03,.016,brakeChamber,.005)
  body.userData.stop=brakeLight;brakeLight.userData.noBatch=true
- fuse(body);batchSolids(body)
+ // Keep the solid shell for shadow and occlusion passes. It follows the same
+ // calibration as the visible panels and is then stored away from the scene.
+ // The shadow maps are redrawn while driving and leave out the seats.
+ const hidden=R.isWebGLRenderer?{caster:casterMesh(body),silhouette:casterMesh(body,body.children.filter(o=>o.userData.cabin))}:{}
+ for(const m of Object.values(hidden))body.add(m)
+ fuse(body);batchSolids(body,false,null,{body,old,wagon})
  calibrate(body,spec,T,cube)
+ for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
  if(!R.isWebGLRenderer)batchFittings(body)
  body.userData.spec=spec
  return {car,body,red,wheels,tails,paint}
@@ -1330,8 +1147,10 @@ const worn=canvas(2048,2048,(c,w,h)=>{
 })
 worn.wrapS=worn.wrapT=T.RepeatWrapping;worn.anisotropy=4;worn.colorSpace=T.NoColorSpace
 
-let uni={...climate,yardMap:{value:null},flame:{value:new T.Vector4(0,0,0,0)},pairedMaps:{value:false},axlePoints:{value:new V(.735,.73,1.385)},rv:{value:0},flash:{value:0},mainBeam:frontUnit.powerBeam,depthField:{value:pack.texture},firn:{value:firn},worn:{value:worn},powder:{value:snowMap},asphalt:{value:roadMap},ice:{value:iceMap},snowNormal:{value:surface('snow_01_nor_gl')},iceNormal:{value:surface('Ice003_1K-JPG_NormalGL')},reflection:{value:target.texture},mirrorView:{value:mirrorView},poles:{value:poles},tex:{value:map},pos:{value:new T.Vector2},dir:{value:new T.Vector2},br:{value:0}}
+let uni={...climate,...shade?.uniforms,yardMap:{value:null},flame:{value:new T.Vector4(0,0,0,0)},pairedMaps:{value:false},axlePoints:{value:new V(.735,.73,1.385)},rv:{value:0},flash:{value:0},mainBeam:frontUnit.powerBeam,depthField:{value:pack.texture},firn:{value:firn},worn:{value:worn},powder:{value:snowMap},asphalt:{value:roadMap},ice:{value:iceMap},snowNormal:{value:surface('snow_01_nor_gl')},iceNormal:{value:surface('Ice003_1K-JPG_NormalGL')},reflection:{value:target.texture},mirrorView:{value:mirrorView},poles:{value:poles},tex:{value:map},pos:{value:new T.Vector2},dir:{value:new T.Vector2},br:{value:0}}
 let ground=mesh(scene,R.isWebGLRenderer?pack.geometry():new T.PlaneGeometry(340,340),new T.ShaderMaterial({uniforms:uni,vertexShader:'varying vec3 v;uniform sampler2D depthField;void main(){v=(modelMatrix*vec4(position,1.)).xyz;v.y+=.714*texture2D(depthField,(v.xz*4.+vec2(384.5,320.5))/vec2(768.,928.)).r;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}',fragmentShader:`
+${shade?`#define SHADE_TAPS ${isTouch?6:14}
+`+shade.declare:''}
 varying vec3 v;uniform bool pairedMaps;uniform vec2 poles[6],pos,dir;uniform vec3 axlePoints;uniform vec4 flame;uniform mat4 mirrorView;uniform sampler2D depthField,worn,firn,yardMap,tex,powder,asphalt,ice,snowNormal,iceNormal,reflection;uniform float br,rv,flash,mainBeam,day,night,storm;uniform vec3 horizon,raySun;uniform float cloudCover;
 void main(){
 vec2 p=v.xz;
@@ -1554,27 +1373,22 @@ float shade=.613*(1.-smoothstep(-.32,.68,sdf))+.185*(1.-smoothstep(-.44,1.31,sdf
 c*=1.-clamp(shade,0.,.935);
 c*=1.-.286*(1.-smoothstep(-.044,.33,sdf));
 c*=.205+.795*smoothstep(.071,.353,tyre);
- // Soft penumbra cast away from the six tall lamps.
  vec2 nearest=vec2(58.*clamp(round(pos.x/58.),-1.,1.),pos.y>0.?34.:-34.);
  vec2 offset=pos-nearest;
- vec2 pen=q-offset*.043;
- if(dot(pen,pen)<pow(3.62+.026*length(offset),2.)){
- vec2 shpos=abs(vec2(dot(dir,pen),dot(vec2(dir.y,-dir.x),pen)));
- vec2 penExtent=abs(vec2(dot(dir,offset),dot(vec2(dir.y,-dir.x),offset)))*.026;
- vec2 sh=shpos-vec2(1.86,.64)-penExtent;
- float sd=length(max(sh,0.))+min(max(sh.x,sh.y),0.);
- float amount=exp(-dot(offset,offset)*.00149)*(1.-smoothstep(-.36,.71,sd));
- c*=1.-vec3(.557,.413,.264)*amount*(1.-.81*day);
- }
- // Broad directional shadow in pale winter sunlight.
- if(day>0.&&dot(q,q)<36.){
- vec2 ds=q+raySun.xz*1.034;
- vec2 dsAxes=abs(vec2(dot(dir,ds),dot(vec2(dir.y,-dir.x),ds)));
- vec2 dsSize=abs(vec2(dot(dir,raySun.xz),dot(vec2(dir.y,-dir.x),raySun.xz)));
- vec2 edges=dsAxes-vec2(2.19,.814)-.803*dsSize;
- float penumbra=length(max(edges,vec2(0.)))+min(max(edges.x,edges.y),0.);
- c*=1.-day*vec3(.405,.319,.208)*(1.-.78*cloudCover)*(1.-smoothstep(-.152,.49,penumbra));
- }
+ ${shade?`
+ // The silhouette of the car, from the nearest mast and from the sky light.
+ // Both edges soften with the distance to whatever is casting them.
+ if(dot(q,q)<110.){
+  vec2 outside=max(vec2(x-.86,abs(z)-2.36),vec2(0.));
+  float gap=length(outside);
+  float fromMast=1.-castShade(lampMap,lampView,v,.0032+.0052*min(gap,3.2));
+  c*=1.-vec3(.587,.443,.284)*fromMast*exp(-dot(offset,offset)*.00149)*(1.-.92*day);
+  float sunny=day*(1.-.76*cloudCover)+.36*(1.-day)*(1.-night)*(1.-.62*cloudCover);
+  if(sunny>.01){
+   float fromSky=1.-castShade(sunMap,sunView,v,.0022+(.0024+.0052*cloudCover)*min(gap,5.));
+   c*=1.-vec3(.53,.42,.275)*fromSky*sunny*(1.-.45*smoothstep(2.,9.,gap));
+  }
+ }`:''}
 
  vec2 pole=abs(mod(p,vec2(58.,68.))-vec2(29.,34.));
  float baseOccl=length(p-nearest);
@@ -1891,126 +1705,24 @@ function wave(t){
  a.setZ(j,q*(.12*sin(5*q+3*i-4*t+a.getY(j))+.04*sin(t*5-q*11)))}
  a.needsUpdate=true;f.geometry.computeVertexNormals()}}
 
-function fleet(g,van,w,l,col,x){
- const p=weather(std(col,.348,.24,{side:T.DoubleSide})),win=weather(std(0x192737,.156,.52,{side:T.DoubleSide}),true),ice=std(0xc9d6e5,.72,.01,{side:T.DoubleSide})
- const c=w*.5,h=van?2.16:1.425,f=l*.5,ax=van?1.67:1.347,back=van?-f+.108:-1.456,rake=van?1.53:.618,rimT=van?1.148:.934,front=van?2.14:1.315
- const dark=std(0x0c131d,.52,.09),sidecol=std(0x303641,.41,.13)
- const y=van?.93:.81
- g.rotation.y=(x===-65||x===22||x===-24?pi:0)+sin(x*.5)*.084
- const barrel=van?.35:.313
- const band=(levels,material)=>loft(g,levels.map(([y,w,f,b,r])=>[[w-r,y,b],[w,y,b+r],[w,y,f-r],[w-r,y,f],[0,y,f+.035],[-w+r,y,f],[-w,y,f-r],[-w,y,b+r],[-w+r,y,b],[0,y,b-.021],[w-r,y,b]]),material)
- band([[.27,c-.085,f-.13,-f+.09,.07],[.43,c-.023,f-.024,-f+.026,.079],[.68,c,f,-f,.096],[y+.008,c-.027,f-.03,-f+.04,.063],[y+.046,c-.063,f-.107,-f+.078,.07]],p)
- rounded(g,0,y+.031,0,w-.166,.058,l-.245,p,.026)
- if(van){
-  rounded(g,0,1.395,-1.082,w-.056,1.454,3.137,p,.098,2)
-  rounded(g,0,1.044,1.266,w-.079,.291,1.87,p,.087,2)
- }else{
-  rounded(g,0,.91,-.054,w-.149,.073,2.966,p,.031)
-  rounded(g,0,.863,1.66,w-.237,.027,.749,ice)
-  rounded(g,0,.863,-1.739,w-.248,.023,.639,ice)
- }
- let q=van?.125:.198
- band([[rimT,c-.066,front,back,.097],[h-.127,c-q+.028,rake+.115,back+(van?.021:.526),.1],[h-.063,c-q,rake,back+(van?.024:.643),.07]],win)
- let end=van?back+.032:back+.633
- rounded(g,0,h-.045,(rake+end)*.5,w-2*q+.106,.142,rake-end+.158,p,.062,2)
- rounded(g,0,h+.033,(rake+end)*.5,w-2*q+.096,.064,rake-end+.143,ice,.03,2)
- for(let s of [-1,1]){
-  tube(g,[[s*(c-.075),rimT,front-.05],[s*(c-q+.054),h-.136,rake+.031],[s*(c-q+.021),h-.02,rake-.036]],.047,p)
-  tube(g,[[s*(c-.062),rimT,back+.052],[s*(c-q+.03),h-.063,end+.067]],.067,p)
-  let bz=van?.498:-.123
-  tube(g,[[s*(c-.042),rimT-.01,bz],[s*(c-q+.02),h-.025,bz-.04]],.049,van?p:dark)
-  rounded(g,s*c,rimT+.086,front-.156,.197,van?.227:.113,.168,mould,.04)
-  box(g,s*(c-.007),rimT-.092,bz+.19,.049,.043,.173,dark)
-  box(g,s*c,.574,0,.033,.077,2*ax-.72,mould)
-  box(g,s*(c-.031),.431,0,.035,.013,2*ax-.74,alloy)
-  if(van){
-   for(let h of [.816,1.883])box(g,s*.839,h,-f-.023,.1,.132,.066,alloy)
-   box(g,s*.382,.702,-f+.002,.676,.029,.043,sidecol)
-   box(g,s*.41,1.11,-f-.028,.758,.037,.034,mould)
-   box(g,s*.74,1.269,-f-.089,.149,.097,.022,0xd66a26)
-   for(let i=-4;i<=4;i++)box(g,s*c*.634+i*.039,y-.102,f+.048,.011,.143,.009,alloy)
-   tube(g,[[s*.34-.26,1.209,2.131],[s*.34+.21,1.278,2.084]],.014,mould)
-   const side=s<0?pi:0
-   label(g,0,.39,(f+.115)*s,.492,.097,x<0?'BKL 361':'JDN 49S','#111c26','#e1e1dc').rotation.y=side
-   rounded(g,s*(c-.022),1.534,-1.158,.032,.79,2.713,sidecol,.014)
-   rounded(g,s*(c-.01),1.534,-1.158,.036,.753,2.658,p,.015)
-   box(g,s*c,1.032,-1.229,.018,.036,2.334,alloy)
-   box(g,s*(c-.018),1.15,.473,.015,1.27,.028,mould)
-  }
-  for(let a of [-1,1]){
-   function wheel(r,d,x,m){cyl(g,s*x,barrel,a*ax,r,d,m,20).rotation.z=pi/2}
-   wheel(barrel+.042,.104,c-.05,shadowTrim)
-   wheel(barrel,.169,c-.064,rubber)
-   wheel(.194,.068,c-.006,alloy)
-   wheel(.153,.03,c+.023,mould)
-   wheel(.109,.026,c+.036,steel)
-   wheel(.058,.021,c+.049,dark)
-  }
-  rounded(g,s*c*.634,y-.102,f-.015,w*.229,.172,.121,0xbec5c8,.038)
-  rounded(g,s*c*.852,y-.129,f-.011,w*.052,.133,.122,0xb5671c,.019)
-  rounded(g,s*c*.738,van?1.079:.711,-f+.013,van?.182:.401,van?.593:.212,.134,0x821111,.031)
-  rounded(g,s*c*.738,van?1.126:.751,-f-.036,van?.183:.353,.063,.071,0xca9e78)
-  rounded(g,0,.382,f*s,w+.026,.167,.187,mould,.062)
-  rounded(g,0,.414,f*s,w+.03,.031,.196,sidecol,.012)
-  box(g,0,.388,(f+.103)*s,.509,.105,.018,0xd4d3bb)
-  if(van)rounded(g,s*.407,1.506,-f+.031,.751,.738,.095,win,.04)
- }
- if(van){
-  box(g,0,1.24,-f-.025,.022,1.65,.039,mould)
-  box(g,.141,.948,-f-.062,.204,.069,.067,mould)
-  box(g,0,1.991,-f-.024,.359,.041,.044,0xb70c1b)
- }
- rounded(g,0,y-.129,f+.013,w*.43,.24,.122,dark,.055)
- for(let j=0;j<4;j++)box(g,0,y-.187+j*.05,f+.078,w*.36,.012,.014,alloy)
- box(g,0,.237,0,w*.84,.193,l*.935,rubber)
- fuse(g)
-}
-
 const occlusion=canvas(128,256,(c,w,h)=>{
  c.filter='blur(8px)';c.fillStyle='#fff';c.fillRect(22,28,84,200)
 })
 const parkShadow=new T.MeshBasicMaterial({map:occlusion,depthWrite:false,transparent:true,color:0x07101b,opacity:.83})
-for(let [x,z,col,van,type] of [
- [-65,-61,0xd9d3bb,0,'Toyota'],[-61,-61,0x193950,0,'Saab'],[-43,-62,0xeeeeee,1],
- [-28,-62,0xad2c1e,0,'Saab'],[-24,-62,0x6a7280,0,'Tesla'],[9,-61,0xe9eff5,0,'Tesla'],
- [22,-61,0x34415a,1],[29,-61,0xcca572,0,'Toyota'],[1.6,139.1,0x324646,0,'Saab']]){
-let g=group(scene,x,0,z),w=van?2:1.82,l=van?5.4:4.4
-if(type){
- l=type==='Saab'?4.68:4.71;w=type==='Saab'?1.7:1.876
+const parkedTyre=R.isWebGLRenderer?winterTyre(2):null
+for(let [x,z,col,metallic,type] of [
+ [-65,-61,0xd9d3bb,0,'Toyota'],[-61,-61,0x193950,.7,'Saab'],[-43,-62,0xeeeeee,0,'Van'],
+ [-28,-62,0xad2c1e,0,'Saab'],[-24,-62,0x6a7280,.9,'Tesla'],[9,-61,0xe9eff5,0,'Tesla'],
+ [22,-61,0x34415a,.3,'Van'],[29,-61,0xcca572,.8,'Toyota'],[1.6,139.1,0x324646,.6,'Saab']]){
+ const g=group(scene,x,0,z),[w,l]={Saab:[1.7,4.68],Van:[2,5.4]}[type]??[1.876,4.71]
  obstacles.push([x,z,w*.5,l*.5])
- if(R.isWebGLRenderer){let shade=mesh(g,new T.PlaneGeometry(w*1.65,l*1.29),parkShadow,0,.079,0);shade.rotation.x=-pi/2}
- parked({g,type,x,col,weather,std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,R,isTouch})
- continue
+ if(R.isWebGLRenderer){let shadow=mesh(g,new T.PlaneGeometry(w*1.65,l*1.29),parkShadow,0,.079,0);shadow.rotation.x=-pi/2}
+ parked({g,type,x,col,metallic,weather,finish(o,options){
+  batchSolids(o,false,null,options)
+  // The blurred reflection in the ice only needs the outer panels.
+  for(const part of o.children)if(part.userData.noBatch)part.layers.set(isTouch?1:0)
+ },std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,tyreShape:parkedTyre,firn,shade,R,isTouch})
 }
-obstacles.push([x,z,w*.5,l*.5])
-if(R.isWebGLRenderer){let shade=mesh(g,new T.PlaneGeometry(w*1.52,l*1.28),parkShadow,0,.026,0);shade.rotation.x=-pi/2;fleet(g,van,w,l,col,x);continue}
-rounded(g,0,.61,0,w,.65,l,col,.147,2)
-rounded(g,0,1.15,van?0:-.12,w-.16,.52,van?l-.12:2.72,0x1b2937,.172)
-box(g,0,van?1.54:1.435,van?0:-.12,w-.12,van?.29:.1,van?l-.13:2.76,0xc0cfdd)
-if(van)box(g,0,1.37,-.76,2,1.36,3.83,col)
-for(let s of [-1,1]){
-for(let a of [-1,1])cyl(g,s*(w/2-.075),.32,a*l*.31,.31,.205,black,12).rotation.z=pi/2
-box(g,.65*s,.71,l/2,.38,.16,.08,0xb7bac3)
-box(g,.65*s,.71,-l/2,.38,.16,.08,0x751523)}
-rounded(g,0,.39,l/2,w,.15,.13,mould,.034)
-rounded(g,0,.622,l/2+.011,.647,.219,.041,shadowTrim)
-for(let s of [-1,1]){
- for(let sign of [-1,1])cyl(g,s*(w/2+.03),.321,sign*l*.31,.198,.121,alloy,16).rotation.z=pi/2
- rounded(g,s*.95,1.01,1.14,.176,.125,.129,mould)
- box(g,s*.76,.647,l/2+.045,.118,.074,.032,0xd66f16)}
-if(van){
- rounded(g,0,1.702,1.23,w,.83,2.95,col,.079)
- let wind=rounded(g,0,1.339,2.399,1.833,.831,.25,0x0c1722)
- wind.rotation.x=-.588
- for(let s of [-1,1])box(g,s*.994,1.309,1.38,.043,.639,1.39,0x151f28)
-}else{
- for(let k of [-1,1]){let wind=rounded(g,0,1.145,k*1.336,1.628,.73,.279,0x121e2c,.085)
- wind.rotation.x=-k*.795}
-}
-box(g,0,.581,l/2+.011,.524,.116,.016,steel)
-box(g,0,.17,.1,w*.89,.19,l*.92,shadowTrim)
-for(let s of [-1,1])box(g,s*w*.454,1.09,.21,.057,.63,.079,mould)
-fuse(g)}
 buildDepot({streetBloom,scene,shop,group,mesh,box,cyl,tube,loft,rounded,label,canvas,glow,std,flat,white,alloy,mould,rubber,batchSolids,obstacles,poles,R,isTouch})
 roadside({streetBloom,scene,group,mesh,box,cyl,tube,loft,rounded,label,canvas,glow,std,flat,white,alloy,mould,rubber,obstacles,R,isTouch,snowMap,roadMap})
 if(R.isWebGLRenderer)uni.yardMap.value=bakeYard(canvas,obstacles,isTouch)
@@ -2059,7 +1771,7 @@ berms();if(R.isWebGLRenderer)utilities();else scene.add(banksMesh)
 fuse(shop);fuse(scene);batchSolids(scene,true)
 
 if(R.isWebGLRenderer){
-let env=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+let env=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 let probe=new T.CubeCamera(.15,270,env)
 
 let captured=false,packed=false
@@ -2263,7 +1975,13 @@ function updateMotor(ignition=false){
  impact=0
 }
 function clear(){keys={};gasTouch=null;for(const drop of pedalReset)drop();driveUnit.cancel();exhaustFlash.clear();releaseWheel();document.querySelectorAll('.down').forEach(a=>a.classList.remove('down'))}
-function show(on){homeView();playing=on;if(!R.isWebGLRenderer)resize();$('menu').hidden=on;$('hud').hidden=!on;clear();reset();sound(on)}
+function show(on){
+ homeView();playing=on
+ for(const c of cars)if(c.body.userData.driver)c.body.userData.driver.visible=on
+ if(!R.isWebGLRenderer)resize()
+ $('menu').hidden=on;$('hud').hidden=!on
+ clear();reset();sound(on)
+}
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=()=>reset()
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
 onkeydown=e=>{let k=e.code
@@ -2804,9 +2522,10 @@ function drawFrame(dt){
    headroom=slow=0;resize()
   }
  }
- scene.userData.bake()
  // The mirror and main view use the same poses. Update transforms once.
  updateWorld(car)
+ shade.update(cars[choice],playing?[]:cars,sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
+ scene.userData.bake()
  scene.matrixWorldAutoUpdate=false
  reflect()
  frontUnit.aim(cam,body)
@@ -2829,7 +2548,7 @@ function drawFrame(dt){
 }
 
 select(0);tune()
-garage=openGarage({cars,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,onPause(b){overlay=b;clear()
+garage=openGarage({cars,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,onPause(b){overlay=b;clear()
  if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
 }})
 // Optional local readout. Use unmodified frame timestamps, not the clamped

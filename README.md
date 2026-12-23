@@ -46,12 +46,23 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 `dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren och skriptet som skapar snötexturen.
 
+Bilarna är uppdelade i flera moduler:
+
+| Modul | Innehåll |
+| --- | --- |
+| `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
+| `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
+| `cabin.js` | Kupé, instrument och förare |
+| `tyres.js` | Vinterdäck med mönster |
+| `coachfinish.js` | Fälgar och slask |
+| `fleet.js` | De parkerade bilarna |
+
+Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.
+
 Kör testerna med Node.js 24.
 
 ```sh
-node tests/chassis.mjs
-node tests/view.mjs
-node tests/bodywork.mjs
+npm test
 ```
 
 För att bygga om WebAssembly-filerna med Zig 0.12 kör du `sh native/build.sh`. För att återskapa snötexturen kör du `node native/firn.mjs`.
