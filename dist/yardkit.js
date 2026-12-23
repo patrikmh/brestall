@@ -1,0 +1,438 @@
+import * as T from './three.module.js'
+import {CAST} from './yardlight.js'
+import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
+import {snowGLSL,carLightGLSL} from './snowfield.js'
+import {siteGLSL,lampSites} from './site.js'
+
+// Everything built stands in a few large meshes with one shared material. A
+// vertex carries its own colour, gloss, metal and kind of surface, so a zinc
+// post, a brick wall and a cushion of snow can be drawn in the same call.
+const {max,min,abs,hypot,sin,cos,PI,floor,sqrt}=Math
+export const kinds={paint:0,zinc:1,concrete:2,plastic:3,cladding:4,wood:5,brick:6,steel:7,light:8,pane:9,snow:10,reflex:11,ice:12,cloth:13,tiles:14,print:15,render:16,bark:17}
+const colour=new T.Color
+// night: a lamp that is only lit after dark. glow: 1 is as bright as paper.
+export function paint(hex,rough=.5,metal=0,kind='paint',{glow=0,night=0,wear=.5}={}){
+ colour.setHex(hex)
+ const e=min(127,Math.round(sqrt(max(glow,night)/14)*127))
+ return {c:[sqrt(colour.r)*255,sqrt(colour.g)*255,sqrt(colour.b)*255,rough*255].map(Math.round),t:[Math.round(metal*255),kinds[kind],night?e+128:e,Math.round(wear*255)]}
+}
+export const paints={
+ zinc:paint(0xb4bbc0,.42,.85,'zinc'),dull:paint(0x8d959b,.55,.7,'zinc'),steel:paint(0xc9ced2,.22,.95,'steel'),iron:paint(0x2b3038,.5,.35),black:paint(0x15171b,.55,.05),
+ rubber:paint(0x121316,.86,0,'plastic'),plastic:paint(0x24262b,.55,0,'plastic'),concrete:paint(0x8d8c88,.9,0,'concrete'),kerb:paint(0x9d9b95,.86,0,'concrete'),
+ white:paint(0xe6e7e4,.45,0),yellow:paint(0xf0b323,.45,0),red:paint(0xa92318,.45,0),blue:paint(0x174a94,.42,0),orange:paint(0xd2541c,.5,0),
+ snow:paint(0xe9eef4,.9,0,'snow'),ice:paint(0xcfe2ee,.08,0,'ice'),wood:paint(0x8a6a48,.75,0,'wood'),reflex:paint(0xf4f0e4,.3,0,'reflex'),
+ lamp:paint(0xffe3b8,.4,0,'light',{night:9}),tube:paint(0xeaf4ff,.4,0,'light',{glow:5}),warm:paint(0xffd9a0,.4,0,'light',{night:6})
+}
+
+const surface=`
+ vec3 kitN=inverseTransformDirection(normal,viewMatrix),kitBase=kitN,kitV=normalize(cameraPosition-kitAt);
+ int kitKind=int(kitTrait.y*255.+.5);
+ float kitFar=length(cameraPosition-kitAt),kitPix=max(length(dFdx(kitAt)),length(dFdy(kitAt))),kitWear=kitTrait.w;
+ vec3 kitA=abs(kitN);
+ // Lay the detail textures on the side that the surface faces most.
+ bool kitTop=kitA.y>.66,kitSide=kitA.x>kitA.z;
+ vec2 kitUV=kitTop?kitAt.xz:kitSide?vec2(kitAt.z,kitAt.y):vec2(kitAt.x,kitAt.y);
+ vec3 kitX=kitTop?vec3(1.,0.,0.):kitSide?vec3(0.,0.,1.):vec3(1.,0.,0.),kitY=kitTop?vec3(0.,0.,1.):vec3(0.,1.,0.);
+ vec4 worn=texture2D(wearMap,kitUV*.5),stain=texture2D(wearMap,kitUV*.113+.37);
+ vec2 dent=worn.xy*2.-1.;
+ float runs=worn.a,near_=1.-smoothstep(.004,.03,kitPix);
+ vec3 base=diffuseColor.rgb;
+ float splash=(1.-smoothstep(.1,1.1,kitAt.y))*(1.-kitTop_)*(.35+.9*stain.a);
+ if(kitKind==0){base*=.93+.14*stain.a;roughnessFactor+=.12*(worn.a-.5)*kitWear;dent*=.10;}
+ else if(kitKind==1){
+  // Hot-dip zinc: flakes at close range, grey stains further away.
+  base*=mix(1.,.72+.5*worn.b,near_*.8+.1)*(.86+.24*stain.a);roughnessFactor+=.22*(worn.b-.45)*near_+.14*(stain.a-.4);dent*=.12;
+ }else if(kitKind==2){
+  float pore=texture2D(wearMap,kitUV*1.7).a;
+  base*=.72+.36*stain.a+.22*(pore-.5)*near_;dent*=.55;
+  float damp=1.-smoothstep(.0,.35+.3*stain.a,kitAt.y);
+  base*=1.-.38*damp*(1.-kitTop_);roughnessFactor-=.25*damp;
+ }else if(kitKind==3){base*=.92+.16*stain.a;dent*=.16;}
+ else if(kitKind==4){
+  // Profiled steel sheet with 25 cm ribs, joints and running dirt.
+  float u=kitSide?kitAt.z:kitAt.x,w=fract(u*4.),blur=clamp(kitPix*4.*2.2,0.,1.);
+  float rise=smoothstep(.0,.12,w)-smoothstep(.5,.62,w),slope_=(1.-smoothstep(.05,.075,abs(w-.06)))-(1.-smoothstep(.05,.075,abs(w-.56)));
+  kitN=normalize(kitN-kitX*slope_*.8*(1.-blur));
+  base*=mix(1.,.80+.28*rise,1.-blur*.65)*(.84+.3*texture2D(wearMap,vec2(u*.41,kitAt.y*.07)).a);
+  float joint=abs(fract(kitAt.y/3.1)-.5);base*=1.-.35*(1.-smoothstep(.002,.006+kitPix*.3,joint));
+  roughnessFactor+=.1*(stain.a-.5);dent*=.06;
+ }else if(kitKind==5){
+  float grainline=texture2D(wearMap,vec2(kitUV.y*.22,kitUV.x*1.9)).a;
+  base*=.6+.75*grainline;dent*=.35;
+ }else if(kitKind==6){
+  float row=kitUV.y/.075,shift=mod(floor(row),2.)*.5,col=kitUV.x/.25+shift;
+  vec2 m=min(fract(vec2(col,row)),1.-fract(vec2(col,row)))*vec2(.25,.075);
+  float gap=1.-smoothstep(.004,.008+kitPix*.7,min(m.x,m.y)),id=fract(sin(dot(floor(vec2(col,row)),vec2(12.99,78.23)))*4375.5);
+  gap*=1.-smoothstep(.02,.07,kitPix);
+  base=mix(base*(.72+.5*id),vec3(.36,.345,.33),gap*.85)*(.85+.25*stain.a);dent*=.6;
+ }else if(kitKind==7){roughnessFactor+=.12*(worn.a-.5);dent*=.05;}
+ else if(kitKind==9){base*=.5;dent*=.02;}
+ else if(kitKind==11){dent*=0.;}
+ else if(kitKind==12){dent*=.8;}
+ else if(kitKind==13){base*=.84+.3*texture2D(wearMap,kitUV*2.3).a;dent*=.4;}
+ else if(kitKind==14){
+  // Clay tiles in rows down the roof.
+  float u=(kitSide?kitAt.z:kitAt.x)/.24,r=(kitSide?kitAt.x:kitAt.z)/.36,blur=smoothstep(.05,.2,kitPix);
+  base*=mix(.62+.5*sin(3.14159*fract(u))*(.55+.45*smoothstep(0.,.25,fract(r))),.9,blur)*(.8+.35*stain.a);
+  kitN=normalize(kitN+(kitSide?vec3(0.,0.,1.):vec3(1.,0.,0.))*cos(3.14159*fract(u))*.5*(1.-blur));dent*=.3;
+ }else if(kitKind==15){
+  vec4 ink=texture2D(printMap,kitUV2);
+  if(ink.a<.4)discard;
+  base=ink.rgb*base;dent*=.02;
+ }else if(kitKind==16){base*=.9+.15*stain.a;dent*=.25;}
+ else if(kitKind==17){base*=.4+1.1*texture2D(wearMap,vec2(kitUV.x*3.1,kitUV.y*.35)).a;dent*=1.2;}
+ if(kitKind!=10)kitN=normalize(kitN-(kitX*dent.x+kitY*dent.y)*.5*(1.-smoothstep(.01,.06,kitPix)));
+ // Road film and salt at the bottom, rust where water runs from bolts.
+ if(kitKind<8||kitKind==16){
+  base=mix(base,vec3(.24,.225,.205),splash*.42*(.4+.6*kitWear));roughnessFactor+=splash*.2;
+  float rust=smoothstep(.62,.8,runs*.6+stain.a*.55)*kitWear*(kitKind==1||kitKind==0?1.:0.);
+  base=mix(base,vec3(.16,.066,.028),rust*.35);
+  // Hoar frost on the windward side and fresh snow on every ledge.
+  float ledge=smoothstep(.62,.93,kitBase.y),blown=smoothstep(.25,.95,dot(kitBase,vec3(-.94,.18,-.27)));
+  float cling=texture2D(driftMap,kitUV*.31+kitBase.xz).b;
+  float white=max(ledge*smoothstep(.22,.5,cling+ledge*.22),blown*smoothstep(.55,.8,cling)*.55)*(1.-kitShelter);
+  base=mix(base,vec3(.78,.82,.86),white*.93);metalnessFactor*=1.-white;roughnessFactor=mix(roughnessFactor,.9,white);
+ }
+ diffuseColor.rgb=base;roughnessFactor=clamp(roughnessFactor,.05,1.);
+`
+
+export function kitMaterial({uniforms,textures,coarse,pane=false}){
+ const m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:1,envMapIntensity:1,side:pane?T.DoubleSide:T.FrontSide,...pane?{transparent:true,depthWrite:false,premultipliedAlpha:true}:{}})
+ m.customProgramCacheKey=()=>'kit'+coarse+pane
+ m.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,uniforms,{wearMap:{value:textures.wear},grainMap:{value:textures.grain},driftMap:{value:textures.drift}})
+  shader.vertexShader=`attribute vec4 tint,lamp;attribute vec4 trait;attribute vec2 inkUV;
+  #ifdef USE_INSTANCING
+  attribute vec4 instLamp,instTint;
+  #endif
+  varying vec4 kitTint,kitLamp;flat varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
+  `+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+  vec4 kitWorld=vec4(transformed,1.);vec3 kitUp=objectNormal;kitTint=tint;kitTint.rgb*=tint.rgb;kitLamp=lamp;
+  #ifdef USE_INSTANCING
+  kitWorld=instanceMatrix*kitWorld;kitUp=mat3(instanceMatrix)*kitUp;kitLamp*=instLamp;kitTint.rgb*=instTint.rgb;
+  #endif
+  kitAt=(modelMatrix*kitWorld).xyz;kitTrait=trait;kitUV2=inkUV;kitTop_=smoothstep(.5,.85,normalize(kitUp).y);`)
+  shader.fragmentShader=`${coarse?'#define COARSE_LIGHT\n':''}varying vec4 kitTint,kitLamp;flat varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
+  uniform sampler2D wearMap,grainMap,driftMap,yardMap,printMap;uniform float day,skyGain,eve;uniform vec3 lampTint,shopTint,coldTint;
+  ${siteGLSL}${skyLightGLSL}${keyGLSL}${snowGLSL}${carLightGLSL}
+  `+shader.fragmentShader
+   .replace('#include <color_fragment>','diffuseColor.rgb*=kitTint.rgb;')
+   .replace('#include <metalnessmap_fragment>',`float metalnessFactor=kitTrait.x;roughnessFactor=kitTint.a;
+   vec4 kitYard=texture2D(yardMap,siteUV(kitAt.xz));kitYard.rgb*=kitYard.rgb*2.;`)
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   // How closed in a place is. Ledges high above the ground are always open.
+   float kitShelter=(1.-smoothstep(.2,.55,kitYard.a))*(1.-smoothstep(2.4,5.2,kitAt.y));
+   ${surface}
+   normal=normalize((viewMatrix*vec4(kitN,0.)).xyz);`)
+   .replace('#include <lights_fragment_begin>',`
+   vec3 geometryPosition=-vViewPosition,geometryNormal=normal,geometryViewDir=normalize(vViewPosition),geometryClearcoatNormal=vec3(0.);
+   float kitOpen=mix(kitYard.a,1.,smoothstep(1.,6.,kitAt.y)*smoothstep(-.4,.4,kitBase.y))*kitLamp.a;
+   float kitSun=yardShade(kitAt,kitBase),kitFace=max(0.,dot(kitN,keyDir));
+   vec3 kitGround=lampTint*kitYard.r+shopTint*kitYard.g+coldTint*kitYard.b;
+   vec3 kitLamps=lampTint*kitLamp.r*kitLamp.r*2.5+shopTint*kitLamp.g*kitLamp.g*2.5+coldTint*kitLamp.b*kitLamp.b*2.5;
+   vec3 kitBeams=headlamps(kitAt,kitN,.02,day)+taillamps(kitAt,kitN,day);
+   // Light from the sky, from the lamps and what the snow throws back up.
+   vec3 kitDiffuse=skyLight(kitN)*skyGain*kitOpen+kitGround*max(0.,.42-.42*kitN.y)*.7+kitLamps+kitBeams;
+   reflectedLight.directDiffuse+=kitDiffuse*material.diffuseColor;
+   if(kitFace>0.&&dot(keyTint,vec3(1.))>.001){
+    IncidentLight directLight;directLight.direction=normalize((viewMatrix*vec4(keyDir,0.)).xyz);directLight.color=keyTint*PI*kitSun;directLight.visible=true;
+    RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+   }
+   vec3 iblIrradiance=vec3(0.),irradiance=vec3(0.),radiance=vec3(0.),clearcoatRadiance=vec3(0.);`)
+   .replace('#include <lights_fragment_maps>',`
+   #ifdef USE_ENVMAP
+   radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*(.3+.7*kitOpen);
+   #endif`)
+   .replace('vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;',`
+   vec3 outgoingLight=totalDiffuse+totalSpecular;
+   if(kitKind==10||kitKind==12){
+    // Snow that lies on things follows the same rules as snow on the ground.
+    vec4 g=texture2D(grainMap,kitUV/.8),k=texture2D(driftMap,kitUV*.11+.2);
+    vec2 s=(g.xy*2.-1.)*.42*near_+(k.xy*2.-1.)*.3*(1.-smoothstep(.02,.16,kitPix));
+    vec3 n=normalize(kitBase-kitX*s.x-kitY*s.y),bleed=vec3(.07,.12,.19);
+    vec3 key=max(vec3(0.),(dot(n,keyDir)+bleed)/(1.+bleed));
+    vec3 light_=skyLight(n)*skyGain*kitOpen*(.86+.28*k.b)+kitGround*max(0.,.4-.4*n.y)+kitLamps+kitBeams+keyTint*key*kitSun;
+    vec3 c=vec3(.83,.865,.905)*kitTint.rgb*1.16*light_*(.97+.06*(g.b-.5));
+    vec3 h=normalize(kitV+keyDir);
+    if(kitFar<30.)c+=keyTint*kitSun*glint(kitUV,normalize(vec3(dot(h,kitX),dot(h,kitBase),dot(h,kitY))),kitPix)*4.*(1.-smoothstep(16.,30.,kitFar));
+    if(kitKind==12){
+     float rim=pow(1.-abs(dot(kitN,kitV)),2.);
+     c=mix(c*.5,totalSpecular*1.6+light_*vec3(.42,.56,.66),.55+.3*rim);
+    }
+    outgoingLight=c;
+   }
+   if(kitKind==11){
+    // Reflective tape sends the headlights straight back to the car.
+    vec3 toCar=normalize(vec3(pos.x-dir.x*0.,.75,pos.y)-kitAt);
+    float back=smoothstep(.80,.995,dot(toCar,kitV))*smoothstep(.0,.35,dot(kitBase,toCar)),ahead=smoothstep(.55,.9,dot(normalize(kitAt.xz-pos),dir));
+    outgoingLight+=kitTint.rgb*back*ahead*(2.2+5.*mainBeam)*(1.-.85*day);
+   }
+   // Lit surfaces: lamps that follow the hour, and signs that never sleep.
+   float kitLevel=kitTrait.z*255.;bool kitNight=kitLevel>127.5;kitLevel=(kitNight?kitLevel-128.:kitLevel)/127.;
+   outgoingLight+=diffuseColor.rgb*kitLevel*kitLevel*14.*(kitNight?eve:mix(1.,.62,day));`)
+   .replace('#include <opaque_fragment>',pane?`
+   // Glass adds its reflection and frost, and lets the rest through.
+   float edgeOn=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+   float rime=clamp(kitTint.a*smoothstep(.34,.78,texture2D(driftMap,kitUV*.7).b+worn.a*.25)+.04,0.,.9);
+   vec3 frosted=vec3(.8,.85,.9)*(skyLight(kitN)*skyGain*kitOpen+kitGround*.4+kitLamps+kitBeams+keyTint*kitSun*.4)*rime;
+   float cover=clamp(rime*.8+.08+.5*edgeOn,0.,1.);
+   gl_FragColor=vec4(totalSpecular+frosted*.8+kitTint.rgb*.015*(1.-rime),cover);`:'#include <opaque_fragment>')
+   .replace('#include <fog_fragment>',pane?`
+   #ifdef USE_FOG
+   float hazeWay=length(vHazeRay)*fogDensity;
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeAt(vHazeRay)*gl_FragColor.a,1.-exp(-hazeWay*hazeWay));
+   #endif`:'#include <fog_fragment>')
+   .replace('#include <premultiplied_alpha_fragment>',pane?'':'#include <premultiplied_alpha_fragment>')
+ }
+ return m
+}
+
+// ── Builder ──
+// Simple solids go straight into arrays, already in world position. A box has
+// its corners cut and its normals smoothed over the cut, which costs nothing
+// and gives every edge a highlight.
+const M=new T.Matrix4,Q=new T.Matrix4,v=new T.Vector3,e=new T.Euler,one=new T.Vector3(1,1,1),q=new T.Quaternion,o=new T.Vector3
+class Batch{constructor(){this.p=[];this.n=[];this.c=[];this.t=[];this.u=[];this.f=[]}}
+const boxCache=new Map
+function chamfered(w,h,d,r){
+ const key=[w,h,d,r].map(x=>x.toFixed(4)).join()
+ if(boxCache.has(key))return boxCache.get(key)
+ const p=[],n=[],f=[],s=[w/2,h/2,d/2],id=[]
+ for(let a=0;a<3;a++)for(const k of [-1,1]){
+  const b=(a+1)%3,c=(a+2)%3,start=p.length/3
+  for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+   const q=[0,0,0],m=[0,0,0];q[a]=k*s[a];q[b]=i*(s[b]-r);q[c]=j*(s[c]-r);m[a]=k
+   p.push(...q);n.push(...m);id.push([a,k,b,i,c,j])
+  }
+  k>0?f.push(start,start+1,start+2,start,start+2,start+3):f.push(start,start+2,start+1,start,start+3,start+2)
+ }
+ if(r>0){
+  const at=(a,k,b,i,c,j)=>id.findIndex(q=>q[0]===a&&q[1]===k&&(q[2]===b?q[3]===i&&q[5]===j:q[3]===j&&q[5]===i))
+  const face=(...l)=>{
+   const [A,B,C]=l.slice(0,3).map(i=>new T.Vector3().fromArray(p,i*3)),N=new T.Vector3().subVectors(B,A).cross(C.clone().sub(A))
+   const flip=N.dot(A.add(B).add(C))<0
+   for(let i=1;i+1<l.length;i++)flip?f.push(l[0],l[i+1],l[i]):f.push(l[0],l[i],l[i+1])
+  }
+  for(let a=0;a<3;a++){
+   const b=(a+1)%3,c=(a+2)%3
+   for(const k of [-1,1])for(const i of [-1,1])face(at(a,k,b,i,c,-1),at(a,k,b,i,c,1),at(b,i,a,k,c,1),at(b,i,a,k,c,-1))
+  }
+  for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1])face(at(0,i,1,j,2,k),at(1,j,0,i,2,k),at(2,k,0,i,1,j))
+ }
+ const g={p,n,f};boxCache.set(key,g);return g
+}
+const roundCache=new Map
+function round(r0,r1,h,n,caps){
+ const key=[r0,r1,h,n,caps].join()
+ if(roundCache.has(key))return roundCache.get(key)
+ const p=[],m=[],f=[],lean=(r0-r1)/h,l=hypot(1,lean)
+ for(let i=0;i<=n;i++){
+  const a=i/n*2*PI,s=sin(a),c=cos(a)
+  p.push(r0*s,-h/2,r0*c,r1*s,h/2,r1*c);m.push(s/l,lean/l,c/l,s/l,lean/l,c/l)
+  if(i){const k=i*2;f.push(k-2,k,k-1,k-1,k,k+1)}
+ }
+ if(caps)for(const [y,r,k] of [[-h/2,r0,-1],[h/2,r1,1]]){
+  if(r<.0005||caps===1&&k<0)continue
+  const start=p.length/3
+  for(let i=0;i<n;i++){const a=i/n*2*PI;p.push(r*sin(a),y,r*cos(a));m.push(0,k,0)}
+  for(let i=2;i<n;i++)k>0?f.push(start,start+i-1,start+i):f.push(start,start+i,start+i-1)
+ }
+ const g={p,n:m,f};roundCache.set(key,g);return g
+}
+
+export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
+ const tiles=new Map,atlasSize=coarse?2048:4096
+ const page=document.createElement('canvas');page.width=page.height=atlasSize
+ const pen=page.getContext('2d'),print=new T.CanvasTexture(page)
+ Object.assign(print,{colorSpace:T.SRGBColorSpace,anisotropy,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,flipY:false})
+ let shelfX=2,shelfY=2,shelfH=0
+ const shared={...uniforms,printMap:{value:print}}
+ const solid=kitMaterial({uniforms:shared,textures,coarse}),glass=kitMaterial({uniforms:shared,textures,coarse,pane:true})
+ // Reserve room on the printed sheet. draw gets a context in pixels of w × h.
+ function ink(w,h,draw){
+  const k=coarse?.5:1,W=Math.ceil(w*k),H=Math.ceil(h*k)
+  if(shelfX+W+4>atlasSize){shelfX=2;shelfY+=shelfH+4;shelfH=0}
+  if(shelfY+H+4>atlasSize)return [0,0,.001,.001]
+  const x=shelfX,y=shelfY;shelfX+=W+4;shelfH=max(shelfH,H)
+  pen.save();pen.beginPath();pen.rect(x-1,y-1,W+2,H+2);pen.clip();pen.translate(x,y);pen.scale(k,k);draw(pen,w,h);pen.restore()
+  return [(x+.5)/atlasSize,(y+.5)/atlasSize,(x+W-.5)/atlasSize,(y+H-.5)/atlasSize]
+ }
+ let target=null
+ function batch(x,z,fine,pane){
+  if(target)return target
+  const size=fine?36:72,key=(pane?'p':fine?'f':'b')+floor(x/size)+','+floor(z/size)
+  if(!tiles.has(key))tiles.set(key,Object.assign(new Batch,{fine,pane}))
+  return tiles.get(key)
+ }
+ function place(parent){
+  const base=parent.clone(),det=base.determinant()<0
+  let detail=false
+  // Add a shape in local coordinates, moved by m and then by the base.
+  function put(g,m,paint,pane=false,uv=null){
+   M.multiplyMatrices(base,m);o.setFromMatrixPosition(M)
+   const b=batch(o.x,o.z,detail,pane),start=b.p.length/3,el=M.elements,{p,n,f}=g
+   for(let i=0;i<p.length;i+=3){
+    const x=p[i],y=p[i+1],z=p[i+2]
+    b.p.push(el[0]*x+el[4]*y+el[8]*z+el[12],el[1]*x+el[5]*y+el[9]*z+el[13],el[2]*x+el[6]*y+el[10]*z+el[14])
+    const a=n[i],c=n[i+1],d=n[i+2]
+    v.set(el[0]*a+el[4]*c+el[8]*d,el[1]*a+el[5]*c+el[9]*d,el[2]*a+el[6]*c+el[10]*d).normalize()
+    b.n.push(v.x,v.y,v.z);b.c.push(...paint.c);b.t.push(...paint.t)
+    if(uv)b.u.push(uv[i/3*2],uv[i/3*2+1]);else b.u.push(0,0)
+   }
+   for(let i=0;i<f.length;i+=3)det?b.f.push(start+f[i],start+f[i+2],start+f[i+1]):b.f.push(start+f[i],start+f[i+1],start+f[i+2])
+  }
+  const turn=(x,y,z,{rx=0,ry=0,rz=0}={})=>new T.Matrix4().compose(o.set(x,y,z),q.setFromEuler(e.set(rx,ry,rz)),one)
+  const kit={
+   // Details are only drawn close to the camera and never in reflections.
+   fine(on=true){detail=on;return kit},
+   at(x,y,z,ry=0,rx=0,rz=0){const k=place(Q.multiplyMatrices(base,turn(x,y,z,{rx,ry,rz})));k.fine(detail);return k},
+   mirror(){return place(Q.multiplyMatrices(base,new T.Matrix4().makeScale(-1,1,1)))},
+   box(x,y,z,w,h,d,paint,opt={}){
+    const r=min(opt.r??min(.012,w*.16,h*.16,d*.16),w*.49,h*.49,d*.49)
+    put(chamfered(w,h,d,r),turn(x,y,z,opt),paint);return kit
+   },
+   cyl(x,y,z,r,h,paint,opt={}){put(round(r,opt.r2??r,h,opt.n??(detail?8:12),opt.caps??2),turn(x,y,z,opt),paint);return kit},
+   // A pipe through points in space.
+   tube(points,r,paint,{n=6,closed=false,bend=.16,step=2}={}){
+    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed,'catmullrom',bend)
+    const g=new T.TubeGeometry(curve,max(1,Math.round(points.length*step)),r,n,closed)
+    put({p:g.attributes.position.array,n:g.attributes.normal.array,f:g.index.array},new T.Matrix4,paint);g.dispose();return kit
+   },
+   // A straight bar between two points.
+   bar(a,b,r,paint,n=6){
+    const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),l=d.length()
+    put(round(r,r,l,n,2),new T.Matrix4().compose(A.add(B).multiplyScalar(.5),new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()),one),paint);return kit
+   },
+   // Sheet between rows of points. flat keeps the facets.
+   sheet(rows,paint,{flat=false,flip=false,pane=false}={}){
+    const p=[],f=[],w=rows[0].length
+    rows.forEach((row,j)=>row.forEach((pt,i)=>{p.push(...pt);if(i&&j){const a=j*w+i;flip?f.push(a-w-1,a,a-w,a-w-1,a-1,a):f.push(a-w-1,a-w,a,a-w-1,a,a-1)}}))
+    let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(f)
+    if(flat)g=g.toNonIndexed();g.computeVertexNormals()
+    put({p:g.attributes.position.array,n:g.attributes.normal.array,f:g.index?.array??Array.from({length:p.length&&g.attributes.position.count},(_,i)=>i)},new T.Matrix4,paint,pane);return kit
+   },
+   mesh(g,paint,opt={}){
+    put({p:g.attributes.position.array,n:g.attributes.normal.array,f:g.index?.array??Array.from({length:g.attributes.position.count},(_,i)=>i)},opt.matrix??turn(opt.x??0,opt.y??0,opt.z??0,opt),paint);return kit
+   },
+   quad(x,y,z,w,h,paint,opt={}){
+    put({p:[-w/2,-h/2,0,w/2,-h/2,0,w/2,h/2,0,-w/2,h/2,0],n:[0,0,1,0,0,1,0,0,1,0,0,1],f:[0,1,2,0,2,3]},turn(x,y,z,opt),paint,opt.pane,opt.uv);return kit
+   },
+   pane(x,y,z,w,h,frost=.4,opt={}){return kit.quad(x,y,z,w,h,paint(0x9fc0cc,frost,0,'pane'),{...opt,pane:true})},
+   // Printed text or graphics on a flat plate.
+   print(x,y,z,w,h,px,draw,opt={}){
+    const [a,b,c,d]=opt.ink??ink(px,Math.round(px*h/w),draw)
+    return kit.quad(x,y,z,w,h,opt.paint??paint(opt.tone??0xffffff,opt.rough??.42,0,'print',{glow:opt.glow??0,night:opt.night??0}),{...opt,uv:[a,d,c,d,c,b,a,b]})
+   },
+   ink,
+   // A cushion of snow with a soft rim that hangs over the edge a little.
+   cap(x,y,z,w,d,h=.12,opt={}){
+    const nx=opt.nx??max(2,min(coarse?14:26,Math.round(w/(opt.cell??.42)))),nz=opt.nz??max(2,min(coarse?14:26,Math.round(d/(opt.cell??.42))))
+    const seed=x*3.7+z*1.9+y,over=opt.over??min(.05,h*.35),rows=[]
+    const wob=(a,b)=>.5+.25*sin(a*2.1+seed)+.17*sin(b*2.7-seed*1.3+a)+.12*sin(a*5.3+b*4.1+seed*2)
+    for(let j=-1;j<=nz+1;j++)rows.push(Array.from({length:nx+3},(_,k)=>{
+     const i=k-1,rim=i<0||j<0||i>nx||j>nz,u=max(0,min(1,i/nx)),t=max(0,min(1,j/nz)),X=(u-.5)*(w+2*over),Z=(t-.5)*(d+2*over)
+     const edge=min(1,min(u,1-u)*w/(h*1.5+.02),min(t,1-t)*d/(h*1.5+.02)),soft=sqrt(max(0,1-(1-edge)**2)),n=wob(X+x,Z+z)
+     const pull=rim?0:(1-soft)*over*.9
+     return [X-Math.sign(X)*pull,rim?-over*(.4+.9*n):h*(.32+.68*soft)*(.62+.76*n)*(edge<=0?.45:1),Z-Math.sign(Z)*pull]
+    }))
+    return kit.at(x,y,z,opt.ry??0,opt.rx??0,opt.rz??0).sheet(rows,opt.paint??paints.snow,{flip:true})
+   },
+   // Icicles along an edge, longest where the sun has reached.
+   icicles(a,b,count,long=.4,seed=1){
+    let k=(abs(seed)*9301+7)%233280;const rand=()=>((k=(k*9301+49297)%233280)/233280)
+    const fine=detail;kit.fine()
+    for(let i=0;i<count;i++){
+     const t=(i+rand())/count,l=long*(.12+.88*rand()**2.2),r=.008+.02*l/long*rand()+.004
+     const p=a.map((x,j)=>x+(b[j]-x)*t)
+     kit.cyl(p[0],p[1]-l/2,p[2],.0015,l,paints.ice,{r2:r,n:5,caps:0,rx:.05*(rand()-.5),rz:.05*(rand()-.5)})
+    }
+    kit.fine(fine);return kit
+   },
+   // Collect everything that build adds as one shape that can be repeated.
+   prototype(build){
+    const old=target;target=new Batch;build(place(new T.Matrix4));const b=target;target=old
+    return geometry(b,null)
+   }
+  }
+  return kit
+ }
+ // Light from the fixed lamps is worked out once for every corner.
+ const lights=[]
+ const light=(x,y,z,power,channel,flood)=>lights.push([x,y,z,power,channel,flood])
+ for(const [x,y,z,w] of lampSites)light(x,y,z,w,0,true)
+ function lampAt(x,y,z,nx,ny,nz,near,out){
+  out[0]=out[1]=out[2]=0
+  for(const [a,b,c,power,channel,flood] of near){
+   const dx=a-x,dy=b-y,dz=c-z,d2=dx*dx+dy*dy+dz*dz+.05,l=sqrt(d2)
+   if(l>48)continue
+   const down=dy/l,face=(nx*dx+ny*dy+nz*dz)/l
+   if(down<.06||face<=0)continue
+   const t=min(1,Math.acos(min(1,down))/1.1),spread=flood?(1+.95*t*t*(3-2*t))*min(1,(down-.06)*7):down
+   out[channel]+=power*spread*face*min(3,b*b/d2)
+  }
+ }
+ function geometry(b,near){
+  const g=new T.BufferGeometry,n=b.p.length/3,lamp=new Uint8Array(n*4).fill(255),normal=new Int8Array(n*4),sum=[0,0,0]
+  for(let i=0;i<n;i++){
+   const x=b.n[i*3],y=b.n[i*3+1],z=b.n[i*3+2]
+   normal[i*4]=x*127;normal[i*4+1]=y*127;normal[i*4+2]=z*127
+   if(near){
+    lampAt(b.p[i*3],b.p[i*3+1],b.p[i*3+2],x,y,z,near,sum)
+    for(let k=0;k<3;k++)lamp[i*4+k]=min(255,sqrt(sum[k]/2.5)*255)
+   }
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(b.p,3))
+  g.setAttribute('normal',new T.BufferAttribute(normal,4,true));g.attributes.normal.itemSize=4
+  g.setAttribute('tint',new T.BufferAttribute(new Uint8Array(b.c),4,true))
+  g.setAttribute('trait',new T.BufferAttribute(new Uint8Array(b.t),4,true))
+  g.setAttribute('lamp',new T.BufferAttribute(lamp,4,true))
+  g.setAttribute('inkUV',new T.BufferAttribute(new Uint16Array(b.u.map(x=>x*65535)),2,true))
+  g.setIndex(n>65535?new T.Uint32BufferAttribute(b.f,1):new T.Uint16BufferAttribute(b.f,1))
+  return g
+ }
+ const details=[]
+ function flush(){
+  for(const b of tiles.values()){
+   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9
+   for(let i=0;i<b.p.length;i+=3){x0=min(x0,b.p[i]);x1=max(x1,b.p[i]);z0=min(z0,b.p[i+2]);z1=max(z1,b.p[i+2])}
+   const near=lights.filter(([x,,z])=>x>x0-46&&x<x1+46&&z>z0-46&&z<z1+46)
+   const m=new T.Mesh(geometry(b,near),b.pane?glass:solid)
+   m.userData.noBatch=true;m.matrixAutoUpdate=false
+   if(b.pane){m.renderOrder=1;m.layers.set(1)}
+   else if(b.fine)m.layers.set(1)
+   if(!b.pane)m.layers.enable(CAST)
+   if(b.fine||b.pane)details.push({m,x0,x1,z0,z1})
+   scene.add(m)
+  }
+  tiles.clear();print.needsUpdate=true
+ }
+ // Repeat a prototype. rows are x, y, z and heading, tones an optional colour.
+ function repeat(proto,rows,{tones,fine=false,cast=true,pane=false,extra}={}){
+  const g=proto.clone(),n=rows.length,lamp=new Uint8Array(n*4),tint=new Uint8Array(n*4).fill(255),sum=[0,0,0]
+  const m=new T.InstancedMesh(g,pane?glass:solid,n)
+  rows.forEach(([x,y,z,a=0,scale=1,rx=0,rz=0],i)=>{
+   m.setMatrixAt(i,new T.Matrix4().compose(o.set(x,y,z),q.setFromEuler(e.set(rx,a,rz,'YXZ')),v.setScalar(scale)))
+   lampAt(x,y+1,z,0,.72,.0,lights,sum);const side=[...sum]
+   for(let k=0;k<3;k++)lamp[i*4+k]=min(255,sqrt(side[k]*1.1/2.5)*255)
+   lamp[i*4+3]=255
+   if(tones){colour.setHex(tones[i%tones.length]);tint.set([colour.r*255,colour.g*255,colour.b*255,255],i*4)}
+  })
+  g.setAttribute('instLamp',new T.InstancedBufferAttribute(lamp,4,true));g.setAttribute('instTint',new T.InstancedBufferAttribute(tint,4,true))
+  m.userData.noBatch=true;m.matrixAutoUpdate=false
+  if(fine)m.layers.set(1)
+  if(cast)m.layers.enable(CAST)
+  scene.add(m);return m
+ }
+ // Hide details that would be smaller than a pixel.
+ const reach=coarse?44:78
+ let all=false
+ function show(on){all=on;for(const d of details)d.m.visible=on||d.seen!==false}
+ function update(cam){
+  const {x,z}=cam.position,zoom=min(1.4,.8/Math.tan(cam.fov*PI/360))
+  for(const d of details){
+   d.seen=hypot(max(d.x0-x,0,x-d.x1),max(d.z0-z,0,z-d.z1))<reach*max(1,zoom)
+   if(!all)d.m.visible=d.seen
+  }
+ }
+ return {...place(new T.Matrix4),light,flush,repeat,update,show,solid,glass,sheetMap:print}
+}

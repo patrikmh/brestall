@@ -1,13 +1,13 @@
 import {snowRadiance} from './snowlight.js'
-import {roadField} from './road.js'
+import {site,halls,station,shelters,heaps,masts,trucks,zones} from './site.js'
 import * as T from './three.module.js'
 
 const {min,max,sin,cos,sqrt,abs,hypot,floor,exp}=Math
 const sat=x=>max(0,min(1,x)),lerp=(x,y,t)=>x+(y-x)*t
-const W=768,H=928,cm=.0028
+const W=site.w*4,H=site.h*4,X0=site.x0,Z0=site.z0,cm=.0028
 // The same 25 cm lattice is used by suspension, tyres, powder and terrain.
 // One byte per cell keeps dirty texture uploads small on phones.
-export function makeSnowpack(mask,mobile){
+export function makeSnowpack(mask,plan){
  const depth=new Uint8Array(W*H),unpacked=new Uint8Array(W*H)
  const texture=new T.DataTexture(depth,W,H,T.RedFormat)
  texture.magFilter=texture.minFilter=T.LinearFilter
@@ -18,30 +18,66 @@ export function makeSnowpack(mask,mobile){
   return lerp(lerp(seedNoise(i,j),seedNoise(i+1,j),a-i),lerp(seedNoise(i,j+1),seedNoise(i+1,j+1),a-i),b-j)/255
  }
  let seed=90348,random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
- for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-  const x=(i-W/2)*.25,z=(j-320)*.25
-  const s=sat((seedNoise(i-W/2,j-320)-100)/39)
-  // Uneven wind-packed layer, raked by shallow ridges.
-  let grain=noise(x,z,14),wind=sin(3.9*z-1.6*x+8*noise(x,z,2.4))
-  depth[j*W+i]=Math.round(s*s*(4+15*grain+wind*2+8*noise(x-6,z,6)))
+ const roundDepth=h=>Math.round(h/cm)
+ // Ploughed ground keeps a thin, uneven layer. A ridge runs along its edge
+ // and beyond it the snow has been left as it fell.
+ // The mask is smooth over some sixty cells, so the coarsest shape that a
+ // frequency of f gives is about 64 / f metres across.
+ const {ground,kind,across}=plan,pw=plan.W
+ function lay(i,j,x,z,d,k){
+  let h=0
+  if(d<.4){
+   const s=sat((seedNoise(i,j)-100)/39)
+   h=s*s*(4+15*noise(x,z,14)+sin(3.9*z-1.6*x+8*noise(x,z,2.4))*2+8*noise(x-6,z,6))
+   if(kind[k*4]||kind[k*4+1])h*=.55
+   // The island in the middle of the big road is never ploughed.
+   if(kind[k*4+1]>60&&abs(across[k])<1.35)h=max(h,roundDepth(sat((1.35-abs(across[k]))*2)*(.13+.16*noise(x,z,17))))
+  }
+  if(d>-1.3){
+   const u=.963*x+.27*z,v=.963*z-.27*x,broad=noise(x,z,2.3),lump=noise(x,z,31)
+   const tongue=1-abs(2*noise(u*.3,v,11)-1),land=sat((d-.2)/1.6)*(.085+.15*broad+.035*lump+.075*tongue**3)
+   let ridge=0
+   if(d<3){
+    const rough=noise(x,z,17)
+    ridge=sat((d+1.1-.6*rough)/.9)*sat((2.8-d-.7*lump)/1.3)*(.12+.36*rough*rough+.2*lump*rough+.1*broad)
+   }
+   h=max(h,roundDepth(max(land,ridge)*(1-.86*kind[k*4+2]/255)))
+  }
+  return min(250,h)
+ }
+ function distance(i,j,k){
+  const a=ground[k]
+  if(!(i&1))return j&1?(a+ground[k+pw])/2:a
+  return j&1?(a+ground[k+1]+ground[k+pw]+ground[k+pw+1])/4:(a+ground[k+1])/2
+ }
+ for(let j=0;j<H;j+=2)for(let i=0,k=(j>>1)*pw;i<W;i+=2,k++)depth[j*W+i]=lay(i,j,X0+i*.25,Z0+j*.25,ground[k],k)
+ // Untouched snow is smooth enough to fill in between every other cell.
+ for(let j=0;j<H-2;j++)for(let i=j&1?0:1;i<W-2;i+=j&1?1:2){
+  const k=(j>>1)*pw+(i>>1),d=distance(i,j,k),c=j*W+i
+  if(d<3.1)depth[c]=lay(i,j,X0+i*.25,Z0+j*.25,d,k)
+  else if(!(j&1))depth[c]=(depth[c-1]+depth[c+1])>>1
+  else if(!(i&1))depth[c]=(depth[c-W]+depth[c+W])>>1
+  else depth[c]=(depth[c-W-1]+depth[c-W+1]+depth[c+W-1]+depth[c+W+1])>>2
  }
  function drift(cx,cz,half,width,angle,height){
   // Curl the windward lip and taper it to a longer lee slope.
   const extent=Math.ceil((half+width*1.6)*4),co=cos(angle),si=sin(angle)
-  for(let j=max(0,floor(cz*4+320)-extent);j<min(H,cz*4+320+extent);j++)
-   for(let i=max(0,floor(cx*4+W/2)-extent);i<min(W,cx*4+W/2+extent);i++){
-    let x=(i-W/2)*.25,z=(j-320)*.25
+  const u0=(cx-X0)*4,v0=(cz-Z0)*4
+  for(let j=max(0,floor(v0)-extent);j<min(H,v0+extent);j++)
+   for(let i=max(0,floor(u0)-extent);i<min(W,u0+extent);i++){
+    let x=X0+i*.25,z=Z0+j*.25
     let u=((x-cx)*co+(z-cz)*si)/half
     if(abs(u)>1.12)continue
+    let v=((z-cz)*co-(x-cx)*si)/width-.27*sin(4*u+cx)-.15*sin(8*u+cz)
+    if(abs(v)>1.9)continue
     let irregular=noise(x+11,z-7,7)-.45
-    let v=((z-cz)*co-(x-cx)*si)/width-.27*sin(4*u+cx)-.15*sin(8*u+cz)-.5*irregular
+    v-=.5*irregular
     v*=v>0?.69:1.27
     let ridge=sat(1-u*u-v*v+.34*irregular),idx=j*W+i
     let thick=height*ridge*ridge*(1.22+.62*irregular+.22*sin(8*u+cz)+.10*sin(x*3.1+z*.8))
     depth[idx]=min(250,depth[idx]+roundDepth(thick))
    }
  }
- function roundDepth(h){return Math.round(h/cm)}
  const features=[
   [13.1,-7.2,6.6,1.52,-.22,.239],[9.2,-6.8,2.8,.99,-.48,.117],
   [11.8,-19.2,4.2,1.88,.34,.154],[7.8,-31,6.7,1.57,.14,.245],
@@ -49,59 +85,50 @@ export function makeSnowpack(mask,mobile){
   [15.9,8.52,4.6,1.31,-.27,.146],[-6,5.5,8,2.1,.12,.199],
   [23,-9.6,5.45,1.52,.68,.196],[33,11.8,5.6,1.46,-.44,.191]]
  for(const d of features)drift(...d)
- for(let j=0;j<182;j++){
-  const x=random()*170-85,z=random()*128-64
+ for(let j=0;j<190;j++){
+  const x=-73+random()*147,z=-60+random()*184
   if(x>1&&x<28&&z>-34&&z<15)continue
-  let a=random()*1.7-.85,w=1+random()*1.4,l=2.9+random()*6.3,h=.075+.182*random()
+  let a=random()*1.7-.85,w=1+random()*1.4,l=2.9+random()*6.3,h=.07+.17*random()
   drift(x,z,l,w,a,h)
   if(j%3==0)drift(x+.56*l*cos(a),z+.56*l*sin(a)-1,l*.51,w*.68,a-.29,h*.65)
  }
  // Ribbons of wind-blown snow cross the open spaces between the deeper drifts.
- for(let i=0;i<97;i++){
-  const x=random()*172-86,z=random()*121-59
+ for(let i=0;i<90;i++){
+  const x=-74+random()*148,z=-62+random()*186
   const w=.43+random()*.81,l=3.3+random()*8.9,a=random()*.48-.37
   drift(x,z,l,w,a,.04+random()*.095)
   drift(x+2,z+1.6,l*.7,w*.6,a+.045,.034+random()*.046)
  }
  for(let d of [[19,6,3.8,.99,-.9,.114],[16,-1.7,3.4,.84,.28,.098],[7,-13,4.2,1.56,-.44,.14],
   [17,-23,6,1.91,.54,.183],[10,9,6.1,1.87,.4,.24],[5,-42,6.3,1.2,.157,.18]])drift(...d)
- for(let x of [-35,4])for(let d of [-1,1])drift(x+3.26*d,-55.3,3.3,1.27,1.48,.21)
- for(let x of [-75,75])for(let z of [-31,31])for(let d of [-1,1])drift(x+3.26*d,z-.3,3.3,1.27,1.48,.21)
- for(let x of [-58,0,58])for(let z of [-34,34])drift(x+1.2,z,4.1,2.32,.42,.248)
- for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-  let x=(i-W/2)*.25,z=(j-320)*.25
-  const factor=sat((hypot(x-15,z-4)-1.9)/1.48)*sat(min(94-abs(x),78-abs(z))*.35)
-  depth[j*W+i]*=factor
- }
+ // Snow gathers against anything that stands in the wind.
+ for(const [x,z] of shelters)for(const d of [-1,1])drift(x+3.26*d,z-.3,3.3,1.27,1.48,.21)
+ for(const [x,z] of masts)drift(x+1.2,z,4.1,2.32,.42,.248)
+ for(const [x,z,l] of trucks)drift(x+2.3,z+l*.3,l*.62,1.15,1.52,.19)
  // Intermittent wind slabs, a scalloped edge and a longer wind shadow.
- const slabs=[[8.7,-35,7,5.25,.04,.57],[3,-9,6.3,3.54,.8,.452],[23,-3,6.93,3.6,-1.23,.55],
- [-27,13,9,4.6,-.38,.54],[-33,-21,6,4,.9,.52],[-51,-38,5.8,4.1,.24,.55],[-60,17,7,4.7,1.12,.58],
- [51,45,7.3,4.8,.58,.47],[32,-43,8,4,-.17,.57],[61,-14,8.52,4.8,-1.36,.55],[37,25,6.2,3.8,1,.6],
- [-17,43,9.3,3.5,.15,.61],[10,56,6,5.4,.51,.51],[-69,56,8,4,-.14,.55],[-7,-51,7.2,3.5,-.88,.5],
- [76,1,7,5.15,.84,.59],[46,-4,5.8,3.3,-1.11,.48],[-10,1,4.5,3.6,.24,.53]]
+ const slabs=[[8.7,-35,7,5.25,.04,.5],[3,-9,6.3,3.54,.8,.452],[23,-3,6.93,3.6,-1.23,.52],[-27,13,9,4.6,-.38,.5],[-33,-21,6,4,.9,.48],
+ [-51,-14,5.8,4.1,.24,.5],[-60,58,7,4.7,1.12,.5],[41,61,7.3,4.8,.58,.45],[32,-43,8,4,-.17,.5],[59,-34,7,4.2,-1.36,.5],[24,28,6.2,3.8,1,.5],
+ [-17,43,9.3,3.5,.15,.55],[10,58,6,5.4,.51,.46],[-46,66,8,4,-.14,.5],[-20,-46,7.2,3.5,-.88,.44],[64,24,7,4.6,.84,.52],[38,-6,5.8,3.3,-1.11,.46],
+ [-10,24,4.5,3.6,.24,.48],[37,95,8.2,4,.3,.52],[-14,104,7,4.6,-.5,.5],[-46,110,8,3.6,.2,.5],[66,74,6,3.4,1.2,.44],[4,117,9,3.2,-.1,.5]]
  for(let [x,z,l,w,a,h] of slabs){
   drift(x,z,l,w,a,h)
   drift(x-1.6*sin(a),z+1.6*cos(a),l*1.38,w*.67,a+.15,h*.37)
  }
- for(let j=320+4*65;j<H;j++)for(let i=0;i<W;i++){
-  const x=i*.25-96,z=j*.25-80,k=j*W+i
-  let road=roadField(x,z),edge=road+1.26*noise(x,z,2.4)-.68
-  let grain=noise(x,z,12),distance=hypot(max(0,abs(x)-24),max(0,z-93))-23
-  const shoulder=sat((edge+1.1)*.34)
-  let fill=(.38+.34*grain+.21*sin(x*.72+z*.55)**2)*shoulder**1.25
-  const clear=sat((abs(distance)-.6)/4.3)
-  if(z>69)depth[k]=Math.round(4+grain*5+clear*(z>121&&abs(x)<22?2:17))
-  depth[k]=min(250,depth[k]+roundDepth(fill*sat((z-67)/3)))
+ // Tongues that have crept over the open roads since the plough went by.
+ for(const [x,z,l,w,a,h] of [[-86,-20,3.4,2.6,.1,.2],[-85,40,3.6,3,-.2,.22],[-85,96,3.2,2.2,.2,.18],[-60,-201,3.6,2.6,-.5,.22],[4,-238,4,2.8,-.6,.24],[120,37,4,2.8,.1,.22],
+  [230,39,4,2.6,0,.2],[246,-20,3.6,3,.2,.24],[248,-96,3.8,3.2,-.1,.26],[190,104,4,2.6,.1,.2],[96,96,4.4,2.8,.3,.2],[-34,176,3.4,2.4,.1,.2],[80,-140,3,3.4,.1,.2],[-69,-150,2.8,2.4,.2,.18]])drift(x,z,l,w,a,h)
+ // Roofs keep the ground bare, and the car starts on clear ground.
+ const roofs=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w+.2,h+.2]),[station.x,station.z,5.6,14],[...station.truck,2.8,7.6],...shelters.map(([x,z])=>[x,z,2.3,1.1])]
+ for(const [x,z,w,h] of roofs)for(let j=max(0,floor((z-h-1-Z0)*4));j<=min(H-1,(z+h+1-Z0)*4);j++)for(let i=max(0,floor((x-w-1-X0)*4));i<=min(W-1,(x+w+1-X0)*4);i++){
+  const out=max(abs(X0+i*.25-x)-w,abs(Z0+j*.25-z)-h)
+  depth[j*W+i]*=sat(out/.9+.12)
  }
- for(let s of [-1,1]){
-  drift(52.5*s,82,6.2,2.9,1.45,.42)
-  drift(44*s,104,4.6,2.53,-s*.51,.32)
-  drift(18*s,138,6.1,3.8,s*.22,.43)
- }
+ for(const {at:[x,z]} of zones)for(let j=floor((z-3.6-Z0)*4);j<(z+3.6-Z0)*4;j++)for(let i=floor((x-3.6-X0)*4);i<(x+3.6-X0)*4;i++)
+  depth[j*W+i]*=sat((hypot(X0+i*.25-x,Z0+j*.25-z)-1.9)/1.48)
  unpacked.set(depth)
  texture.needsUpdate=true
  function sample(x,z){
-  const u=x*4+W/2,v=z*4+320,i=floor(u),j=floor(v)
+  const u=(x-X0)*4,v=(z-Z0)*4,i=floor(u),j=floor(v)
   if(i<0||i>=W-1||j<0||j>=H-1)return 0
   let k=j*W+i
   return cm*lerp(lerp(depth[k],depth[k+1],u-i),lerp(depth[k+W],depth[k+1+W],u-i),v-j)
@@ -121,7 +148,7 @@ export function makeSnowpack(mask,mobile){
   left=min(i,left);right=max(i,right);top=min(j,top);bottom=max(j,bottom)
  }
  function crush(x,z,dx=0,dz=0,bias=0){
-  let u=x*4+W/2,v=z*4+320,a=Math.round(u),b=Math.round(v)
+  let u=(x-X0)*4,v=(z-Z0)*4,a=Math.round(u),b=Math.round(v)
   if(a<2||a>=W-2||b<2||b>=H-2)return
   let shifted=0
   for(let j=b-1;j<=b+1;j++)for(let i=a-1;i<=a+1;i++){
@@ -165,17 +192,7 @@ export function makeSnowpack(mask,mobile){
   clean()
  }
  function reset(){depth.set(unpacked);clean();texture.needsUpdate=true}
- // Full detail on the drivable patch only. The outer ring reaches the skyline.
- function geometry(){
-  const m=mobile?3:2,nx=W/m,nz=Math.ceil(H/m)
-  const g=new T.PlaneGeometry(192,160,nx+2,nz+2),a=g.attributes.position
-  for(let j=0;j<=nz+2;j++)for(let i=0;i<=nx+2;i++){
-   a.setXYZ(j*(nx+3)+i,i===0?-170:i===nx+2?170:(i-1)/nx*192-96,
-    j===0?170:j===nz+2?-254:80-(j-1)/nz*232,0)
-  }
-  return g
- }
- return {sample,crush,texture,reset,flush,geometry}
+ return {sample,crush,texture,reset,flush}
 }
 
 // Billboards are instanced so a dense rooster tail costs one draw call.

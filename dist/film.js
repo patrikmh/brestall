@@ -1,0 +1,150 @@
+import * as T from './three.module.js'
+import {opticsGLSL} from './optics.js'
+
+// The world is drawn in linear light without an upper limit. Lamps, signs and
+// glints keep their real brightness until the bloom has spread them, and only
+// then is the picture compressed to what the screen can show.
+const vertexShader=`varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}`
+
+// Colour buffers that can hold more than one. Phones use the packed format,
+// which costs no more bandwidth than eight bits per channel.
+export function deepColour(R,coarse){
+ const float=R.extensions.has('EXT_color_buffer_float'),half=float||R.extensions.has('EXT_color_buffer_half_float')
+ if(!half)return {type:T.UnsignedByteType,colorSpace:T.SRGBColorSpace}
+ return coarse&&float?{type:T.HalfFloatType,format:T.RGBFormat,internalFormat:'R11F_G11F_B10F'}:{type:T.HalfFloatType}
+}
+
+// A full-screen pass. One quad and one scene are shared by all of them.
+const stage=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
+const quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;stage.add(quad)
+export function pass(R,material,target,clear=true){
+ const auto=R.autoClear
+ quad.material=material;R.autoClear=clear
+ R.setRenderTarget(target);R.render(stage,lens);R.setRenderTarget(null)
+ R.autoClear=auto
+}
+
+export function createFilm({R,coarse,rig,climate}){
+ const deep=deepColour(R,coarse)
+ const movie=new T.WebGLRenderTarget(1,1,{...deep,samples:Math.min(coarse?2:4,R.capabilities.maxSamples)})
+ movie.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
+ movie.depthTexture.minFilter=movie.depthTexture.magFilter=T.NearestFilter
+ const levels=coarse?5:6
+ const stack=Array.from({length:levels},()=>new T.WebGLRenderTarget(2,2,{...deep,depthBuffer:false}))
+ const shrink=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,defines:coarse?{}:{WIDE_TAPS:1},
+  uniforms:{source:{value:null},texel:{value:new T.Vector2},first:{value:false}},
+  fragmentShader:`varying vec2 vUV;uniform sampler2D source;uniform vec2 texel;uniform bool first;
+  vec3 at(float x,float y){return min(texture2D(source,vUV+vec2(x,y)*texel).rgb,vec3(90.));}
+  // Weight every group by its brightness so single glints do not flicker.
+  vec4 fair(vec3 c,float w){if(first)w/=1.+dot(c,vec3(.24,.69,.07));return vec4(c*w,w);}
+  void main(){
+   #ifdef WIDE_TAPS
+   vec3 a=at(-2.,2.),b=at(0.,2.),c=at(2.,2.),d=at(-2.,0.),e=at(0.,0.),f=at(2.,0.),g=at(-2.,-2.),h=at(0.,-2.),i=at(2.,-2.);
+   vec3 j=at(-1.,1.),k=at(1.,1.),l=at(-1.,-1.),m=at(1.,-1.);
+   vec4 s=fair((j+k+l+m)*.25,.5)+fair((a+b+d+e)*.25,.125)+fair((b+c+e+f)*.25,.125)+fair((d+e+g+h)*.25,.125)+fair((e+f+h+i)*.25,.125);
+   #else
+   vec4 s=fair(at(-1.,1.),.25)+fair(at(1.,1.),.25)+fair(at(-1.,-1.),.25)+fair(at(1.,-1.),.25);
+   #endif
+   gl_FragColor=vec4(max(vec3(0.),s.rgb/s.w),1.);
+  }`})
+ const spread=new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,vertexShader,
+  blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,
+  uniforms:{source:{value:null},texel:{value:new T.Vector2},share:{value:.8}},
+  fragmentShader:`varying vec2 vUV;uniform sampler2D source;uniform vec2 texel;uniform float share;
+  vec3 at(float x,float y){return texture2D(source,vUV+vec2(x,y)*texel).rgb;}
+  void main(){
+   vec3 s=at(0.,0.)*4.+(at(-1.,0.)+at(1.,0.)+at(0.,-1.)+at(0.,1.))*2.+at(-1.,-1.)+at(1.,-1.)+at(-1.,1.)+at(1.,1.);
+   gl_FragColor=vec4(s*share*.0625,0.);
+  }`})
+ const share=.86,sum=Array.from({length:levels},(_,i)=>share**i).reduce((a,b)=>a+b)
+ const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,defines:coarse?{}:{DEPTH_DETAIL:1},
+  uniforms:{...rig.U,...climate,picture:{value:movie.texture},distZ:{value:movie.depthTexture},bloom:{value:stack[0].texture},bloomSum:{value:1/sum}},
+  fragmentShader:`varying vec2 vUV;uniform sampler2D picture,bloom;uniform float bloomSum;
+  ${opticsGLSL}
+  #ifdef DEPTH_DETAIL
+  float Z(vec2 co){float s=texture2D(distZ,co).x;return 16./(320.-s*319.95);}
+  float cavity(){
+   vec2 slope=1./vec2(textureSize(distZ,0));
+   float z=Z(vUV);
+   if(z>85.)return 0.;
+   float occ=0.;
+   float worldSize=.11+.005*z;
+   const vec2 v=vec2(.7071068,.7071068);
+   vec2 dir=vec2(.978,.208);
+   float stepSize=clamp(.053/(z*slope.y),1.2,12.);
+   for(int j=0;j<4;j++){
+    vec2 offset=(1.+float(j)*.24)*stepSize*slope*dir;
+    vec2 dz=vec2(z-Z(vUV-offset),z-Z(vUV+offset));
+    vec2 w=dz*inversesqrt(vec2(worldSize*worldSize*.36)+dz*dz);
+    float cutoff=1.-smoothstep(.42*worldSize,4.*worldSize,max(abs(dz.x),abs(dz.y)));
+    occ+=max(0.,w.x+w.y-.092)*cutoff;
+    dir=vec2(dir.x-dir.y,dir.x+dir.y)*v;
+   }
+   return min(.425,occ*.121);
+  }
+  // Restore the edge contrast that the multisample resolve takes away.
+  vec3 crisp(vec3 c){
+   ivec2 at=ivec2(gl_FragCoord.xy),end=textureSize(picture,0)-1;
+   vec3 a=texelFetch(picture,min(at+ivec2(1,0),end),0).rgb,b=texelFetch(picture,max(at-ivec2(1,0),ivec2(0)),0).rgb;
+   vec3 d=texelFetch(picture,min(at+ivec2(0,1),end),0).rgb,e=texelFetch(picture,max(at-ivec2(0,1),ivec2(0)),0).rgb;
+   vec3 low=min(c,min(min(a,b),min(d,e))),high=max(c,max(max(a,b),max(d,e)));
+   vec3 room=sqrt(clamp(min(low,max(vec3(0.),1.6-high))/max(high,vec3(.001)),0.,1.));
+   vec3 w=-room*.118;
+   return max(vec3(0.),(c+(a+b+d+e)*w)/(1.+4.*w));
+  }
+  #endif
+  void main(){
+   float zBuffer=texture2D(distZ,vUV).r;
+   vec3 still=texture2D(picture,vUV).rgb;
+   #ifdef DEPTH_DETAIL
+   if(shutter<.001)still=crisp(still);
+   #endif
+   vec3 c=movingExposure(still,zBuffer);
+   #ifdef DEPTH_DETAIL
+   c*=1.-cavity();
+   #endif
+   // Light spreads in the lens, and further out in air full of ice crystals.
+   vec3 spill=texture2D(bloom,vUV).rgb*bloomSum;
+   c=mix(c,spill,.068+.046*min(1.4,airborne)+.02*(1.-day));
+   c+=scattering(zBuffer);
+   float lum=dot(c,vec3(.24,.69,.07)),dusk=1.-day;
+   c=mix(vec3(lum),c,1.045+.065*dusk);
+   float shadow=1.-smoothstep(.007,.382,lum);
+   c*=mix(vec3(1.),vec3(.938,.973,1.027),dusk*shadow);
+   c+=vec3(.014,.005,.001)*dusk*smoothstep(.367,.82,lum);
+   c=mix(c,c*(1.09-.155*shadow),dusk*.59);
+   vec3 over=max(c-.66,vec3(0.));
+   c=min(c,vec3(.66))+over/(1.+over*1.95);
+   c*=vec3(1.012,1.,.994);
+   vec2 p=vUV-.5;
+   c*=1.047-(.5+.142*softness)*dot(p,p);
+   c=pow(max(c,vec3(0.)),vec3(1.089));
+   c+=vec3(.0016,.0024,.005);
+   vec3 display=sRGBTransferOETF(vec4(c,1.)).rgb;
+   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+   gl_FragColor=vec4(display+(grain-.5)*.011,1.);
+  }`})
+ const size=new T.Vector2
+ function resize(){
+  R.getDrawingBufferSize(size)
+  if(movie.width===size.x&&movie.height===size.y)return
+  movie.setSize(size.x,size.y)
+  stack.forEach((t,i)=>t.setSize(Math.max(2,size.x>>i+1),Math.max(2,size.y>>i+1)))
+ }
+ // Develop the picture that has just been drawn into the movie target.
+ function develop(){
+  let from=movie
+  stack.forEach((to,i)=>{
+   shrink.uniforms.source.value=from.texture;shrink.uniforms.first.value=i===0
+   shrink.uniforms.texel.value.set(1/from.width,1/from.height)
+   pass(R,shrink,to);from=to
+  })
+  for(let i=levels-1;i>0;i--){
+   spread.uniforms.source.value=stack[i].texture;spread.uniforms.share.value=share
+   spread.uniforms.texel.value.set(1/stack[i].width,1/stack[i].height)
+   pass(R,spread,stack[i-1],false)
+  }
+  pass(R,film,null)
+ }
+ return {movie,resize,develop,uniforms:film.uniforms}
+}

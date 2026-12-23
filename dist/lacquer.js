@@ -282,8 +282,8 @@ export function glazing(material,options){
  gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*.4,vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
    .replace('#include <fog_fragment>',`
  #ifdef USE_FOG
-  float fogFactor=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*gl_FragColor.a,fogFactor);
+  float hazeWay=length(vHazeRay)*fogDensity,fogFactor=1.-exp(-hazeWay*hazeWay);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeAt(vHazeRay)*gl_FragColor.a,fogFactor);
  #endif`)
    .replace('#include <premultiplied_alpha_fragment>','')
  }

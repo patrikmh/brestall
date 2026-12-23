@@ -1,3 +1,4 @@
+import {zones} from './site.js'
 // Name, pigment and the share of aluminium flake in the base coat.
 const palette=[
  ['Vinröd',0x961124,.3],['Senapsgul',0xd19a22,0],['Isblå',0x83bada,.45],['Silvergrå',0xb3bac0,1],
@@ -39,7 +40,7 @@ export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,
  }
  buttons('dialView',['Hela panelen','Varvräknare'],dialView)
  buttons('scales',['Stor','Liten','Dold'],i=>{size=i;change()})
- buttons('zones',['Parkeringen','Utfarten','Macken'],i=>{close();jump(i)})
+ buttons('zones',zones.map(z=>z.name),i=>{close();jump(i)})
  buttons('paintList',palette.map(()=>''),i=>{colors[choice()]=i;sync();save()}).forEach((b,i)=>{
   b.title=palette[i][0];b.setAttribute('aria-label',b.title);b.style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))
  })

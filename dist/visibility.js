@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 
 // Partition the existing triangles, including the long faces around the rim.
-// Height bounds include every possible displacement from the R8 depth map.
+// Height bounds include the soft snow and the banks around the yard.
 // Each strip is submitted as a run of adjacent visible tiles, no vertex uploads.
 export function snowVisibility(ground){
  const geo=ground.geometry,p=geo.attributes.position,cols=geo.parameters.widthSegments,rows=geo.parameters.heightSegments
@@ -13,7 +13,7 @@ export function snowVisibility(ground){
   for(let i=0;i<cols;i+=span){
    const i1=Math.min(cols,i+span),a=j*(cols+1)+i,b=j1*(cols+1)+i1
    const box=new T.Box3(new T.Vector3(p.getX(a)-.05,-.05,-p.getY(a)-.05),
-    new T.Vector3(p.getX(b)+.05,.77,-p.getY(b)+.05))
+    new T.Vector3(p.getX(b)+.05,3.6,-p.getY(b)+.05))
    cells.push({box,start:next,count:(j1-j)*(i1-i)*6})
    for(let z=j;z<j1;z++){
     ordered.set(source.subarray(6*(z*cols+i),6*(z*cols+i1)),next)

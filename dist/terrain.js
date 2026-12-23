@@ -1,0 +1,102 @@
+import * as T from './three.module.js'
+import {pass} from './film.js'
+import {noiseGLSL} from './snowtex.js'
+import {site,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges} from './site.js'
+
+// The snow that the car cannot drive over: the bank where the track ends, heaps
+// that the plough has pushed together, collars around masts and drifts along
+// the walls. It is drawn once into a height map of the whole site.
+const list=(rows,n)=>`vec${n}[${rows.length}](${rows.map(r=>`vec${n}(${r.map(v=>v.toFixed(2)).join()})`).join()})`
+const shape=`${noiseGLSL}${siteGLSL}uniform sampler2D plan;
+float heap(vec2 p,vec2 c,vec2 r,float h){
+ vec2 q=(p-c)/r;float d=length(q)+.22*(noise(p*1.3)-.5)+.1*(noise(p*3.7)-.5);
+ return h*pow(max(0.,1.-d*d),.8);
+}
+vec2 surface(vec2 p){
+ vec4 map=texture2D(plan,planUV(p));
+ float e=map.y,h=0.,dirt=0.;
+ float slow=noise(p*.031),mid=noise(p*.17),edge=fbm(p*.8,ivec2(0),3)-.5;
+ // The bank at the end of the track. It is lower across the fields.
+ float road=1.-smoothstep(-1.,7.,map.x),d=-e+1.5*(mid-.5)+1.1*edge;
+ float tall=mix(.55+.75*slow+.3*mid,1.25+.9*slow+.35*mid,road);
+ float inner=smoothstep(-.1,1.9,d),bank=inner*(1.-smoothstep(3.,7.4,d));
+ h=bank*tall+.13*edge*smoothstep(0.,.3,bank);
+ dirt=smoothstep(0.,.7,4.*inner*(1.-inner))*(.15+.75*road);
+ h=max(h,smoothstep(1.,6.,d)*(.26+.16*slow+.09*edge));
+ // Heaps from the plough, each with a flat side where the blade stopped.
+ vec4 H[${heaps.length}]=${list(heaps.map(([x,z,w,k])=>[x,z,w,k]),4)};
+ float top[${heaps.length}]=float[${heaps.length}](${heaps.map(q=>q[4].toFixed(2)).join()});
+ for(int i=0;i<${heaps.length};i++){
+  vec2 q=p-H[i].xy;
+  if(dot(q,q)>200.)continue;
+  float s=heap(p,H[i].xy,H[i].zw*1.06,top[i]);
+  s=max(s,heap(p,H[i].xy+H[i].zw*vec2(.5,-.4),H[i].zw*.62,top[i]*.74));
+  h=max(h,s*(.93+.22*edge));dirt=max(dirt,smoothstep(.05,.5,s)*(.32+.4*mid)*(1.-smoothstep(.35,.95,s/top[i])*.6));
+ }
+ vec2 M[${masts.length}]=${list(masts,2)};
+ for(int i=0;i<${masts.length};i++){
+  vec2 q=p-M[i];float r=length(q);
+  if(r<2.){float turn=atan(q.y,q.x);h=max(h,(.15+.3*noise(vec2(turn*1.9+9.,M[i].x+M[i].y)))*(1.-smoothstep(.86,1.42,r+.35*edge)));}
+ }
+ vec2 F[${flagpoles.length}]=${list(flagpoles,2)};
+ for(int i=0;i<${flagpoles.length};i++)h=max(h,.2*(1.-smoothstep(.12,.95,length((p-F[i])*vec2(.8,1.))+.4*edge)));
+ // Wind leaves drifts along the walls, and a hollow right against them.
+ vec4 B[${Object.keys(halls).length}]=${list(Object.values(halls).map(([x,z,w,k])=>[x,z,w,k]),4)};
+ for(int i=0;i<${Object.keys(halls).length};i++){
+  vec2 q=abs(p-B[i].xy)-B[i].zw;float r=length(max(q,vec2(0.)))+min(0.,max(q.x,q.y));
+  if(r<-.4||r>2.4||(p.y>B[i].y+B[i].w-1.&&i==0))continue;
+  h=max(h,(.16+.3*noise(p*.24))*exp(-pow((r-.62)/.5,2.))*(1.-.75*(1.-smoothstep(-1.4,.2,map.x))));
+ }
+ vec3 G[${hedges.length}]=${list(hedges,3)};
+ for(int i=0;i<${hedges.length};i++){
+  float r=length(vec2(p.x-G[i].x,max(0.,abs(p.y-.5*(G[i].y+G[i].z))-.5*(G[i].z-G[i].y))));
+  h=max(h,.3*(1.-smoothstep(.3,1.5,r+.5*edge)));
+ }
+ // Heaps beside the doors, where somebody has worked with a shovel.
+ vec2 D=vec2(${doorways.map(v=>v.toFixed(1)).join()});
+ for(int i=0;i<2;i++){
+  float x=i<1?D.x:D.y;
+  h=max(h,max(heap(p,vec2(x-6.6,-71.4),vec2(1.9,1.),.72),heap(p,vec2(x+6.8,-71.5),vec2(1.6,.95),.58)));
+ }
+ return vec2(h,dirt);
+}`
+
+// The plan as textures. First distances: to ploughed ground, to the end of the
+// track, across the nearest road and along it. Then the kind of road, as
+// weights for street, main road and trail, and half its width.
+export function planTextures(plan){
+ const {W,H,ground,edge,across,along,kind}=plan,data=new Uint16Array(W*H*4)
+ const half=T.DataUtils.toHalfFloat
+ for(let k=0;k<W*H;k++){data[k*4]=half(ground[k]);data[k*4+1]=half(edge[k]);data[k*4+2]=half(across[k]);data[k*4+3]=half(along[k])}
+ const make=(d,type)=>Object.assign(new T.DataTexture(d,W,H,T.RGBAFormat,type),{minFilter:T.LinearFilter,magFilter:T.LinearFilter,needsUpdate:true})
+ return {map:make(data,T.HalfFloatType),kind:make(kind,T.UnsignedByteType)}
+}
+
+export function makeTerrain(R,coarse,plan){
+ const W=coarse?site.w*2:site.w*3,H=W*site.h/site.w,dx=site.w/W,dz=site.h/H
+ const flat={depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}'}
+ const raw=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:false})
+ const out=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:coarse?2:4})
+ const draw=new T.ShaderMaterial({...flat,uniforms:{plan:{value:plan}},fragmentShader:`varying vec2 vUV;${shape}
+  void main(){gl_FragColor=vec4(surface(vUV*SITE.zw+SITE.xy),0.,1.);}`})
+ const slope=new T.ShaderMaterial({...flat,uniforms:{raw:{value:raw.texture}},fragmentShader:`varying vec2 vUV;uniform sampler2D raw;
+  void main(){
+   vec2 e=vec2(${(1/W).toFixed(8)},${(1/H).toFixed(8)});vec4 c=texture2D(raw,vUV);
+   gl_FragColor=vec4(c.r,(texture2D(raw,vUV+vec2(e.x,0.)).r-texture2D(raw,vUV-vec2(e.x,0.)).r)/${(2*dx).toFixed(6)},
+    (texture2D(raw,vUV+vec2(0.,e.y)).r-texture2D(raw,vUV-vec2(0.,e.y)).r)/${(2*dz).toFixed(6)},c.g);
+  }`})
+ pass(R,draw,raw);pass(R,slope,out)
+ // Heights for the few things that are placed on the banks from JavaScript.
+ const w=site.w,h=site.h,small=new T.WebGLRenderTarget(w,h,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ const read=new T.ShaderMaterial({...flat,uniforms:{raw:{value:raw.texture}},fragmentShader:'varying vec2 vUV;uniform sampler2D raw;void main(){float h=clamp(texture2D(raw,vUV).r/4.,0.,.9999)*255.;gl_FragColor=vec4(floor(h)/255.,fract(h),0.,1.);}'})
+ pass(R,read,small)
+ const bytes=new Uint8Array(w*h*4)
+ R.readRenderTargetPixels(small,0,0,w,h,bytes)
+ raw.dispose();small.dispose();draw.dispose();slope.dispose();read.dispose()
+ const at=(i,j)=>{const k=(Math.max(0,Math.min(h-1,j))*w+Math.max(0,Math.min(w-1,i)))*4;return 4*(bytes[k]+bytes[k+1]/255)/255}
+ function height(x,z){
+  const u=x-site.x0-.5,v=z-site.z0-.5,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j
+  return (at(i,j)*(1-f)+at(i+1,j)*f)*(1-g)+(at(i,j+1)*(1-f)+at(i+1,j+1)*f)*g
+ }
+ return {texture:out.texture,height}
+}
