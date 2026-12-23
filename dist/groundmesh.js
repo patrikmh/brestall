@@ -14,7 +14,7 @@ vec3 latticePoint(){
 }`
 
 export function groundMesh(coarse){
- const N=coarse?80:128,levels=coarse?7:6,half=N/2,first=.25
+ const N=coarse?80:128,levels=7,half=N/2,first=coarse?.25:.125
  const at=[],faces=[],tiles=[]
  for(let l=0;l<levels;l++){
   const start=at.length/3,cell=first*2**l,hole=l?half/2-1:0

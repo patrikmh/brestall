@@ -22,7 +22,9 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  surroundings({kit,rooms,coarse,at,plan})
  power(kit,coarse)
  kit.flush();rooms.flush()
- const woods=forest({R,scene,uniforms,trees,at,coarse})
+ // A few Christmas trees are left in front of the shop.
+ const sale=[[47.0,-73.5,1.7,0],[47.7,-73.2,1.45,0],[48.45,-73.45,1.9,0],[49.1,-73.05,1.35,0],[51.6,-73.3,1.75,0],[52.3,-73.1,1.5,0]].map(t=>[...t,.2])
+ const woods=forest({R,scene,uniforms,trees:[...trees,...sale],at,coarse})
  machinery()
  flags()
  // Poles and wires that follow the big road.

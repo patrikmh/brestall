@@ -1604,7 +1604,7 @@ let marks=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
 marks.count=0;marks.frustumCulled=false;scene.add(marks)
 // Older tracks stay as ribbons. Close to the car the snow itself has the marks.
 if(wheelMarks)marks.material.onBeforeCompile=shader=>{
- shader.uniforms.trackInfo={value:wheelMarks.info}
+ shader.uniforms.trackInfo={value:wheelMarks.info[1]}
  shader.vertexShader='varying vec2 trackAt;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ntrackAt=(modelMatrix*instanceMatrix*vec4(position,1.)).xz;')
  shader.fragmentShader='varying vec2 trackAt;uniform vec4 trackInfo;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   vec2 away=abs(trackAt-trackInfo.xy)/trackInfo.z;diffuseColor.a*=smoothstep(.42,.475,max(away.x,away.y))*trackInfo.w;`)

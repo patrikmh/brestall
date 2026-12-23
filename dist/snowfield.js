@@ -91,6 +91,24 @@ vec3 taillamps(vec3 w,vec3 n,float day){
  return c*(1.-.8*day);
 }`
 
+// The snow is kept in squares of a quarter of a metre. A cubic spline through
+// them gives round shapes, where straight lines would show every square.
+const splineGLSL=`
+float smoothDepth(vec2 uv){
+ vec2 n=SITE.zw*4.,t=uv*n-.5,i=floor(t),f=t-i,o=1.-f;
+ vec2 w0=o*o*o/6.,w1=2./3.-f*f*(2.-f)*.5,w3=f*f*f/6.,g=w0+w1,a=(i-.5+w1/g)/n,b=(i+1.5+w3/(1.-g))/n;
+ return mix(mix(texture2D(depthField,b).r,texture2D(depthField,vec2(a.x,b.y)).r,g.x),mix(texture2D(depthField,vec2(b.x,a.y)).r,texture2D(depthField,a).r,g.x),g.y);
+}
+// Its slope per metre.
+vec2 smoothSlope(vec2 uv){
+ vec2 n=SITE.zw*4.,t=uv*n-.5,i=floor(t),f=t-i,o=1.-f;
+ vec2 w0=o*o*o/6.,w1=2./3.-f*f*(2.-f)*.5,w3=f*f*f/6.,g=w0+w1,a=(i-.5+w1/g)/n,b=(i+1.5+w3/(1.-g))/n;
+ vec2 k=.5+f-f*f,c=(i-.5+(2.*f-1.5*f*f)/k)/n,d=(i+1.5+.5*f*f/k)/n;
+ float x=mix(texture2D(depthField,vec2(d.x,b.y)).r-texture2D(depthField,vec2(c.x,b.y)).r,texture2D(depthField,vec2(d.x,a.y)).r-texture2D(depthField,vec2(c.x,a.y)).r,g.y);
+ float y=mix(texture2D(depthField,vec2(b.x,d.y)).r-texture2D(depthField,vec2(b.x,c.y)).r,texture2D(depthField,vec2(a.x,d.y)).r-texture2D(depthField,vec2(a.x,c.y)).r,g.x);
+ return vec2(x,y)*k*4.;
+}`
+
 const points=rows=>`vec2[${rows.length}](${rows.map(([x,z])=>`vec2(${x.toFixed(1)},${z.toFixed(1)})`).join()})`
 export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,tracks,car,centre,grid,reflection,mirrorView,shade,extra}){
  const uniforms={...climate,...light.uniforms,...shade?.uniforms,...car,...extra,
@@ -100,11 +118,11 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   mixed:{value:null},dents:{value:null},traffic:{value:null},driftMap:{value:textures.drift},grainMap:{value:textures.grain},
   trackMap:{value:tracks.texture},trackInfo:{value:tracks.info},reflection:{value:reflection},mirrorView:{value:mirrorView}}
  const material=new T.ShaderMaterial({uniforms,defines:{...coarse?{COARSE:1}:{},SHADE_TAPS:coarse?6:14},
-  vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed;${siteGLSL}${groundVertex(grid)}${lampSitesGLSL}
+  vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed;${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}
   void main(){
    vec3 g=latticePoint();float rough=max(0.,log2(g.y*3.));
    vec4 land=textureLod(relief,siteUV(g.xz),rough);
-   float h=.714*texture2D(depthField,fieldUV(g.xz)).r+land.x;
+   float h=.714*(g.y<.6?smoothDepth(fieldUV(g.xz)):texture2D(depthField,fieldUV(g.xz)).r)+land.x;
    if(land.w>.02&&g.y<1.1)h+=(textureLod(mixed,g.xz/8.,2.6+rough).a-.36)*.46*land.w*min(1.,land.x*2.);
    v=vec3(g.x,h,g.z);lean=lampLean(v).xyz;
    gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
@@ -114,7 +132,7 @@ varying vec3 v,lean;
 uniform sampler2D depthField,relief,planMap,kindMap,traffic,yardMap,sunMask,mixed,dents,driftMap,grainMap,reflection;
 uniform mat4 mirrorView;uniform vec3 axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
 uniform float day,night,storm,cloudCover,skyGain,seconds,fogDensity,lampNear;
-${siteGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}
+${siteGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}
 const vec2 wind=vec2(.963,.27);
 vec2 upwind(vec2 p){return vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));}
 vec2 downwind(vec2 s){return vec2(s.x*wind.x-s.y*wind.y,s.x*wind.y+s.y*wind.x);}
@@ -133,9 +151,17 @@ void main(){
  // ── Shape ──
  vec2 cell=.25/SITE.zw,at=fieldUV(p),plot=siteUV(p);
  vec4 plan=texture2D(planMap,planUV(p)),way=texture2D(kindMap,planUV(p));
- float depth=.714*texture2D(depthField,at).r;
- vec2 tilt=1.428*vec2(texture2D(depthField,at+vec2(cell.x,0.)).r-texture2D(depthField,at-vec2(cell.x,0.)).r,
+ #ifdef COARSE
+ const float fold=1.;
+ #else
+ float fold=smoothstep(.04,.09,narrow);
+ #endif
+ vec2 tilt=vec2(0.);
+ if(fold>0.)tilt=1.428*fold*vec2(texture2D(depthField,at+vec2(cell.x,0.)).r-texture2D(depthField,at-vec2(cell.x,0.)).r,
   texture2D(depthField,at+vec2(0.,cell.y)).r-texture2D(depthField,at-vec2(0.,cell.y)).r);
+ #ifndef COARSE
+ if(fold<1.)tilt+=.714*(1.-fold)*smoothSlope(at);
+ #endif
  vec4 land=texture2D(relief,plot);tilt+=land.yz;
  float bank=smoothstep(.03,.2,land.x),slabs=0.;
  if(land.w>.02){
@@ -153,6 +179,8 @@ void main(){
  #else
  vec4 cross_=texture2D(driftMap,mat2(.36,.933,-.933,.36)*q/4.7+.31);
  #endif
+ // Crumbs along every edge hide that the snow is kept in squares.
+ float depth=.714*texture2D(depthField,at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/SITE.zw).r;
  vec3 old=texture2D(traffic,p/128.+.5).rgb;
  #ifndef COARSE
  {vec2 e=vec2(.07,0.);
@@ -183,17 +211,23 @@ void main(){
 
  // ── Fresh tracks ──
  float reach=trackReach(p);vec4 cut=vec4(0.);float pattern=0.;
+ vec4 slant=vec4(dFdx(p),dFdy(p));
  if(reach>0.){
-  vec2 t=p/trackInfo.z;cut=texture2D(trackMap,t);
-  float e=max(${coarse?'.0012':'.00058'},narrow/trackInfo.z*.8);
-  vec3 r=texture2D(trackMap,t+vec2(e,0.)).rgb-cut.rgb,b=texture2D(trackMap,t+vec2(0.,e)).rgb-cut.rgb;
-  float room=min(.075,.018+depth*.42);
+  // The sharp window close by, the wide one further off, and both between.
+  float far_=smoothstep(.80,.95,trackRim(p,0)),room=min(.075,.018+depth*.42);
   vec3 lift=vec3(-room,.052+.05*soft,.009*s);
-  tilt+=reach*clamp(vec2(dot(r,lift),dot(b,lift))/(e*trackInfo.z),-1.9,1.9)*(1.-smoothstep(.02,.11,narrow));
+  for(int k=0;k<2;k++){
+   float share=k==0?1.-far_:far_;if(share<=0.)continue;
+   float e=max(trackInfo[k].z*${coarse?'.0010':'.00049'},narrow*.8);
+   vec4 here=trackAt(p,k,slant);
+   vec3 r=trackAt(p+vec2(e,0.),k,slant).rgb-here.rgb,b=trackAt(p+vec2(0.,e),k,slant).rgb-here.rgb;
+   cut+=here*share;
+   tilt+=share*reach*clamp(vec2(dot(r,lift),dot(b,lift))/e,-1.9,1.9)*(1.-smoothstep(.02,.11,narrow));
+  }
   cut*=reach;pattern=cut.b;
-  packed=mix(packed,1.,cut.r*.85);
-  s=mix(s*(1.-cut.r*(1.-soft)*.86),1.,smoothstep(.12,.7,cut.g)*.9);
-  s=max(s,cut.r*pattern*.55*step(.02,cut.r));
+  // Thin loose snow is pressed away. Hard-packed snow only gets a print.
+  s=mix(s*(1.-cut.r*(1.-soft)*mix(.84,.34,packed)*(1.-.5*pattern)),1.,smoothstep(.12,.7,cut.g)*.9);
+  s=max(s,cut.r*pattern*.5*step(.02,cut.r));packed=mix(packed,1.,cut.r*.85);
  }
  float loose=smoothstep(.1,.8,cut.g);
 

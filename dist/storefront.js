@@ -160,8 +160,9 @@ export function storefront({kit,rooms,coarse}){
  {
   const s=kit.at(49.5,.15,front+1.5);let k=5;const rand=()=>((k=(k*9301+49297)%233280)/233280)
   s.box(0,1.05,-.4,3.4,.07,.07,P.wood);for(const x of [-1.6,1.6])s.box(x,.55,-.4,.08,1.1,.08,P.wood)
-  const needle=paint(0x3f6a42,.95,0,'leaf')
-  for(let i=0;i<9;i++){const x=-1.5+i*.37,h=1.5+rand()*.7;s.cyl(x,h/2+.1,.02+rand()*.1,.17+rand()*.04,h,needle,{r2:.03,n:8,rx:-.22-rand()*.05,rz:.05*(rand()-.5)});s.cyl(x,.08,.18,.03,.2,P.wood,{n:6})}
+  // The ones in nets lean on the rack. The rest are real trees, see scenery.js.
+  const net=paint(0x1f3a26,.95,0,'cloth')
+  for(let i=0;i<5;i++){const x=.35+i*.27,h=1.5+rand()*.5;s.cyl(x,h/2+.1,-.12+rand()*.08,.13+rand()*.03,h,net,{r2:.02,n:9,rx:-.2-rand()*.05,rz:.05*(rand()-.5)});s.cyl(x,.1,.05,.028,.2,P.wood,{n:6});s.cap(x,.98+.3*rand(),-.1,.16,.12,.05,{nx:3,nz:3,over:0})}
   s.print(0,1.45,-.33,1.5,.46,384,(c,w,h)=>{c.fillStyle='#1c4a2c';c.fillRect(0,0,w,h);c.strokeStyle='#e9dfc2';c.lineWidth=5;c.strokeRect(6,6,w-12,h-12);c.fillStyle='#f6eed6';c.font='900 62px Arial';c.textAlign='center';c.fillText('JULGRANAR',w/2,78,w-40)},{glow:.3})
  }
  // Return station to the left and collection point to the right.
@@ -173,7 +174,7 @@ export function storefront({kit,rooms,coarse}){
  }
  // ── Sides ──
  for(const [x,y,z] of wallLamps.slice(0,7)){
-  const s=x>0?1:-1,X=x-s*.42;kit.box(X-s*.32,y+.1,z,.3,.3,.42,frame);kit.box(X-s*.26,y-.07,z,.26,.03,.34,P.lamp);kit.light(x+s*.5,y,z,.55,1)
+  const s=x>0?1:-1,X=x-s*.42;kit.box(X-s*.32,y+.1,z,.3,.3,.42,frame);kit.box(X-s*.26,y-.07,z,.26,.03,.34,P.lamp);kit.light(x+s*.5,y,z,.8,1,true)
  }
  for(const z of [-88,-112,-141,-170]){
   const g=kit.at(right+.02,0,z,Math.PI/2);g.box(0,1.12,.05,1.1,2.24,.1,deep);g.box(.38,1.05,.13,.05,.16,.05,alloy);g.box(0,2.34,.3,1.5,.07,.62,frame);g.cap(0,2.38,.3,1.5,.62,.13,{cell:.3})
@@ -193,7 +194,7 @@ export function storefront({kit,rooms,coarse}){
   // Traffic light for the drivers: green on two of the bays.
   const go=i===1||i===4;g.box(2.2,3.5,.12,.2,.46,.14,P.black);g.cyl(2.2,3.61,.2,.062,.03,paint(go?0x3a0a08:0xff2a18,.3,0,'light',{glow:go?0:4}),{rx:Math.PI/2,n:12});g.cyl(2.2,3.41,.2,.062,.03,paint(go?0x34ff74:0x0a2a14,.3,0,'light',{glow:go?3.4:0}),{rx:Math.PI/2,n:12})
  }
- for(const [x,y,z] of dockLamps){kit.box(x,y+.16,z+.7,.7,.12,.5,frame);kit.box(x,y+.09,z+.7,.6,.03,.36,P.lamp);kit.bar([x,y+.4,z+1.08],[x,y+.2,z+.8],.03,frame);kit.light(x,y,z,.6,1)}
+ for(const [x,y,z] of dockLamps){kit.box(x,y+.16,z+.7,.7,.12,.5,frame);kit.box(x,y+.09,z+.7,.6,.03,.36,P.lamp);kit.bar([x,y+.4,z+1.08],[x,y+.2,z+.8],.03,frame);kit.light(x,y,z,1.2,1,true)}
  fine.icicles([left,7.95,back-.2],[right,7.95,back-.2],coarse?40:110,.7,8)
  // The stair tower in brick and the plant that sorts waste.
  const T_=kit.at(-15.2,0,-198.2);T_.box(0,4.9,0,12.6,9.8,8,brick,{r:.02});T_.box(0,9.9,0,12.9,.3,8.3,frame);T_.cap(0,10.05,0,12.7,8.1,.4,{cell:.8});T_.box(2,1.15,-4.04,1.2,2.3,.1,deep)

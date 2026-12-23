@@ -15,7 +15,7 @@ const area={w:site.w,h:site.h}
 export const stationPanels=[-8,-3.45,0,3.45,8].flatMap(k=>[-1,1].map(s=>[station.x+s*3.35,4.33,station.z+k]))
 export const truckPanels=[-5,-1.7,1.7,5].map(k=>[station.truck[0],4.6,station.truck[1]+k])
 export const canopyBars=Array.from({length:9},(_,i)=>[7+3*i,3.64,-73.06])
-export const dockLamps=[2.6,14.6,26.6,38.6,50.6].map(x=>[x,3.4,-196.1])
+export const dockLamps=[2.6,14.6,26.6,38.6,50.6].map(x=>[x,5.3,-196.3])
 export const wallLamps=[[76,4.6,-178],[76,4.6,-148],[76,4.6,-118],[76,4.6,-90],[-28.8,4.2,-150],[-28.8,4.2,-124],[-17.8,4.8,-181],[38.7,2.7,45.2],[34.4,2.6,37],[205.5,3,50.4],[200,3,59],[129.3,4.6,176],[129.3,4.6,200],[-51.4,4,190],[-51.4,4,214]]
 // kind 0 is a flood light with its strongest light out to the sides,
 // kind 1 a diffuse panel that shines straight down.
@@ -26,8 +26,8 @@ for(const at of [...stationPanels,...truckPanels])sites.push({at,power:.4,kind:1
 for(const [x,z] of shelters)for(const s of [-1,1])sites.push({at:[x+1.21*s,2.47,z+.28],power:.34,kind:1,channel:1,near:.05,far:14,cast:true})
 for(const x of doorways)for(const s of [-1,1])sites.push({at:[x+1.6*s,4.3,-72.3],power:.72,kind:1,channel:1,near:.05,far:20,cast:true})
 for(const at of canopyBars)sites.push({at,power:.36,kind:1,channel:1})
-for(const at of dockLamps)sites.push({at,power:.42,kind:1,channel:1})
-for(const at of wallLamps)sites.push({at,power:.4,kind:1,channel:1})
+for(const at of dockLamps)sites.push({at,power:.95,kind:0,channel:1})
+for(const at of wallLamps)sites.push({at,power:.6,kind:0,channel:1})
 
 const spread=`
 float spread(vec3 site,float kind,vec3 p){

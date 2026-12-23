@@ -167,7 +167,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);plain.dispose()
  }
  // Trees beyond the site fill the skyline.
- const all=trees.map(([x,z,h,type],i)=>({x,z,y:at(x,z)*.6-.05,h,kind:type*2+i%2}))
+ const all=trees.map(([x,z,h,type,up=0],i)=>({x,z,y:at(x,z)*.6-.05+up,h,kind:type*2+i%2}))
  const cx=site.x0+site.w/2,cz=site.z0+site.h/2
  for(let i=0,n=coarse?520:1150;i<n;i++){
   const a=i*2.399963,r=1+.75*rand()**1.4,x=cx+cos(a)*(site.w/2+14)*r*1.12,z=cz+sin(a)*(site.h/2+14)*r*1.08,h=9+10*rand()

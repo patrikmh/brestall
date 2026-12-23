@@ -1,4 +1,4 @@
-import {paint,paints as P} from './yardkit.js'
+import {paint,paints as P,lettering} from './yardkit.js'
 import {halls,limit,lines,heaps,polygon,follow} from './site.js'
 
 // The roads and what lies along them: marker sticks, signs, rails, the bank
@@ -102,7 +102,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   const [x,z,w,d,h]=b,g=gabled(b,render,tile,4.6)
   // Show windows towards Runvägen.
   for(const u of [-6.6,-2.2,2.2,6.6])if(abs(u)<d-1.6){rooms.pane(x+w+.03,1.75,z+u,3.6,2.7,PI/2,4,{seed:u+n*9,deep:9,level:1.3});const q=g.at(w+.04,1.75,u,PI/2);for(const s of [-1.8,0,1.8])q.box(s,0,.03,.1,2.8,.1,dark);for(const s of [-1,1])q.box(0,s*1.38,.03,3.7,.1,.1,dark)}
-  g.box(w+.8,3.34,0,1.6,.14,d*1.7,dark);g.cap(w+.8,3.41,0,1.6,d*1.7,.22,{cell:.7});g.print(w+.06,4.9,0,7.4,1.3,768,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#2b2f35';c.font='900 '+H*.86+'px Arial';c.textAlign='center';c.fillText(n?'SOFFOR & BORD':'MÖBLER',W/2,H*.82,W-20)},{ry:PI/2,glow:.5})
+  g.box(w+.8,3.34,0,1.6,.14,d*1.7,dark);g.cap(w+.8,3.41,0,1.6,d*1.7,.22,{cell:.7});g.box(w+.05,4.9,0,.1,1.5,n?9.4:7,dark);g.print(w+.115,4.9,0,n?8.8:6.2,1.24,768,lettering(n?'SOFFOR & BORD':'MÖBLER','#f6efdd',null,{size:.86}),{ry:PI/2,night:2.6})
   for(const u of [-5,5]){g.box(w+1.4,3.24,u*.7,.3,.04,.5,P.lamp);kit.light(x+w+1.5,3.2,z+u*.7,.5,1)}
   for(const s of [-1,1])for(let u=-24;u<26;u+=6)window_(g,u,3.4,s*d,1.5,1.3,s>0?0:PI,x+u,z+s*(d+.03),3,{seed:u+n,level:(u+n*3)%4?.1:.9})
  }
