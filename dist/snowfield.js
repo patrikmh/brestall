@@ -63,16 +63,19 @@ uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame;
 // The two headlamps have a flat cut-off with a kick to the right, a wide
 // carpet close to the car and a narrow core that carries further out.
 vec3 headlamps(vec3 w,vec3 n,float soft,float day){
- vec2 q=w.xz-pos;float ahead=dot(q,dir)-2.38;
- if(ahead<.05||ahead>95.)return vec3(0.);
- vec2 left=vec2(dir.y,-dir.x);float side=dot(q,left),drop=w.y-.66,sum=0.;
+ vec2 q=w.xz-pos,left=vec2(dir.y,-dir.x);float ahead=dot(q,dir)-2.38,side=dot(q,left);
+ // Nothing is lit behind the car or far out to the sides.
+ if(ahead<.05||ahead>95.||abs(side)>.62+ahead*1.7)return vec3(0.);
+ // Seen from far away the two lamps are one.
+ float drop=w.y-.66,sum=0.,apart=ahead>30.?0.:.62;
  for(int i=0;i<2;i++){
-  float s=side-(i==0?-.62:.62),d2=ahead*ahead+s*s+drop*drop,d=sqrt(d2);
+  if(i==1&&apart==0.){sum*=2.;break;}
+  float s=side-(i==0?-apart:apart),d2=ahead*ahead+s*s+drop*drop,d=sqrt(d2);
   float u=s/ahead,v=drop/ahead;
   float edge=-.011+.030*max(0.,-u)*step(u,0.);
   float carpet=exp(-u*u*3.1)*(1.-smoothstep(edge-.03,edge+.018,v))*exp(-pow((v+.075)/.12,2.)*.7);
   float core=exp(-u*u*46.)*(1.-smoothstep(edge-.012,edge+.012,v))*exp(-pow((v+.022)/.04,2.));
-  float high=mainBeam*(exp(-u*u*22.)*exp(-v*v*260.)*4.2+exp(-u*u*160.)*exp(-v*v*900.)*11.);
+  float high=mainBeam>0.?mainBeam*(exp(-u*u*22.-v*v*260.)*4.2+exp(-u*u*160.-v*v*900.)*11.):0.;
   vec3 l=vec3(-dir.x*ahead-left.x*s,-drop,-dir.y*ahead-left.y*s)/d;
   float facing=max(0.,(dot(n,l)+soft)/(1.+soft));
   sum+=(carpet*1.35+core*4.6+high)*facing/(1.8+d2*.052);
@@ -117,7 +120,7 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   yardMap:{value:yard.map.texture},sunMask:{value:yard.sunMap.texture},
   mixed:{value:null},dents:{value:null},traffic:{value:null},driftMap:{value:textures.drift},grainMap:{value:textures.grain},
   trackMap:{value:tracks.texture},trackInfo:{value:tracks.info},reflection:{value:reflection},mirrorView:{value:mirrorView}}
- const material=new T.ShaderMaterial({uniforms,defines:{...coarse?{COARSE:1}:{},SHADE_TAPS:coarse?6:14},
+ const material=new T.ShaderMaterial({uniforms,defines:{...coarse?{COARSE:1}:{},SHADE_TAPS:coarse?6:14,RUT_STEPS:coarse?5:9},
   vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed;${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}
   void main(){
    vec3 g=latticePoint();float rough=max(0.,log2(g.y*3.));
@@ -143,7 +146,6 @@ float lane(float off,float mid){
 }
 void main(){
  vec2 p=v.xz;vec3 toEye=cameraPosition-v;float d=length(toEye);vec3 V=toEye/d;
- vec3 haze=hazeAt(-toEye);
  float fogWay=d*fogDensity,fog=1.-exp(-fogWay*fogWay);
  float pixel=max(length(dFdx(p)),length(dFdy(p))),narrow=min(length(dFdx(p)),length(dFdy(p)));
  float close=1.-smoothstep(.0025,.02,narrow),middle=1.-smoothstep(.02,.16,narrow);
@@ -180,61 +182,86 @@ void main(){
  vec4 cross_=texture2D(driftMap,mat2(.36,.933,-.933,.36)*q/4.7+.31);
  #endif
  // Crumbs along every edge hide that the snow is kept in squares.
- float depth=.714*texture2D(depthField,at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/SITE.zw).r;
- vec3 old=texture2D(traffic,p/128.+.5).rgb;
+ float depth=.714*texture2D(depthField,at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/SITE.zw).r,low=depth+land.x;
+ float lanes=max(way.r,way.g),inLot=(1.-smoothstep(-4.,-1.5,plan.x))*(1.-lanes);
  #ifndef COARSE
  {vec2 e=vec2(.07,0.);
  vec2 cut=vec2(dot(texture2D(traffic,(p+e)/128.+.5).rgb-texture2D(traffic,(p-e)/128.+.5).rgb,vec3(-.55,-.5,.6)),
   dot(texture2D(traffic,(p+e.yx)/128.+.5).rgb-texture2D(traffic,(p-e.yx)/128.+.5).rgb,vec3(-.55,-.5,.6)));
- tilt+=cut*.3*middle*(1.-bank)*(1.-smoothstep(-4.,-1.5,plan.x))*(1.-max(way.r,way.g));}
+ tilt+=cut*.3*middle*(1.-bank)*inLot;}
  #endif
 
  // ── What lies on the asphalt ──
  // Every edge is frayed, or the squares of the map would show through.
  vec2 jog=(grain.xy-.5)*.26+(cross_.xy-.5)*.95;
- float n=texture2D(traffic,(p+jog)/128.+.5/512.).a;
- float fine=texture2D(traffic,p*.083).a-.5,wide=texture2D(traffic,mat2(.8,-.6,.6,.8)*p*.0191+.3).a;
  // The plough scrapes in long streaks, along the shop or along the road.
- vec2 along=mix(p,plan.wz,step(.5,max(way.r,way.g)))+jog*vec2(1.,.34);
- float scraped=texture2D(traffic,along*vec2(.0085,.21)+.13).a-.48,streak=texture2D(traffic,along*vec2(.021,.83)+.57).a-.48;
+ vec2 along=mix(p,plan.wz,step(.5,lanes))+jog*vec2(1.,.34);
+ vec2 atPatch=(p+jog)/128.+.5/512.,atFine=p*.083,atWide=mat2(.8,-.6,.6,.8)*p*.0191+.3,atScrape=along*vec2(.0085,.21)+.13,atStreak=along*vec2(.021,.83)+.57;
+ float n=.4,fine=0.,wide=.5,scraped=0.,streak=0.,pressed=0.;
+ // None of it can be seen through a decimetre of snow.
+ float shallow=1.-smoothstep(.07,.1,low);
+ if(shallow>0.||lanes+way.b>.01){
+  n=texture2D(traffic,atPatch).a;fine=texture2D(traffic,atFine).a-.5;wide=texture2D(traffic,atWide).a;
+  scraped=(texture2D(traffic,atScrape).a-.48)*shallow;streak=(texture2D(traffic,atStreak).a-.48)*shallow;
+  vec2 old=texture2D(traffic,p/128.+.5).rg*inLot;
+  pressed=clamp(old.g*.9+old.r*.75,0.,1.)*(1.-.94*smoothstep(.02,.085,depth))*(1.-bank)*shallow;
+ }
  // Photographed snow gives the packed parts their stains and small dents.
  float photo=texture2D(mixed,mat2(.866,.5,-.5,.866)*p/2.2).r*1.4;photo*=photo;
  float cover=n+fine*.10+(drift.b-.5)*.10+(cross_.b-.5)*.09+scraped*.42+streak*.20*middle;
  float s=smoothstep(.385,.44,cover)*.9+.1*smoothstep(.30,.385,cover);
- float soft=smoothstep(.006,.05,depth+land.x+(drift.b-.5)*.012);
+ float soft=smoothstep(.006,.05,low+(drift.b-.5)*.012);
  s=max(s,soft);
- float inLot=(1.-smoothstep(-4.,-1.5,plan.x))*(1.-max(way.r,way.g));
- old*=inLot;
- float pressed=clamp(old.g*.9+old.r*.75,0.,1.)*(1.-.94*smoothstep(.02,.085,depth))*(1.-bank);
  // Snow that has been driven on for a week, and what the plough has left.
- float packed=clamp((1.-smoothstep(.012,.085,depth+land.x))*.72+pressed*.5,0.,1.)*(1.-smoothstep(-.5,1.,plan.x));
+ float packed=clamp((1.-smoothstep(.012,.085,low))*.72+pressed*.5,0.,1.)*(1.-smoothstep(-.5,1.,plan.x));
  s*=1.-.62*pressed*(1.-soft*.7);
  float dirt=land.w*.55*smoothstep(.2,.75,drift.b*.5+cross_.b*.5+fine*.5+(slabs-.3)*.5)+.24*packed*smoothstep(.42,.75,wide+fine*.4);
 
  // ── Fresh tracks ──
- float reach=trackReach(p);vec4 cut=vec4(0.);float pattern=0.;
+ float reach=trackReach(p);vec4 cut=vec4(0.);float pattern=0.,dug=0.,sunIn=1.;
  vec4 slant=vec4(dFdx(p),dFdy(p));
- if(reach>0.){
+ if(reach>0.&&trackNear(p,narrow)){
   // The sharp window close by, the wide one further off, and both between.
-  float far_=smoothstep(.80,.95,trackRim(p,0)),room=min(.075,.018+depth*.42);
-  vec3 lift=vec3(-room,.052+.05*soft,.009*s);
+  float far_=smoothstep(.80,.95,trackRim(p,0)),room=min(.10,.024+depth*.5),near=1.-smoothstep(.012,.03,narrow);
+  vec3 lift=vec3(-room,.056+.05*soft,.009*s);vec2 g=p;
+  int which=far_<.5?0:1;float level=trackLevel(which,narrow);
+  if(near>0.){
+   // The bottom of a rut lies lower than the snow beside it. Follow the line
+   // of sight down until it meets the snow.
+   vec2 dive=V.xz/max(.24,V.y);float h=.05,dh=(.05+room)/float(RUT_STEPS),over=0.,before=0.;
+   for(int i=0;i<=RUT_STEPS;i++){over=h-dot(trackLod(p+dive*h,which,level).rgb,lift);if(over<=0.)break;before=over;h-=dh;}
+   if(over<0.)h+=dh*over/min(-.0001,over-before);
+   g=p+dive*h*near;
+  }
   for(int k=0;k<2;k++){
    float share=k==0?1.-far_:far_;if(share<=0.)continue;
    float e=max(trackInfo[k].z*${coarse?'.0010':'.00049'},narrow*.8);
-   vec4 here=trackAt(p,k,slant);
-   vec3 r=trackAt(p+vec2(e,0.),k,slant).rgb-here.rgb,b=trackAt(p+vec2(0.,e),k,slant).rgb-here.rgb;
+   vec4 here=trackAt(g,k,slant);
+   vec3 r=trackAt(g+vec2(e,0.),k,slant).rgb-here.rgb,b=trackAt(g+vec2(0.,e),k,slant).rgb-here.rgb;
    cut+=here*share;
    tilt+=share*reach*clamp(vec2(dot(r,lift),dot(b,lift))/e,-1.9,1.9)*(1.-smoothstep(.02,.11,narrow));
+  }
+  // Lower than what surrounds it: less sky. Higher: a little more.
+  float own=dot(cut.rgb,lift);
+  dug=clamp((dot(trackLod(g,which,level+3.5).rgb,lift)-own)/(.022+.4*room),-1.,1.)*reach*(1.-smoothstep(.03,.12,narrow));
+  // The edge of a rut throws a shadow into it when the sun is low.
+  float across=length(keyDir.xz);
+  if(near>0.&&keyTint.g>.05&&across>.5){
+   float above_=0.;
+   for(int i=1;i<4;i++){float t=.021*float(i*i);above_=max(above_,dot(trackLod(g+keyDir.xz/across*t,which,level).rgb,lift)-own-keyDir.y/across*t);}
+   sunIn=1.-near*reach*smoothstep(.001,.012,above_);
   }
   cut*=reach;pattern=cut.b;
   // Thin loose snow is pressed away. Hard-packed snow only gets a print.
   s=mix(s*(1.-cut.r*(1.-soft)*mix(.84,.34,packed)*(1.-.5*pattern)),1.,smoothstep(.12,.7,cut.g)*.9);
   s=max(s,cut.r*pattern*.5*step(.02,cut.r));packed=mix(packed,1.,cut.r*.85);
+  // What the tyre has dug up is fresher and whiter than what lies around it.
+  float turned=smoothstep(.04,.32,cut.g)*(1.-cut.r);packed*=1.-.9*turned;dirt*=1.-.8*turned;
  }
  float loose=smoothstep(.1,.8,cut.g);
 
  // ── Roads, bays and the filling station ──
- float lanes=max(way.r,way.g),off=abs(plan.z),half_=way.a*15.94,slab=0.,paint=0.,wetness=0.;
+ float off=abs(plan.z),half_=way.a*15.94,slab=0.,paint=0.,wetness=0.;
  float trail=way.b*(1.-smoothstep(-.2,.6,plan.x));
  if(lanes>.01){
   float outer=half_*.54,mid=way.g>way.r?(off<outer?half_*.335:half_*.755):half_*.5;
@@ -242,9 +269,9 @@ void main(){
   float r=abs(abs(off-mid)-.79),reach_=1.-smoothstep(half_-1.1,half_-.3,off),isle=way.g*(1.-smoothstep(1.,1.5,off));
   float path=lanes*reach_*(1.-isle)*(1.-smoothstep(.15,.36+pixel*.5,r+fine*.12+(cross_.b-.5)*.14))*(1.-soft*.85);
   // The gradient of the plan points away from the middle of the road.
-  vec2 away=vec2(texture2D(planMap,planUV(p+vec2(.5,0.))).z-texture2D(planMap,planUV(p-vec2(.5,0.))).z,
-   texture2D(planMap,planUV(p+vec2(0.,.5))).z-texture2D(planMap,planUV(p-vec2(0.,.5))).z)*sign(plan.z);
-  tilt+=clamp(away,-1.,1.)*(lane(off+.03,mid)-lane(off-.03,mid))/.06*lanes*reach_*(1.-soft)*(1.-smoothstep(.05,.25,narrow));
+  float wall=(lane(off+.03,mid)-lane(off-.03,mid))/.06*lanes*reach_*(1.-soft)*(1.-smoothstep(.05,.25,narrow));
+  if(abs(wall)>.002)tilt+=wall*clamp(vec2(texture2D(planMap,planUV(p+vec2(.5,0.))).z-texture2D(planMap,planUV(p-vec2(.5,0.))).z,
+   texture2D(planMap,planUV(p+vec2(0.,.5))).z-texture2D(planMap,planUV(p-vec2(0.,.5))).z)*sign(plan.z),-1.,1.);
   s=mix(s,max(s*.85,smoothstep(.2,.75,drift.b*.6+cross_.b*.35+fine*.5+.12)),lanes);
   s=max(s,isle);s*=1.-path*.96;
   packed=max(packed,lanes*reach_*(1.-isle));
@@ -281,7 +308,8 @@ void main(){
  vec2 stops[${shelters.length}]=${points(shelters)};
  for(int i=0;i<${shelters.length};i++)hut=min(hut,length(max(abs(p-stops[i])-vec2(2.1,.9),vec2(0.))));
  float trod=clamp(exp(-hut*.5)+(1.-smoothstep(2.,6.5,door)),0.,1.)*(1.-bank)*(1.-lanes);
- vec4 boot=texture2D(dents,(mat2(.6,.8,-.8,.6)*p)/2.2);
+ vec2 atBoot=mat2(.6,.8,-.8,.6)*p/2.2;vec4 boot=vec4(.5);
+ if(middle>0.&&(s<.995||trod+packed>.02))boot=texture2D(dents,atBoot);
  #ifndef COARSE
  boot.xy=mix(boot.xy,texture2D(dents,(mat2(-.28,.96,-.96,-.28)*p)/2.4+.37).xy,step(.5,wide));
  #endif
@@ -289,18 +317,23 @@ void main(){
  packed=max(packed,trod*.8);dirt=max(dirt,trod*(.12+.3*smoothstep(.4,.7,wide)));
 
  // ── Materials, in linear light ──
- float stone=texture2D(mixed,p/3.7).g,chip=texture2D(mixed,mat2(.8,.6,-.6,.8)*p/1.31).g;
- vec3 road=mix(vec3(.047,.049,.054),vec3(.24,.245,.25),slab)*(.34+1.25*stone+1.1*chip*close+.35*chip);
- road=mix(road,vec3(.44,.45,.44)*(.55+.9*chip),paint*(.42+.5*smoothstep(.3,.55,stone+chip*.4))*.85);
- road*=1.-.35*wetness;
- float veins=texture2D(mixed,p/7.).b,film=texture2D(mixed,mat2(.312,.95,-.95,.312)*p/2.6).b;
- float white=smoothstep(.41,.64,wide*.72+(n-.35)*.62+fine*.2+(veins-.3)*.5);
- white=clamp(white*.8+.42*smoothstep(.3,.85,veins)+.18*smoothstep(.3,.7,film)*middle,0.,1.)*(1.-wetness*.8)*(1.-cut.r*.7);
- // White ice is full of air, black ice shows the asphalt underneath.
- vec3 ice=mix(road*.8+vec3(.004,.007,.010),vec3(.33,.40,.46)*(.72+.5*veins),white*.72);
- float hoar=smoothstep(.55,.9,drift.b*.6+cross_.b*.5)*.38*(1.-wetness)*(1.-cut.r);
- ice=mix(ice,vec3(.62,.67,.72),hoar);
- float rough=clamp(.085+.44*white+.42*hoar+.12*(1.-middle)*white+.1*slab,.06,.9);
+ // Only where the snow does not hide it.
+ vec2 atStone=p/3.7,atChip=mat2(.8,.6,-.6,.8)*p/1.31,atVein=p/7.,atFilm=mat2(.312,.95,-.95,.312)*p/2.6;
+ vec3 ice=vec3(0.);float white=0.,hoar=0.,rough=.9;
+ if(s<.995){
+  float stone=texture2D(mixed,atStone).g,chip=texture2D(mixed,atChip).g;
+  vec3 road=mix(vec3(.047,.049,.054),vec3(.24,.245,.25),slab)*(.34+1.25*stone+1.1*chip*close+.35*chip);
+  road=mix(road,vec3(.44,.45,.44)*(.55+.9*chip),paint*(.42+.5*smoothstep(.3,.55,stone+chip*.4))*.85);
+  road*=1.-.35*wetness;
+  float veins=texture2D(mixed,atVein).b,film=texture2D(mixed,atFilm).b;
+  white=smoothstep(.41,.64,wide*.72+(n-.35)*.62+fine*.2+(veins-.3)*.5);
+  white=clamp(white*.8+.42*smoothstep(.3,.85,veins)+.18*smoothstep(.3,.7,film)*middle,0.,1.)*(1.-wetness*.8)*(1.-cut.r*.7);
+  // White ice is full of air, black ice shows the asphalt underneath.
+  ice=mix(road*.8+vec3(.004,.007,.010),vec3(.33,.40,.46)*(.72+.5*veins),white*.72);
+  hoar=smoothstep(.55,.9,drift.b*.6+cross_.b*.5)*.38*(1.-wetness)*(1.-cut.r);
+  ice=mix(ice,vec3(.62,.67,.72),hoar);
+  rough=clamp(.085+.44*white+.42*hoar+.12*(1.-middle)*white+.1*slab,.06,.9);
+ }
  float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packed*(1.-loose);
  vec3 snow=mix(vec3(.83,.865,.905),vec3(.60,.635,.675),packed*.72);
  snow*=.955+.09*(drift.b*.55+cross_.b*.45)+.08*(grain.b-.5)*close;
@@ -325,11 +358,11 @@ void main(){
  vec2 slope=tilt+mix(skin,micro,s);
  vec3 N=normalize(vec3(-slope.x,1.,-slope.y)),broad=normalize(vec3(-tilt.x,1.,-tilt.y));
  // Hollows see less of the sky, ridges a little more.
- float pit=clamp(1.-.5*(.5-drift.b)*carved-.4*max(0.,.34-slabs)*min(1.,land.w*3.)-.32*(.5-grain.b)*close*s-.42*cut.r*(1.-pattern*.5)*smoothstep(.0,.05,depth+.02),.45,1.12);
+ float pit=clamp(1.-.5*(.5-drift.b)*carved-.4*max(0.,.34-slabs)*min(1.,land.w*3.)-.32*(.5-grain.b)*close*s-.30*cut.r*(1.-pattern*.5)*smoothstep(.0,.05,depth+.02)-dug*(dug>0.?.48:.30),.38,1.22);
 
  // ── Light ──
  vec4 fixed_=texture2D(yardMap,plot);fixed_.rgb*=fixed_.rgb*2.;
- float open=fixed_.a*pit,sunlit=texture2D(sunMask,plot).r;sunlit*=sunlit;
+ float open=fixed_.a*pit,sunlit=texture2D(sunMask,plot).r;sunlit*=sunlit*sunIn;
  vec3 sky=skyLight(N)*skyGain;
  vec3 L=sky*open+skyLight(vec3(0.,1.,0.))*skyGain*.13*(1.-fixed_.a);
  // Light goes a few millimetres into snow and comes out blue on the far side.
@@ -389,22 +422,16 @@ void main(){
  c+=keyTint*against*sunlit*s*.3;
  float dust=s*(1.-.6*packed)*(1.-dirt)+.25*hoar*(1.-s);
  if(dust>.02&&d<30.){
-  float a=glint(p,normalize(V+toKey+vec3(0.,.001,0.)),pixel),b=glint(p+3.7,normalize(V+lampTo),pixel);
-  vec3 fleck=keyTint*sunlit*a*5.5+lampTint*fixed_.r*seen*seen*b*3.;
+  vec3 fleck=vec3(0.);
+  if(sunlit*keyTint.g>.01)fleck+=keyTint*sunlit*glint(p,normalize(V+toKey+vec3(0.,.001,0.)),pixel)*5.5;
+  if(fixed_.r*seen>.02)fleck+=lampTint*fixed_.r*seen*seen*glint(p+3.7,normalize(V+lampTo),pixel)*3.;
   float ahead=z-2.4;
-  if(ahead>0.&&ahead<26.)fleck+=beams*glint(p+9.1,normalize(V+normalize(vec3(pos.x,.7,pos.y)-v)),pixel)*9.;
+  if(ahead>0.&&ahead<26.&&beams.g>.01)fleck+=beams*glint(p+9.1,normalize(V+normalize(vec3(pos.x,.7,pos.y)-v)),pixel)*9.;
   c+=min(fleck,vec3(6.))*dust*(1.-smoothstep(9.,30.,d));
  }
 
- // ── Snow that blows along the ground ──
- float gale=.10+.9*storm;
- vec2 run=vec2(q.x-seconds*(3.1+6.5*storm),q.y+.5*sin(q.x*.13+seconds*.31));
- float snake=texture2D(driftMap,run*vec2(.034,.21)).b*.62+texture2D(driftMap,run*vec2(.061,.113)*1.7+vec2(seconds*.021,.4)).b*.52;
- float gust=smoothstep(.38,.66,texture2D(traffic,(p-wind*seconds*4.2)*.0042).a);
- float veil=smoothstep(.58,.92,snake)*gale*(.25+.75*gust)*(1.-smoothstep(38.,95.,d))*(1.-.8*(1.-under))*(1.-fixed_.b*.4);
- c=mix(c,vec3(.83,.865,.905)*(skyLight(vec3(0.,1.,0.))*skyGain*fixed_.a+keyTint*max(.2,toKey.y)*sunlit+lamps*.9+beams*.6),veil*.72);
-
- gl_FragColor=vec4(mix(c,haze,fog),1.);
+ if(fog>.002)c=mix(c,hazeAt(-toEye),fog);
+ gl_FragColor=vec4(c,1.);
 }`})
  return material
 }
