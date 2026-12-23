@@ -28,8 +28,7 @@ import {prepareWorld} from './visibility.js'
 import {variants,calibrate,halfTrack,stripRise,archLift} from './coachwork.js'
 import {snowRadiance,grainsVertex,grainsFragment} from './snowlight.js'
 import {chase} from './optics.js'
-import {parked} from './fleet.js'
-import {thinned} from './thin.js'
+import {parkFleet,MIRROR} from './fleet.js'
 import {openGarage} from './garage.js'
 import {thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
@@ -105,7 +104,7 @@ const now=performance.now(),stable=previousEye.distanceToSquared(cam.position)<.
 if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height&&stable&&now-lastReflection<(playing?31:46))return
 lastReflection=now;previousEye.copy(cam.position);previousView.copy(cam.quaternion)
 target.setSize(w,height)
-mirrored.copy(cam);mirrored.far=130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
+mirrored.copy(cam);mirrored.far=130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.layers.enable(MIRROR);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
 mirrored.lookAt(reflectAim.add(mirrored.position));mirrored.updateMatrixWorld()
 mirrorView.multiplyMatrices(mirrored.projectionMatrix,mirrored.matrixWorldInverse)
 ground.visible=marks.visible=false
@@ -1260,46 +1259,27 @@ if(world){
  scene.userData.depotSign=face
  letters(scene,'depot',16.65,4.52,.47,20.4,11.42,-74.2,face,rail);letters(scene,'Mantorp',15.8,3.04,.36,37.4,11.06,-74.16,face,rail)
 }else reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees})
-const occlusion=canvas(128,256,(c,w,h)=>{
- c.filter='blur(8px)';c.fillStyle='#fff';c.fillRect(22,28,84,200)
-})
-const parkShadow=new T.MeshBasicMaterial({map:occlusion,depthWrite:false,transparent:true,color:0x07101b,opacity:.83})
-const parkedTyre=R.isWebGLRenderer?winterTyre(2):null
 // Slots in front of the shop: sixteen metres between the columns, cars nose to
-// nose across the line in the middle.
-const distant=[]
+// nose across the line in the middle. Some have stood there since yesterday,
+// some have just been brushed off and a few have only just arrived.
 const bay=(column,side,row)=>[-58+16*column+side*2.6,-60.7+2.6*row,side*pi/2]
-for(const [[x,z,turn],col,metallic,type] of [
- [bay(1,1,0),0xd9d3bb,0,'Toyota'],[bay(1,-1,3),0x193950,.7,'Saab'],[bay(2,1,1),0xeeeeee,0,'Van'],[bay(2,-1,2),0xad2c1e,0,'Saab'],
- [bay(3,-1,0),0x6a7280,.9,'Tesla'],[bay(3,1,4),0xe9eff5,0,'Tesla'],[bay(5,-1,1),0x34415a,.3,'Van'],[bay(5,1,0),0xcca572,.8,'Toyota'],
- [bay(7,-1,1),0x3f5b49,.6,'Saab'],[[165.2,70.6,pi],0x324646,.6,'Saab']]){
- const g=group(scene,x,0,z),[w,l]={Saab:[1.7,4.68],Van:[2,5.4]}[type]??[1.876,4.71],across=abs(sin(turn))>.5
- g.rotation.y=turn;g.updateMatrixWorld()
- obstacles.push([x,z,(across?l:w)*.5,(across?w:l)*.5])
- if(R.isWebGLRenderer){let shadow=mesh(g,new T.PlaneGeometry(w*1.65,l*1.29),parkShadow,0,.079,0);shadow.rotation.x=-pi/2}
- parked({g,type,x,col,metallic,weather,finish(o,options){
-  batchSolids(o,null,options)
-  // The blurred reflection in the ice only needs the outer panels.
-  for(const part of o.children)if(part.userData.noBatch)part.layers.set(isTouch?1:0)
- },std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,tyreShape:parkedTyre,firn,shade,R,isTouch})
- if(R.isWebGLRenderer){
-  const full=g.children.filter(o=>!(o.isMesh&&o.material===parkShadow)),light=thinned(g,isTouch?.16:.11)
-  light.visible=false;g.add(light);distant.push({x,z,full,light})
- }
-}
-// A parked car far away is a few pixels wide and does not need its cabin.
-function thinCars(){
- const reach=(isTouch?26:46)*max(1,.8/Math.tan(cam.fov*pi/360))
- for(const c of distant){
-  const far=hypot(cam.position.x-c.x,cam.position.z-c.z)>reach
-  if(c.light.visible!==far){c.light.visible=far;for(const o of c.full)o.visible=!far}
- }
-}
+const fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,coarse:isTouch,canvas,std,rows:[
+ {at:bay(1,1,0),model:'saloon',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.9,snow:.9,cover:'deep',askew:.03},
+ {at:bay(1,-1,3),model:'estate',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.5,cover:'swept',askew:-.04},
+ {at:bay(2,1,1),model:'van',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.5,cover:'swept',askew:.02},
+ {at:bay(2,-1,2),model:'hatch',colour:0x9a1418,number:'MTP 883',dirt:.55,frost:.95,snow:.9,cover:'deep',askew:.05},
+ {at:bay(3,-1,0),model:'volt',colour:0xdde2e6,metallic:.3,number:'XEL 04K',dirt:.5,frost:.1,snow:.15,askew:-.03},
+ {at:bay(3,1,4),model:'cross',colour:0x4f6272,metallic:.9,number:'ATJ 07B',dirt:.8,frost:.05,snow:.1,awake:1,askew:.04},
+ {at:bay(5,-1,1),model:'rover',colour:0x9c8f74,number:'CRT 628',dirt:.9,frost:.8,snow:1,cover:'deep',askew:-.02},
+ {at:bay(5,1,0),model:'hatch',colour:0x8e969c,metallic:1,number:'LWX 24R',dirt:.7,frost:.4,snow:.5,cover:'swept',askew:-.05},
+ {at:bay(7,-1,1),model:'estate',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.9,snow:.9,cover:'deep',askew:.03},
+ {at:[165.2,70.6,pi],model:'saloon',colour:0x561a20,metallic:.5,number:'KDL 516',dirt:.95,frost:.05,snow:.1}]})
 if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
 let env=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 let probe=new T.CubeCamera(.15,270,env)
+probe.layers.enable(MIRROR)
 
 let captured=false,settled=false
 const photos={snow:snowMap,asphalt:roadMap,ice:iceMap,snowNormal:surface('snow_01_nor_gl'),iceNormal:surface('Ice003_1K-JPG_NormalGL')}
@@ -1992,6 +1972,7 @@ function plume(dt){
    sn*jet+cs*across+vx*.66+climate.storm.value*1.86,.086+rnd()*.37+load*.16,cs*jet-sn*across+vz*.66,
    1.89+rnd()*.87+load*.19,(.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),1.51+.73*rnd()+load*.61)
  }
+ fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
  mist.update(dt,x,z,sn,cs,uni.br.value)
 }
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
@@ -2039,7 +2020,7 @@ function drawFrame(dt){
  scene.userData.bake()
  reflect()
  frontUnit.aim(cam,body)
- world.update(cam);thinCars()
+ world.update(cam);fleet?.update(cam)
  land.prepare(cam)
  if(numSnow)uploadStorm(cam,flakes,flakeType,numSnow,x,z)
  film.resize()
