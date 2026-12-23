@@ -338,6 +338,10 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
 const shade=carShade({R,climate,coarse:isTouch})
+// The windows are drawn once more into the depth of the picture. Otherwise the
+// snow smoke on the far side would lie on top of the panes, cut out around the
+// seats and the wires of the heated rear window.
+const paneDepth=R.isWebGLRenderer?new T.MeshBasicMaterial({colorWrite:false,transparent:true,side:T.DoubleSide,fog:false}):null
 // Finish for a car: lacquer on the panels, frosted glazing in the windows.
 function weather(m,glass=false,body=null,old=false,wagon=false){
  if(!R.isWebGLRenderer)return m
@@ -1158,6 +1162,10 @@ function build(model,color){
  fuse(body);batchSolids(body,null,{body,old,wagon})
  if(!vintage)calibrate(body,spec,T,cube)
  for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
+ if(paneDepth){
+  const panes=[];body.traverse(o=>{if(o.material===glass)panes.push(o)})
+  for(const o of panes){const p=new T.Mesh(o.geometry,paneDepth);p.renderOrder=60;p.layers.set(1);o.add(p)}
+ }
  if(!R.isWebGLRenderer)batchFittings(body)
  body.userData.spec=spec
  return {car,body,red,wheels,tails,paint}
@@ -1877,7 +1885,7 @@ function powder(dt,sn,cs){
   let amount=force*min(1.37,fast+.38*heavy+.85*spin)
   w.specks+=dt*amount*(isTouch?1500:2700)
   // A cloud for every half metre makes the trail hang together at speed.
-  w.air+=dt*(film?(min(front?30:50,amount*(front?34:54)*(1-.2*spin))+speed*(front?.7:1.7)*min(1,force*7))*dust:amount*(front?55:74)*(1-.26*spin))
+  w.air+=dt*(film?(min(front?30:50,amount*(front?34:54)*(1-.42*spin))+speed*(front?.7:1.7)*min(1,force*7))*dust:amount*(front?55:74)*(1-.26*spin))
   w.jet=(w.jet||0)+dt*min(1.2,amount*1.5)*(front?9:28)*dust
   const jet=spin*min(12,chassis.spin)
   let base=.073+w.sink+depth*.097

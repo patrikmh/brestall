@@ -101,13 +101,13 @@ export function makePowder({R,scene,depth,specks,coarse,light,ground,loader}){
     float room=sceneZ()-info.z+info.w*(.8*a.a-.1),soft=clamp(room/info.w,0.,1.)*clamp(lamps.w,0.,1.),cover=a.a*info.y*soft,heat=sun.w;
     float mean=.45+.55*dot(a.rgb+b,vec3(.16667));vec3 p=.40+.68*a.rgb,n=.40+.68*b;
     vec3 c=(skyA*p.r+skyB*n.r+skyC*p.g+skyD*n.g+skyE*p.b+skyF*n.b)*.225;
-    c+=sun.rgb*six(sunWay,p*p,n*n)*(.60+.80*pow(max(0.,-sunWay.z),4.))+lamps.rgb*(1.20*six(lampWay,p,n)+.30*mean)+beams.rgb*(.85*six(beamWay,p,n)+.25*mean);
+    c+=sun.rgb*six(sunWay,p*p,n*n)*(.60+.80*pow(max(0.,-sunWay.z),4.))+lamps.rgb*(1.55*six(lampWay,p*p,n*n)+.34*mean)+beams.rgb*(.85*six(beamWay,p,n)+.25*mean);
     // Light that bounces about between the grains loses some of its colour.
     c=mix(c,vec3(dot(c,vec3(.24,.69,.07))),.22);
     // Grains, each with a lit side and one in the shade.
     float grainy=beams.w;
-    vec2 at=tile.xy*16.+info.w*31.;float g=texture2D(flurry,at).r,h=texture2D(flurry,at+normalize(sunWay.xy*sun.g+lampWay.xy*lamps.g+vec2(0.,.05))*.013).r;
-    cover=min(1.,cover*mix(1.,.86+.7*g,grainy));c*=1.+grainy*(.6*(g-h)+.25*(g-.3));
+    vec2 at=tile.xy*24.+info.w*31.;float g=texture2D(flurry,at).r,h=texture2D(flurry,at+normalize(sunWay.xy*sun.g+lampWay.xy*lamps.g+vec2(0.,.05))*.016).r;
+    cover=min(1.,cover*mix(1.,.88+.5*g,grainy));c*=1.+grainy*(.6*(g-h)+.18*(g-.3));
     // Burning petrol: white where it is dense and young, then orange, then soot.
     if(heat>0.){float hot=heat*a.a*a.a*clamp(1.75-1.5*mean,.25,1.);gl_FragColor=vec4(vec3(17.,8.,3.)*pow(vec3(hot),vec3(1.25,1.9,3.))*info.y*soft,cover*.30*(1.-heat));return;}
     gl_FragColor=vec4(c*cover,cover);
