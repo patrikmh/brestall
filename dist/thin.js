@@ -1,5 +1,6 @@
 import * as T from './three.module.js'
 
+const {min,round:r}=Math
 // A light copy of a parked car for when it is far away. Vertices that share a
 // small cube, a direction and a material become one, and the triangles that
 // collapse are dropped, as are the seats and the floor that nobody can see.
@@ -19,7 +20,8 @@ export function thinned(root,cell){
    if(tone)c.fromBufferAttribute(tone,i);else c.copy(mat.color??c.set(0x808080));if(glass)c.setRGB(.012,.017,.024)
    // Lenses and plates have pictures. Give them the colour they mostly show.
    else if(mat.map&&!tone&&Math.abs(v.x)>.3)v.z<0?c.setRGB(.16,.008,.006):c.setRGB(.42,.44,.46)
-   const key=[Math.round(v.x/cell),Math.round(v.y/cell),Math.round(v.z/cell),Math.round(n.x*1.4),Math.round(n.y*1.4),Math.round(n.z*1.4),part,Math.round(c.r*9),Math.round(c.g*9),Math.round(c.b*9)].join()
+   // One number holds the cube, the direction, the part and the colour.
+   const key=((((r(v.x/cell)+64)*128+r(v.y/cell)+64)*128+r(v.z/cell)+64)*27+(r(n.x*1.4)+1)*9+(r(n.y*1.4)+1)*3+r(n.z*1.4)+1)*64000+part*1000+min(9,r(c.r*9))*100+min(9,r(c.g*9))*10+min(9,r(c.b*9))
    let id=seen.get(key)
    if(id===undefined){id=p.length/3;seen.set(key,id);p.push(v.x,v.y,v.z);q.push(n.x,n.y,n.z);k.push(c.r,c.g,c.b);hidden.push(Math.abs(v.x)<.64&&(v.y<.27||v.y<roof&&v.z>-1.4&&v.z<.98))}
    own[i]=id
