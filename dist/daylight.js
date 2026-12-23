@@ -7,7 +7,7 @@ const {sin,cos,PI,max,min,hypot}=Math
 const cl=(x,a,b)=>max(a,min(b,x)),smooth=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)}
 
 const heavens=`
-uniform sampler2D clouds;uniform float day,night,storm,cloudCover;uniform vec3 horizon,raySun;
+uniform sampler2D clouds;uniform float day,night,storm,cloudCover,cloudTurn;uniform vec3 horizon,raySun;
 uint scatter(uint n){n^=n>>16;n*=2654435769u;n^=n>>15;n*=2246822519u;return n^(n>>13);}
 float roll(float i,float salt){return float(scatter(uint(int(i))+uint(int(salt))*7919u)&65535u)/65535.;}
 // The height of a rank of trees along the horizon: pointed spruces with round
@@ -55,7 +55,7 @@ vec3 heaven(vec3 n,float discs){
  // there must not count as a slope, or a blurred line shows in the sky.
  vec2 at=vec2(.5+atan(n.x,-n.z)/6.283185,.5+asin(h)/3.141593),along=dFdx(at),down=dFdy(at);
  along.x-=floor(along.x+.5);down.x-=floor(down.x+.5);
- vec3 skyCol=textureGrad(clouds,at,along,down).rgb;
+ at.x+=cloudTurn;vec3 skyCol=textureGrad(clouds,at,along,down).rgb;
  vec3 tint=mix(vec3(.43,.56,.77),vec3(.11,.18,.34),smoothstep(.0,.54,h));
  vec3 c=mix(vec3(.34,.45,.61),tint*skyCol*1.08+vec3(.02,.04,.076),smoothstep(-.05,.05,n.y));
  // Thin winter air. Deep blue overhead, milky towards the horizon.
@@ -168,7 +168,8 @@ function patchFog(){
 
 export function createDaylight({R,scene,climate,clouds,coarse}){
  patchFog()
- const look={...climate,clouds:{value:clouds}}
+ // cloudTurn: how far the clouds have drifted, in turns around the horizon.
+ const look={...climate,clouds:{value:clouds},cloudTurn:{value:0}}
  const sky=new T.Mesh(new T.SphereGeometry(260,40,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:look,
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(v,1.)).xyww;}',
   fragmentShader:`varying vec3 v;${heavens}

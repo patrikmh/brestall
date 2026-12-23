@@ -11,6 +11,8 @@ Poly Haven | Exterior Aircon Unit | https://polyhaven.com/a/exterior_aircon_unit
 Poly Haven | Industrial Wall Lamp | https://polyhaven.com/a/industrial_wall_lamp
 Adapted glTF assets, optimised geometry and packed textures for real-time rendering.
 
+Snörök, avgaser och lågor i powder.webp kommer från spelets egen strömningssimulering i native/powder.
+
 Ljud i vinter.pcm, motor.wav, turbo.wav och busbygge.wav
 
 Två inspelningar av j_soundeffects från Freesound används under CC BY 4.0

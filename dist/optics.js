@@ -17,7 +17,9 @@ export function chase(){
   eye:{value:new T.Vector3()},subject:{value:new T.Vector4()},shutter:{value:0},
   mastLights:{value:Array.from({length:4},()=>new T.Vector4())},
   airborne:{value:0},elapsed:{value:0},power:{value:0},nose:{value:new T.Vector4()},
-  softness:{value:0}
+  softness:{value:0},
+  // Where the wheels are and how far they turn while the shutter is open.
+  viewAll:{value:vp},wheelAt:{value:Array.from({length:4},()=>new T.Vector4())},wheelTurn:{value:Array.from({length:4},()=>new T.Vector4())},turning:{value:0}
  }
  let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null
  const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
@@ -126,14 +128,21 @@ export function chase(){
    U.mastLights.value[i].set(q.x,q.y,q.z,(q.y>10?1:.6)*(1-step(2900,7800,light.score)))
   }
  }
- return {pose,update,U,reset,set view(i){mode=i},get view(){return mode},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
+ function turn(wheels,live){
+  let most=0
+  wheels.forEach(({pivot,radius,turning=0},i)=>{
+   const e=pivot.matrixWorld.elements,angle=live&&level?clamp(turning*.019,-1.15,1.15):0,l=Math.hypot(e[0],e[1],e[2])||1
+   U.wheelAt.value[i].set(e[12],e[13],e[14],radius*1.012);U.wheelTurn.value[i].set(e[0]/l,e[1]/l,e[2]/l,angle);most=Math.max(most,Math.abs(angle))
+  })
+  U.turning.value=most
+ }
+ return {pose,update,turn,U,reset,set view(i){mode=i},get view(){return mode},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
 }
 export const opticsGLSL=`
 uniform highp sampler2D distZ;
-uniform mat4 transport,worldFromScreen;
-uniform vec4 subject,mastLights[4],nose;
-uniform vec3 eye;
-uniform float shutter,airborne,elapsed,power,softness,day,night,storm;
+uniform mat4 transport;
+uniform vec4 subject;
+uniform float shutter,airborne,softness,day,night,storm;
 vec3 movingExposure(vec3 original,float z){
  if(shutter<.001)return original;
  vec2 p=vUV-.5;
@@ -156,16 +165,60 @@ vec3 movingExposure(vec3 original,float z){
  for(int i=0;i<samples;i++)sum+=textureLod(picture,clamp(vUV+shift*((float(i)+start)/float(samples)-.5),.0001,.9999),0.).rgb;
  return sum/float(samples);
 }
-// Ray distance to a finite pool of light. Intersect the actual scene depth
-// to keep aerosol glow behind cars, canopies and other foreground objects.
-vec3 scattering(float z){
+// Rims, brakes and tread run together when the wheels turn fast. For every
+// point of a wheel the picture is read along the arc that it has travelled.
+uniform mat4 worldFromScreen,viewAll;uniform vec4 wheelAt[4],wheelTurn[4];uniform float turning;
+vec3 spinning(vec3 c,float z){
+ if(turning<.03||abs(vUV.x-subject.x)>subject.z||abs(vUV.y-subject.y)>subject.w)return c;
+ vec4 w=worldFromScreen*vec4(vUV*2.-1.,z*2.-1.,1.);vec3 P=w.xyz/w.w;
+ for(int k=0;k<4;k++){
+  vec3 d=P-wheelAt[k].xyz,axle=wheelTurn[k].xyz;float along=dot(d,axle);
+  vec3 arm=d-axle*along,side=cross(axle,arm);
+  if(abs(wheelTurn[k].w)<.03||abs(along)>.16||dot(arm,arm)>wheelAt[k].w*wheelAt[k].w)continue;
+  #ifdef DEPTH_DETAIL
+   const int samples=13;
+  #else
+   const int samples=9;
+  #endif
+  float start=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),n=1.;vec3 sum=c;
+  for(int i=0;i<samples;i++){
+   float t=wheelTurn[k].w*((float(i)+start)/float(samples)-.5);
+   vec4 q=viewAll*vec4(P-arm+arm*cos(t)+side*sin(t),1.);vec3 at=q.xyz/q.w*.5+.5;
+   // Leave out what something else hides.
+   if(abs(metres(textureLod(distZ,at.xy,0.).r)-metres(at.z))<.07){sum+=textureLod(picture,at.xy,0.).rgb;n+=1.;}
+  }
+  return sum/n;
+ }
+ return c;
+}
+`
+// Light that shows in the air: cones below the masts and the beams of the car.
+// Falling snow glitters in both. Needs day, storm and power from snowlight.js.
+export const shaftsGLSL=`
+uniform mat4 worldFromScreen;uniform vec4 mastLights[4],nose;uniform vec3 eye;
+uniform float airborne,elapsed;uniform sampler2D flurry;
+// Keeps the part of the view where a+b*t is less than zero.
+void cut(inout vec2 part,float a,float b){
+ if(abs(b)<.00001){if(a>0.)part.y=-1.;}
+ else if(b>0.)part.y=min(part.y,-a/b);
+ else part.x=max(part.x,-a/b);
+}
+// Which way this point of the picture looks, and how far it can see. fine is
+// the angle between neighbouring points. It decides how detailed a copy of a
+// texture to read, which the card can only work out by itself where all the
+// neighbours take the same way through the shader.
+float fine;
+vec3 lookAlong(float z,out float farZ){
  vec4 unproject=worldFromScreen*vec4(vUV*2.-1.,z*2.-1.,1.);
- vec3 path=unproject.xyz/max(.00001,unproject.w)-eye;
- float farZ=length(path);
- vec3 ray=path/max(.01,farZ);
- float fog=.47+airborne*.54+storm*.43;
+ vec3 path=unproject.xyz/max(.00001,unproject.w)-eye;farZ=length(path);
+ vec3 ray=path/max(.01,farZ);fine=length(fwidth(ray));return ray;
+}
+vec3 shafts(vec3 ray,float farZ){
+ float fog=.47+airborne*.54+storm*.43,flakes=min(1.,airborne*1.5);
  float warmth=0.;
  float horizontal=max(.001,dot(ray.xz,ray.xz));
+ // Ray distance to a finite pool of light. It ends at the depth of the scene,
+ // so that the glow stays behind cars, canopies and other things in front.
  for(int i=0;i<4;i++){
    if(mastLights[i].w==0.)continue;
    vec3 L=mastLights[i].xyz-eye;
@@ -180,29 +233,44 @@ vec3 scattering(float z){
     float h=max(.0,height);
     float beam=exp(-2.41*r*r/(cone*cone))+.13*exp(-r*r/(cone*cone*2.));
     float pool=beam*visible*distFog*(.12+.92*exp(-h*.195))*smoothstep(-.32,.38,height);
+    if(flakes>.01&&pool>.004){
+     vec2 at=vec2(dot(t*ray.xz-L.xz,vec2(L.z,-L.x))/max(.01,length(L.xz))+elapsed*(.25+2.2*storm)+float(i)*.37,eye.y+ray.y*t+elapsed*(1.15+storm));
+     float level=log2(t*fine*113.);
+     float snow=textureLod(flurry,at*.44,level).r*.6+textureLod(flurry,at*vec2(.71,.62)+vec2(.37,elapsed*.05),level+.6).r*.6;
+     // Close by there are real flakes to look at.
+     pool*=mix(1.,.62+1.35*snow,flakes*smoothstep(9.,26.,t)*(1.-smoothstep(36.,80.,t)*.6));
+    }
     warmth+=pool*mastLights[i].w*min(1.,t*.123);
    }
  }
- vec3 result=vec3(.37,.205,.088)*warmth*fog*(1.-.95*day);
+ vec3 result=vec3(.37,.215,.098)*warmth*fog*(1.-.95*day);
  // The near beam is thin on dipped headlights. A high beam illuminates
  // an expanding volume, including in an oblique view of the car.
- if(airborne>.01){
-   vec3 A=eye-vec3(nose.x,.685,nose.y);
-   float endZ=min(43.,farZ);
-   float fogLight=0.;
-   for(int i=0;i<5;i++){
-    float s=(float(i)+.51)*.2;
-    vec3 v=A+ray*(s*endZ);
-    float ahead=dot(v.xz,nose.zw)-2.46;
-    if(ahead<=0.)continue;
-    float side=abs(dot(v.xz,vec2(nose.w,-nose.z)));
-    float w=max(0.,ahead);
-    float falloff=v.y+w*(.078-.061*power);
-    vec2 spread=vec2(.31+w*.217,.139+w*(.061+.041*power));
-    vec2 q=vec2(max(.0,side-.54),falloff)/spread;
-    fogLight+=smoothstep(0.,2.,ahead)*exp(-dot(q,q)*1.5-w*.093);
+ if(day<.98){
+   vec3 A=eye-vec3(nose.x,.685,nose.y);vec2 beside=vec2(nose.w,-nose.z);
+   // Every side of the beam is a plane. Only what lies between them is looked
+   // at, so a few samples are enough from any angle.
+   float a0=dot(A.xz,nose.zw)-2.46,a1=dot(ray.xz,nose.zw),s0=dot(A.xz,beside),s1=dot(ray.xz,beside),fall=.078-.061*power,rise=.12+.08*power;
+   vec2 part=vec2(0.,farZ);
+   cut(part,-a0,-a1);cut(part,a0-34.,a1);
+   cut(part,s0-.8-.38*a0,s1-.38*a1);cut(part,-s0-.8-.38*a0,-s1-.38*a1);
+   cut(part,A.y-.15+(fall-rise)*a0,ray.y+(fall-rise)*a1);cut(part,-A.y-.15-(fall+rise)*a0,-ray.y-(fall+rise)*a1);
+   float path_=part.y-part.x,fogLight=0.;
+   if(path_>0.){
+    // Four neighbours start at different places. They melt together when the
+    // picture is laid over the world.
+    vec2 odd=mod(floor(gl_FragCoord.xy),2.);float start=.125+.25*(3.*odd.y+2.*odd.x-4.*odd.x*odd.y);
+    for(int i=0;i<BEAM_STEPS;i++){
+     vec3 v=A+ray*(part.x+path_*(float(i)+start)/float(BEAM_STEPS));
+     float ahead=dot(v.xz,nose.zw)-2.46,side=abs(dot(v.xz,beside));
+     vec2 q=vec2(max(0.,abs(side-.56)-.02*ahead),v.y+ahead*fall)/vec2(.10+ahead*.19,.075+ahead*(.057+.038*power));
+     // The light thins out as the beam widens.
+     float lit=smoothstep(0.,.2,ahead)*exp(-dot(q,q)*1.5)*(.04+1.7/(.22+ahead*(.62-.22*power)))*(1.-smoothstep(20.,34.,ahead));
+     if(lit>.004){vec3 w=v+vec3(nose.x,0.,nose.y);lit*=.45+1.7*textureLod(flurry,w.xz*.055+vec2(elapsed*(.05+.4*storm),w.y*.13+elapsed*.07),3.5).r;}
+     fogLight+=lit;
+    }
+    result+=vec3(.98,.86,.66)*fogLight*path_*(.062+.036*power)/float(BEAM_STEPS)*(.10+airborne)*(1.-.92*day);
    }
-   result+=vec3(.98,.81,.56)*fogLight*endZ*(.0011+.00284*power)*airborne*(1.-.84*day);
  }
  return result;
 }
