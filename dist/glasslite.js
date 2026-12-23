@@ -54,3 +54,31 @@ export function coldSky(image){
  }
 }
 
+
+// Side glass on the software path is opaque. Bake the shallow interior,
+// far windows and reflection into the pane instead of showing a flat wall.
+export function sideGlass(canvas,wagon,old){
+ return canvas(512,128,(c,w,h)=>{
+  const sky=c.createLinearGradient(0,0,9,h)
+  for(const [u,color] of [[0,'#1c2936'],[.47,'#3e5164'],[.86,'#344655'],[1,'#253443']])sky.addColorStop(u,color)
+  c.fillStyle=sky;c.fillRect(0,0,w,h)
+  c.fillStyle='#192737'
+  for(const k of wagon?[.255,.546]:[.30,.688]){
+   c.save();c.translate(w*k,0)
+   c.fillRect(-21,68,46,74);c.fillRect(-13,51,4,22);c.fillRect(12,51,4,22)
+   c.fillRect(-22,30,44,28);c.fillStyle='#2d4050'
+   for(let j=0;j<3;j++)c.fillRect(-17,34+j*8,34,4)
+   c.restore()
+  }
+  c.fillStyle='#19273782';c.fillRect(w*(wagon?.369:.462),0,17,h)
+  if(wagon)c.fillRect(368,0,16,h)
+  c.fillStyle='#a1c7d41b'
+  c.beginPath();c.moveTo(0,31);c.lineTo(w,8);c.lineTo(w,47);c.lineTo(0,79);c.fill()
+  c.fillStyle='#ccdceb1c'
+  for(let i=0;i<3200;i++){
+   const x=(i*41.52421)%w,y=(i*13.1729)%1
+   const off=y**5*(old?32:27)
+   c.fillRect(x,(i%3?h-off:off),1.25,1.14)
+  }
+ })
+}

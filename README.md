@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo 244, 245, 744 eller 745, ställ
 
 ## Starta spelet
 
-Version 16 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 17 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -37,6 +37,7 @@ Kör testerna med Node.js 24.
 ```sh
 node tests/chassis.mjs
 node tests/view.mjs
+node tests/bodywork.mjs
 ```
 
 För att bygga om WebAssembly-filerna med Zig 0.12 kör du `sh native/build.sh`. För att återskapa snötexturen kör du `node native/firn.mjs`.
