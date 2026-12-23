@@ -48,7 +48,9 @@ uniform vec4 shadowInfo;
 float castShade(highp sampler2DShadow map,mat4 view,vec3 w,float soft){
  vec4 h=view*vec4(w,1.);
  vec3 s=h.xyz/h.w;
- if(max(max(abs(s.x-.5),abs(s.y-.5)),abs(s.z-.5))>=.5)return 1.;
+ // Ground beyond the far plane still lies in the long shadow of the car.
+ if(max(abs(s.x-.5),abs(s.y-.5))>=.5||s.z<=0.)return 1.;
+ s.z=min(s.z,.9999);
  float turn=6.283185*fract(52.982919*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  float lit=0.;
  for(int i=0;i<SHADE_TAPS;i++){

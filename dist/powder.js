@@ -42,7 +42,7 @@ function cloudSheet(R,size){
 
 // Billboards are instanced so a dense rooster tail costs one draw call.
 // They have finite lives in world space, including after a sudden spin.
-export function makeMist(scene,R,mobile,lightField){
+export function makeMist(scene,R,mobile,lightField,ground){
  const webgl=R.isWebGLRenderer,count=mobile?310:560
  let seed=910,random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
  const pool=Array.from({length:count},()=>({position:new T.Vector3(),v:new T.Vector3(),life:0}))
@@ -56,18 +56,20 @@ export function makeMist(scene,R,mobile,lightField){
    a.setUsage(T.DynamicDrawUsage);geo.setAttribute(name,a);return a
   }
   offsets=attrib('centerP',3);sizes=attrib('extent',3);colors=attrib('mistTint',4)
-  batch=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...lightField,puff:{value:cloudSheet(R,mobile?512:1024)}},
-    vertexShader:snowRadiance+`attribute vec3 centerP,extent;
+  batch=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...lightField,...ground,puff:{value:cloudSheet(R,mobile?512:1024)}},
+    vertexShader:snowRadiance+`attribute vec3 centerP,extent;uniform sampler2D field,relief;
     // How bright, how worn by the wind (below zero for vapour), which picture
     // and how thick.
     attribute vec4 mistTint;varying vec4 tint;varying vec3 tile;varying vec4 turn;varying vec3 sunward,past;varying float high;
     void main(){
-     vec4 mv=viewMatrix*vec4(centerP,1.);
+     // Clouds roll over the snow as it lies, not over the asphalt below it.
+     vec3 middle=centerP+vec3(0.,.714*textureLod(field,fieldUV(centerP.xz),0.).r,0.);
+     vec4 mv=viewMatrix*vec4(middle,1.);
      float a=cos(extent.z),b=sin(extent.z);
      tile=vec3((uv*.97+.015+vec2(mod(mistTint.b,2.),floor(mistTint.b*.5)))*.5,mistTint.g);
      mv.xy+=mat2(a,b,-b,a)*(position.xy*extent.xy);
-     vec3 point=centerP+(vec4(mv.xy-(viewMatrix*vec4(centerP,1.)).xy,0.,0.)*viewMatrix).xyz;
-     tint=vec4(scatterAt(point,.98)*mistTint.r,mistTint.a);high=point.y;
+     vec3 point=middle+(vec4(mv.xy-(viewMatrix*vec4(middle,1.)).xy,0.,0.)*viewMatrix).xyz;
+     tint=vec4(scatterAt(point,.98)*mistTint.r,mistTint.a);high=point.y-.714*textureLod(field,fieldUV(point.xz),0.).r-textureLod(relief,siteUV(point.xz),0.).x;
      turn=vec4(a,b,(viewMatrix*vec4(0.,1.,0.,0.)).yz);
      sunward=(viewMatrix*vec4(keyDir,0.)).xyz*min(1.,dot(keyTint,vec3(.6)));
      tint.a*=smoothstep(.76,2.1,-mv.z);

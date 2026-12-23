@@ -1842,7 +1842,7 @@ if(wheelMarks){
  // Angle between where the tyre points and where it is going.
  const heading=yaw+(side<0?wheels.find(w=>w.z<0&&w.pivot.position.x*s>0)?.pivot.rotation.y??0:0),way=atan2(a-u,b-v)
  const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=side>0?min(1,chassis.spin*.12):0
- wheelMarks.add(a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.16+deep*4.2)*(1+skid*.9+spun*.5)))
+ wheelMarks.add(side+1+(s+1)/2,a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.16+deep*4.2)*(1+skid*.9+spun*.5)))
 }
 let o=stamp,ha=pack.sample(a,b),hb=pack.sample(u,v),length=hypot(u-a,v-b)
  o.position.set((u+a)/2,(ha+hb)*.5+.012,(v+b)/2)
@@ -1860,7 +1860,7 @@ if(R.isWebGLRenderer){
 }
 marks.count=min(1800,mark);marks.instanceMatrix.needsUpdate=true
 previous.x=x;previous.z=z;previous.yaw=yaw}
-const mist=makeMist(scene,R,isTouch,lightField)
+const mist=makeMist(scene,R,isTouch,lightField,{field:{value:pack.texture},relief:{value:terrain?.texture}})
 const grains=isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
 const flecks=new T.BufferGeometry(),bits=new T.BufferAttribute(grainPos,3).setUsage(T.DynamicDrawUsage)
 flecks.setAttribute('position',bits)

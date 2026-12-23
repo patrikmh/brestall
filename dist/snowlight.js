@@ -36,9 +36,9 @@ export const snowRadiance=`
 // Dust, crumbs and lumps. The seed decides which: the largest are lumps that
 // can be told apart, with a lit side and one in the shade.
 export const grainsVertex=`
- attribute float seed;uniform float focalPx;varying float strength,lump;varying vec3 colorGrain;varying vec3 form;
+ attribute float seed;uniform float focalPx;varying float strength,lump,rest;varying vec3 colorGrain;varying vec3 form;
  void main(){
-  float still=floor(seed),s=seed-still;
+  float still=floor(seed),s=seed-still;rest=still;
   vec4 mv=viewMatrix*vec4(position,1.);
   gl_Position=projectionMatrix*mv;
   float chunk=smoothstep(.932,1.,s);lump=step(.62,s);
@@ -51,12 +51,13 @@ export const grainsVertex=`
  }
 `
 export const grainsFragment=`
- varying float strength,lump;varying vec3 colorGrain,form;
+ varying float strength,lump,rest;varying vec3 colorGrain,form;
  void main(){
   vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p);
   if(lump<.5){float a=1.-smoothstep(.05,1.,d);gl_FragColor=vec4(colorGrain*1.05,a*strength);return;}
-  float turn=atan(p.y,p.x)+form.x,r=.72+.12*sin(turn*3.+form.y)+.08*sin(turn*5.-form.y*2.3)+.05*sin(turn*9.+form.y*4.1);
-  d/=r;if(d>1.)discard;
+  // Broken blocks, a little longer than they are wide.
+  float turn=atan(p.y,p.x)+form.x,r=.76+.10*cos(turn*2.+form.y*1.7)+.06*sin(turn*3.+form.y)+.045*sin(turn*5.-form.y*2.3)+.025*sin(turn*8.+form.y*4.1);
+  d/=r;if(d>1.||rest>.5&&p.y<-.42)discard;
   vec3 n=normalize(vec3(p/r+.30*vec2(sin(p.y*7.+form.y*7.),sin(p.x*6.+form.y*3.)),sqrt(1.-d*d)+.12));
   float light=clamp(.56+.44*n.y+.16*n.x*form.z,0.,1.);
   gl_FragColor=vec4(colorGrain*mix(vec3(.30,.38,.54),vec3(1.10,1.08,1.05),light),(1.-smoothstep(.80,1.,d))*strength);

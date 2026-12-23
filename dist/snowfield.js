@@ -53,7 +53,7 @@ float glint(vec2 p,vec3 h,float pixel){
   vec2 g=p/size;ivec2 c=ivec2(floor(g));vec4 r=dice(c,uint(int(k)+i)*7919u);
   vec2 o=g-vec2(c)-.5-(r.xy-.5)*.55;
   vec3 face=normalize(vec3((r.z-.5)*1.5,1.,(r.w-.5)*1.5));
-  sum+=share*(1.-smoothstep(.12,.42,length(o)))*smoothstep(.9935,.9988,dot(face,h));
+  sum+=share*(1.-smoothstep(.12,.42,length(o)))*smoothstep(.9945,.9992,dot(face,h))*(.35+1.5*r.x*r.x);
  }
  return sum;
 }`
@@ -190,10 +190,12 @@ void main(){
  #endif
 
  // ── What lies on the asphalt ──
- float n=texture2D(traffic,p/128.+.5/512.).a;
+ // Every edge is frayed, or the squares of the map would show through.
+ vec2 jog=(grain.xy-.5)*.26+(cross_.xy-.5)*.95;
+ float n=texture2D(traffic,(p+jog)/128.+.5/512.).a;
  float fine=texture2D(traffic,p*.083).a-.5,wide=texture2D(traffic,mat2(.8,-.6,.6,.8)*p*.0191+.3).a;
  // The plough scrapes in long streaks, along the shop or along the road.
- vec2 along=mix(p,plan.wz,step(.5,max(way.r,way.g)));
+ vec2 along=mix(p,plan.wz,step(.5,max(way.r,way.g)))+jog*vec2(1.,.34);
  float scraped=texture2D(traffic,along*vec2(.0085,.21)+.13).a-.48,streak=texture2D(traffic,along*vec2(.021,.83)+.57).a-.48;
  // Photographed snow gives the packed parts their stains and small dents.
  float photo=texture2D(mixed,mat2(.866,.5,-.5,.866)*p/2.2).r*1.4;photo*=photo;
@@ -342,7 +344,7 @@ void main(){
  lamps+=shopTint*fixed_.g*min(shopFace,2.2)+coldTint*fixed_.b;
 
  // ── The car ──
- vec2 k=p-pos;float z=dot(dir,k),x=abs(dot(vec2(dir.y,-dir.x),k)),under=1.;
+ vec2 k=p-pos;float z=dot(dir,k),x=abs(dot(vec2(dir.y,-dir.x),k)),under=1.,seen=1.;
  if(dot(k,k)<110.){
   vec2 foot=vec2(x-.8,abs(z)-2.14);
   float sdf=length(max(foot,0.))+min(max(foot.x,foot.y),0.);
@@ -353,7 +355,7 @@ void main(){
   under=mix(under,1.,smoothstep(3.,6.5,sdf));under*=.25+.75*smoothstep(.09,.4,tyre);
   ${shade?`float gap=length(max(vec2(x-.86,abs(z)-2.36),vec2(0.)));
   if(night<1.||cloudCover<.9)sunlit*=castShade(sunMap,sunView,v,.0022+(.0024+.0052*cloudCover)*min(gap,5.));
-  lamps*=1.-(1.-castShade(lampMap,lampView,v,.0032+.0052*min(gap,3.2)))*.94*lampNear;`:''}
+  seen=1.-(1.-castShade(lampMap,lampView,v,.0032+.0052*min(gap,3.2)))*.94*lampNear;lamps*=seen;`:''}
   L*=under;lamps*=.25+.75*under;
  }
  // Rough snow throws much of a low beam back at the driver.
@@ -388,7 +390,7 @@ void main(){
  float dust=s*(1.-.6*packed)*(1.-dirt)+.25*hoar*(1.-s);
  if(dust>.02&&d<30.){
   float a=glint(p,normalize(V+toKey+vec3(0.,.001,0.)),pixel),b=glint(p+3.7,normalize(V+lampTo),pixel);
-  vec3 fleck=keyTint*sunlit*a*5.5+lampTint*fixed_.r*b*3.2;
+  vec3 fleck=keyTint*sunlit*a*5.5+lampTint*fixed_.r*seen*seen*b*3.;
   float ahead=z-2.4;
   if(ahead>0.&&ahead<26.)fleck+=beams*glint(p+9.1,normalize(V+normalize(vec3(pos.x,.7,pos.y)-v)),pixel)*9.;
   c+=min(fleck,vec3(6.))*dust*(1.-smoothstep(9.,30.,d));
