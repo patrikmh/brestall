@@ -181,6 +181,13 @@ h1{text-transform:none}
  #hud[data-mode="rpm"][data-size="0"] #dial{width:min(73vw,calc(var(--ratio,2)*14.4vh))}
  #hud[data-mode="rpm"][data-size="1"] #dial{width:min(50vw,calc(var(--ratio,2)*10.4vh))}
 }
+#vibrationCheck{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 0;color:#c7d7e9;font-size:14px}
+#tryVibration{font-size:15px;min-width:76px;padding:8px 12px;border:1px solid #ffbf4a82;color:#ffcc72;border-radius:4px}
+#tryVibration:disabled{opacity:.42;cursor:default;border-color:#94a9c2;color:#c7d7e9}
+@media (max-height:430px) and (min-width:540px){
+ #conditions #vibrationCheck{margin-top:0}#tryVibration{padding:5px 12px}
+ #conditions #vibrationLabel{letter-spacing:.045em}
+}
 #driftTips{grid-column:1/-1;margin-top:12px;border-top:1px solid #ffffff25;text-align:left;color:#cbd6e5;font-size:14px;line-height:1.42}
 #driftTips summary{color:#ffcf80;cursor:pointer;padding:10px 0}
 #driftTips p{margin:0 0 .76em}
@@ -200,7 +207,7 @@ h1{text-transform:none}
 <button id="go"><span>KÖR</span></button></div>
 <div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> Handbroms</span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>M</kbd> Mätare</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
 <button id="lights" aria-pressed="false" aria-label="Helljus" title="Helljus (H)"><svg viewBox="0 0 24 24"><path d="M11 5q-2 7 0 14C26 19 26 5 11 5Z"/><path class="lower" d="M2 9l5-3m-5 7 5-3m-5 7 5-3m-5 7 5-3"/><path class="upper" d="M2 6h5m-5 4h5m-5 4h5m-5 4h5"/></svg></button>
-<button id="weather" title="Väder, tid, kamera, instrument och bana (V)" aria-label="Väder, tid, kamera, instrument och bana"><svg viewBox="0 0 24 24"><path d="M6 17a4 4 0 1 1 2-7.5 5.3 5.3 0 0 1 10 2A2.8 2.8 0 1 1 18 17H6zM7 20v.2M12 21v.2M17 20v.2M3 9a4 4 0 0 1 7-3M1 4l1 1M6 2v1M11 3l-1 1"/></svg></button>
+<button id="weather" title="Körmiljö, vibrationer och instrument (V)" aria-label="Körmiljö, vibrationer och instrument"><svg viewBox="0 0 24 24"><path d="M6 17a4 4 0 1 1 2-7.5 5.3 5.3 0 0 1 10 2A2.8 2.8 0 1 1 18 17H6zM7 20v.2M12 21v.2M17 20v.2M3 9a4 4 0 0 1 7-3M1 4l1 1M6 2v1M11 3l-1 1"/></svg></button>
 <div id="glass" hidden>
 <section id="panel" role="dialog" aria-modal="true" aria-labelledby="caption">
 <div class="line"><strong id="caption">Vinterkväll</strong><button id="accept">Klar ✓</button></div>
@@ -211,11 +218,14 @@ h1{text-transform:none}
 <b>Väder</b><div class="switch" id="weatherModes"></div>
 <b>Kamera</b><div class="switch" id="chaseModes"></div>
 <b>Fartkänsla</b><div class="switch" id="motion"></div>
+<b id="vibrationLabel">Vibrationer</b><div class="switch" id="vibration" role="group" aria-labelledby="vibrationLabel"></div>
+<div id="vibrationCheck"><span id="vibrationTarget" role="status"></span><button id="tryVibration" aria-label="Prova vibrationer" disabled>Prova</button></div>
 <b>Instrument</b><div class="switch" id="dialView"></div>
 <b>Storlek</b><div class="switch" id="scales"></div>
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
-<summary>Körtips för sladd och avgassmäll</summary>
+<summary>Handkontroll och körtips</summary>
+<p>Styr med vänsterspaken. Höger avtryckare ger gas och vänster bromsar eller backar. Använd A för handbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den.</p>
 <p id="driftModel"></p>
 <p>Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
 <p>Tryck på C för att byta kamera. På mobilen kan du vrida rattkransen eller dra i sidled för snabb motstyrning. Tryck på Gas för fullgas och dra nedåt för delgas.</p>

@@ -4,7 +4,7 @@ const palette=[
  ['Vinröd',0x961124,.3],['Senapsgul',0xd19a22,0],['Isblå',0x83bada,.45],['Silvergrå',0xb3bac0,1],
  ['Polarvit',0xf3eddd,0],['Mörkgrön',0x124b3e,.55],['Midnattsblå',0x142447,.6],['Svart',0x12161a,0],
  ['Signalröd',0xe43224,0],['Koppar',0xbb5421,.9],['Champagne',0xb59b75,.95],['Petrol',0x247988,.8]]
-export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,onPause}){
+export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCamera,jump,onPause}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -13,11 +13,12 @@ export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,
  let mode=[0,1,2,3].includes(config.mode)?config.mode:2,size=[0,1,2].includes(config.size)?config.size:0
  const reduce=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches
  let motion=[0,1,2].includes(config.motion)?config.motion:reduce?0:1
+ let vibration=[0,1,2,3].includes(config.vibration)?config.vibration:reduce?0:2
  const defaults=[0,1,2,3,8,5,4]
  const colors=cars.map((v,i)=>palette[config.colors?.[i]]?config.colors[i]:defaults[i])
  let tach=config.tach===true
  let camera=[0,1,2].includes(config.camera)?config.camera:1
- const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,camera}))}catch{}}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,camera,vibration}))}catch{}}
  function buttons(id,list,act){
   return list.map((name,i)=>{
    let b=document.createElement('button');b.textContent=name;b.onclick=()=>act(i)
@@ -34,6 +35,23 @@ export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,
  buttons('chaseModes',['Nära','Följ','Överblick'],changeCamera)
  onCamera(camera);select('chaseModes',camera)
  buttons('motion',['Av','Normal','Stark'],i=>{motion=i;onMotion(i);select('motion',i);save()})
+ const test=$('tryVibration'),target=$('vibrationTarget')
+ function syncFeedback(){
+  if(!feedback)return
+  const label=feedback.status
+  if(target.textContent!==label)target.textContent=label
+  const disabled=!feedback.output||!vibration
+  if(test.disabled!==disabled)test.disabled=disabled
+ }
+ function feel(i){
+  vibration=i
+  feedback?.setLevel(i)
+  select('vibration',i)
+  syncFeedback()
+ }
+ buttons('vibration',['Av','Svag','Normal','Stark'],i=>{feel(i);save()})
+ test.onclick=()=>{feedback?.test();syncFeedback()}
+ feel(vibration)
  function dialView(i){
   tach=!!i
   if(size===2)size=0
@@ -80,7 +98,7 @@ export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,
   save()
  }
  function open(colors){
-  onPause(true);$('glass').hidden=false
+  onPause(true);syncFeedback();$('glass').hidden=false
   $('caption').textContent=colors?'Välj lack':'Körmiljö'
   $('conditions').hidden=colors;$('colours').hidden=!colors
   $('panel').scrollTop=0;$('accept').focus()
@@ -90,5 +108,5 @@ export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,
  $('timeOfDay').oninput=e=>{hour=+e.target.value;change()}
  $('glass').onclick=e=>{if(e.target===$('glass'))close()}
  $('accept').onclick=close
- onMotion(motion);select('motion',motion);sync();change();return {sync,open,close,cycleCamera:()=>changeCamera((camera+1)%3),toggleDials:()=>dialView(!tach)}
+ onMotion(motion);select('motion',motion);sync();change();return {sync,open,close,syncFeedback,cycleCamera:()=>changeCamera((camera+1)%3),toggleDials:()=>dialView(!tach)}
 }
