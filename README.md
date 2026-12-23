@@ -4,13 +4,28 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 29 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 30 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Snörök, spår och oväder i version 30
+
+[Se version 29 och 30](docs/effekter-v30.webp). Bilderna i varje par är tagna från samma plats med samma körning.
+
+- **Snörök** – röken virvlar, tunnas ut och driver med vinden. Solen, lyktstolparna och bilens egna lampor lyser på den från rätt håll. När bilen kör fort hänger röken ihop till en slöja längs vägen.
+- **Hjulspår** – spåren har djup. Snön längs kanterna är ljusare och kastar skugga i låg sol.
+- **Oväder** – i storm sveper snöridåer över parkeringen, och lös snö ringlar fram över marken. Flingorna blir streck i farten, och molnen rör sig.
+- **Ljus i luften** – strålkastarna syns som ljuskäglor när det snöar. Under lyktstolparna glittrar flingorna.
+- **Avgaser** – kylan ger vita moln bakom bilen. En avgassmäll ger en låga som lyser upp snön.
+- **Hjul** – fälgar och däckmönster flyter ihop när hjulen snurrar.
+
+Bilden är samtidigt lättare att rita. I en sladd tar den ungefär en tredjedel kortare tid än i version 29, mätt med webbläsarens programvarurenderare SwiftShader. Lägg till `?fps=1` i adressen för att se bildfrekvensen på din egen enhet.
+
+Molnen är uträknade i förväg i en liten vindtunnel, se `native/powder`. Kör `node tests/effects.mjs` när du har ändrat något i effekterna.
 
 ## Fyra utmaningar i version 29
 
@@ -183,7 +198,7 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 ## Utveckling
 
-`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen och verktyget som formar de parkerade bilarna.
+`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen, simuleringen bakom snöröken och verktyget som formar de parkerade bilarna.
 
 Bilarna är uppdelade i flera moduler.
 
@@ -212,8 +227,11 @@ Omgivningen byggs av de här modulerna.
 | `terrain.js`, `groundmesh.js` | Plogvallar, snöhögar och marknätet |
 | `snowfield.js`, `snowtex.js` | Snö, is och asfalt med sina texturer |
 | `tracks.js` | Hjulspår |
-| `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, snökorn i farten, snödrev och ljuset på dem |
-| `daylight.js`, `yardlight.js`, `film.js` | Himmel och dis, lampor och skuggor, exponering och glöd |
+| `air.js` | Allt som hänger i luften, ritat i halv storlek: ljuskäglor, snörök, avgaser och snödrev |
+| `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, avgaser och klumpar i snön, snö som vinden lyfter, och ljuset på den |
+| `snowfall.js`, `grains.js` | Snöfall och snökorn från däcken, ritade sist och närmast kameran |
+| `daylight.js`, `yardlight.js` | Himmel och dis, lampor och skuggor |
+| `film.js`, `optics.js` | Exponering och glöd, kamera, rörelseoskärpa och ljuskäglor |
 | `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
 | `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |
 | `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
@@ -229,6 +247,15 @@ npm test
 ```
 
 För att bygga om WebAssembly-filerna kör du `sh native/build.sh` med clang och wasm-ld från LLVM 15 eller senare. Med Zig 0.12 kör du `ZIG=zig sh native/build.sh`. För att återskapa snötexturen kör du `node native/firn.mjs`.
+
+Snöröken i `dist/art/powder.webp` räknas fram av `puff.c` och packas av `pack.py`. Du behöver en C-kompilator och Python med NumPy och OpenCV. Varje moln tar ungefär en halv minut.
+
+```sh
+cd native/powder
+cc -O3 -march=native -ffast-math puff.c -o puff -lm
+for k in 0 1 2 3; do ./puff $k puff$k.raw; done
+python3 pack.py ../../dist/art/powder.webp
+```
 
 De parkerade bilarna beskrivs med kurvor och mått i `native/fleet/models.mjs`. Kör `node native/fleet/build.mjs` när du har ändrat något där. Skriptet räknar fram karosser, hjul, kupéer, snö och tre detaljnivåer och skriver `dist/art/fleet.bin`. Det tar ungefär tre minuter på två processorkärnor. Vilka bilar som står var, med lack, skylt, frost och snö, ställer du in i `game.js`.
 
