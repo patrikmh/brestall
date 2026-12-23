@@ -26,7 +26,8 @@ import {cluster} from './dials.js'
 import {Chassis,travel} from './chassis.js'
 import {Driveline} from './driveline.js'
 import {makeFlash} from './afterfire.js'
-import {createMotor} from './motor.js'
+import {createMotor,preloadMotor} from './motor.js'
+import {surroundings} from './road-audio.js'
 import {buildDepot} from './depot.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
 import {makeSnowpack,makeMist} from './winter.js'
@@ -2238,21 +2239,31 @@ function audioState(state){
  $('mute').setAttribute?.('aria-label',blocked||muted?'Aktivera ljud':'Stäng av ljudet')
 }
 $('retrySound').onclick=()=>{muted=false;sound()}
-function sound(){
+function sound(ignition=false){
  if(playing&&!muted&&!motor){
   try{motor=createMotor(audioState)}catch{motor=null;audioState('blocked')}
  }
+ if(playing&&!muted)updateMotor(ignition)
  motor?.active(playing&&!muted)
 }
 const driveUnit=new Driveline()
-function updateMotor(){
+let trip=0,footBrake=false
+const indicatorPhase=()=>signal&&(time-signalStart)%.733<.37?signal:0
+if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor()
+function updateMotor(ignition=false){
  const pop=driveUnit.takePop()
  if(pop)exhaustFlash.fire(pop)
- motor?.set({pop,boost:trim?driveUnit.spool:0,rpm,speed,gear:reverse?-1:gear,throttle,trim,grip,slip,plough,hand:!!keys.Space,impact})
+ if(motor&&!muted)motor.set({
+  ...surroundings(chassis,wheels,x,z,view),
+  session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
+  rpm,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
+  brake:footBrake,hand:!!keys.Space,high,flash:indicatorPhase(),impact,pop,
+  storm:climate.storm.value,camera:rig.view
+ })
  impact=0
 }
 function clear(){keys={};gasTouch=null;for(const drop of pedalReset)drop();driveUnit.cancel();exhaustFlash.clear();releaseWheel();document.querySelectorAll('.down').forEach(a=>a.classList.remove('down'))}
-function show(on){homeView();playing=on;if(!R.isWebGLRenderer)resize();$('menu').hidden=on;$('hud').hidden=!on;clear();sound();reset();updateMotor()}
+function show(on){homeView();playing=on;if(!R.isWebGLRenderer)resize();$('menu').hidden=on;$('hud').hidden=!on;clear();reset();sound(on)}
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=()=>reset()
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
 onkeydown=e=>{let k=e.code
@@ -2324,7 +2335,7 @@ dashCanvas.onclick=e=>{
  else garage?.toggleDials()
 }
 function updateBeams(){
- flash=signal&&(time-signalStart)%.733<.37?signal:0
+ flash=indicatorPhase()
  for(let i=0;i<2;i++){
   const m=rearIndicators[i],lit=flash===i*2-1
   m.emissiveIntensity=lit?3.65:.166
@@ -2444,7 +2455,7 @@ function jumpTo(where){
  yaw=view=where===1?pi:-2.16
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=0;releaseWheel();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;x=15;z=4;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;yaw=view=.16;rpm=850;gear=1;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=0;releaseWheel();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;x=15;z=4;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;yaw=view=.16;rpm=850;gear=1;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;mark=marks.count=0;grainPos.fill(0);mist.clear();sprayCloud.visible=false;breath=0}
 let approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k)),angle=a=>atan2(sin(a),cos(a))
 function drive(dt){
@@ -2462,6 +2473,7 @@ else if(!reverse){
  reverse=delayR>=.4
 }
 let brake=(stop&&!reverse)||(gas&&u<-.4)
+footBrake=brake
 const open=(gas||reverse)&&!brake
 throttle=approach(throttle,open?(reverse?1:pedal):0,open?22:33,dt)
 const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake||pedal>0&&pedal<.87,rpm,throttle,trim)
