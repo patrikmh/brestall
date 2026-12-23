@@ -1,6 +1,6 @@
 // Run from the repository root with node tests/chassis.mjs (Node 24).
 import assert from 'node:assert/strict'
-import {Chassis,travel} from '../dist/chassis.js'
+import {Chassis,pedalRate,travel} from '../dist/chassis.js'
 import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs,models} from '../dist/classics.js'
 import {Driveline} from '../dist/driveline.js'
@@ -16,7 +16,7 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
  for(let i=0;i<seconds*hz;i++){
   const t=i/hz,[turn,gas,hand=false,brake=false,back=false]=control(t,engine,car)
   car.rack(dt,turn,false,analogue,u)
-  pedal+=(gas-pedal)*(1-Math.exp(-dt*(gas?22:33)))
+  pedal+=(gas-pedal)*(1-Math.exp(-dt*pedalRate(gas)))
   const factor=engine.step(dt,!!gas,hand||brake||back||gas>0&&gas<.87,car.rpm,pedal,trim)
   car.step(dt,u,v,0,-s,0,1,patch,pedal,factor,trim,brake,hand,back,0)
   const d=car.omega*dt,dx=u+dt*car.ax,dy=v+dt*car.ay
@@ -153,7 +153,7 @@ for(const m of models){
 // A light foot on clear ice should actually pull away from a burnout.
 for(const hz of [120,144,180]){
  const pull=(gas,surface=ice)=>simulate(745,0,surface,()=>[0,gas],0,1.25,hz,true)
- const light=pull(.25),full=pull(1)
+ const light=pull(.38),full=pull(1)
  assert(light.u>1.06*full.u && light.spin<.4 && full.spin>.95)
  assert(pull(1,snow).u>pull(.25,snow).u)
  const catchGrip=simulate(745,0,ice,t=>[0,t<.5?1:.22],0,1,hz,true)

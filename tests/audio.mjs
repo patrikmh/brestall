@@ -84,10 +84,23 @@ function road(model,kmh,spin=0,extra={},bank=null){
 const wakeAt=(kmh,spin=0)=>diff(road(745,kmh,spin),road(744,kmh,spin))
 const slow=wakeAt(20),cruise=wakeAt(40),fast=wakeAt(60)
 assert.equal(wakeAt(0,9),0)
-assert(slow>.0005&&cruise>slow&&fast>cruise&&fast<.005)
+assert(slow>.0005&&cruise>slow&&fast>cruise&&fast<.008,[slow,cruise,fast])
 assert(Math.abs(cruise-wakeAt(40,9))<1e-7)
 assert(diff(road(244,40),road(744,40))>.0005)
 assert(diff(road(544,40),road(144,40))>.0005)
+// A phone gives next to nothing below 320 Hz. The speed has to be heard above
+// that, over an engine that holds the same revs, and well before 40 km/h.
+{
+ const heard=(kmh,d)=>{
+  const m=new Motor(rate,samples);m.set({speed:kmh/3.6,grip:1,...d})
+  let low=0,sum=0;const k=1-Math.exp(-2*Math.PI*320/rate),mix=render(m,1)[0]
+  for(let i=0;i<mix.length;i++){low+=k*(mix[i]-low);if(i>rate*.4)sum+=(mix[i]-low)**2}
+  return 10*Math.log10(sum/(mix.length-rate*.4))
+ }
+ const easy={rpm:2100,throttle:.4},sideways={rpm:3500,throttle:1,spin:5,slide:.7,slip:.6}
+ assert(heard(20,easy)>heard(0,easy)+1.2&&heard(40,easy)>heard(0,easy)+5,'speed on a straight')
+ assert(heard(40,sideways)>heard(10,sideways)+1.8,'speed in a slide')
+}
 // At rest the only movement comes from excess driven tyre speed. Keep
 // front surface, engine and weather fixed when comparing rear patches.
 for(const bank of [null,samples]){

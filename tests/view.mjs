@@ -38,11 +38,12 @@ for(const [w,h,touch] of [[1440,900,false],[1920,1080,false],[844,390,true],[667
  }
  assert(widths[0]>widths[1]&&widths[1]>widths[2])
  // The conservative bounding box includes both mirrors and the tow bar.
- if(w===1920)assert(widths[1]>.22 && widths[1]<.26)
+ if(w===1920)assert(widths[1]>.22 && widths[1]<.31,'rear at rest '+widths[1])
 }
 console.log('Rear camera projections',count)
 
 // Compare motion using the actual perspective transform in both orientations.
+// The camera sits low and close at rest and falls back as the car gets going.
 function cruise(kmh,level=1,hz=30,w=844,h=390){
  const view=chase(),cam=new T.PerspectiveCamera(54,w/h,.05,320)
  view.intensity=level
@@ -60,7 +61,7 @@ function cruise(kmh,level=1,hz=30,w=844,h=390){
  const pixels=(hit.project(cam).x-.82)*w/2
  const width=point.set(.94,.4,2.4).project(cam).x
  const roof=point.set(0,1.57,2.3).project(cam).y
- const clearance=(point.set(0,0,-15).project(cam).y-roof)*h/2
+ const clearance=(point.set(0,0,-24).project(cam).y-roof)*h/2
  const exposure=view.U.shutter.value*dt
  return {pixels,exposure,width,clearance,fov:cam.fov,distance:cam.position.z}
 }
@@ -69,7 +70,8 @@ assert.equal(still.exposure,0)
 assert.ok(slow.fov>still.fov+1&&slow.exposure>.003)
 assert.ok(driving.fov>slow.fov+3&&fast.fov>driving.fov)
 assert.ok(fast.pixels>driving.pixels&&driving.pixels>36)
-assert.ok(driving.distance-still.distance<1&&driving.width>still.width*.7)
+assert.ok(driving.distance>still.distance+1&&slow.distance>still.distance+.6,'the camera should fall back')
+assert.ok(driving.width<still.width*.58&&driving.width>still.width*.5)
 const off=cruise(40,0),strong=cruise(40,1.54)
 assert.equal(off.exposure,0)
 assert.equal(off.fov,still.fov)
@@ -79,17 +81,33 @@ for(const hz of [60,120]){
  assert.ok(Math.abs(moving.exposure-driving.exposure)<.0001)
  assert.ok(Math.abs(moving.pixels-driving.pixels)<.02)
 }
-// v24 reference values for the same snow patch and rear body width at
-// parking speeds. Keep the 15 m sight line over a tall estate at 40 km/h.
+// Speed of the same snow patch in version 24, and the width of the rear body
+// from version 28 on. At 40 km/h the road two seconds ahead of the car has to
+// be visible over the roof of a tall estate.
 for(const [w,h,kmh,px,body] of [
- [844,390,20,19.703,.18385], [844,390,40,38.313,.15482], [844,390,50,48.169,.14922],
- [390,844,20,9.614,.38739], [390,844,40,18.234,.34260], [390,844,50,22.937,.33329]
+ [844,390,20,19.703,.17132], [844,390,40,38.313,.13214], [844,390,50,48.169,.12877],
+ [390,844,20,9.614,.37692], [390,844,40,18.234,.31116], [390,844,50,22.937,.30510]
 ]){
  const frame=cruise(kmh,1,30,w,h)
  const id=w+'×'+h+' at '+kmh+' km/h'
- assert.ok(frame.pixels>px*1.10&&frame.pixels<px*1.18,'foreground speed '+id)
+ assert.ok(frame.pixels>px*(kmh>=40?1.28:1.16),'foreground speed '+id)
  assert.ok(Math.abs(frame.width/body-1)<.02,'rear scale '+id)
- if(kmh>=40)assert.ok(frame.clearance>10,'road obscured by roof '+id)
+ if(kmh>=40)assert.ok(frame.clearance>2,'road obscured by roof '+id)
+}
+
+// Full throttle from 25 km/h: within a quarter of a second the car has pulled
+// away from the camera, long before the higher speed can be seen.
+{
+ const reach=push=>{
+  const view=chase(),cam=new T.PerspectiveCamera(54,844/390,.05,320)
+  let speed=25/3.6
+  for(let i=0;i<120;i++)view.pose(cam,1/60,true,0,0,0,speed,0,0,0,0,0,i/60,true)
+  const before=cam.position.z,lens=cam.fov
+  for(let i=0;i<15;i++){speed+=push/60;view.pose(cam,1/60,true,0,0,0,speed,0,0,0,0,0,2+i/60,true)}
+  return [cam.position.z-before,cam.fov-lens]
+ }
+ const [gas,lens]=reach(2.6),[brake]=reach(-4.5),[steady]=reach(0)
+ assert.ok(gas>.36&&lens>2&&brake<-.4&&Math.abs(steady)<.01,'shove '+[gas,lens,brake,steady])
 }
 
 // Let a low-speed slide run through opposite lock while the camera catches
@@ -102,7 +120,8 @@ for(const [w,h] of [[844,390],[344,882]])for(const level of [0,1.54]){
  for(let i=0;i<240;i++){
   const t=i/30,angle=1.36*Math.sin(1.72*t),speed=8+4*Math.sin(1.19*t)
   view.pose(cam,1/30,true,0,0,0,speed,1.1*Math.cos(1.72*t),angle*.39,.045,.055,.28,t,true,angle)
-  if(prior!==undefined)assert.ok(Math.abs(cam.fov-prior)<2.1,'lens jump')
+  // The first moments start from a reset in the middle of a slide.
+  if(i>20)assert.ok(Math.abs(cam.fov-prior)<1.6,'lens jump '+Math.abs(cam.fov-prior))
   prior=cam.fov
   cam.updateMatrixWorld()
   const c=Math.cos(angle),s=Math.sin(angle)

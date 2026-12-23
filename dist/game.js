@@ -3,7 +3,7 @@ import {carShade,casterMesh} from './occlusion.js'
 import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
 import {cabin,seatDriver} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
-import {windSheets} from './spindrift.js'
+import {rushingGrains,windSheets} from './spindrift.js'
 import {createFilm,deepColour} from './film.js'
 import {createDaylight} from './daylight.js'
 import {CAST,yardLight} from './yardlight.js'
@@ -43,7 +43,7 @@ import {classicSpecs,models,modelName} from './classics.js'
 import {pv544} from './pv544.js'
 import {series140} from './series140.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
-import {Chassis,travel} from './chassis.js'
+import {Chassis,travel,pedalRate} from './chassis.js'
 import {Driveline} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
@@ -1310,6 +1310,7 @@ if(daylight){
 }
 const lightField={...climate,...shared,lampSites:{value:lampSites.map(p=>new T.Vector4(...p))},center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
 if(R.isWebGLRenderer)windSheets(scene,lightField,firn,pack.texture,isTouch)
+const grainsPast=R.isWebGLRenderer?rushingGrains(scene,lightField,isTouch):null
 const N=isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
 let numSnow=0,mode=2
 for(let i=0;i<N;i++){flakes[i*3]=rnd()*50-25;flakes[i*3+1]=rnd()*12;flakes[i*3+2]=rnd()*50-25;flakeType[i]=rnd()}
@@ -1718,7 +1719,7 @@ else if(!reverse){
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
 footBrake=!!brake
 const open=(gas||reverse)&&!brake
-throttle=approach(throttle,open?(reverse?pressure:pedal):0,open?22:33,dt)
+throttle=approach(throttle,open?(reverse?pressure:pedal):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
 const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
@@ -1727,7 +1728,7 @@ grip=chassis.grip
 omega=chassis.omega
 vx+=dt*(fx*chassis.ax+rx*chassis.ay);vz+=dt*(fz*chassis.ax+rz*chassis.ay)
 if(heavy>.001){
- let resist=Math.exp(-heavy*(1.55+.118*speed)*dt)
+ let resist=Math.exp(-heavy*(1.05+.08*speed)*dt)
  vx*=resist;vz*=resist;omega*=Math.sqrt(resist)
 }
 yaw+=omega*dt
@@ -2139,6 +2140,7 @@ headlight.distance=29+beam*64
 headlight.angle=.472-beam*.203
 blizzard(dt)
 plume(dt)
+grainsPast?.(playing?vx:0,playing?vz:0,view,playing&&!overlay?rig.stretch:0)
 const pendingFrame=drawFrame(dt)
 if(pendingFrame)return pendingFrame.then(()=>{requestAnimationFrame(frame)})
 requestAnimationFrame(frame)}

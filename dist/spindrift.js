@@ -73,3 +73,60 @@ export function windSheets(scene,light,firn,field,coarse){
  clouds.frustumCulled=false;clouds.layers.set(1);clouds.renderOrder=3;clouds.userData.noBatch=true
  scene.add(clouds)
 }
+
+// Loose grains hang in the air over the snow. Standing still they are hardly
+// seen. At speed they become short streaks that rush past the camera, longest
+// at the edges of the picture and thickest just above the ground. They stay
+// where they are in the world, so what they show is how fast the car moves.
+export function rushingGrains(scene,light,coarse){
+ const count=coarse?300:460,seeds=new Float32Array(count*4)
+ let state=7717
+ const random=()=>(state=(1664525*state+1013904223)>>>0)/4294967296
+ for(let i=0;i<seeds.length;i++)seeds[i]=random()
+ const plane=new T.PlaneGeometry(1,1),geo=new T.InstancedBufferGeometry()
+ geo.index=plane.index;geo.setAttribute('position',plane.attributes.position)
+ geo.setAttribute('germ',new T.InstancedBufferAttribute(seeds,4));geo.instanceCount=count
+ const rush={value:new T.Vector4()},eyes={value:new T.Vector2()}
+ const mat=new T.ShaderMaterial({
+  uniforms:{...light,rush,eyes},transparent:true,depthWrite:false,
+  vertexShader:`${snowRadiance}
+   uniform vec4 rush;uniform vec2 eyes;attribute vec4 germ;varying vec4 tone;varying vec2 along;
+   void main(){
+    // The box is 24 metres wide and lies mostly ahead of the camera.
+    vec2 middle=cameraPosition.xz+eyes*8.;
+    vec3 p=vec3(middle.x,.06+3.3*germ.y*germ.y,middle.y);
+    p.xz+=mod(germ.xz*24.+vec2(seconds*(.5+storm*3.),seconds*.21*germ.w)-middle,24.)-12.;
+    float edge=1.-smoothstep(8.,12.,max(abs(p.x-middle.x),abs(p.z-middle.y)));
+    // From where the grain was a moment ago to where it is now, as seen by
+    // a camera that travels with the car.
+    vec4 a=viewMatrix*vec4(p,1.),b=viewMatrix*vec4(p-vec3(rush.x,0.,rush.y)*rush.z*(.6+.8*germ.w),1.);
+    a.z=min(a.z,-.35);b.z=min(b.z,-.35);
+    vec4 from=projectionMatrix*a,to=projectionMatrix*b;
+    float wide=projectionMatrix[1][1]/projectionMatrix[0][0];
+    vec2 s=(to.xy/to.w-from.xy/from.w)*vec2(wide,1.);float len=length(s);
+    vec2 dir=len>.00001?s/len:vec2(0.,1.),side=vec2(-dir.y,dir.x);
+    vec4 at=mix(from,to,position.y+.5);
+    float size=max(.0016,(.0035+.0075*germ.w*germ.w)*projectionMatrix[1][1]/at.w);
+    at.xy+=(side*position.x*size*2.+dir*position.y*size*2.)/vec2(wide,1.)*at.w;
+    gl_Position=at;along=position.xy*2.;
+    float close=smoothstep(.7,2.2,-a.z)*(1.-smoothstep(9.,17.,-a.z));
+    // The same light spread over a longer streak makes it fainter.
+    float faint=mix(1.,size*2./(size*2.+len),.55);
+    tone=vec4(min(vec3(2.6),scatterAt(p,.1)*1.25),rush.w*edge*close*faint*(.5+.5*germ.w));
+    if(tone.a<.004)gl_Position=vec4(0.,2.,0.,1.);
+   }`,
+  fragmentShader:`varying vec4 tone;varying vec2 along;
+   void main(){float a=(1.-along.x*along.x)*(1.-along.y*along.y*along.y*along.y);gl_FragColor=vec4(tone.rgb,tone.a*a);}`
+ })
+ const mesh=new T.Mesh(geo,mat)
+ mesh.frustumCulled=false;mesh.layers.set(1);mesh.renderOrder=4;mesh.userData.noBatch=true;mesh.visible=false
+ scene.add(mesh)
+ // Velocity over the ground, how the camera is turned and how strongly the
+ // player wants to feel the speed (0 switches the streaks off).
+ return (vx,vz,view,stretch)=>{
+  const speed=Math.hypot(vx,vz),t=Math.min(1,Math.max(0,(speed-2.5)/8))
+  rush.value.set(vx,vz,.026,t*(2-t)*Math.min(1.25,stretch*1.3)*.8)
+  eyes.value.set(-Math.sin(view),-Math.cos(view))
+  mesh.visible=rush.value.w>.01
+ }
+}

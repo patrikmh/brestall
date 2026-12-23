@@ -31,6 +31,13 @@ const aw=[2.22,2.45,1.45,1,.69],bw35=[2.09,2.39,1.45,1],m40=[3.25,3.13,1.99,1.36
 const b230={peak:184,at:3030,fall:2940,idle:840,stall:2220,shift:5000}
 const b20={peak:157,at:2300,fall:2170,idle:735,stall:2200,shift:4700}
 const b18={peak:137,at:3000,fall:1650,idle:770,stall:1840,shift:4650}
+// How the rear answers the throttle. Kick is the yaw acceleration of a stab at
+// the pedal, scrub how much sideways grip a spinning tyre gives away, dig the
+// push from snow thrown backwards, and hold what keeps a slide from growing on
+// its own past from (radians). Swap helps a flick from one side to the other.
+const rear={studs:.56,kick:4.6,scrub:.45,dig:.21,from:.47,hold:1.75,swap:3,calm:2.2}
+// How fast the throttle follows the thumb, down and up.
+export const pedalRate=gas=>gas?42:33
 export const travel=PI*3.5
 function approach(v,target,k,dt){return v+(target-v)*(1-exp(-k*dt))}
 export class Chassis{
@@ -58,7 +65,7 @@ export class Chassis{
   this.reset()
  }
  reset(){
-  this.powerSlip=this.driveUtil=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
+  this.powerSlip=this.driveUtil=this.settled=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
   this.gear=1;this.rpm=this.engine===b230?850:this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
@@ -122,10 +129,14 @@ export class Chassis{
   // Extra traction is strongest on packed snow, tapering on the faster
   // access road. Preserve reverse and handbrake lock-up behaviour.
   const bite=reverse?0:(tune.bite+.033*trim)*(1-.68*clip((V-12)/10))
+  const studs=reverse?0:rear.studs*clip(1.25-V/8)*(1-.36*clip((this.spin-1.6)/5))
   this.slip=atan2(v,max(1.6,V))
   const fwd=this.base*.5,latTransfer=clip(this.sway*this.cgHeight/(9.81*this.track),-.19,.19)
   const frontShare=clip(this.share-this.surge*this.cgHeight/(9.81*this.base),.34,.69)
-  const live=clip((speed-.65)/2.5),dynamic=live*live*(3-2*live)
+  // Spinning rear wheels with the steering turned count as movement. Otherwise
+  // the rolling constraint below holds the car still in the middle of a doughnut.
+  const churn=hand||reverse||brake?0:this.spin*abs(this.steer)
+  const live=clip((speed+.45*churn-.65)/2.5),dynamic=live*live*(3-2*live)
   let rearCap=0,frontCap=0,driveCap=0,snow=0
   for(const t of this.contacts){
    const zOff=t.front?-fwd:fwd
@@ -136,7 +147,9 @@ export class Chassis{
    // Distinct peak, breakaway and recovery on each patch, with a small
    // reduction in effective coefficient at high vertical tyre load.
    t.cap=9.81*weight*(.218+.335*t.grip)*(1-.235*(weight-.25))
-   t.driveCap=t.front?t.cap:t.cap*(1+bite*(.68+.32*t.grip))
+   // Studs find something to hold on to even on glassy ice, best at low
+   // speed and with a light foot.
+   t.driveCap=t.front?t.cap:t.cap*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
    if(t.front)frontCap+=t.cap
    else{rearCap+=t.cap;driveCap+=t.driveCap}
    snow+=t.grip
@@ -163,7 +176,7 @@ export class Chassis{
   const rearSnow=(this.contacts[1].grip+this.contacts[3].grip)*.5
   const freeSpin=reverse?1.8:(10.1+trim*2.67)*(1+.17*(1-rearSnow))
   const targetSpin=min(max(0,6140/crank-V),freeSpin*(1-exp(-1.35*overload)))
-  this.spin=approach(this.spin,targetSpin,hand||brake?47:targetSpin>this.spin?11.8:14,dt)
+  this.spin=approach(this.spin,targetSpin,hand||brake?47:targetSpin>this.spin?26:14,dt)
   // Use only driven wheel overspeed for the telltale and rooster tails.
   // Neither sideways speed nor a locked axle can switch them on.
   this.powerSlip=hand||brake?0:clip((this.spin-.72)/(5.3+.095*V))
@@ -171,7 +184,19 @@ export class Chassis{
   // A tyre takes a moment to find clean snow again after a sudden lift.
   // Restoring all cornering force in one simulation tick makes the rear
   // axle snap straight, particularly between two throttle applications.
-  this.driveUtil=approach(this.driveUtil,hand?1:breakaway,hand?31:gas>.6?13:7.6,dt)
+  this.driveUtil=approach(this.driveUtil,hand?1:breakaway,hand?31:breakaway>this.driveUtil?26:7.6,dt)
+  // A stab at the throttle throws the tail out at once, towards the side the
+  // car is already turning to. The throw is over in a third of a second and
+  // fades as the car comes round, so a long slide is still up to the driver.
+  const free=reverse||hand||brake?0:1
+  this.settled=approach(this.settled,breakaway,breakaway>this.settled?4.2:9,dt)
+  const side=clip(this.slip*6+(this.steer*3.2+this.omega*1.3)*clip(1-5*abs(this.slip)),-1,1)
+  const thrown=free*rear.kick*max(0,breakaway-this.settled)*clip((V-1)/4)*clip(1.35-2.7*abs(this.slip))*side
+  // With the wheel straight and the tail in line, the tyres keep their hold
+  // sideways. Full throttle on a straight should not need any steering.
+  const asked=free*clip(abs(this.steer)*5+abs(this.slip)*4)
+  // Full lock and spinning wheels at walking pace: the tail walks round the nose.
+  const ring=free*clip((this.spin-2)/4)*clip(abs(this.steer)*1.8-.5)*clip(1.5-V/5.5)
   // On glassy ice a small amount of slip pulls harder than spinning
   // freely. Scale the driven ellipse, so spinning doesn't buy lateral
   // grip. Packed snow keeps its launch traction as the tread digs in.
@@ -205,7 +230,16 @@ export class Chassis{
     fx=(reverse?-1:1)*min(demand*split,limit)-engineDrag*clip(along,-1,1)*.5
     fx=clip(fx,-limit,limit)
    }
-   const budget=t.cap*sqrt(max(0,1-(fx/longitudinal)**2))
+   let budget=t.cap*sqrt(max(0,1-(fx/longitudinal)**2))
+   if(!t.front&&asked){
+    // A spinning tyre mostly slides backwards, so little of its friction is
+    // left across the car until the axle itself moves sideways.
+    const lateral=abs(across)+.5
+    budget*=1-asked*(1-lateral/Math.hypot(lateral,rear.scrub*this.spin))
+   }
+   // Loose snow thrown backwards pushes the car on. It keeps the speed up in
+   // a slide and gives a quicker start. There is nothing to throw on ice.
+   if(!t.front&&free)fx+=9.81*t.weight*rear.dig*breakaway*t.grip*(1-.65*clip((speed-7)/9))
    const loose=clip(this.driveUtil-breakaway)
    const fy=-sign(t.alpha)*brush*budget*(locked?.138:t.front?1:1-.47*loose)
    const F=fx*c+fy*s,B=fy*c-fx*s
@@ -215,7 +249,8 @@ export class Chassis{
    skid=max(skid,a*(t.front?.53:1))
   }
   // Oppose translational motion without reversing a nearly stopped car.
-  const drag=.123+.00186*speed*speed+.088*this.grip+plough*min(speed*.4,2.35)
+  // Shallow snow hardly slows the car. It takes a real drift to do that.
+  const drag=.123+.00186*speed*speed+.088*this.grip+plough*(.4+.6*plough)*min(speed*.31,1.8)
   ax-=clip(u/dt,-drag,drag)
   ay-=clip(v,-5,5)*plough*.25
   const slip=this.slip,drift=clip((abs(slip)-.067)*2.7)*dynamic
@@ -223,12 +258,20 @@ export class Chassis{
   // Modest stability assistance for digital controls. Lifting restores
   // rear lateral capacity and countersteer adds yaw damping, not a snap
   // back to the heading. With the handbrake pulled the axle stays loose.
-  const assist=hand?.08:(.64+.36*(1-gas)+.39*counter)
+  const assist=hand?.08:(.64+.36*(1-gas)+.39*counter)*(1-.9*ring)
   // As load comes off the rear axle, let a centred rack settle on ice.
   // Leave the driver in control under power or on the handbrake.
   const settle=hand?0:clip(1-abs(this.steer)*4)*clip(1-2.6*gas)*(1-this.grip)
   const damping=.21+drift*(1.13+.66*counter)*assist+.47*settle*dynamic
-  let omega=yaw+dt*(moment/this.inertia-damping*yaw-drift*slip*assist*1.33)
+  // A slide on half lock settles by itself around 35 degrees with the throttle
+  // open. More lock than that is a request to go all the way round.
+  const greedy=clip((this.steer*sign(slip)-.45)*2.5),flick=clip((-this.steer*sign(slip)-.2)*2.5)*drift
+  const hold=hand?0:(rear.hold*clip((abs(slip)-rear.from)*1.7)*(1-ring)*(1-greedy)+rear.swap*flick)*dynamic*sign(slip)
+  // With the throttle open the angle itself is slow to change, whatever the
+  // yaw rate. It gives the driver time to place the car. Lifting lets go.
+  const swing=yaw+(ay*u-ax*v)/max(speed*speed,9)
+  const calm=hand?0:rear.calm*clip((abs(slip)-.32)*3.4)*gas*(1-flick)*(1-ring)*(1-greedy)*dynamic*swing
+  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-hold-calm)
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature
   const correction=(1-dynamic)*(1-exp(-dt*29))
@@ -237,13 +280,13 @@ export class Chassis{
   this.omega=clip(omega,-2.36,2.36)
   this.ax=ax;this.ay=ay
   this.slide=clip((skid-.042)*2.91+breakaway*.23)
-  this.surge=approach(this.surge,ax,9.3,dt)
+  this.surge=approach(this.surge,ax,13,dt)
   this.sway=approach(this.sway,clip(ay,-6,6),10,dt)
   // Body movement follows actual tyre forces. Tuned cars settle
   // sooner, even when accelerating harder than their stock counterpart.
   const compliance=tune.spring*(1-.073*trim)
   this.dRoll+=dt*((this.sway*.0138*compliance-this.roll)*105-12.4*this.dRoll)/compliance
-  this.dPitch+=dt*((this.surge*.0109*compliance-this.pitch)*124-14*this.dPitch)/compliance
+  this.dPitch+=dt*((this.surge*.0137*compliance-this.pitch)*124-14*this.dPitch)/compliance
   this.roll+=dt*this.dRoll;this.pitch+=dt*this.dPitch
   // Both the tachometer and the audio use the same crank speed. At low
   // speed the usual converter stall floor used to swallow the first part
