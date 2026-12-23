@@ -182,8 +182,10 @@ console.log('PASS distinct starts, coast, braking, roll, lift-off, wheelspin and
   waits.push(at/120-1.2)
   assert(waits.at(-1)<.22,'throttle answer '+[m,tr,patch,waits.at(-1).toFixed(3)])
   // Half lock and full throttle is a slide that stays, at a useful speed.
-  const slide=simulate(m,tr,()=>patch,t=>[.42,t<.4?.3:1],35/3.6,6,120,true),speed=3.6*hypot(slide.u,slide.v)
-  assert(slide.peak<.95&&slide.final>.42&&slide.final<.75&&speed>32&&speed<52,'held slide '+[m,tr,patch,slide.peak,slide.final,speed])
+  // It goes round in a circle that fits between the lamp posts.
+  let rate=0;const slide=simulate(m,tr,()=>patch,(t,engine,car)=>{rate=abs(car.omega);return [.42,t<.4?.3:1]},35/3.6,6,120,true),speed=3.6*hypot(slide.u,slide.v)
+  assert(slide.peak<.95&&slide.final>.42&&slide.final<.75&&speed>27&&speed<45,'held slide '+[m,tr,patch,slide.peak,slide.final,speed])
+  if(patch>.7)assert(speed/3.6/rate<29,'radius '+[m,tr,speed/3.6/rate])
   // Letting go of everything straightens the car up again.
   const lift=simulate(m,tr,()=>patch,t=>t<1.6?[.42,1]:[0,0],35/3.6,3.4,120,true)
   assert(abs(lift.final)<.1,'lift '+[m,tr,patch,lift.final])

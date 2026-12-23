@@ -17,9 +17,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 [Se version 27 och 28 i drygt 40 km/h](docs/fart-v28.webp). Bilderna är tagna från samma plats med spelkameran på mobil.
 
 - **Gasen** – ge full gas i en lätt sväng i 35 km/h. Bakvagnen släpper efter knappt 0,2 sekunder, mot ungefär 0,3 tidigare. På is drar bilen bättre från stillastående, och grund snö bromsar mindre.
-- **Sladden** – med halvt rattutslag och full gas ställer sig bilen i en sladd på ungefär 35 grader och håller farten kring 40 km/h. Fullt utslag ger en snurr. Släpper du allt rätar bilen upp sig.
+- **Sladden** – med halvt rattutslag och full gas ställer sig bilen i en sladd på ungefär 30 grader och håller farten kring 35 km/h. Snön som packas mot däcken gör att den svänger runt i sladden. Fullt utslag ger en snurr. Släpper du allt rätar bilen upp sig.
 - **Byta sida** – styr emot ordentligt och gasa igen, så går bilen från en sladd åt vänster till en åt höger på drygt en sekund.
-- **Munkar** – fullt utslag och full gas från stillastående. Bilen går runt på ungefär fem sekunder.
+- **Munkar** – fullt utslag och full gas från stillastående. Bilen går runt på drygt fyra sekunder.
 - **Kameran** – ligger lågt och nära när bilen står still. När du gasar drar bilen ifrån, linsen vidgas och marken rusar förbi. Lösa snökorn blir till streck.
 - **Ljudet** – dubbar, snö och vind växer med farten och hörs även i en mobilhögtalare.
 
@@ -54,13 +54,13 @@ Spinnet hörs som ett rasp på is och ett dovare knaster i snö. Snön skjuter u
 
 | Modell | Körkänsla | 0–40 km/h med Original |
 | --- | --- | ---: |
-| PV544 | Snabb styrning och kraftig motorbroms | 3,44 s |
-| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 3,88 s |
-| 145 | Lugn styrning, kränger mer i kurvor | 3,88 s |
-| 244 | Direkt styrning, lätt att ställa ut | 3,37 s |
-| 245 | Stadigare bakvagn än 244 | 3,71 s |
-| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,20 s |
-| 745 | Lätt motorbroms, håller långa sladdar | 3,47 s |
+| PV544 | Snabb styrning och kraftig motorbroms | 3,37 s |
+| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 3,82 s |
+| 145 | Lugn styrning, kränger mer i kurvor | 3,83 s |
+| 244 | Direkt styrning, lätt att ställa ut | 3,32 s |
+| 245 | Stadigare bakvagn än 244 | 3,65 s |
+| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,14 s |
+| 745 | Lätt motorbroms, håller långa sladdar | 3,41 s |
 
 Tiderna är mätta i version 28 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
 
