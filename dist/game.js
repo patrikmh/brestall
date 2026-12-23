@@ -1851,8 +1851,8 @@ function frameMeter(){
 }
 const meter=frameMeter()
 function benchmarkStep(j){
- // Look ahead along a counterclockwise circle on the open lot.
- const t=atan2(-z,x)+.51,aim=atan2(x-16*cos(t),z+16*sin(t))
+ // Look ahead along a clockwise circle on the open part of the car park.
+ const u=x-26,v=z+6,t=atan2(-v,u)-.51,aim=atan2(u-16*cos(t),v+16*sin(t))
  axis=cl(angle(aim-yaw)*1.57-omega*.18,-1,1)
  keys.KeyW=speed<8.4
  keys.Space=j>990&&j<1045

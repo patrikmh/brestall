@@ -197,8 +197,8 @@ export function storefront({kit,rooms,coarse}){
  for(const [x,y,z] of dockLamps){kit.box(x,y+.16,z+.7,.7,.12,.5,frame);kit.box(x,y+.09,z+.7,.6,.03,.36,P.lamp);kit.bar([x,y+.4,z+1.08],[x,y+.2,z+.8],.03,frame);kit.light(x,y,z,1.2,1,true)}
  fine.icicles([left,7.95,back-.2],[right,7.95,back-.2],coarse?40:110,.7,8)
  // The stair tower in brick and the plant that sorts waste.
- const T_=kit.at(-15.2,0,-198.2);T_.box(0,4.9,0,12.6,9.8,8,brick,{r:.02});T_.box(0,9.9,0,12.9,.3,8.3,frame);T_.cap(0,10.05,0,12.7,8.1,.4,{cell:.8});T_.box(2,1.15,-4.04,1.2,2.3,.1,deep)
- rooms.pane(-19.6,6.4,-202.26,2.2,1.3,Math.PI,3,{seed:4,deep:4,level:.8});rooms.pane(-13.6,6.4,-202.26,2.2,1.3,Math.PI,3,{seed:7,deep:4,level:.3})
+ const T_=kit.at(-15.2,0,-197.1);T_.box(0,4.9,0,12.6,9.8,8,brick,{r:.02});T_.box(0,9.9,0,12.9,.3,8.3,frame);T_.cap(0,10.05,0,12.7,8.1,.4,{cell:.8});T_.box(2,1.15,-4.04,1.2,2.3,.1,deep)
+ rooms.pane(-19.6,6.4,-201.16,2.2,1.3,Math.PI,3,{seed:4,deep:4,level:.8});rooms.pane(-13.6,6.4,-201.16,2.2,1.3,Math.PI,3,{seed:7,deep:4,level:.3})
  const crush=kit.at(-4.6,0,-198.6);crush.box(0,1.35,0,2.5,2.3,5.4,paint(0x1f6a4a,.5,.2));crush.box(0,2.2,1.6,2.2,1.5,1.8,P.iron);crush.cap(0,2.5,-.9,2.4,3.4,.3,{cell:.4});for(const s of [-1,1])for(const z of [-2,-.7,.7,2])crush.box(s*1.27,1.35,z,.08,2.3,.12,paint(0x174d37,.5,.2))
  for(const [x,z,n] of [[64.5,-197.2,7],[66.2,-197.4,4],[1.5,-197.3,9]]){
   const s=kit.at(x,0,z,.1);for(let i=0;i<n;i++){for(const k of [-.36,0,.36])s.box(0,.15*i+.105,k,1.18,.022,.13,P.wood,{r:.004});for(const k of [-.5,0,.5])s.box(k,.15*i+.055,0,.1,.075,.78,P.wood,{r:.004})}

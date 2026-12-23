@@ -10,7 +10,7 @@ import {CAST} from './yardlight.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {parts} from './parts.js'
-import {halls,site} from './site.js'
+import {halls,site,poles} from './site.js'
 
 // Puts the whole place together and keeps the moving bits moving.
 const {PI,hypot,max}=Math
@@ -29,7 +29,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  flags()
  // Poles and wires that follow the big road.
  function power(kit){
-  const xs=[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300],z=152.6
+  const xs=poles.map(p=>p[0]),z=poles[0][1]
   const wire=paint(0x101216,.7)
   for(let i=1;i<xs.length;i++)for(const s of [-.72,0,.72]){const a=xs[i-1],b=xs[i];kit.tube([[a,9.95+.35*(s===0),z+s],[(a*3+b)/4,9.38+.35*(s===0),z+s],[(a+b)/2,9.18+.35*(s===0),z+s],[(a+b*3)/4,9.38+.35*(s===0),z+s],[b,9.95+.35*(s===0),z+s]],.014,wire,{n:4,step:coarse?1:2})}
   for(const x of xs){

@@ -24,7 +24,7 @@ export const roads=[
  {name:'Bygdevägen',kind:'street',pts:[[-190,-128,6.4],[-128,-163,6.4],[-100,-177,6.4],[-75,-193,6.4],[-50,-207,6.4],[-12,-229,6.4],[26,-252,6.4],[76,-276.5,6.4]]},
  {kind:'lane',pts:[[-47,-208,6],[-35,-196,6]]},
  {kind:'lane',pts:[[31,-254,9],[43,-239,9]]},
- {kind:'lane',pts:[[-68,-157,5.8],[-38,-157.5,5.8],[-31,-152,5.8],[-30.6,-120,5.8],[-30.6,-92,5.8],[-26,-83,5.8],[-14,-69,6.4]]},
+ {kind:'lane',pts:[[-68,-157,5.8],[-38,-157.5,5.8],[-31,-152,5.8],[-30.6,-120,5.8],[-30.6,-92,5.8],[-30.2,-81.5,5.8],[-26.6,-73.6,5.8],[-14,-67.6,6.4]]},
  {kind:'lane',pts:[[80,-198,7.4],[80.2,-130,7],[80.4,-66,7.6]]},
  {name:'Hedvägen',kind:'street',pts:[[59,36.5,7.4],[160,37,7.4],[257,38.4,7.4]]},
  {kind:'lane',pts:[[59,34,8.4],[59,62,8.4]]},
@@ -53,7 +53,7 @@ export const yards=[
 // Solid buildings: centre, half width, half depth, height.
 export const halls={
  depot:[29,-135,46,60,8],annex:[-22.6,-138.5,5.6,26.5,5.2],annexFront:[-21,-89,4,11,4.4],kiosk:[38.7,37,3.6,6.8,3.4],
- furniture:[-137,-88,33,11,7],furnitureSouth:[-137,-51,33,14,7],shed:[48,-247,5,3.6,3],
+ furniture:[-137,-88,33,11,7],furnitureSouth:[-137,-51,33,14,7],shed:[50.4,-247.6,5,3.6,3],
  stable:[-83.2,194.8,4.8,10.2,4.4],travel:[-59.5,202,7.5,27,5.6],cars:[165,187.6,35,21.4,7.4],service:[205.5,59.3,4.8,8.2,3.8]
 }
 export const doorways=[-1,60]
@@ -63,8 +63,8 @@ export const station={x:168,z:63.6,truck:[187.4,60],totem:[151.5,46.5]}
 export const flagpoles=Array.from({length:8},(_,i)=>[74.6-.2*i,-50+9.8*i])
 // Each street lamp stands beside the road and reaches out over it.
 export const streetLamps=[[-101,135.8,0,1],[-59,135.8,0,1],[-17,135.8,0,1],[24,131.4,0,1],[64,128.6,0,1],[140,126.8,0,1],[178,126.8,0,1],
- [109.6,74,-1,0],[107.6,112,-1,0],[84,31.4,0,1],[122,31.6,0,1],[220,32,0,1],[251.6,-8,1,0],[247.2,-72,1,0],[243,-150,1,0],
- [-91,104,1,0],[-91,62,1,0],[-91,20,1,0],[-91.6,-22,1,0],[-92,-64,1,0],[-74,-138,1,0],[-66,-203.6,.5,.87],[-6,-238.2,.5,.87],[52,-270,.5,.87],[-38.6,176,1,0]]
+ [109.6,74,-1,0],[107.6,112,-1,0],[84,31.4,0,1],[122,31.6,0,1],[220,32,0,1],[249.3,-8,1,0],[245,-72,1,0],[241,-150,1,0],
+ [-91,104,1,0],[-91,62,1,0],[-91,20,1,0],[-91.6,-22,1,0],[-92,-64,1,0],[-74,-138,1,0],[-66,-203.6,.5,.87],[-6,-238.2,.5,.87],[52,-270,.5,.87],[-38.4,170.4,1,0]]
 // Every lamp that reaches the ground: x, height, z, strength.
 export const lampSites=[...masts.map(([x,z])=>[x,15.5,z,1]),...streetLamps.map(([x,z,u,v])=>[x+u*1.4,7.9,z+v*1.4,.62])]
 // Artics on the south side: middle, half length, turned across, what it pulls.
@@ -73,14 +73,23 @@ export const trucks=[[-68,87.4,8.3,0,'box'],[-62.6,84.4,8.1,0,'curtain'],[-29.5,
 export const planters=[[-61,6,1.7,4.6],[-45,15,1.7,4.8],[-61,26,1.7,4.6],[-45,35,1.7,4.6],[-61,45,1.7,4.6],[62.5,-49,1.8,3.2],[62.5,-21,1.8,3]]
 export const hedges=[[-78.4,-69,-34],[-78.4,-29,6],[-78.4,12,53],[-78.4,72,86]]
 // Mountains of ploughed snow: middle, radii, height.
-export const heaps=[[69,121,6.4,5.4,2.9],[-71.5,121,4.6,6,2.3],[73.5,-31,3.4,9,2],[-19,-178,3.4,7,2.2],[75,-206,4.6,5.4,2.5],[209.6,83.6,4,5.2,2.2],[-70.6,-164,3,4,1.4],
+export const heaps=[[69,121,6.4,5.4,2.9],[-71.5,121,4.6,6,2.3],[73.5,-31,3.4,9,2],[-19,-178,3.4,7,2.2],[85.6,-211,4.6,5.4,2.5],[209.6,83.6,4,5.2,2.2],[-76.4,-166,3,4,1.4],
  [133,232,5,3.8,2],[25,59.6,5.6,2.6,1.6]]
+// Poles of the power line along the big road.
+export const poles=[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300].map(x=>[x,152.6])
 export const zones=[{name:'Parkeringen',at:[15,4,.16]},{name:'Lastbilarna',at:[38,112,1.36]},{name:'Macken',at:[118,37,-PI/2]},{name:'Baksidan',at:[-58,-202.4,-1.05]}]
 
 // Everything that can be hit, as centre and half size.
 export function obstacles(){
  const list=[]
  for(const [x,z,w,h] of Object.values(halls))list.push([x,z,w,h])
+ for(const [x,z] of poles)list.push([x,z,.22,.22])
+ // Along the shop front: rails, the machines and the posts by the doors.
+ for(const [a,b] of [[7.5,20.5],[22.5,31],[36,46],[48,53]])list.push([(a+b)/2,-70.9,(b-a)/2,.08])
+ list.push([-12.2,-74.4,3.7,.6],[70.5,-74.4,2.5,.6])
+ for(const x of doorways)for(const s of [-1,1]){list.push([x+s*4.3,-74.2,1.1,.8]);for(const k of [2.7,3.7])list.push([x+s*k,-70.6,.1,.1])}
+ // The stair tower and the waste press at the back.
+ list.push([-15.2,-197.2,6.3,4.1],[-4.6,-198.7,1.35,2.8])
  for(const [x,z] of masts)list.push([x,z,.48,.48])
  for(const [x,z] of shelters)list.push([x,z,2.68,1.44])
  for(const [x,z] of streetLamps)list.push([x,z,.2,.2])
