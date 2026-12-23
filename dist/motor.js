@@ -6,8 +6,14 @@ import {Road} from './road-audio.js'
 const defaults={
  session:0,model:745,trim:0,rpm:850,throttle:0,boost:0,gear:1,hand:false,brake:false,
  speed:0,spin:0,slide:0,slip:0,spinRate:0,grip:.5,plough:0,heave:0,ridgeL:0,ridgeR:0,
- impact:0,pop:0,ignition:false,flash:0,high:false,wall:0,wallDelay:.08,wallPan:0,roof:0,storm:0,camera:1
+ impact:0,pop:0,chime:0,ignition:false,flash:0,high:false,wall:0,wallDelay:.08,wallPan:0,roof:0,storm:0,camera:1
 }
+// Short bell notes for the challenges, as delay, pitch, strength and decay:
+// start, point, end without a medal, bronze, silver and gold.
+const chimes=[
+ [[0,784,.11,16]],[[0,1175,.19,9],[.07,1568,.15,8]],[[0,440,.15,8],[.13,349,.15,6]],
+ [[0,587,.17,8],[.11,880,.19,5]],[[0,587,.17,8],[.1,740,.18,7],[.2,1109,.2,4.5]],[[0,587,.17,8],[.09,740,.18,8],[.18,880,.19,7],[.3,1175,.24,3.2]]
+]
 export class Motor{
  constructor(rate,bank=null){
   this.rate=rate
@@ -19,7 +25,7 @@ export class Motor{
   this.seed=85241
   this.crack=new Band(1790,.72,rate)
   this.shell=new Band(156,1.36,rate)
-  this.bang=0;this.popTime=1
+  this.bang=0;this.popTime=1;this.notes=[]
   this.envLag=1-Math.exp(-13/rate)
   this.sceneLag=1-Math.exp(-5/rate)
   this.echo=new Float32Array(Math.ceil(.25*rate))
@@ -36,9 +42,22 @@ export class Motor{
   this.seed=(Math.imul(this.seed,1664525)+1013904223)|0
   return this.seed/2147483648
  }
+ bell(){
+  let y=0,alive=false
+  for(const n of this.notes){
+   n.t+=1/this.rate
+   if(n.t<0){alive=true;continue}
+   const env=n.gain*Math.exp(-n.t*n.fade);if(env<.0005)continue
+   alive=true;const p=6.28318530718*n.hz*n.t
+   y+=env*(1-Math.exp(-n.t*900))*(Math.sin(p)+.3*Math.exp(-n.t*n.fade*1.7)*Math.sin(2.756*p))
+  }
+  if(!alive)this.notes=[]
+  return y
+ }
  set(data){
   const prev=this.controls
-  const s={...prev,impact:0,pop:0,ignition:false,...data}
+  const s={...prev,impact:0,pop:0,chime:0,ignition:false,...data}
+  if(s.chime>0)this.notes=(chimes[s.chime-1]??[]).map(([wait,hz,gain,fade])=>({t:-wait,hz,gain,fade}))
   const changed=s.session!==prev.session||s.trim!==prev.trim||s.model!==prev.model
   if(changed){
    this.echo.fill(0);this.bang=0;this.popTime=1
@@ -96,7 +115,7 @@ export class Motor{
    const source=motor+bang
    echo[this.idx]=source+.21*(road.l+road.r)
    if(++this.idx===len)this.idx=0
-   const centre=source*this.proximity+wall+roof+lot
+   const centre=source*this.proximity+wall+roof+lot+(this.notes.length?this.bell():0)
    const side=wall*this.wallPan*.69+tail*source+.13*roof-.19*lot
    const l=centre+road.l-side,r=centre+road.r+side
    // A bounded soft knee gives the pop headroom even on a mono phone.
@@ -283,7 +302,7 @@ export function createMotor(report=()=>{}){
  }
  return {
   set(d){
-   latest={...d,pop:0,impact:0,ignition:false}
+   latest={...d,pop:0,impact:0,chime:0,ignition:false}
    if(d.ignition)pendingStart=true
    if(!audible())return
    if(primary||queued){

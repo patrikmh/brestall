@@ -122,5 +122,6 @@ export function wheelTracks(R,coarse){
   map.viewport.set(0,0,size,size*2);map.scissor.set(0,0,size,size*2);map.scissorTest=false
   R.setClearColor(shade,alpha);R.setRenderTarget(null)
  }
- return {texture:map.texture,info,add,update,clear}
+ const prepare=()=>{R.setRenderTarget(map);R.compile(scene,cam)}
+ return {texture:map.texture,info,add,update,clear,prepare}
 }

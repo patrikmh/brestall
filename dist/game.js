@@ -3,7 +3,10 @@ import {carShade,casterMesh} from './occlusion.js'
 import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
 import {cabin,seatDriver} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
-import {windSheets} from './spindrift.js'
+import {rushingGrains,windSheets} from './spindrift.js'
+import {createTrials,trials} from './trials.js'
+import {sprayedLines,springPoles} from './courses.js'
+import {scoreboard} from './scoreboard.js'
 import {createFilm,deepColour} from './film.js'
 import {createDaylight} from './daylight.js'
 import {CAST,yardLight} from './yardlight.js'
@@ -28,8 +31,7 @@ import {prepareWorld} from './visibility.js'
 import {variants,calibrate,halfTrack,stripRise,archLift} from './coachwork.js'
 import {snowRadiance,grainsVertex,grainsFragment} from './snowlight.js'
 import {chase} from './optics.js'
-import {parked} from './fleet.js'
-import {thinned} from './thin.js'
+import {parkFleet,MIRROR} from './fleet.js'
 import {openGarage} from './garage.js'
 import {thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
@@ -44,7 +46,7 @@ import {classicSpecs,models,modelName} from './classics.js'
 import {pv544} from './pv544.js'
 import {series140} from './series140.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
-import {Chassis,travel} from './chassis.js'
+import {Chassis,travel,pedalRate} from './chassis.js'
 import {Driveline} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
@@ -105,7 +107,7 @@ const now=performance.now(),stable=previousEye.distanceToSquared(cam.position)<.
 if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height&&stable&&now-lastReflection<(playing?31:46))return
 lastReflection=now;previousEye.copy(cam.position);previousView.copy(cam.quaternion)
 target.setSize(w,height)
-mirrored.copy(cam);mirrored.far=130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
+mirrored.copy(cam);mirrored.far=130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.layers.enable(MIRROR);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
 mirrored.lookAt(reflectAim.add(mirrored.position));mirrored.updateMatrixWorld()
 mirrorView.multiplyMatrices(mirrored.projectionMatrix,mirrored.matrixWorldInverse)
 ground.visible=marks.visible=false
@@ -185,9 +187,9 @@ function batchSolids(parent,pickup=null,driven=false){
    let m=type==='flat'?flat(0xffffff):type==='gloss'?std(0xffffff,.235,.77):type==='satin'?std(0xffffff,.33,.32):std(0xffffff,.54,.088)
    if(type!=='flat'){
     if(pickup)wheelPatina(m,pickup,firn,pickup.radius,climate.day)
-    else if(driven)trimFinish(m,{climate,spray:roadMap,flecks:drops,crust:firn,residue:parkedSalt,...driven})
+    else if(driven)trimFinish(m,{climate,spray:roadMap,flecks:drops,crust:firn,...driven})
     else scuff(m,type)
-    if(pickup||driven)shade.attach(m,driven?.seen)
+    if(pickup||driven)shade.attach(m)
    }
    m.vertexColors=true;m.side=double?T.DoubleSide:T.FrontSide
    items.forEach(o=>o.removeFromParent())
@@ -334,16 +336,14 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  }
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
-const parkedSalt={value:new T.Vector4(.3,.34,0,0)}
 const shade=carShade({R,climate,coarse:isTouch})
 // Finish for a car: lacquer on the panels, frosted glazing in the windows.
 function weather(m,glass=false,body=null,old=false,wagon=false){
  if(!R.isWebGLRenderer)return m
- const parked=typeof body==='number'
- const place={climate,spray:roadMap,flecks:drops,crust:firn,...parked?{parked:body,residue:parkedSalt,...old}:{body,old,wagon}}
+ const place={climate,spray:roadMap,flecks:drops,crust:firn,body,old,wagon}
  if(glass)glazing(m,place)
  else lacquer(m,{...place,metallic:m.userData.metallic})
- if(!parked)shade.attach(m)
+ shade.attach(m)
  return m
 }
 const steeringFace=R.isWebGLRenderer?new T.MeshBasicMaterial({map:loader.load('./art/r-sport.webp'),alphaTest:.5,color:0xbbbbc0}):null
@@ -1190,6 +1190,7 @@ function noise(n,a){let v=Array.from({length:n*n},rnd);for(let i=0;i<size*size;i
 noise(8,132);noise(20,65);noise(60,25);noise(160,16);noise(512,17)
 let map=new T.DataTexture(data,size,size,T.RedFormat);map.magFilter=map.minFilter=T.LinearFilter;map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
 const plan=survey(),pack=makeSnowpack(data,plan),obstacles=siteObstacles(),trees=woods(plan)
+for(const t of trials)for(const [x,z] of t.signs)obstacles.push([x,z,.08,.08])
 for(const [x,z,,,solid] of trees)if(solid)obstacles.push([x,z,.16,.16])
 function snow(x,z){
  let u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v)
@@ -1260,46 +1261,27 @@ if(world){
  scene.userData.depotSign=face
  letters(scene,'depot',16.65,4.52,.47,20.4,11.42,-74.2,face,rail);letters(scene,'Mantorp',15.8,3.04,.36,37.4,11.06,-74.16,face,rail)
 }else reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees})
-const occlusion=canvas(128,256,(c,w,h)=>{
- c.filter='blur(8px)';c.fillStyle='#fff';c.fillRect(22,28,84,200)
-})
-const parkShadow=new T.MeshBasicMaterial({map:occlusion,depthWrite:false,transparent:true,color:0x07101b,opacity:.83})
-const parkedTyre=R.isWebGLRenderer?winterTyre(2):null
 // Slots in front of the shop: sixteen metres between the columns, cars nose to
-// nose across the line in the middle.
-const distant=[]
+// nose across the line in the middle. Some have stood there since yesterday,
+// some have just been brushed off and a few have only just arrived.
 const bay=(column,side,row)=>[-58+16*column+side*2.6,-60.7+2.6*row,side*pi/2]
-for(const [[x,z,turn],col,metallic,type] of [
- [bay(1,1,0),0xd9d3bb,0,'Toyota'],[bay(1,-1,3),0x193950,.7,'Saab'],[bay(2,1,1),0xeeeeee,0,'Van'],[bay(2,-1,2),0xad2c1e,0,'Saab'],
- [bay(3,-1,0),0x6a7280,.9,'Tesla'],[bay(3,1,4),0xe9eff5,0,'Tesla'],[bay(5,-1,1),0x34415a,.3,'Van'],[bay(5,1,0),0xcca572,.8,'Toyota'],
- [bay(7,-1,1),0x3f5b49,.6,'Saab'],[[165.2,70.6,pi],0x324646,.6,'Saab']]){
- const g=group(scene,x,0,z),[w,l]={Saab:[1.7,4.68],Van:[2,5.4]}[type]??[1.876,4.71],across=abs(sin(turn))>.5
- g.rotation.y=turn;g.updateMatrixWorld()
- obstacles.push([x,z,(across?l:w)*.5,(across?w:l)*.5])
- if(R.isWebGLRenderer){let shadow=mesh(g,new T.PlaneGeometry(w*1.65,l*1.29),parkShadow,0,.079,0);shadow.rotation.x=-pi/2}
- parked({g,type,x,col,metallic,weather,finish(o,options){
-  batchSolids(o,null,options)
-  // The blurred reflection in the ice only needs the outer panels.
-  for(const part of o.children)if(part.userData.noBatch)part.layers.set(isTouch?1:0)
- },std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,tyreShape:parkedTyre,firn,shade,R,isTouch})
- if(R.isWebGLRenderer){
-  const full=g.children.filter(o=>!(o.isMesh&&o.material===parkShadow)),light=thinned(g,isTouch?.16:.11)
-  light.visible=false;g.add(light);distant.push({x,z,full,light})
- }
-}
-// A parked car far away is a few pixels wide and does not need its cabin.
-function thinCars(){
- const reach=(isTouch?26:46)*max(1,.8/Math.tan(cam.fov*pi/360))
- for(const c of distant){
-  const far=hypot(cam.position.x-c.x,cam.position.z-c.z)>reach
-  if(c.light.visible!==far){c.light.visible=far;for(const o of c.full)o.visible=!far}
- }
-}
+const fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,coarse:isTouch,canvas,std,rows:[
+ {at:bay(1,1,0),model:'saloon',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.9,snow:.9,cover:'deep',askew:.03},
+ {at:bay(1,-1,3),model:'estate',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.5,cover:'swept',askew:-.04},
+ {at:bay(2,1,1),model:'van',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.5,cover:'swept',askew:.02},
+ {at:bay(2,-1,2),model:'hatch',colour:0x9a1418,number:'MTP 883',dirt:.55,frost:.95,snow:.9,cover:'deep',askew:.05},
+ {at:bay(3,-1,0),model:'volt',colour:0xdde2e6,metallic:.3,number:'XEL 04K',dirt:.5,frost:.1,snow:.15,askew:-.03},
+ {at:bay(3,1,4),model:'cross',colour:0x8298a8,metallic:.8,number:'ATJ 07B',dirt:.8,frost:.05,snow:.1,awake:1,askew:.04},
+ {at:bay(5,-1,1),model:'rover',colour:0x9c8f74,number:'CRT 628',dirt:.9,frost:.8,snow:1,cover:'deep',askew:-.02},
+ {at:bay(5,1,0),model:'hatch',colour:0x8e969c,metallic:1,number:'LWX 24R',dirt:.7,frost:.4,snow:.5,cover:'swept',askew:-.05},
+ {at:bay(7,-1,1),model:'estate',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.9,snow:.9,cover:'deep',askew:.03},
+ {at:[165.2,70.6,pi],model:'saloon',colour:0x561a20,metallic:.5,number:'KDL 516',dirt:.95,frost:.05,snow:.1}]})
 if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
 let env=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 let probe=new T.CubeCamera(.15,270,env)
+probe.layers.enable(MIRROR)
 
 let captured=false,settled=false
 const photos={snow:snowMap,asphalt:roadMap,ice:iceMap,snowNormal:surface('snow_01_nor_gl'),iceNormal:surface('Ice003_1K-JPG_NormalGL')}
@@ -1332,6 +1314,9 @@ if(daylight){
 }
 const lightField={...climate,...shared,lampSites:{value:lampSites.map(p=>new T.Vector4(...p))},center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
 if(R.isWebGLRenderer)windSheets(scene,lightField,firn,pack.texture,isTouch)
+const grainsPast=R.isWebGLRenderer?rushingGrains(scene,lightField,isTouch):null
+if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
+const swayPoles=world?springPoles(world.course):null
 const N=isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
 let numSnow=0,mode=2
 for(let i=0;i<N;i++){flakes[i*3]=rnd()*50-25;flakes[i*3+1]=rnd()*12;flakes[i*3+2]=rnd()*50-25;flakeType[i]=rnd()}
@@ -1510,7 +1495,7 @@ function readControls(){
  }
  if(overlay)return
  if(controls.lights)toggleLights()
- if(playing&&controls.reset)reset()
+ if(playing&&controls.reset)restart()
 }
 const handbrake=()=>!!(keys.Space||controls?.hand||sticks.hand)
 function audioState(state){
@@ -1543,9 +1528,9 @@ function updateMotor(ignition=false,now){
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
   rpm,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
-  storm:climate.storm.value,camera:rig.view
+  storm:climate.storm.value,camera:rig.view,chime
  })
- impact=0
+ impact=chime=0
 }
 function clear(){
  controller.reset();feedback.stop();keys={};axis=0
@@ -1558,7 +1543,7 @@ function show(on){
  $('menu').hidden=on;$('hud').hidden=!on
  clear();reset();sound(on)
 }
-$('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=()=>reset()
+$('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
 onkeydown=e=>{let k=e.code
 if(testing){
@@ -1575,7 +1560,7 @@ if(!e.repeat&&(k==='KeyV'||k==='KeyF'&&!playing)){garage?.open(k==='KeyF');retur
 if(!e.repeat&&(k==='KeyQ'||k==='KeyE'))indicate(k==='KeyQ'?-1:1)
 if(k=='Space'||k.startsWith('Arrow')||k=='Enter')e.preventDefault()
 if(!playing){if(e.repeat)return;if(k==='KeyR'||k==='Escape')homeView();if(k==='KeyH')toggleLights();if(k=='Enter'||k=='Space'||k=='KeyW'||k=='ArrowUp')show(true);if(k=='ArrowLeft')$('prev').click();if(k=='ArrowRight')$('next').click();if(k=='KeyT')$('tune').click()}
-else if(k=='Escape')show(false);else if(k=='KeyR')reset();else if(k==='KeyH'&&!e.repeat)toggleLights();keys[k]=true}
+else if(k=='Escape')show(false);else if(k=='KeyR')restart();else if(k==='KeyH'&&!e.repeat)toggleLights();keys[k]=true}
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{unfocused=true;inspect.pointers.clear();clear();motor?.pause()};onfocus=()=>{unfocused=false;if(playing&&!overlay&&!muted&&!demo?.finished)motor?.unlock()}
 if(typeof window!=='undefined'){
@@ -1699,12 +1684,26 @@ function followSnow(dt){
  snowPitch=approach(snowPitch,cl((nose-tail)/(abs(wheels[0].z)*4),-.06,.06),13,dt)
  body.position.y=heave
 }
-function jumpTo(where){
+// The four challenges. They only look at how the car moves.
+const RESULTS='brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
+ keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
+const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
+let chime=0
+function judge(dt){
+ const me={x,z,yaw,vx,vz,speed,slip,hand:handbrake(),impact}
+ for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
+ if(swayPoles?.(dt,me))impact=max(impact,.9)
+ board.draw(referee.view())
+}
+// Start over. As long as the plate shows a challenge that means the start of
+// the challenge, and from there the start of the game.
+function restart(){const t=referee.view()?.t;if(t&&hypot(x-t.at[0],z-t.at[1])>2)jumpTo(t.at);else reset()}
+function jumpTo(at){
  if(!playing)show(true);else reset()
- ;[x,z,yaw]=zones[where].at;view=yaw
+ ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){feedback.stop();referee.reset();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();crumbs?.clear();sprayCloud.visible=false;breath=0}
 // Obstacles sorted into squares of eight metres.
 const squares=new Map(),none=[]
@@ -1740,7 +1739,7 @@ else if(!reverse){
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
 footBrake=!!brake
 const open=(gas||reverse)&&!brake
-throttle=approach(throttle,open?(reverse?pressure:pedal):0,open?22:33,dt)
+throttle=approach(throttle,open?(reverse?pressure:pedal):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
 const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
@@ -1749,7 +1748,7 @@ grip=chassis.grip
 omega=chassis.omega
 vx+=dt*(fx*chassis.ax+rx*chassis.ay);vz+=dt*(fz*chassis.ax+rz*chassis.ay)
 if(heavy>.001){
- let resist=Math.exp(-heavy*(1.55+.118*speed)*dt)
+ let resist=Math.exp(-heavy*(1.05+.08*speed)*dt)
  vx*=resist;vz*=resist;omega*=Math.sqrt(resist)
 }
 yaw+=omega*dt
@@ -1992,6 +1991,7 @@ function plume(dt){
    sn*jet+cs*across+vx*.66+climate.storm.value*1.86,.086+rnd()*.37+load*.16,cs*jet-sn*across+vz*.66,
    1.89+rnd()*.87+load*.19,(.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),1.51+.73*rnd()+load*.61)
  }
+ fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
  mist.update(dt,x,z,sn,cs,uni.br.value)
 }
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
@@ -2014,7 +2014,7 @@ if(R.isWebGLRenderer){
 }
 const updateWorld=prepareWorld(scene,cars.filter(Boolean),sky,headlight.target,!!film)
 const exhaustFlash=makeFlash(scene,glow,!!film)
-let warmDust=!!film
+let warmDust=!!film,cold=!!film
 function drawFrame(dt){
  rig.update(cam,dt,playing&&!overlay,x,z,yaw,speed,time,beam,[0,.09,.63,1.24][mode])
  if(!film)return R.render(scene,cam)
@@ -2039,10 +2039,13 @@ function drawFrame(dt){
  scene.userData.bake()
  reflect()
  frontUnit.aim(cam,body)
- world.update(cam);thinCars()
+ world.update(cam);fleet?.update(cam)
  land.prepare(cam)
  if(numSnow)uploadStorm(cam,flakes,flakeType,numSnow,x,z)
  film.resize()
+ // Build every shader while the menu shows. The first push on the throttle
+ // must not wait for the one that draws the snow.
+ if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam)}
  // Submit the real powder shader once before the tyres start moving.
  // A single zero-strength point with depth writes disabled is invisible.
  const prime=warmDust&&!sprayCloud.visible
@@ -2056,7 +2059,7 @@ function drawFrame(dt){
 }
 
 select(0)
-garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,onPause(b){overlay=b;clear()
+garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause(b){overlay=b;clear()
  if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
 }})
 // Optional local readout. Use unmodified frame timestamps, not the clamped
@@ -2116,7 +2119,7 @@ if(demo){
 meter.update(now)
 readControls()
 let dt=cl((now-last)/1000,0,R.isWebGLRenderer?.08:.148);last=now;time+=dt
-if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)drive(dt/n)}trail();
+if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)drive(dt/n);judge(dt)}trail();
 updateMotor(false,now)}
 if(!playing&&showFront)orbit+=angle(2.23-orbit)*(1-Math.exp(-7*dt))
 let a=playing?view:yaw+orbit+.59+(inspect.active?0:.064*sin(time*.27))
@@ -2160,6 +2163,7 @@ headlight.distance=29+beam*64
 headlight.angle=.472-beam*.203
 blizzard(dt)
 plume(dt)
+grainsPast?.(playing?vx:0,playing?vz:0,view,playing&&!overlay?rig.stretch:0)
 const pendingFrame=drawFrame(dt)
 if(pendingFrame)return pendingFrame.then(()=>{requestAnimationFrame(frame)})
 requestAnimationFrame(frame)}

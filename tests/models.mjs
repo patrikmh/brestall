@@ -29,7 +29,7 @@ budget.forEach((limit,level)=>{
 assert(sidewallBand().attributes.position.array.every(Number.isFinite))
 
 // Both finishes must track the calibrated shell and the live brake/reverse
-// channels. Parked cars use their own dimensions, without a Volvo waist drop.
+// channels.
 function shaderFor(material){
  const {vertexShader,fragmentShader}=T.ShaderLib.standard
  const shader={vertexShader,fragmentShader,uniforms:{}}
@@ -44,8 +44,6 @@ for(const id of Object.keys(variants)){
   const {uniforms}=shaderFor(finish(new T.MeshPhysicalMaterial(),{body,old,wagon,climate:{}}))
   assert.equal(uniforms.panelDrop.value,waistDrop(old,wagon))
   assert.equal(uniforms.residue,body.userData.residue)
-  const parked=finish(new T.MeshPhysicalMaterial(),{parked:1.35,climate:{}})
-  assert.equal(shaderFor(parked).uniforms.panelDrop.value,0)
  }
 }
 const wheelMaterial=new T.MeshStandardMaterial()

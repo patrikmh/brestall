@@ -3,6 +3,10 @@ import {lampSites} from './site.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 function step(a,b,t){const p=clamp((t-a)/(b-a),0,1);return p*p*(3-2*p)}
 const smooth=(a,b,k,dt)=>a+(b-a)*-Math.expm1(-k*dt)
+// The follow camera: distance at rest, how far it falls back and climbs at
+// speed, how much the lens opens (landscape and portrait) and what a shove in
+// the back does to the distance and the lens, per m/s².
+const follow={rest:7.25,back:1.1,rise:.54,flat:20,tall:15,pull:.17,open:.9}
 
 // The moving camera and shutter share a filtered speed. Exposure is a fraction
 // of a second, independent of how fast the phone is rendering the scene.
@@ -15,23 +19,30 @@ export function chase(){
   airborne:{value:0},elapsed:{value:0},power:{value:0},nose:{value:new T.Vector4()},
   softness:{value:0}
  }
- let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,follow=0,bounce=0,kick=0,previousSpeed=null
+ let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null
  const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
- const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=follow=bounce=kick=0;previousSpeed=null;U.shutter.value=U.softness.value=0}
+ const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=0;previousSpeed=null;U.shutter.value=U.softness.value=0}
  function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip){
   const k=live?level:0
-  // Use most of the lens travel at parking-lot speeds (5–45 km/h),
-  // reserving the last third for the faster road beyond the forecourt.
-  const speedGain=.66*step(1.5,12.6,speed)+.34*step(4.5,23,speed)
+  // Slides happen at 30–40 km/h, so most of the travel is used up by then.
+  // The last quarter is left for the faster road beyond the forecourt.
+  const speedGain=.76*step(.8,10,speed)+.24*step(6,24,speed)
   stretch=live?smooth(stretch,k*speedGain,5.6,dt):0
   // Small lateral weight shift and suspension reaction, never white-noise shake.
   const turn=clamp(rate*.28+slip*.61,-1,1)
   tilt=smooth(tilt,stretch*(turn*.014+roll*.039),5.2,dt)
-  follow=smooth(follow,stretch*turn*.52,5.3,dt)
+  shoulder=smooth(shoulder,stretch*turn*.52,5.3,dt)
   const accel=previousSpeed===null||dt<=0?0:clamp((speed-previousSpeed)/dt,-5,5)
   previousSpeed=live?speed:null
-  kick=smooth(kick,k*accel*step(.6,5,speed),7.4,dt)
+  // The car leaves the camera behind the moment the throttle opens, and the
+  // camera catches up slowly. That is felt long before the needle has moved.
+  const shove=k*accel*(accel>0?step(-.6,1.2,speed):step(.6,5,speed))
+  kick=smooth(kick,shove,Math.abs(shove)>Math.abs(kick)?9.5:3.4,dt)
   bounce=smooth(bounce,k*(heave*.52+rough*.014*Math.sin(clock*20.36)),10,dt)
+  // Packed snow is never quite flat. The ripples follow the distance driven,
+  // so they come faster with the speed and stop when the car does.
+  if(live)gone+=speed*dt
+  const ripple=stretch*(.55+.45*Math.sin(gone*.37))
   // Frame the actual bottom of the rear tyres, reserving room for the
   // instrument pod in landscape. Distance, pitch and field of view travel
   // together. The shoulder eases outward under slip, then settles slowly.
@@ -47,42 +58,40 @@ export function chase(){
    return
   }
   const near=Math.max(0,1-framing),wide=Math.max(0,framing-1)
-  // Lift gently as we leave the line so the road is visible over a tall
-  // estate roof, then gain much less height as the foreground accelerates.
-  const movement=.26*step(.5,5.4,speed)+.74*step(.55,14.4,speed)
-  dolly=smooth(dolly,movement,movement>dolly?4.7:2.55,dt)
+  // Low and close at rest, further back the faster the car goes. The height
+  // follows so that the road stays visible over the roof of a tall estate.
+  const movement=(.3*step(.5,5.4,speed)+.7*step(.55,12.4,speed))*(.45+.55*Math.min(k,1))
+  dolly=smooth(dolly,movement,movement>dolly?4.7:2.1,dt)
   // A camera trailing a turn can see more of the flank than the slip
   // suggests. Measure the broadside relative to the actual camera heading.
   const angleGain=step(.04,.82,Math.abs(Math.sin(bodyAngle)))
   sweep=smooth(sweep,angleGain,angleGain>sweep?7:2.8,dt)
   const handset=touch&&!portrait
   const panoramic=step(1.8,2.4,cam.aspect)
-  // Open the lens as the car pulls away and move the camera forward in
-  // sync. The ground rushes past sooner while the tailgate stays in scale.
-  // Use the same filtered travel in both terms, including under braking.
-  const glide=step(.02,.60,dolly)*Math.min(k,1)
-  const fov=(portrait?63:45.8-3.4*panoramic)+stretch*(portrait?6.6:8.1)+glide*(portrait?6.1:5.3)+kick*.14
+  // The lens opens as the camera falls back. Both make the ground at the
+  // edges rush past sooner, and the car gets smaller the faster it goes.
+  const fov=(portrait?62:44.6-3.4*panoramic)+stretch*(portrait?follow.tall:follow.flat)+kick*follow.open
             +wide*3.9-near*1.7+sweep*(portrait?4.5:1.3)
   if(Math.abs(cam.fov-fov)>.002){cam.fov=fov;cam.updateProjectionMatrix()}
-  const r0=7.73-.41*panoramic+2.18*wide-.9*near
-  // The wide view needs a longer move to compensate for the same lens angle.
-  const radius=r0-glide*(.68-.14*near+.20*wide)+dolly*(.77-.37*near-.28*wide)
-           +sweep*(portrait?2.45:.61)+kick*.033
+  const r0=follow.rest-.41*panoramic+2.18*wide-.4*near
+  const radius=r0+dolly*(follow.back-.35*near-.2*wide)
+           +sweep*(portrait?2.45:.61)+kick*follow.pull
   const r=portrait?Math.max(radius,(radius-2.44)*.67/cam.aspect+2.44):radius
-  const eyeHeight=(handset?1.64:1.75)+wide*1.24-.31*near
-           +dolly*(.94-.29*near-.5*wide)+sweep*.25
+  const eyeHeight=(handset?1.56:1.64)+wide*1.24-.24*near
+           +dolly*(follow.rise-.25*near-.5*wide)+sweep*.25
   const height=eyeHeight+bounce-kick*.016
-  const pan=follow*(portrait?.42:.84)
+  const pan=shoulder*(portrait?.42:.84)
   cam.position.set(x+sa*r+ca*pan,height,z+ca*r-sa*pan)
-  const bottom=(handset?.637:portrait?.659:.755)-.005*glide
+  const bottom=(handset?.637:portrait?.659:.755)-.004*dolly
   const tangent=Math.tan(fov*Math.PI/360)
   // Compensate for acceleration pitch at the bumper so braking into a
   // bank cannot drop the car behind the controls.
   const depression=Math.atan2(height-.06-bounce*.24,r-2.24)-Math.atan((bottom-.5)*2*tangent)
-  const pitch=clamp(depression,.067,.312+.024*glide)
+  const pitch=clamp(depression,.06,.34)
   const aim=4.2+dolly*3.86
   cam.lookAt(x-sa*aim,height-(r+aim)*Math.tan(pitch),z-ca*aim)
-  if(live)cam.rotateZ(tilt)
+  cam.rotateX(ripple*.0021*Math.sin(gone*5.9))
+  cam.rotateZ(tilt+ripple*.0026*Math.sin(gone*4.1+1.3))
  }
  function update(cam,dt,live,x,z,yaw,speed,time,beam,snow){
   cam.updateMatrixWorld()
@@ -134,18 +143,18 @@ vec3 movingExposure(vec3 original,float z){
  vec4 oldClip=transport*vec4(vUV*2.-1.,z*2.-1.,1.);
  vec2 travel=(oldClip.xy/max(.01,oldClip.w)*.5+.5-vUV)*shutter;
  vec2 shift=travel*min(1.,.049/max(.0001,length(travel)))*around*inFocus;
- vec3 sum=original;
+ if(length(shift*vec2(textureSize(picture,0)))<.8)return original;
+ // Every pixel starts at its own point along the way. A handful of samples
+ // then melt together instead of showing as a row of copies.
  #ifdef DEPTH_DETAIL
-  const int samples=4;
+  const int samples=11;
  #else
-  const int samples=2;
+  const int samples=7;
  #endif
- for(int i=1;i<=samples;i++){
-  vec2 du=shift*float(i)/float(samples)*.5;
-  sum+=textureLod(picture,clamp(vUV-du,.0001,.9999),0.).rgb;
-  sum+=textureLod(picture,clamp(vUV+du,.0001,.9999),0.).rgb;
- }
- return sum/float(2*samples+1);
+ float start=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ vec3 sum=vec3(0.);
+ for(int i=0;i<samples;i++)sum+=textureLod(picture,clamp(vUV+shift*((float(i)+start)/float(samples)-.5),.0001,.9999),0.).rgb;
+ return sum/float(samples);
 }
 // Ray distance to a finite pool of light. Intersect the actual scene depth
 // to keep aerosol glow behind cars, canopies and other foreground objects.

@@ -1,11 +1,12 @@
 import {zones} from './site.js'
+import {trials,shown} from './trials.js'
 import {models,modelName,classicSpecs} from './classics.js'
 // Name, pigment and the share of aluminium flake in the base coat.
 const palette=[
  ['Vinröd',0x961124,.3],['Senapsgul',0xd19a22,0],['Isblå',0x83bada,.45],['Silvergrå',0xb3bac0,1],
  ['Polarvit',0xf3eddd,0],['Mörkgrön',0x124b3e,.55],['Midnattsblå',0x142447,.6],['Svart',0x12161a,0],
  ['Signalröd',0xe43224,0],['Koppar',0xbb5421,.9],['Champagne',0xb59b75,.95],['Petrol',0x247988,.8]]
-export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCamera,jump,onPause}){
+export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCamera,jump,best=()=>({}),onPause}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -60,7 +61,13 @@ export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCam
  }
  buttons('dialView',['Hela panelen','Varvräknare'],dialView)
  buttons('scales',['Stor','Liten','Dold'],i=>{size=i;change()})
- buttons('zones',zones.map(z=>z.name),i=>{close();jump(i)})
+ buttons('zones',zones.map(z=>z.name),i=>{close();jump(zones[i].at)})
+ buttons('trialList',trials.map(t=>t.short??t.name),i=>{close();jump(trials[i].at)}).forEach(b=>b.appendChild(document.createElement('small')))
+ function results(){
+  const saved=best();Array.from($('trialList').children).forEach((b,i)=>{
+   const r=saved[trials[i].id];b.lastChild.textContent=r?shown(trials[i].id,r.score):'–';b.dataset.medal=r?.medal??0
+  })
+ }
  buttons('paintList',palette.map(()=>''),i=>{colors[choice()]=i;sync();save()}).forEach((b,i)=>{
   b.title=palette[i][0];b.setAttribute('aria-label',b.title);b.style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))
  })
@@ -99,7 +106,7 @@ export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCam
   save()
  }
  function open(colors){
-  onPause(true);syncFeedback();$('glass').hidden=false
+  onPause(true);syncFeedback();results();$('glass').hidden=false
   $('caption').textContent=colors?'Välj lack':'Körmiljö'
   $('conditions').hidden=colors;$('colours').hidden=!colors
   $('panel').scrollTop=0;$('accept').focus()

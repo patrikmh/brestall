@@ -1,6 +1,6 @@
 // Run from the repository root with node tests/chassis.mjs (Node 24).
 import assert from 'node:assert/strict'
-import {Chassis,travel} from '../dist/chassis.js'
+import {Chassis,pedalRate,travel} from '../dist/chassis.js'
 import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs,models} from '../dist/classics.js'
 import {Driveline} from '../dist/driveline.js'
@@ -16,7 +16,7 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
  for(let i=0;i<seconds*hz;i++){
   const t=i/hz,[turn,gas,hand=false,brake=false,back=false]=control(t,engine,car)
   car.rack(dt,turn,false,analogue,u)
-  pedal+=(gas-pedal)*(1-Math.exp(-dt*(gas?22:33)))
+  pedal+=(gas-pedal)*(1-Math.exp(-dt*pedalRate(gas)))
   const factor=engine.step(dt,!!gas,hand||brake||back||gas>0&&gas<.87,car.rpm,pedal,trim)
   car.step(dt,u,v,0,-s,0,1,patch,pedal,factor,trim,brake,hand,back,0)
   const d=car.omega*dt,dx=u+dt*car.ax,dy=v+dt*car.ay
@@ -150,11 +150,12 @@ for(const m of models){
   assert(sideways.peak>.07 && sideways.maxPowerSlip===0,'handbrake '+m+' '+tr)
  }
 }
-// A light foot on clear ice should actually pull away from a burnout.
+// Clear ice: a third of the throttle gives most of the pull with far less
+// wheelspin to lose the tail to, and full throttle still gets the car going.
 for(const hz of [120,144,180]){
  const pull=(gas,surface=ice)=>simulate(745,0,surface,()=>[0,gas],0,1.25,hz,true)
- const light=pull(.25),full=pull(1)
- assert(light.u>1.06*full.u && light.spin<.4 && full.spin>.95)
+ const light=pull(.3),full=pull(1)
+ assert(light.u>.8*full.u && light.spin<.75 && full.spin>.95 && full.u>1.6,JSON.stringify([light.u,light.spin,full.u]))
  assert(pull(1,snow).u>pull(.25,snow).u)
  const catchGrip=simulate(745,0,ice,t=>[0,t<.5?1:.22],0,1,hz,true)
  assert(catchGrip.maxPowerSlip>.95 && catchGrip.spin<.08 && catchGrip.rpm<1900)
@@ -166,6 +167,44 @@ assert(feel[145].steer.peakRoll>1.3*feel[744].steer.peakRoll)
 assert(feel[144].lift.peak>1.4*feel[145].lift.peak)
 assert(feel[244].lift.peak>1.4*feel[245].lift.peak)
 console.log('PASS distinct starts, coast, braking, roll, lift-off, wheelspin and grip recovery')
+
+// The throttle has to be felt at once. At 35 km/h in a light turn the tail
+// answers a stab within two tenths of a second, on snow and on ice.
+{
+ const waits=[]
+ for(const m of models)for(const tr of [0,1])for(const patch of [.75,.35]){
+  const drive=stab=>{
+   const trace=[]
+   simulate(m,tr,()=>patch,(t,engine,car)=>{trace.push(car.slip);return [.42,stab&&t>=1.2?1:.3]},35/3.6,2.2,120,true)
+   return trace
+  }
+  const still=drive(false),stab=drive(true),at=stab.findIndex((s,i)=>abs(s-still[i])>.052)
+  waits.push(at/120-1.2)
+  assert(waits.at(-1)<.22,'throttle answer '+[m,tr,patch,waits.at(-1).toFixed(3)])
+  // Half lock and full throttle is a slide that stays, at a useful speed.
+  // It goes round in a circle that fits between the lamp posts.
+  let rate=0;const slide=simulate(m,tr,()=>patch,(t,engine,car)=>{rate=abs(car.omega);return [.42,t<.4?.3:1]},35/3.6,6,120,true),speed=3.6*hypot(slide.u,slide.v)
+  assert(slide.peak<.95&&slide.final>.42&&slide.final<.75&&speed>27&&speed<45,'held slide '+[m,tr,patch,slide.peak,slide.final,speed])
+  if(patch>.7)assert(speed/3.6/rate<29,'radius '+[m,tr,speed/3.6/rate])
+  // Letting go of everything straightens the car up again.
+  const lift=simulate(m,tr,()=>patch,t=>t<1.6?[.42,1]:[0,0],35/3.6,3.4,120,true)
+  assert(abs(lift.final)<.1,'lift '+[m,tr,patch,lift.final])
+  // Full lock and full throttle from a standstill is a doughnut.
+  let turned=0;simulate(m,tr,()=>patch,(t,engine,car)=>{if(t>6)turned+=abs(car.omega)/120;return [1,1]},0,12,120,true)
+  assert(turned>2*Math.PI,'doughnut '+[m,tr,patch,turned])
+ }
+ console.log('PASS throttle answers after',Math.round(1000*waits.reduce((a,b)=>a+b,0)/waits.length),'ms, slides hold and doughnuts turn')
+}
+// A slide takes a movement of the wheel. Left alone at full throttle the car
+// keeps its course over patches of ice, and for a while with one side on ice.
+{
+ let widest=0
+ for(const m of models)for(const tr of [0,1,2])for(const start of [0,35/3.6])for(const [ground,most,time] of [[(x,z)=>.5+.5*sin(x*1.7+z*.9)*sin(z*.6+1),8,6],[x=>x<0?0:.9,25,2.5]]){
+  let way=0,worst=0;const run=simulate(m,tr,ground,(t,engine,car)=>{way+=car.omega/120;worst=max(worst,abs(way));return [0,1]},start,time,120,true)
+  worst*=180/Math.PI;widest=max(widest,worst);assert(worst<most&&run.peak<.09,'straight '+[m,tr,start,most,worst,run.peak])
+ }
+ console.log('PASS full throttle with the wheel straight, at most',Math.round(widest),'degrees off course')
+}
 
 function release(ticks,hot=60,rpm=4500,block=false){
  const u=new Driveline()

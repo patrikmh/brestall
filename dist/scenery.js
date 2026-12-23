@@ -5,6 +5,7 @@ import {storefront} from './storefront.js'
 import {props} from './props.js'
 import {fuelstation} from './fuelstation.js'
 import {surroundings} from './surroundings.js'
+import {courses} from './courses.js'
 import {forest} from './forest.js'
 import {CAST} from './yardlight.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
@@ -20,6 +21,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  const {cloth,swap}=props({kit,rooms,scene,coarse,at})
  fuelstation({kit,rooms,coarse,at})
  surroundings({kit,rooms,coarse,at,plan})
+ const course=courses({kit,at})
  power(kit,coarse)
  kit.flush();rooms.flush()
  // A few Christmas trees are left in front of the shop.
@@ -97,5 +99,5 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  }
  // While shadows are traced nothing may be hidden.
  function show(on){kit.show(on);if(on)for(const s of swap){for(const m of s.near)m.visible=true;s.rough.visible=false}}
- return {kit,update,show,middle}
+ return {kit,update,show,middle,course}
 }

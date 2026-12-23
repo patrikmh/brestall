@@ -118,23 +118,24 @@ const surface=`
  diffuseColor.rgb=base;roughnessFactor=clamp(roughnessFactor,.05,1.);
 `
 
-export function kitMaterial({uniforms,textures,coarse,pane=false}){
+// lofty: for things that lie on top of something and see the whole sky.
+export function kitMaterial({uniforms,textures,coarse,pane=false,lofty=false}){
  const m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:1,envMapIntensity:1,side:pane?T.DoubleSide:T.FrontSide,...pane?{transparent:true,depthWrite:false,premultipliedAlpha:true}:{}})
- m.customProgramCacheKey=()=>'kit'+coarse+pane
+ m.customProgramCacheKey=()=>'kit'+coarse+pane+lofty
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms,{wearMap:{value:textures.wear},grainMap:{value:textures.grain},driftMap:{value:textures.drift}})
   shader.vertexShader=`attribute vec4 tint,lamp;attribute vec4 trait;attribute vec2 inkUV;
   #ifdef USE_INSTANCING
   attribute vec4 instLamp,instTint;
   #endif
-  varying vec4 kitTint,kitLamp;flat varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
+  varying vec4 kitTint,kitLamp;varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
   `+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
   vec4 kitWorld=vec4(transformed,1.);vec3 kitUp=objectNormal;kitTint=tint;kitTint.rgb*=tint.rgb;kitLamp=lamp;
   #ifdef USE_INSTANCING
   kitWorld=instanceMatrix*kitWorld;kitUp=mat3(instanceMatrix)*kitUp;kitLamp*=instLamp;kitTint.rgb*=instTint.rgb;
   #endif
   kitAt=(modelMatrix*kitWorld).xyz;kitTrait=trait;kitUV2=inkUV;kitTop_=smoothstep(.5,.85,normalize(kitUp).y);`)
-  shader.fragmentShader=`${coarse?'#define COARSE_LIGHT\n':''}varying vec4 kitTint,kitLamp;flat varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
+  shader.fragmentShader=`${coarse?'#define COARSE_LIGHT\n':''}varying vec4 kitTint,kitLamp;varying vec4 kitTrait;varying vec3 kitAt;varying vec2 kitUV2;varying float kitTop_;
   uniform sampler2D wearMap,grainMap,driftMap,yardMap,printMap;uniform float day,skyGain,eve;uniform vec3 lampTint,shopTint,coldTint;
   ${siteGLSL}${skyLightGLSL}${keyGLSL}${snowGLSL}${carLightGLSL}
   `+shader.fragmentShader
@@ -143,7 +144,7 @@ export function kitMaterial({uniforms,textures,coarse,pane=false}){
    vec4 kitYard=texture2D(yardMap,siteUV(kitAt.xz)),kitWide=textureLod(yardMap,siteUV(kitAt.xz),clamp(log2(1.+kitAt.y*4.),0.,5.));kitYard.rgb*=kitYard.rgb*2.;kitWide.rgb*=kitWide.rgb*2.;
    // The map holds the light on the ground. Higher up a thing sees over what
    // stands next to it, and gets the light from a wider patch below.
-   kitYard.a=mix(kitYard.a,max(kitYard.a,textureLod(yardMap,siteUV(kitAt.xz),3.4).a),smoothstep(.12,.7,kitAt.y));`)
+   kitYard.a=mix(kitYard.a,max(kitYard.a,textureLod(yardMap,siteUV(kitAt.xz),3.4).a),smoothstep(.12,.7,kitAt.y));${lofty?'kitYard.a=1.;':''}`)
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    // How closed in a place is. Ledges high above the ground are always open.
    float kitShelter=(1.-smoothstep(.2,.55,kitYard.a))*(1.-smoothstep(2.4,5.2,kitAt.y));
@@ -424,6 +425,14 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
   g.setIndex(n>65535?new T.Uint32BufferAttribute(b.f,1):new T.Uint16BufferAttribute(b.f,1))
   return g
  }
+ // Snow of any shape on top of something, given in world coordinates.
+ let peak=null
+ function heap({p,n,f}){
+  const {c,t}=paints.snow,count=p.length/3,x=p[0],z=p[2],near=lights.filter(([a,,b])=>abs(a-x)<50&&abs(b-z)<50)
+  const fill=v=>Array.from({length:count*4},(_,i)=>v[i&3])
+  const m=new T.Mesh(geometry({p,n,f,c:fill(c),t:fill(t),u:new Array(count*2).fill(0)},near),peak??=kitMaterial({uniforms:shared,textures,coarse,lofty:true}))
+  m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m);return m
+ }
  const details=[]
  function flush(){
   for(const b of tiles.values()){
@@ -486,5 +495,5 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    if(!all)d.m.visible=d.seen
   }
  }
- return {...place(new T.Matrix4),light,flush,repeat,update,show,solid,glass,sheetMap:print,shelves}
+ return {...place(new T.Matrix4),light,lights,heap,flush,repeat,update,show,solid,glass,sheetMap:print,shelves}
 }

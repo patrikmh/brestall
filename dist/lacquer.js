@@ -164,15 +164,15 @@ export function setPigment(material,metallic){
  if(p)p.value[0]=metallic,p.value[1]=.09*metallic
 }
 
-const surroundings=({climate,spray,flecks,crust,body,old,wagon,parked,residue,sill=.905,header=1.372})=>({
+const surroundings=({climate,spray,flecks,crust,body,old,wagon,sill=.905,header=1.372})=>({
  panelDrop:{value:body&&!body.userData.classic?waistDrop(old,wagon):0},
  // The PV has a high waist and plain glass. None of the early shells
  // carries the later high-mounted stop lamp behind the rear window.
  opening:{value:body?.userData.classic?.opening??[sill+.02+.02*!!old,header]},
  glassFeatures:{value:[+!body?.userData.classic?.plainGlass,+!body?.userData.classic]},
  spray:{value:spray},flecks:{value:flecks},crustMap:{value:crust},stationWagon:{value:+!!wagon},earlyCar:{value:+!!old},
- noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:parked?-1:1},axle:{value:body?.userData.classic?body.userData.classic.base*.5:parked||1.33+.055*!old},
- residue:body?.userData.residue??residue,pigment:{value:[0,0]}})
+ noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:1},axle:{value:body?.userData.classic?body.userData.classic.base*.5:1.33+.055*!old},
+ residue:body?.userData.residue,pigment:{value:[0,0]}})
 const varyings=shader=>{
  shader.vertexShader='varying vec3 localPos,localNor;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;localNor=normal;')
 }
@@ -181,7 +181,7 @@ export function lacquer(material,options){
  const {body,metallic=0}=options,own=surroundings(options)
  material.userData.shared=true;material.userData.pigment=own.pigment
  setPigment(material,metallic)
- material.customProgramCacheKey=()=>'lacquer-'+(body?'driven':'parked')
+ material.customProgramCacheKey=()=>'lacquer'
  material.onBeforeCompile=shader=>{
   // The actual lamp and plate positions are known once the shell is built.
   const lamps=body?.userData.classicLights
@@ -234,7 +234,7 @@ export function lacquer(material,options){
   clearcoatSpecularDirect*=calmRoof;
   clearcoatRadiance*=mix(2.05,1.62,noon)*(1.-mix(.62,.35,noon)*roofFilm);
  #endif`)
-   .replace('#include <opaque_fragment>',reflections+(body?spill:'')+'\n#include <opaque_fragment>')
+   .replace('#include <opaque_fragment>',reflections+spill+'\n#include <opaque_fragment>')
  }
  return material
 }
@@ -295,9 +295,9 @@ export function trimFinish(material,options){
 // pane itself only dims the cabin a little. Frost, dried salt and the marks
 // from the wipers decide how much of the inside is hidden.
 export function glazing(material,options){
- const {body}=options,own=surroundings(options)
+ const own=surroundings(options)
  material.userData.shared=true;material.premultipliedAlpha=true
- material.customProgramCacheKey=()=>'glazing-'+(body?'driven':'parked')
+ material.customProgramCacheKey=()=>'glazing'
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,own);varyings(shader)
   shader.fragmentShader=declare+shader.fragmentShader

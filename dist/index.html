@@ -9,6 +9,8 @@
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
+<link rel="modulepreload" href="fleet.js">
+<link rel="preload" href="art/fleet.bin" as="fetch" crossorigin>
 <link rel="preload" as="image" href="art/dusk.jpg" crossorigin>
 <link rel="preload" as="image" href="art/snow_01_Diffuse.jpg" crossorigin>
 <link rel="preload" as="image" href="art/mantorp.png" crossorigin>
@@ -150,6 +152,7 @@ h1{text-transform:none}
 #conditions .line:first-child{position:static;background:none}
 </style>
 <link rel="stylesheet" href="thumbsticks.css">
+<link rel="stylesheet" href="trials.css">
 </head>
 <body>
 <audio id="backupEngine" preload="auto" playsinline loop src="art/motor.wav"></audio>
@@ -178,6 +181,7 @@ h1{text-transform:none}
 <div id="vibrationCheck"><span id="vibrationTarget" role="status"></span><button id="tryVibration" aria-label="Prova vibrationer" disabled>Prova</button></div>
 <b>Instrument</b><div class="switch" id="dialView"></div>
 <b>Storlek</b><div class="switch" id="scales"></div>
+<b>Utmaningar</b><div class="switch" id="trialList"></div>
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
 <summary>Spakar, handkontroll och körtips</summary>
@@ -187,6 +191,7 @@ h1{text-transform:none}
 <p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den.</p>
 <p id="driftModel"></p>
 <p>Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
+<p>Gula skyltar på parkeringen visar fyra utmaningar. Kör fram till en så står det högst upp vad du ska göra. Omstart börjar om samma utmaning.</p>
 <p>Tryck på C för att byta kamera.</p>
 <p>Håll fullgas över 3 800 varv/min i minst 0,35 s. Släpp helt och ge fullgas igen efter 0,12–0,32 s för en avgassmäll. Det lilla gula strecket på varvräknaren visar gränsen.</p>
 <p>Tryck mitt på instrumentet eller använd M för att byta mätarvy. Ytterkanterna styr blinkers.</p>
@@ -203,6 +208,13 @@ h1{text-transform:none}
 <button id="back" title="Bilval" aria-label="Bilval"><svg viewBox="0 0 24 24"><path d="M3 10l3-6h12l3 6v8H3zM4 10h16M6 14h2m8 0h2M6 18v2m12-2v2"/></svg></button>
 </div>
 <canvas title="Blinkers på sidorna (Q/E) · byt instrument i mitten (M)" id="dial" role="img" aria-label="Hastighet"></canvas>
+<button id="trial" data-state="near" data-medal="0" title="Försök igen" hidden>
+ <svg id="trialIcon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+ <span id="trialWords"><strong id="trialName"></strong><span id="trialNote" role="status"></span><span id="trialMarks" aria-hidden="true" hidden></span></span>
+ <span id="trialScore"></span>
+ <svg id="trialAgain" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.4 8.4 0 1 1 2 8M4 4v6h6"/></svg>
+ <i id="trialBar"></i>
+</button>
 <div id="spinLamp" data-level="0" role="img" aria-label="Hjulspinn" title="Hjulspinn">
  <svg viewBox="0 0 34 27" aria-hidden="true">
   <path d="M7 11 10 5Q11 3 13 3H21Q23 3 24 5L27 11V16H7ZM7 10H27M10 16V18M24 16V18M11 13h2m8 0h2"/>

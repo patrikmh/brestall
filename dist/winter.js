@@ -1,5 +1,6 @@
 import {site,halls,station,shelters,masts,trucks,zones} from './site.js'
 import * as T from './three.module.js'
+import {cleared,onBend,bank} from './trials.js'
 
 const {min,max,sin,cos,sqrt,abs,hypot,floor,exp}=Math
 const sat=x=>max(0,min(1,x)),lerp=(x,y,t)=>x+(y-x)*t
@@ -117,6 +118,19 @@ export function makeSnowpack(mask,plan){
  // Tongues that have crept over the open roads since the plough went by.
  for(const [x,z,l,w,a,h] of [[-86,-20,3.4,2.6,.1,.2],[-85,40,3.6,3,-.2,.22],[-85,96,3.2,2.2,.2,.18],[-60,-201,3.6,2.6,-.5,.22],[4,-238,4,2.8,-.6,.24],[120,37,4,2.8,.1,.22],
   [230,39,4,2.6,0,.2],[246,-20,3.6,3,.2,.24],[248,-96,3.8,3.2,-.1,.26],[190,104,4,2.6,.1,.2],[96,96,4.4,2.8,.3,.2],[-34,176,3.4,2.4,.1,.2],[80,-140,3,3.4,.1,.2],[-69,-150,2.8,2.4,.2,.18]])drift(x,z,l,w,a,h)
+ // The courses of the four challenges have been ploughed since. Some snow is
+ // left around the lamp post.
+ for(const [x,z,r,core=-9] of cleared)for(let j=max(0,floor((z-r-Z0)*4));j<=min(H-1,(z+r-Z0)*4);j++)for(let i=max(0,floor((x-r-X0)*4));i<=min(W-1,(x+r-X0)*4);i++){
+  const u=X0+i*.25,v=Z0+j*.25,d=hypot(u-x,v-z),k=sat((r-d)/1.8)*sat((d-core)/1.2),c=j*W+i
+  if(k)depth[c]=Math.round(lerp(depth[c],min(depth[c],7+11*noise(u,v,14)),k))
+ }
+ // The plough has pushed up a high, even bank along the outside of the bend.
+ for(let j=floor((48-Z0)*4);j<(110-Z0)*4;j++)for(let i=floor((64-X0)*4);i<(110-X0)*4;i++){
+  const u=X0+i*.25,v=Z0+j*.25,d=plan.paved(u,v);if(d<-.8||d>2.6)continue
+  const p=onBend(u,v);if(p.out<0||p.off>9)continue
+  const ends=sat((p.s-bank.from+1)/4)*sat((bank.to+2-p.s)/4),q=(d-.85-.35*(noise(u,v,9)-.5))/1.5,c=j*W+i
+  depth[c]=max(depth[c],roundDepth(ends*max(0,1-q*q)**.8*(.46+.2*noise(u+3,v,19)+.1*noise(u,v+5,40))))
+ }
  // Roofs keep the ground bare, and the car starts on clear ground.
  const roofs=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w+.2,h+.2]),[station.x,station.z,5.6,14],[...station.truck,2.8,7.6],...shelters.map(([x,z])=>[x,z,2.3,1.1])]
  for(const [x,z,w,h] of roofs)for(let j=max(0,floor((z-h-1-Z0)*4));j<=min(H-1,(z+h+1-Z0)*4);j++)for(let i=max(0,floor((x-w-1-X0)*4));i<=min(W-1,(x+w+1-X0)*4);i++){

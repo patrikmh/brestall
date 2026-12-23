@@ -100,9 +100,12 @@ class Track{
   if(n>1-2*eventRate*this.dt)this.hard=.42+Math.abs(v)*.58
   const pattern=this.chip.step(v*this.hard)
   const bass=this.road.step(n)*(.29*roll+.29*snow+.92*this.hit+.41*spray)
-  const crunch=this.crust.step(v)*(.064*roll+.088*scrape+.143*snow+.26*this.hit+.25*churn+.13*spray)
-  const skitter=this.skate.step(n)*(.019*roll*ice+(.10+.217*ice)*scrape+.37*rasp)
-  let sound=bass+crunch+skitter+pattern*(.09*roll+.11*scrape+.09*this.hit+.33*rasp+.11*spray)
+  // The rattle of the studs and the hiss of packed snow grow faster than the
+  // speed. They carry on a phone, where the low rumble is not heard at all.
+  const pace=roll*roll*roll
+  const crunch=this.crust.step(v)*(.064*roll+.86*pace+.088*scrape+.143*snow+.26*this.hit+.25*churn+.13*spray)
+  const skitter=this.skate.step(n)*(.019*roll*ice+.46*pace+(.10+.217*ice)*scrape+.37*rasp)
+  let sound=bass+crunch+skitter+pattern*(.09*roll+.36*pace+.11*scrape+.09*this.hit+.33*rasp+.11*spray)
   if(bank){
    const foley=sample(bank.snow,this.offset)
    this.offset+=16000*this.dt*this.speed
@@ -163,15 +166,15 @@ export class Road{
   if(s.impact>0)this.hit=Math.max(this.hit,clip(s.impact/8))
   this.left.update(s);this.right.update(s)
   // Air passing the body follows ground speed, even when the rear tyres
-  // spin in place. Bring out the first rush at parking speeds and taper
-  // the extra gain away as we approach the open road.
-  const air=clip(s.speed/26)
+  // spin in place. Most of the rush is there at 40 km/h, where the slides
+  // are, and the rest comes on the open road.
+  const air=clip(s.speed/18)
   this.windTarget=air*(.48+.52*air)
   // Voicing by silhouette. A square tail has more low wake. The older
   // window frames let a brighter edge through on small phone speakers.
   const wagon=s.model%10===5,pv=s.model===544
   this.wake=wagon?.438:pv?.317:.354
-  this.frame=pv?.173:s.model<200?.154:s.model<500?.137:.116
+  this.frame=pv?.72:s.model<200?.66:s.model<500?.60:.54
   this.rainTarget=clip(s.storm)
   this.panTarget=.29*Math.max(-1,Math.min(1,s.slip*1.03+s.spinRate*.13))
   this.brakeTarget=s.brake&&!s.hand?clip(s.speed*.7)*clip(1.37-s.speed*.16):0
