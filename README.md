@@ -16,14 +16,14 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 [Se version 29 och 30](docs/effekter-v30.webp). Bilderna i varje par är tagna från samma plats med samma körning.
 
-- **Snörök** – röken virvlar, tunnas ut och driver med vinden. Solen, lyktstolparna och bilens egna lampor lyser på den från rätt håll. När bilen kör fort hänger röken ihop till en slöja längs vägen.
+- **Snörök** – röken virvlar, tunnas ut och driver med vinden. Solen, lyktstolparna och bilens egna lampor lyser på den från rätt håll. När bilen kör fort hänger röken ihop till en slöja längs vägen. Framför bilen är den tunnare, så att du alltid ser vart du är på väg.
 - **Hjulspår** – spåren har djup. Snön längs kanterna är ljusare och kastar skugga i låg sol.
 - **Oväder** – i storm sveper snöridåer över parkeringen, och lös snö ringlar fram över marken. Flingorna blir streck i farten, och molnen rör sig.
 - **Ljus i luften** – strålkastarna syns som ljuskäglor när det snöar. Under lyktstolparna glittrar flingorna.
 - **Avgaser** – kylan ger vita moln bakom bilen. En avgassmäll ger en låga som lyser upp snön.
 - **Hjul** – fälgar och däckmönster flyter ihop när hjulen snurrar.
 
-Bilden är samtidigt lättare att rita. I en sladd tar den ungefär en tredjedel kortare tid än i version 29, mätt med webbläsarens programvarurenderare SwiftShader. Lägg till `?fps=1` i adressen för att se bildfrekvensen på din egen enhet.
+Bilden är samtidigt lättare att rita. I en sladd tar den knappt en tredjedel kortare tid än i version 29, mätt med webbläsarens programvarurenderare SwiftShader. Lägg till `?fps=1` i adressen för att se bildfrekvensen på din egen enhet.
 
 Molnen är uträknade i förväg i en liten vindtunnel, se `native/powder`. Kör `node tests/effects.mjs` när du har ändrat något i effekterna.
 
