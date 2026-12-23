@@ -1,3 +1,4 @@
+import {trials,poles as courses} from './trials.js'
 import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,station,limit} from './site.js'
 
 // Plain scenery for devices without WebGL 2. The processor draws every
@@ -43,6 +44,9 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
  for(const [x,z,a,b] of planters)box(scene,x,.3,z,a*2,.6,b*2,snow)
  for(const [x,a,b] of hedges){box(scene,x,.55,(a+b)/2,1.2,1.1,b-a,0x26331f);box(scene,x,1.2,(a+b)/2,1.3,.24,b-a,snow)}
  for(const [x,z,a,b,c] of heaps){const m=mesh(scene,new T.IcosahedronGeometry(1,1),std(0xcfdcec,.9,0),x,0,z);m.scale.set(a,c,b)}
+ // ── The four challenges ──
+ for(const p of courses){const m=cyl(scene,p.x,.9,p.z,.045,1.8,flat({rutan:0xf0681a,vallen:0xffb21e}[p.trial]??(p.gate%2?0x2f62d8:0xe03024)),5);m.position.y=.9}
+ for(const t of trials)for(const [x,z,turn] of t.signs){const g=group(scene,x,0,z);g.rotation.y=turn;cyl(g,0,1.3,-.05,.04,2.6,steel,5);box(g,0,2.4,0,1.5,.7,.05,0x15181c);label(g,0,2.4,.04,1.4,.6,t.name.toUpperCase(),'#ffc23c')}
  // ── Filling station ──
  {
   const g=group(scene,station.x,0,station.z);box(g,0,5,0,11,.86,21.8,0x0b2f42);box(g,0,5.5,0,11.1,.2,21.9,snow);box(g,0,4.58,0,11.1,.08,21.9,flat(0x2fd0bd))

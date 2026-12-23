@@ -1,0 +1,34 @@
+/* The plate for the challenges. In landscape it fits between the edge and the
+   round buttons, in portrait it hangs under the instruments. */
+#trial{
+ --metal:#ffbe50;
+ position:absolute;left:50%;top:max(env(safe-area-inset-top),12px);transform:translateX(-50%);
+ display:flex;align-items:center;gap:11px;min-height:52px;width:max-content;max-width:min(430px,calc(100vw - 2*(max(18px,env(safe-area-inset-right)) + 236px)));min-width:236px;
+ padding:7px 14px 8px 11px;border-radius:9px;border:1px solid #fff3;background:#0b1425b8;color:#fff;text-align:left;
+ font:600 13px/1.18 Barlow,Arial,sans-serif;text-shadow:0 1px 3px #0008;overflow:hidden;animation:trialIn .22s ease-out
+}
+#hud #trial{pointer-events:none}#hud #trial[data-state=done]{pointer-events:auto;border-color:var(--metal)}
+#trial[data-medal="1"]{--metal:#d9905a}#trial[data-medal="2"]{--metal:#d5dfe9}#trial[data-medal="3"]{--metal:#ffcb3f}
+#trialIcon{flex:none;width:30px;height:30px;color:var(--metal)}
+#trialWords{display:grid;gap:2px;min-width:0;flex:1}
+#trialName{font:italic 800 18px/1 Turbo,Impact,sans-serif;letter-spacing:.01em;white-space:nowrap}
+#trialNote{color:#d3deec}
+#trialScore{flex:none;margin-left:4px;font:italic 800 23px/1 Turbo,Impact,sans-serif;color:var(--metal);font-variant-numeric:tabular-nums;white-space:nowrap}
+#trial[data-state=near] #trialScore{font:600 13px/1.2 Barlow,Arial,sans-serif}
+#trialScore:empty{display:none}
+#trialMarks{display:flex;gap:7px;padding:2px 0 1px}
+#trialMarks i{width:15px;height:9px;border-radius:3px;transform:skewX(-14deg);background:#ffffff2e;box-shadow:inset 0 0 0 1px #fff5}
+#trialMarks .ok{background:#ffcb3f;box-shadow:none}#trialMarks .dry{background:#ffffff80;box-shadow:none}#trialMarks :is(.miss,.hit){background:#e2513a;box-shadow:none}
+#trialBar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--metal);transform-origin:0 50%;transform:scaleX(0)}
+#trialAgain{display:none;flex:none;width:22px;height:22px}
+#trial[data-state=done] #trialAgain{display:block}
+@keyframes trialIn{from{opacity:0;transform:translate(-50%,-10px)}}
+@media (prefers-reduced-motion:reduce){#trial{animation:none}}
+@media (max-width:760px) and (min-aspect-ratio:5/4){#trial{min-width:0;padding-inline:9px;gap:8px}#trialIcon{width:24px;height:24px}#trialScore{font-size:19px}}
+@media (max-aspect-ratio:5/4){
+ #trial{max-width:min(430px,94vw);top:calc(var(--under,58px) + 8px)}
+}
+/* Best results in the settings. */
+#trialList button{line-height:1.15}
+#trialList small{display:block;margin-top:3px;font:600 12px/1 Barlow,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#a9b8cc}
+#trialList [data-medal="1"] small{color:#e09a66}#trialList [data-medal="2"] small{color:#d5dfe9}#trialList [data-medal="3"] small{color:#ffcb3f}

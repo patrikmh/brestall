@@ -4,6 +4,9 @@ import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
 import {cabin,seatDriver} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
 import {rushingGrains,windSheets} from './spindrift.js'
+import {createTrials,trials} from './trials.js'
+import {sprayedLines,springPoles} from './courses.js'
+import {scoreboard} from './scoreboard.js'
 import {createFilm,deepColour} from './film.js'
 import {createDaylight} from './daylight.js'
 import {CAST,yardLight} from './yardlight.js'
@@ -1187,6 +1190,7 @@ function noise(n,a){let v=Array.from({length:n*n},rnd);for(let i=0;i<size*size;i
 noise(8,132);noise(20,65);noise(60,25);noise(160,16);noise(512,17)
 let map=new T.DataTexture(data,size,size,T.RedFormat);map.magFilter=map.minFilter=T.LinearFilter;map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
 const plan=survey(),pack=makeSnowpack(data,plan),obstacles=siteObstacles(),trees=woods(plan)
+for(const t of trials)for(const [x,z] of t.signs)obstacles.push([x,z,.08,.08])
 for(const [x,z,,,solid] of trees)if(solid)obstacles.push([x,z,.16,.16])
 function snow(x,z){
  let u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v)
@@ -1311,6 +1315,8 @@ if(daylight){
 const lightField={...climate,...shared,lampSites:{value:lampSites.map(p=>new T.Vector4(...p))},center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
 if(R.isWebGLRenderer)windSheets(scene,lightField,firn,pack.texture,isTouch)
 const grainsPast=R.isWebGLRenderer?rushingGrains(scene,lightField,isTouch):null
+if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
+const swayPoles=world?springPoles(world.course):null
 const N=isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
 let numSnow=0,mode=2
 for(let i=0;i<N;i++){flakes[i*3]=rnd()*50-25;flakes[i*3+1]=rnd()*12;flakes[i*3+2]=rnd()*50-25;flakeType[i]=rnd()}
@@ -1522,9 +1528,9 @@ function updateMotor(ignition=false,now){
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
   rpm,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
-  storm:climate.storm.value,camera:rig.view
+  storm:climate.storm.value,camera:rig.view,chime
  })
- impact=0
+ impact=chime=0
 }
 function clear(){
  controller.reset();feedback.stop();keys={};axis=0
@@ -1678,12 +1684,23 @@ function followSnow(dt){
  snowPitch=approach(snowPitch,cl((nose-tail)/(abs(wheels[0].z)*4),-.06,.06),13,dt)
  body.position.y=heave
 }
-function jumpTo(where){
+// The four challenges. They only look at how the car moves.
+const RESULTS='brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))||{}}catch{return {}}})(),
+ keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
+const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
+let chime=0
+function judge(dt){
+ const me={x,z,yaw,vx,vz,speed,slip,hand:handbrake(),impact}
+ for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
+ if(swayPoles?.(dt,me))impact=max(impact,.9)
+ board.draw(referee.view())
+}
+function jumpTo(at){
  if(!playing)show(true);else reset()
- ;[x,z,yaw]=zones[where].at;view=yaw
+ ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){feedback.stop();referee.reset();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();crumbs?.clear();sprayCloud.visible=false;breath=0}
 // Obstacles sorted into squares of eight metres.
 const squares=new Map(),none=[]
@@ -2036,7 +2053,7 @@ function drawFrame(dt){
 }
 
 select(0)
-garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,onPause(b){overlay=b;clear()
+garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause(b){overlay=b;clear()
  if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
 }})
 // Optional local readout. Use unmodified frame timestamps, not the clamped
@@ -2096,7 +2113,7 @@ if(demo){
 meter.update(now)
 readControls()
 let dt=cl((now-last)/1000,0,R.isWebGLRenderer?.08:.148);last=now;time+=dt
-if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)drive(dt/n)}trail();
+if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)drive(dt/n);judge(dt)}trail();
 updateMotor(false,now)}
 if(!playing&&showFront)orbit+=angle(2.23-orbit)*(1-Math.exp(-7*dt))
 let a=playing?view:yaw+orbit+.59+(inspect.active?0:.064*sin(time*.27))

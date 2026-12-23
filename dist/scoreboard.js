@@ -1,0 +1,42 @@
+import {shown} from './trials.js'
+
+// The plate at the top of the picture. It names the challenge the car stands
+// in front of, follows an attempt and shows how it went.
+const metals=['','Brons','Silver','Guld']
+const icons={
+ stolpen:'<circle cx="12" cy="12" r="1.9" fill="currentColor"/><path d="M19.6 8.4A8.4 8.4 0 1 0 20 14.6M20.2 3.6v5h-5"/>',
+ portar:'<path d="M3.6 6h.1m8 0h.1M12 13h.1m8 0h.1M3.6 20h.1m8 0h.1" stroke-width="3.4"/><path d="M8 22c-1-6 9-5 8-10S6 8 8 2"/>',
+ rutan:'<path d="M4 3h10v13H4z" stroke-dasharray="2.6 2.6"/><path d="M9 21c8 1.6 11-3 10.6-9M16.6 14.6l3-3 2.8 3.2"/>',
+ vallen:'<path d="M3 5c9 0 15.6 6 16 16" stroke-width="3.2" stroke-dasharray="3.4 3.6"/><path d="M3 11c5.6.4 9 3.4 9.8 9M9.6 17.6l3.2 3 2.6-3.4"/>'
+}
+export function scoreboard({get,again}){
+ const el=Object.fromEntries(['trial','trialIcon','trialName','trialNote','trialScore','trialMarks','trialBar'].map(n=>[n,get(n)])),old={}
+ const set=(name,key,value)=>{const k=name+key;if(old[k]===value)return;old[k]=value;if(key==='text')el[name].textContent=value;else if(key==='html')el[name].innerHTML=value;else if(key==='hidden')el[name].hidden=value;else if(key==='bar')el[name].style.transform='scaleX('+value+')';else el[name].dataset[key]=value}
+ let shownTrial=null
+ // In portrait the plate hangs under the instruments, whatever their size.
+ const place=()=>{const r=get('dial').getBoundingClientRect?.();el.trial.style.setProperty('--under',(r?.height?r.bottom:58)+'px')}
+ globalThis.addEventListener?.('resize',()=>setTimeout(place,60))
+ el.trial.onclick=()=>{if(el.trial.dataset.state==='done')again(shownTrial)}
+ function draw(v){
+  if(v&&el.trial.hidden)place()
+  set('trial','hidden',!v)
+  if(!v)return
+  const {t,state}=v;shownTrial=t
+  set('trial','state',state);set('trialIcon','html',icons[t.id])
+  if(state==='near'){
+   set('trialName','text',t.name);set('trialNote','text',t.rule);set('trial','medal',v.best?.medal??0)
+   set('trialScore','text',v.best?'Bäst '+shown(t.id,v.best.score):'')
+  }else if(state==='run'){
+   const next=t.medals[v.medal]
+   set('trialName','text',t.name);set('trial','medal',v.medal);set('trialScore','text',v.score)
+   set('trialNote','text',t.id==='rutan'?'Handbroms och halvt varv':v.gap!==undefined&&v.gap<9?'Bakvagnen '+v.gap.toFixed(1).replace('.',',')+' m från vallen':next?metals[v.medal+1]+' vid '+next+' '+t.unit:'Guld, fortsätt')
+  }else{
+   set('trialName','text',v.medal?metals[v.medal]+(v.record?', nytt rekord':''):v.record?'Nytt rekord':t.name)
+   set('trial','medal',v.medal);set('trialScore','text',v.text);set('trialNote','text',v.note)
+  }
+  set('trialMarks','hidden',!(state==='run'&&v.marks));set('trialNote','hidden',!!(state==='run'&&v.marks))
+  if(v.marks)set('trialMarks','html',v.marks.map(m=>'<i class="'+m+'"></i>').join(''))
+  set('trialBar','bar',state==='run'&&v.bar!==undefined?Math.max(0,Math.min(1,v.bar)).toFixed(2):0)
+ }
+ return {draw}
+}
