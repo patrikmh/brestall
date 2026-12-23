@@ -15,7 +15,7 @@ export class Band{
  }
 }
 
-// 16 kHz, little-endian mono PCM. One optional download for all four cars.
+// 16 kHz, little-endian mono PCM. One optional download for all cars.
 // Short crossfades at the joins are baked into the three looping textures.
 export function readBank(buffer){
  if(buffer?.byteLength!==277120)return null
@@ -50,12 +50,9 @@ export class Redblock{
   this.shiftDecay=Math.exp(-18/rate)
   this.liftDecay=Math.exp(-8.1/rate)
   this.grain=1-Math.exp(-67/rate)
-  this.camBand=new Band(2310,2.4,rate)
   this.airBand=new Band(3470,1.3,rate)
   this.dump=new Band(1380,.93,rate)
   this.rush=new Band(2170,2.33,rate)
-  this.filter=new Band(624,1.51,rate)
-  this.lump=new Band(127,1.67,rate)
   this.pipe=new Float32Array(Math.ceil(.011*rate))
   this.configure(745,0)
  }
@@ -63,9 +60,18 @@ export class Redblock{
   this.model=model
   this.trim=trim
   const p=this.profile=voices[trim]
-  this.old=model<500
-  const wagon=model%10===5
-  const scale=(this.old?1.063:1)*(wagon?.963:1)
+  // Pushrod B18/B20: a sharper rocker tick, a more audible carburettor
+  // under load and shorter resonating pipes. Keep the same firing order
+  // and cylinder rate as the later overhead-cam fours.
+  const pv=model===544,b20=model===144||model===145,wagon=model%10===5
+  this.rough=(pv?31:b20?25:model<500?19:14)+(trim===2?17:0)
+  this.tick=pv?1.22:b20?1.03:model<500?.79:.65
+  this.intake=p.mouth+(pv?.17:b20?.115:0)*(trim?.4:1)
+  this.recording=(pv||b20)?.32:1
+  this.camBand=new Band(pv?3050:b20?2680:2310,2.4,this.rate)
+  this.filter=new Band(pv?815:b20?728:624,1.51,this.rate)
+  this.lump=new Band(pv?156:b20?141:127,1.67,this.rate)
+  const scale=(pv?1.257:b20?1.142:model<500?1.063:1)*(wagon?.963:1)
   this.depth=new Band(p.bass*scale,1.16,this.rate)
   this.head=new Band(p.port*scale,1.46,this.rate)
   this.bark=new Band((trim===2?473:371)*scale,1.54,this.rate)
@@ -108,8 +114,7 @@ export class Redblock{
   const coast=(1-gas)*f,load=gas*(.78+.22*f)
   this.wobble+=dt*8.34
   if(this.wobble>=tau)this.wobble-=tau
-  const rough=(this.old?19:14)+(trim===2?17:0)
-  const flutter=(Math.sin(this.wobble)+.48*Math.sin(this.wobble*3))*rough*(1-f)
+  const flutter=(Math.sin(this.wobble)+.48*Math.sin(this.wobble*3))*this.rough*(1-f)
   // Two firing events per revolution, in 1-3-4-2 order.
   this.phase+=dt*(rpm+flutter+this.ripple)/30
   if(this.phase>=1){
@@ -126,7 +131,7 @@ export class Redblock{
     this.cut+=.08+.36*clip((rpm-5990)/190)
     if(this.cut>=1){this.cut--;this.firing*=.27}
    }else this.cut=0
-   this.cam=(this.old?.79:.65)+n*.16
+   this.cam=this.tick+n*.16
   }
   const t=this.phase,theta=t*tau
   // A positive pressure front followed by rarefaction. Smooth the edge
@@ -149,7 +154,7 @@ export class Redblock{
   // keeping a low, muffled stock tailpipe and a harder modified one.
   const hot=pipe*(1.9+load*2.7)
   motor+=hot/(1+Math.abs(hot))*(.031+load*(trim===2?.158:trim===1?.049:.072))
-  motor+=this.filter.step(v*.31+source)*(p.mouth*load+.042*f)
+  motor+=this.filter.step(v*.31+source)*(this.intake*load+.042*f)
   motor+=this.camBand.step(n*this.cam)*(.123-.042*f)
   motor+=.034*this.shift*beat+.056*this.lift*bark
   motor+=this.airBand.step(v)*(.015*load+.015*this.lift)
@@ -182,7 +187,7 @@ export class Redblock{
    this.loadPos+=inc*(.48+f*1.12)
    if(this.idlePos>=bank.idle.length)this.idlePos-=bank.idle.length
    if(this.loadPos>=bank.load.length)this.loadPos-=bank.load.length
-   motor+=detail*this.textureGain
+   motor+=detail*this.textureGain*this.recording
   }
   if(this.activeStart){
    const fire=clip((this.starter-7030)/4730)

@@ -70,7 +70,8 @@ export class Motor{
   const echo=this.echo,len=echo.length
   const delay=Math.max(2,Math.min(len-2,s.wallDelay*this.rate))
   const gain=s.camera===0?1.13:s.camera===2?.79:1
-  const tail=s.model<500?-.047:.047
+  // The PV outlet is closer to the centre line on the left.
+  const tail=s.model===544?-.03:s.model<500?-.047:.047
   for(let i=0;i<L.length;i++){
    const n=this.rand(),v=this.rand()
    const motor=engine.step(s,n,v,bank)

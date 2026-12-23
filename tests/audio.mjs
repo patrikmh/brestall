@@ -3,10 +3,12 @@ import {readFileSync} from 'node:fs'
 import {Motor} from '../dist/motor.js'
 import {readBank} from '../dist/redblock.js'
 import {surroundings} from '../dist/road-audio.js'
-import {variants} from '../dist/coachwork.js'
+import {variants as later} from '../dist/coachwork.js'
+import {classicSpecs,models} from '../dist/classics.js'
 import {Chassis} from '../dist/chassis.js'
 import {Driveline} from '../dist/driveline.js'
 
+const variants={...later,...classicSpecs}
 const raw=readFileSync(new URL('../dist/art/vinter.pcm',import.meta.url))
 const samples=readBank(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
 assert.equal(readBank(new ArrayBuffer(23)),null)
@@ -70,6 +72,15 @@ assert(diff(l,drive({roof:1})[0])>.009)
 const original=drive({trim:0})[0],turbo=drive({trim:1,boost:.8})[0]
 assert(diff(original,turbo)>.022)
 assert(diff(turbo,drive({trim:2,boost:.8})[0])>.022)
+// Only the selected engine changes. Check for different acoustic
+// signatures at equal RPM on the stock, turbo and modified engines.
+for(const trim of [0,1,2]){
+ const voice=model=>drive({model,trim,throttle:.61,boost:trim?.65:0})[0]
+ const b18=voice(544),b20=voice(144)
+ assert(diff(b18,b20)>.01)
+ assert(diff(b20,voice(244))>.01)
+ assert(diff(b20,voice(145))>.002)
+}
 const c0=new Chassis(745,variants[745])
 const w=Array.from({length:4},()=>({powder:0,bank:0}))
 const scene=(x,z)=>surroundings(c0,w,x,z,0)
@@ -81,7 +92,7 @@ assert.equal(scene(48,-70).wallPan<0,true)
 
 // Fixed ground speed and pedal. Only the REAR wheels cross the ice.
 // Check the actual wheel and crank velocities, plus the audio follower.
-for(const model of [244,245,744,745])for(const trim of [0,1,2]){
+for(const model of models)for(const trim of [0,1,2]){
  const c=new Chassis(model,variants[model]),unit=new Driveline()
  const m=new Motor(rate,samples),gas=.46,dt=1/120
  const history=[]
@@ -118,4 +129,4 @@ for(const rate of [44100,48000]){
  }
  assert(diff>.3)
 }
-console.log('PASS 12 drivetrains on split grip, turbo lift, stereo, weather, PCM transients and fallback')
+console.log('PASS',models.length*3,'drivetrains on split grip, turbo lift, stereo, weather, PCM transients and fallback')

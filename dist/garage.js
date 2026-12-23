@@ -1,3 +1,4 @@
+import {models,modelName,classicSpecs} from './classics.js'
 // Name, pigment and the share of aluminium flake in the base coat.
 const palette=[
  ['Vinröd',0x961124,.3],['Senapsgul',0xd19a22,0],['Isblå',0x83bada,.45],['Silvergrå',0xb3bac0,1],
@@ -12,7 +13,8 @@ export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,
  let mode=[0,1,2,3].includes(config.mode)?config.mode:2,size=[0,1,2].includes(config.size)?config.size:0
  const reduce=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches
  let motion=[0,1,2].includes(config.motion)?config.motion:reduce?0:1
- let colors=cars.map((v,i)=>palette[config.colors?.[i]]?config.colors[i]:i)
+ const defaults=[0,1,2,3,8,5,4]
+ const colors=cars.map((v,i)=>palette[config.colors?.[i]]?config.colors[i]:defaults[i])
  let tach=config.tach===true
  let camera=[0,1,2].includes(config.camera)?config.camera:1
  const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,camera}))}catch{}}
@@ -45,15 +47,20 @@ export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,
  })
  function sync(){
   cars.forEach((v,i)=>{
+   if(!v)return
    const [,tone,metallic]=palette[colors[i]]
    v.paint.color.setHex(tone);setPigment(v.paint,metallic)
   })
-  const model=[745,244,245,744][choice()]
-  $('driftModel').textContent='Volvo '+model+' · '+[
+  const model=models[choice()],spec=classicSpecs[model]
+  const title=modelName(model)+(spec?' ('+spec.year+', '+spec.engine+')':'')
+  $('driftModel').textContent=title+' · '+[
    'Den långa kombin behöver lite tid för att börja rotera. Styr emot tidigt när den väl släpper.',
    'Den kortare hjulbasen gör att bilen svarar snabbt. Prova små rattutslag och korta gaspådrag.',
    'Kombin har mer vikt över bakhjulen än 244. Ge den lite mer gas när du vill få ut bakänden.',
-   'Sedanen har relativt lite vikt på bakhjulen. Håll igen på gasen när du kommer ut på blankisen.'
+   'Sedanen har relativt lite vikt på bakhjulen. Håll igen på gasen när du kommer ut på blankisen.',
+   'Ta med lite fart in i svängen med B20-motorn. Lätta på gasen och ge på igen när bakänden börjar gå ut.',
+   'Kombins tyngre bakparti svarar lite senare än sedanens. Börja motstyra medan bilen fortfarande roterar.',
+   'PV:n är lätt och smalspårig. Prova små rattutslag och korta gaspådrag för att fånga sladden.'
   ][choice()]
   let i=colors[choice()]
   $('swatch').style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))

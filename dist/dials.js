@@ -1,3 +1,4 @@
+import {models,modelName,classicSpecs} from './classics.js'
 // Fixed dial artwork is painted once per cluster. Dynamic passes only move
 // the clock, needles, number drums and warning lamps.
 const PI=Math.PI,rad=a=>a*PI/180,clamp=x=>Math.max(0,Math.min(1,x))
@@ -198,15 +199,98 @@ function decorate(c,d,boost,solo){
  box(12,12,w-24,h-31,9,g)
  box(18,9,w-36,4,2,'#8596a52d')
 }
+// The 140 has a rectangular counter with a sliding marker. The PV has
+// a brushed trapezoidal housing and a red band advancing behind the scale.
+// Extra tacho and boost pods use the same calibration as the solo view.
+function ribbonFace(c,d){
+ const {box,stroke,label,gradient,circ}=drawing(c),{pv,limit}=d
+ const ink=pv?'#ffecca':'#ecf2df'
+ const metal=gradient(0,0,0,272,[[0,'#383d3a'],[.065,'#eeeadc'],[.17,'#80827e'],[.4,'#cbc6b4'],[.59,'#858983'],[.77,'#d6d2c2'],[.91,'#575957'],[.95,'#b5b4ab'],[1,'#191a18']])
+ function plate(inset,fill){
+  if(!pv){box(inset,inset,756-2*inset,268-2*inset,16,fill);return}
+  c.beginPath()
+  c.moveTo(inset+38,236-inset)
+  c.lineTo(inset+105,40+inset)
+  c.quadraticCurveTo(inset+113,16+inset,inset+146,16+inset)
+  c.lineTo(610-inset,16+inset)
+  c.quadraticCurveTo(643-inset,16+inset,651-inset,40+inset)
+  c.lineTo(718-inset,236-inset)
+  c.quadraticCurveTo(723-inset,252-inset,703-inset,252-inset)
+  c.lineTo(53+inset,252-inset)
+  c.quadraticCurveTo(33+inset,252-inset,38+inset,236-inset)
+  c.fillStyle=fill;c.fill()
+ }
+ plate(0,'#0a0c0d');plate(4,metal);plate(9,pv?'#363636':'#050608')
+ plate(13,pv?metal:gradient(0,0,0,270,[[0,'#1a1b1b'],[.45,'#0a0c0d'],[.66,'#42443f'],[.97,'#282826'],[1,'#070909']]))
+ const left=pv?141:53,right=756-left,span=right-left
+ if(pv){
+  c.beginPath();c.moveTo(98,126);c.lineTo(126,44);c.lineTo(630,44);c.lineTo(658,126);c.closePath()
+  c.fillStyle='#252421';c.fill()
+  for(let i=0;i<8;i++)box(73-i,210+i*3,610+i*2,1,0,'#242622c4')
+ }else{
+  box(21,24,714,106,5,'#111313')
+  for(let i=0;i<5;i++)box(23,125+i*4,710,2,1,'#666a64')
+ }
+ d.left=left;d.span=span
+ const pos=k=>left+span*k/limit
+ for(let k=0;k<=limit;k+=5){
+  const major=k%20===0,x=pos(k)
+  stroke([x,96,x,major?78:k%10===0?84:90],ink,major?3:1.55)
+  if(major)label(k,x,60,pv?24:27,ink,pv?.77:.86)
+ }
+ box(left-4,99,span+8,17,3,'#060607')
+ box(left-3,114,span+6,1,0,'#d1ceae')
+ for(const s of [-1,1]){
+  const x=378+s*(pv?228:267)
+  box(x-51,158,102,40,4,'#070909')
+  stroke([x-38,173,x+39,173],'#91bbac',5)
+  stroke([x+27,173,x+39,173],'#cf5c3c',5)
+  stroke([x-8,181,x+2,166],ink,3)
+  label(s<0?'TEMP':'TANK',x,190,12,ink)
+  if(!pv){circ(x+s*65,224,13,'#0c0e0e');circ(x+s*65,222,9,'#75797a')}
+ }
+ box(296,143,164,68,6,'#151616')
+ box(305,149,146,56,4,'#07090a')
+ label('km/h',424,178,19,ink,.88)
+ box(180,202,94,30,3,'#111514')
+ box(482,202,94,30,3,'#111514')
+ label(pv?'PV 544':'VOLVO',227,217,18,ink,.93,'Georgia,serif')
+ box(83,30,590,83,4,gradient(80,0,674,90,[[0,'#ffffff00'],[.34,'#ffffff0d'],[.42,'#d0e6fc02'],[1,'#ffffff00']]))
+ c.save();c.translate(762,14)
+ decorate(c,{old:true,w:d.boost?480:240,h:240,tx:120,ty:120,tr:107,bx:360,by:120},d.boost,true)
+ c.restore()
+}
+function ribbonUpdate(c,a,d,kmh,gear,odo,flash,hand,high){
+ const {box,stroke,label,gradient,lamp}=a,{left,span,limit,pv}=d
+ const travel=span*clamp(kmh/limit),x=left+travel
+ if(pv)box(left,101,travel,12,1,gradient(0,101,0,113,[[0,'#ffb587'],[.36,'#ff4521'],[1,'#bc180c']]))
+ else{
+  c.beginPath();c.moveTo(x,88);c.lineTo(x-9,114);c.lineTo(x+9,114);c.closePath()
+  c.fillStyle='#ff6339';c.fill()
+  box(x-8,114,16,28,2,'#b8b8b2')
+  for(let i=-1;i<=1;i++)stroke([x+i*4,116,x+i*4,140],'#454a49',2)
+ }
+ label(Math.round(kmh),354,177,49,'#fff1c8',.88)
+ label(String(odo).slice(-6).padStart(6,'0'),529,217,19,'#fff4d6',1,'monospace')
+ if(pv)box(286,207,184,32,5,'#272923')
+ label(gear,378,226,23,gear==='R'?'#ff8142':'#f3d9ac')
+ lamp(253,172,hand?'#ff4a30':null,'P')
+ lamp(503,172,high?blue:null,'H')
+ for(const s of [-1,1])label(s<0?'◀':'▶',378+s*63,226,27,s===flash?'#51ff96':'#738577')
+}
+
 export function cluster(canvas){
  let c,model,last,base,art,drums,plate,panel,backdrop,previous,painted
  const scaled=1.25
- function prepare(old,boost,solo){
-  const d=solo?{old,solo,boost,w:boost?480:240,h:240,tx:120,ty:120,tr:107,bx:360,by:120}:
+ function prepare(old,boost,solo,classic){
+  const d=classic&&!solo?{old,solo,boost,classic,pv:classic===544,limit:classic===544?160:200,
+   w:boost?1242:1002,h:268,tx:882,ty:134,tr:107,bx:1122,by:134}:solo?{old,solo,boost,w:boost?480:240,h:240,tx:120,ty:120,tr:107,bx:360,by:120}:
    {...(old?dash240:dash740),boost,solo,bx:old?637:258,by:old?151:145}
   canvas.width=Math.round(d.w*scaled);canvas.height=Math.round(d.h*scaled)
   const page=document.createElement('canvas');page.width=canvas.width;page.height=canvas.height
-  const p=page.getContext('2d');p.scale(scaled,scaled);decorate(p,d,boost,solo)
+  const p=page.getContext('2d');p.scale(scaled,scaled)
+  if(d.classic)ribbonFace(p,d)
+  else decorate(p,d,boost,solo)
   base=page;c=canvas.getContext('2d');c.setTransform(scaled,0,0,scaled,0,0)
   art=drawing(c);model=d;last=-1;drums=''
   plate=document.createElement('canvas');plate.width=canvas.width;plate.height=canvas.height
@@ -214,16 +298,17 @@ export function cluster(canvas){
   previous=painted=null
   if(canvas.style)canvas.style.setProperty?.('--ratio',String(d.w/d.h))
  }
- const kms=[307745,186244,293245,214744]
+ const kms=[307745,186244,293245,214744,164144,203145,128544]
  return function update(index,old,kmh,rpm,gear,hand,high,km,flash=0,pressure=null,solo=false){
   const boost=pressure!==null,bar=boost?Math.round(pressure*250)/250:null
-  if(model?.old!==old||model.solo!==solo||model.boost!==boost)prepare(old,boost,solo)
+  const id=models[index],classic=!solo&&classicSpecs[id]?id:undefined
+  if(model?.old!==old||model.solo!==solo||model.boost!==boost||model.classic!==classic)prepare(old,boost,solo,classic)
   const {w,h,x,y,tx,ty,tr}=model,{box,label,gradient}=art
   const speed=Math.max(0,Math.round(kmh))
   const readout=solo?Math.round(rpm/100)*100:speed
   const tenth=boost?Math.round(bar*10):0
   if(readout!==last||drums!==index||tenth!==painted?.tenth){
-   canvas.setAttribute?.('aria-label','Volvo '+(old?'240':'740')+' · '+readout+(solo?' varv/min':' km/h')+(boost?' · Turbo '+(tenth/10).toFixed(1).replace('.',',')+' bar':''))
+   canvas.setAttribute?.('aria-label',(classicSpecs[id]?modelName(id):'Volvo '+(old?'240':'740'))+' · '+readout+(solo?' varv/min':' km/h')+(boost?' · Turbo '+(tenth/10).toFixed(1).replace('.',',')+' bar':''))
    last=readout;drums=index
   }
   function needle(c,{circ,stroke},px,py,a,len,wide=1,hub=13){
@@ -248,6 +333,16 @@ export function cluster(canvas){
    return
   }
   const row=h-40,odo=Math.floor(kms[index]+km)
+  if(classic){
+   const notch=Math.round(10*kmh),rev=Math.round(rpm/10)
+   if(painted&&painted.notch===notch&&painted.rev===rev&&painted.bar===bar&&painted.gear===gear&&painted.odo===odo&&painted.flash===flash&&painted.hand===hand&&painted.high===high)return
+   c.clearRect(0,0,w,h);c.drawImage(base,0,0,w,h)
+   ribbonUpdate(c,art,model,kmh,gear,odo,flash,hand,high)
+   needle(c,art,tx,ty,-126+clamp(rpm/7000)*252,tr*.78,.94,11)
+   if(boost)needle(c,art,bx,by,ba,tr*.755,.89,11)
+   painted={notch,rev,gear,odo,bar,flash,hand,high,tenth}
+   return
+  }
   let hour=canvas.hour
   if(old||boost)hour=0
   else if(hour==null){

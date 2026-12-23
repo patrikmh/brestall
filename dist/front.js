@@ -61,6 +61,7 @@ void main(){
   steel=mix(steel,vec3(.082,.083,.086),.66*bulb);
   float reflector=(.17+.8*filament+.27*abs(sin(bowl*6.4)))*(1.-.53*cove);
   float watts=fog?powerBeam*2.88:(.79-.52*day)+powerBeam*1.78;
+  if(kind>1.1)watts=.66-.42*day+powerBeam*1.83;
   float segment=line(abs(p.y)-.445,.012)+line(abs(p.x)-.605,.009);
   float caustic=(1.-smoothstep(.24,.76,abs(p.x)))*exp(-abs(q.y-.056)*13.);
   steel+=vec3(.69,.78,.85)*(.14*segment+.36*caustic+.064*rx+.15*line(rim-.128,.018));
@@ -126,6 +127,25 @@ void main(){
 }`
 export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day}){
  const gpu=R.isWebGLRenderer, powerBeam={value:0},pi=Math.PI
+ // A round sealed-beam unit. Project each curved lens onto its own
+ // reflector plane before batching, so both lens shapes use the same ribs.
+ const round=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{day,powerBeam,
+  kind:{value:1.25},early:{value:1},turnSignal:{value:0}},side:T.DoubleSide}):flat(0xffdcab)
+ round.userData.shared=true
+ function addRound(body,[x,y,z]){
+  if(gpu)for(const lens of body.children){
+   if(lens.material!==round)continue
+   const g=lens.geometry,p=new T.Vector3(),{position,uv}=g.attributes
+   lens.updateMatrix()
+   const bounds=new T.Box3()
+   for(let i=0;i<position.count;i++)bounds.expandByPoint(p.fromBufferAttribute(position,i).applyMatrix4(lens.matrix))
+   for(let i=0;i<position.count;i++){
+    p.fromBufferAttribute(position,i).applyMatrix4(lens.matrix)
+    bounds.getParameter(p,p);uv.setXY(i,1-p.x,p.y)
+   }
+  }
+  for(const s of [-1,1])hot.push([lensFlare(body,s*x,y,z-.063,.7,.42,0xffe1ad,0),false])
+ }
  const smoked=std(0x151719,.32,.21),chrome=std(0xe4e4de,.15,.78),graphite=std(0x34363a,.4,.21)
  const turns=[{value:0},{value:0}],side=[std(0xcb620b,.25,.23,{emissive:0xff7c06}),std(0xcb620b,.25,.23,{emissive:0xff7c06})]
  for(let m of side)m.userData.shared=true
@@ -160,6 +180,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  }
  function update(beam,indicator=0){
   powerBeam.value=beam
+  if(!gpu)round.color.set(beam>.5?0xfffee7:0xffdcab)
   for(let i=0;i<2;i++){
    const lit=Number(indicator===i*2-1)
    turns[i].value=lit;side[i].emissiveIntensity=lit?2.54:.056
@@ -284,5 +305,5 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
   }
  }
- return {fit,update,powerBeam,aim}
+ return {fit,update,powerBeam,aim,round,addRound}
 }
