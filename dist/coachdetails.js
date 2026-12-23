@@ -111,7 +111,7 @@ export function doorFurniture(ctx){
 // A continuous section, including the radiused corner between two
 // straight edges. Coordinates are distances in the sloping door plane.
 // The thin stainless insert follows the same radii as the rubber.
-export function windowChannel({body,s,loft,ws,old,gpu,rubber,bright,gap},shape,metal){
+export function windowChannel({body,s,loft,ws,old,quarter,gpu,rubber,bright,gap},shape,metal){
  const len=shape.length,steps=gpu?6:2
  const ends=(p,q,d)=>{
   const dz=q[0]-p[0],dy=q[1]-p[1],t=d/Math.hypot(dz,dy)
@@ -127,6 +127,14 @@ export function windowChannel({body,s,loft,ws,old,gpu,rubber,bright,gap},shape,m
    const [u,v]=[0,1].map(m=>l*(p[m]-a[m])+k*(b[m]-p[m]))
    const d=Math.hypot(u,v)
    path.push([z,y,v/d,-u/d])
+  }
+  if(quarter){
+   // A straight run in the door plane bows inwards after calibration.
+   // Sample it before deformation so that the seal hugs the steel.
+   const q=shape[(i+1)%len],c=ends(q,p,q[2])
+   const count=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/(gpu?.069:.155))
+   const [,,nz,ny]=path.at(-1)
+   for(let j=1;j<count;j++)path.push([b[0]+(c[0]-b[0])*j/count,b[1]+(c[1]-b[1])*j/count,nz,ny])
   }
  }
  path.push(path[0])

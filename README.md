@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo 244, 245, 744 eller 745, ställ
 
 ## Starta spelet
 
-Version 19 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 20 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,7 +12,15 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Volvo 245 och 745
+## Tak och bakstolpar i version 20
+
+[Se alla fyra bilarna före och efter ändringen](docs/volvo-tak-v20.webp). Vänster och höger bild i varje par har samma spelkamera och ljus.
+
+På 245 och 745 delar tak och D-stolpar samma kant. Bakrutornas lutning är kvar från version 19. På 245 sträcker sig sidorutan längre bak och gångjärnen följer taket. På 745 smalnar stolparna av mer upptill och antennen sitter mitt på vänster stolpe.
+
+Alla fyra bilar har fått nya takprofiler och takrännor. Reflexer i direkt solljus tonas ned så att lackens färg syns även ovanifrån.
+
+## Volvo 245 och 745 i version 19
 
 Jämför [245 GL](docs/volvo-245-v19.webp) och [745 GL](docs/volvo-745-v19.webp) i version 18 och 19. Spelkameran har samma position och bildvinkel i båda kolumnerna. Den andra raden förstorar bakpartiet från sidan.
 

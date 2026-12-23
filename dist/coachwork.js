@@ -5,9 +5,9 @@ const two={width:1.72,base:2.65,frontTrack:1.43,rearTrack:1.36,nose:2.29}
 const seven={width:1.76,base:2.77,frontTrack:1.47,rearTrack:1.46,nose:2.288}
 export const variants={
  244:{...two,length:4.82,height:1.438,rolling:.311,stockRoof:1.498,bPost:.282,cPost:1.137,screen:-.698,header:-.205,roofEnd:1.166,sillEnd:1.581},
- 245:{...two,length:4.84,height:1.450,rolling:.322,stockRoof:1.501,bLean:.019,cLean:.117,dWidth:.091,bPost:.324,cPost:1.169,screen:-.69,header:-.236,roofEnd:2.155,sillEnd:2.307},
+ 245:{...two,length:4.84,height:1.450,rolling:.322,stockRoof:1.501,bLean:.019,cLean:.117,dWidth:.059,bPost:.324,cPost:1.169,screen:-.69,header:-.236,roofEnd:2.155,sillEnd:2.307},
  744:{...seven,length:4.785,height:1.410,rolling:.316,stockRoof:1.481,bPost:.270,cPost:1.193,screen:-.79,header:-.174,roofEnd:1.265,sillEnd:1.608},
- 745:{...seven,length:4.785,height:1.435,rolling:.316,stockRoof:1.481,bLean:.073,cLean:.086,dWidth:.132,bPost:.257,cPost:1.188,screen:-.79,header:-.204,roofEnd:2.198,sillEnd:2.305}
+ 745:{...seven,length:4.785,height:1.435,rolling:.316,stockRoof:1.481,bLean:.073,cLean:.086,dWidth:.118,bPost:.257,cPost:1.188,screen:-.79,header:-.204,roofEnd:2.198,sillEnd:2.305}
 }
 export const waistDrop=(old,estate)=>old?(estate?-.01:.012):(estate?.039:.041)
 const clamp=t=>Math.max(0,Math.min(1,t))
@@ -62,13 +62,21 @@ export function calibrate(body,spec,T,cube){
    const u=(z-1.44)/.766,h=(y-.91)/.548
    // The section is fullest at shoulder height and rolls inward near
    // the roof. Both ends of the extra round have a horizontal tangent.
-   const pull=old?.027:.034,round=old?.012:.024,k=clamp(h)
-   const profile=pull*ramp(h)-round*16*k*k*(1-k)*(1-k)
-   const derivative=pull*slopeOf(h)-round*32*k*(1-k)*(1-2*k)
-   tx-=ramp(u)*profile
+   const pull=old?.027:.034,round=old?.011:.014,k=clamp(h)
+   // Tighten the outer shoulder relative to the glass. The compression
+   // eases in outside the top of the aperture, never pinching the centre.
+   const span=(Math.abs(v.x)-.622)/.153,amount=old?.053:.104
+   const inset=amount*ramp(span)
+   const extra=amount*slopeOf(span)*Math.abs(v.x)/.155
+   const taper=ramp(h)*(old?1:.36+.64*k)
+   const dTaper=slopeOf(h)*(old?1:.36+.64*k)+(!old&&h>0&&h<1?.64*ramp(h):0)
+   const profile=pull*ramp(h)+inset*taper-round*16*k*k*(1-k)*(1-k)
+   const derivative=pull*slopeOf(h)+inset*dTaper-round*32*k*(1-k)*(1-2*k)
+   const scale=1-ramp(u)*profile
+   tx=scale-ramp(u)*extra*taper
    ty=-v.x*ramp(u)*derivative/.548
    tz=-v.x*slopeOf(u)*profile/.766
-   v.x*=tx
+   v.x*=scale
   }
   if(n){
    const slopeY=factor+drop*lower*slopeOf(shoulder)/.522-amt*(fore*slopeOf(waist)/.333*(1-aft)+slopeOf(valance)/.261*aft)

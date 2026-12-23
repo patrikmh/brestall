@@ -82,6 +82,9 @@ const layers=`
  ${weathering}
  // Hoar frost holds on along the gutters, the cowl and the lid shoulders.
  float roofLine=h-opening.y;
+ // Diffuse sky on the horizontal lacquer, with a tighter highlight
+ // on the rolled edges and on the vertical faces beside the glass.
+ float roofFilm=smoothstep(-.046,.034,roofLine)*smoothstep(.48,.96,localNor.y);
  float seat=smoothstep(-.054,.02,roofLine)*smoothstep(.46,.72,across)
   +smoothstep(-.022,.043,roofLine)*smoothstep(0.,.16,along-mix(1.0,1.96,stationWagon))
   +exp(-abs(along-mix(1.63,2.33,stationWagon))*20.)*smoothstep(.858,.938,h)*(1.-smoothstep(.96,1.036,h));
@@ -89,7 +92,7 @@ const layers=`
  float covered=max(film,frost);
  diffuseColor.rgb=mix(diffuseColor.rgb,slushTone,film);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.69,.79),frost);
- roughnessFactor=clamp(mix(roughnessFactor,.88,covered)+.05*(grain-.4),.08,.96);
+ roughnessFactor=clamp(mix(roughnessFactor,.88,covered)+.05*(grain-.4)+.04*roofFilm,.08,.96);
 `
 const reflections=`
  vec3 eyeRay=normalize(vViewPosition);
@@ -105,6 +108,11 @@ const reflections=`
  vec3 ray=inverseTransformDirection(reflect(-eyeRay,polished),viewMatrix);
  float facing=1.-clamp(dot(polished,eyeRay),0.,1.),schlick=.068+.932*facing*facing*facing*facing*facing;
  outgoingLight+=yardLights(at,ray)*schlick*gloss*openRay*5.4*(1.-.93*noon);
+ // Roll off high sun reflections in linear light before the display
+ // clamps the channels separately and blows out the roof colour.
+ float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+ float energy=max(0.,peak-.46);
+ outgoingLight*=1.-roofFilm*energy*energy/((.46+energy)*(.52+energy));
  float winterLight=.58+noon*.42-midnight*.34;
 `
 // The brake lamps, reversing lamps and number plate light spill on the metal
@@ -188,9 +196,9 @@ export function lacquer(material,options){
    .replace('#include <lights_physical_fragment>',`
  #include <lights_physical_fragment>
  #ifdef USE_CLEARCOAT
-  material.clearcoat*=1.-.95*covered;
+  material.clearcoat*=(1.-.95*covered)*(1.-.34*roofFilm);
   material.clearcoatF0=vec3(.057);
-  material.clearcoatRoughness=min(1.,material.clearcoatRoughness+.52*covered+.05*smoothstep(.36,.6,grain)*(1.-smoothstep(.0,.9,h)));
+  material.clearcoatRoughness=min(1.,material.clearcoatRoughness+.52*covered+roofFilm*(.064+.043*broad)+.05*smoothstep(.36,.6,grain)*(1.-smoothstep(.0,.9,h)));
  #endif`)
    .replace('#include <lights_fragment_maps>',`geometryNormal=calmNormal;
  #include <lights_fragment_maps>
@@ -198,7 +206,7 @@ export function lacquer(material,options){
  // Keep reflections in the same proportion or dark paint looks like primer.
  radiance*=mix(1.6,1.3,noon);irradiance*=1.-.14*noon;
  #ifdef USE_CLEARCOAT
-  clearcoatRadiance*=mix(2.05,1.62,noon);
+  clearcoatRadiance*=mix(2.05,1.62,noon)*(1.-.35*roofFilm);
  #endif`)
    .replace('#include <opaque_fragment>',reflections+(body?spill:'')+'\n#include <opaque_fragment>')
  }
