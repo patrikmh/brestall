@@ -36,7 +36,7 @@ export class Chassis{
   this.steeringRatio=pv?16.5:series140?18.4:old?17.3:16.9
   const turnRadius=pv?4.9:series140?4.625:old?4.9:4.95
   this.lock=atan(base/(sqrt((turnRadius-.0925)**2-base**2)-frontTrack/2))
-  this.final=pv?4.1:series140?4.3:old?3.73:3.91
+  this.final=pv||series140?4.1:old?3.73:3.91
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
    this.contacts.push({front,s,x:s*(front?frontTrack:rearTrack)*.5,

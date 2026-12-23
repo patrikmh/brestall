@@ -4,13 +4,29 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 21 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 22 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Volvo PV544, 144 och 145 i version 22
+
+[Se karosserna före och efter ändringarna](docs/volvo-form-v22.webp). Bilderna i varje rad har samma kamerainställningar.
+
+| Modell | Längd × bredd × höjd i mm | Hjulbas i mm | Spårvidd fram / bak i mm |
+| --- | --- | --- | --- |
+| PV544 B18, 1964 | 4 450 × 1 590 × 1 560 | 2 600 | 1 295 / 1 315 |
+| 144, 1971 | 4 640 × 1 735 × 1 440 | 2 620 | 1 350 / 1 350 |
+| 145, 1971 | 4 640 × 1 735 × 1 440 | 2 620 | 1 350 / 1 350 |
+
+På PV:n följer bakrutans list takets välvning. Skärmar, huv, baklucka, navkapslar och emblem har fått nya former. På 144 och 145 skiljer sig nu bland annat takavslut, baklyktor och handtag åt. De två extraljusen på 144 tänds med helljuset. Även hjulens kontaktpunkter i körfysiken följer de nya måtten.
+
+Måtten kommer från [Volvos försäljarhandbok, PDF-sida 19](https://volvo1800pictures.com/document/sales_handbook/sales_handbook.pdf#page=19), [PV544 med B18, PDF-sida 11](https://www.solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf#page=11), [140-serien 1971, PDF-sida 19](https://www.240.se/litteratur/RSP50058.pdf#page=19) och [145, PDF-sida 6](https://www.240.se/litteratur/RSP50154_2.pdf#page=6). Längden mäts över stötfångarna, bredden över plåten och höjden till taket. Konturer, överhäng och placering av smådelar är uppskattade från ritningar och fotografier. Kör `node tests/classicBodywork.mjs` för att kontrollera geometrin på båda detaljnivåerna.
+
+Några fotoförlagor är [PV544 hos ClassiCarGarage](https://www.classicargarage.com/archives/volvo-pv-544-b18-1964), [144 De Luxe hos Bidders Highway](https://www.biddershighway.com/sv/auctions/1971-volvo-144-aaz889-1/albums/51aa725e-480b-4085-ac6f-77dea5da4f53) och [145 S hos ERclassics](https://www.erclassics.com/volvo-145s-1971-v2384/). Enskilda bilar kan ha annan extrautrustning än spelmodellerna.
 
 ## Tre klassiker i version 21
 

@@ -232,7 +232,8 @@ export function lacquer(material,options){
 // Snow settles on the flat top of the bumpers.
 export function trimFinish(material,options){
  const own=surroundings(options)
- material.customProgramCacheKey=()=>'trim'
+ const plated=!!options.body?.userData.classic&&material.metalness>.55
+ material.customProgramCacheKey=()=>plated?'trim-polished':'trim'
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,own);varyings(shader)
   shader.fragmentShader=declare+shader.fragmentShader
@@ -262,6 +263,16 @@ export function trimFinish(material,options){
  // The narrow rolled stainless edges catch the light even from behind.
  float stripe=smoothstep(-.35,.17,ray.y)*(1.-smoothstep(.32,.94,ray.y));
  outgoingLight+=bright*glaze*(.075+.38*stripe)*vec3(.77,.85,1.)*(.22+.78*noon)*(1.-covered);
+ ${plated?`
+ // Thin chrome on the classic bumpers reflects a band of the dark
+ // horizon between snow and sky. Frost and road salt dull the return.
+ float iceField=1.-smoothstep(-.28,-.091,ray.y);
+ float openField=smoothstep(.04,.17,ray.y+.022*ray.x);
+ float sunline=exp(-24.*abs(ray.y-.139-.041*ray.z));
+ vec3 frostSky=vec3(.345,.418,.52)*iceField+vec3(.527,.603,.764)*openField+vec3(.59,.55,.457)*sunline;
+ float coat=smoothstep(.24,.56,diffuseColor.r)*glaze*(1.-covered);
+ outgoingLight=mix(outgoingLight,outgoingLight*(.49+.26*openField)+frostSky*(.08+.94*noon),coat);
+ `:''}
  outgoingLight+=yardLights(at,ray)*mix(vec3(.05),material.specularColor,bright)*(1.+7.*facing*facing*facing)*glaze*openRay*2.6*(1.-.93*noon);
  #include <opaque_fragment>`)
  }
