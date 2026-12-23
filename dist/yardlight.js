@@ -141,11 +141,13 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
  const spot=new T.PerspectiveCamera(152,1,.05,60),ortho=new T.OrthographicCamera(-1,1,1,-1,1,400)
  for(const c of [spot,ortho]){c.layers.set(CAST);c.matrixAutoUpdate=false}
  const middle=new T.Vector3(site.x0+site.w/2,3,site.z0+site.h/2),p=new T.Vector3
+ // lookAt starts from the matrix, not from the position, so that comes first.
+ const aim=(c,at)=>{c.updateMatrix();c.updateMatrixWorld(true);c.lookAt(at);c.updateMatrix();c.updateMatrixWorld(true)}
  // Fit an orthographic view tightly around everything that can cast.
  function face(dir){
   ortho.position.copy(dir).multiplyScalar(420).add(middle)
   ortho.up.set(0,1,0);if(dir.y>.97)ortho.up.set(0,0,-1)
-  ortho.lookAt(middle);ortho.updateMatrix();ortho.updateMatrixWorld(true)
+  aim(ortho,middle)
   const inv=ortho.matrixWorldInverse,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
   for(let i=0;i<8;i++){
    p.set(i&1?site.x0+site.w:site.x0,i&2?18:-.2,i&4?site.z0+site.h:site.z0).applyMatrix4(inv)
@@ -159,9 +161,10 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   const old=scene.overrideMaterial,auto=scene.matrixWorldAutoUpdate,bg=scene.background,fog=scene.fog
   scene.matrixWorldAutoUpdate=false;scene.background=null;scene.fog=null
   scene.overrideMaterial=solid
-  R.setRenderTarget(target);R.clear()
-  R.autoClear=false
-  R.render(scene,camera)
+  // Let the first render clear. R.clear() alone respects the depth mask, which
+  // the pass before has turned off, so old shadows would stay behind.
+  R.setRenderTarget(target);R.autoClear=true
+  R.render(scene,camera);R.autoClear=false
   if(withLand)R.render(country,camera)
   R.autoClear=true
   R.setRenderTarget(null)
@@ -170,7 +173,7 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
  const dir=new T.Vector3,side=new T.Vector3,over=new T.Vector3
  function lampTask(s){
   spot.position.set(...s.at);spot.up.set(0,0,-1);spot.near=s.near;spot.far=s.far
-  spot.lookAt(s.at[0],0,s.at[2]);spot.updateMatrix();spot.updateMatrixWorld(true);spot.updateProjectionMatrix()
+  aim(spot,p.set(s.at[0],0,s.at[2]));spot.updateProjectionMatrix()
   depth(spot,work,false)
   view.value.copy(half).multiply(spot.projectionMatrix).multiply(spot.matrixWorldInverse)
   spotAt.value.set(...s.at,s.power);kind.value=s.kind;bias.value=.00035

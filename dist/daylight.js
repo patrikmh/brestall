@@ -246,7 +246,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   }
   key.colour.setRGB(...uniforms.keyTint.value.toArray())
   // Under a thick cover the sun lights the cloud, which lights the ground.
-  uniforms.skyGain.value=1.22+.78*(1-day)*(1-night)+.8*night+day*cloudCover*.42
+  uniforms.skyGain.value=1.22+.78*(1-day)*(1-night)+1.7*night+day*cloudCover*.42
   return key
  }
  return {sky,uniforms,look,change,gather,mean,key,coarse}
