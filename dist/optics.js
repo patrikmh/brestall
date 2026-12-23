@@ -143,18 +143,18 @@ vec3 movingExposure(vec3 original,float z){
  vec4 oldClip=transport*vec4(vUV*2.-1.,z*2.-1.,1.);
  vec2 travel=(oldClip.xy/max(.01,oldClip.w)*.5+.5-vUV)*shutter;
  vec2 shift=travel*min(1.,.049/max(.0001,length(travel)))*around*inFocus;
- vec3 sum=original;
+ if(length(shift*vec2(textureSize(picture,0)))<.8)return original;
+ // Every pixel starts at its own point along the way. A handful of samples
+ // then melt together instead of showing as a row of copies.
  #ifdef DEPTH_DETAIL
-  const int samples=4;
+  const int samples=11;
  #else
-  const int samples=2;
+  const int samples=7;
  #endif
- for(int i=1;i<=samples;i++){
-  vec2 du=shift*float(i)/float(samples)*.5;
-  sum+=textureLod(picture,clamp(vUV-du,.0001,.9999),0.).rgb;
-  sum+=textureLod(picture,clamp(vUV+du,.0001,.9999),0.).rgb;
- }
- return sum/float(2*samples+1);
+ float start=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ vec3 sum=vec3(0.);
+ for(int i=0;i<samples;i++)sum+=textureLod(picture,clamp(vUV+shift*((float(i)+start)/float(samples)-.5),.0001,.9999),0.).rgb;
+ return sum/float(samples);
 }
 // Ray distance to a finite pool of light. Intersect the actual scene depth
 // to keep aerosol glow behind cars, canopies and other foreground objects.

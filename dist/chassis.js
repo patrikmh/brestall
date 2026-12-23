@@ -137,7 +137,7 @@ export class Chassis{
   // the rolling constraint below holds the car still in the middle of a doughnut.
   const churn=hand||reverse||brake?0:this.spin*abs(this.steer)
   const live=clip((speed+.45*churn-.65)/2.5),dynamic=live*live*(3-2*live)
-  let rearCap=0,frontCap=0,driveCap=0,snow=0
+  let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0
   for(const t of this.contacts){
    const zOff=t.front?-fwd:fwd
    let patch=surface(x+cs*t.x+sn*zOff,z-sn*t.x+cs*zOff)
@@ -146,12 +146,14 @@ export class Chassis{
    t.weight=weight
    // Distinct peak, breakaway and recovery on each patch, with a small
    // reduction in effective coefficient at high vertical tyre load.
-   t.cap=9.81*weight*(.218+.335*t.grip)*(1-.235*(weight-.25))
+   t.cap=9.81*weight*(.258+.295*t.grip)*(1-.235*(weight-.25))
    // Studs find something to hold on to even on glassy ice, best at low
    // speed and with a light foot.
    t.driveCap=t.front?t.cap:t.cap*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
    if(t.front)frontCap+=t.cap
-   else{rearCap+=t.cap;driveCap+=t.driveCap}
+   // Studs and a sharper edge help the car along, but the wheels break loose
+   // as easily as they would on ordinary winter tyres.
+   else{rearCap+=t.cap;driveCap+=t.driveCap;hold+=t.cap*(.218+.335*t.grip)/(.258+.295*t.grip)*(1+bite*(.68+.32*t.grip))}
    snow+=t.grip
   }
   this.grip=snow*.25;this.mu=(frontCap+rearCap)/9.81
@@ -170,7 +172,7 @@ export class Chassis{
   const demand=brake||hand?0:gas*mult*torque*ratio*.89*conversion/(this.rolling*this.mass)*
    (reverse?.61*clip(1-V/8):1)*(1-.63*clip(this.shift/.13))*clip((6320-this.rpm)/380)
   // Excess wheel torque feeds rear tyre slip, engine speed and snow spray.
-  const overload=max(0,demand/driveCap-.88)
+  const overload=max(0,demand/hold-.88)
   // Wheel overspeed in m/s. Unloading the driven axle onto ice lets
   // it run away faster. The gearing and rev limiter bound that flare.
   const rearSnow=(this.contacts[1].grip+this.contacts[3].grip)*.5
@@ -266,12 +268,12 @@ export class Chassis{
   // A slide on half lock settles by itself around 35 degrees with the throttle
   // open. More lock than that is a request to go all the way round.
   const greedy=clip((this.steer*sign(slip)-.45)*2.5),flick=clip((-this.steer*sign(slip)-.2)*2.5)*drift
-  const hold=hand?0:(rear.hold*clip((abs(slip)-rear.from)*1.7)*(1-ring)*(1-greedy)+rear.swap*flick)*dynamic*sign(slip)
+  const keep=hand?0:(rear.hold*clip((abs(slip)-rear.from)*1.7)*(1-ring)*(1-greedy)+rear.swap*flick)*dynamic*sign(slip)
   // With the throttle open the angle itself is slow to change, whatever the
   // yaw rate. It gives the driver time to place the car. Lifting lets go.
   const swing=yaw+(ay*u-ax*v)/max(speed*speed,9)
   const calm=hand?0:rear.calm*clip((abs(slip)-.32)*3.4)*gas*(1-flick)*(1-ring)*(1-greedy)*dynamic*swing
-  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-hold-calm)
+  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm)
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature
   const correction=(1-dynamic)*(1-exp(-dt*29))

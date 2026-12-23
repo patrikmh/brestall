@@ -4,13 +4,26 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 27 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 28 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Gas, sladd och fartkänsla i version 28
+
+[Se version 27 och 28 i drygt 40 km/h](docs/fart-v28.webp). Bilderna är tagna från samma plats med spelkameran på mobil.
+
+- **Gasen** – ge full gas i en lätt sväng i 35 km/h. Bakvagnen släpper efter knappt 0,2 sekunder, mot ungefär 0,3 tidigare. På is drar bilen bättre från stillastående, och grund snö bromsar mindre.
+- **Sladden** – med halvt rattutslag och full gas ställer sig bilen i en sladd på ungefär 35 grader och håller farten kring 40 km/h. Fullt utslag ger en snurr. Släpper du allt rätar bilen upp sig.
+- **Byta sida** – styr emot ordentligt och gasa igen, så går bilen från en sladd åt vänster till en åt höger på drygt en sekund.
+- **Munkar** – fullt utslag och full gas från stillastående. Bilen går runt på ungefär fem sekunder.
+- **Kameran** – ligger lågt och nära när bilen står still. När du gasar drar bilen ifrån, linsen vidgas och marken rusar förbi. Lösa snökorn blir till streck.
+- **Ljudet** – dubbar, snö och vind växer med farten och hörs även i en mobilhögtalare.
+
+Fartkänslan går att stänga av eller förstärka under V. Värdena för bakvagnen finns i `rear` och `setup` i `chassis.js`, kamerans i `follow` i `optics.js`.
 
 ## Parkerade bilar i version 27
 
@@ -35,21 +48,21 @@ Banan är nu ungefär 420 × 520 meter. Du kan köra hela varvet runt Depot på 
 
 ## Hjulspinn och körkänsla i version 25
 
-Prova en stående start med 745 Original på blankis. Ge full gas, lyssna på varvet och titta på hastighetsmätaren. När bakhjulen spinner tänds den gula lampan med sladdspår. Ett till tre streck visar hur mycket snabbare hjulen går än bilen. Lätta på gasen tills bara ett streck lyser och känn hur däcken får tag. På packad snö kan du ge mer gas. En ren sidledssladd eller låst bakaxel tänder inte lampan.
+Prova en stående start med 745 Original på blankis. Ge full gas, lyssna på varvet och titta på hastighetsmätaren. När bakhjulen spinner tänds den gula lampan med sladdspår. Ett till tre streck visar hur mycket snabbare hjulen går än bilen. Lätta på gasen tills bara ett streck lyser. Bilen drar nästan lika bra, men bakvagnen är lättare att hålla i. På packad snö kan du ge mer gas. En ren sidledssladd eller låst bakaxel tänder inte lampan.
 
 Spinnet hörs som ett rasp på is och ett dovare knaster i snö. Snön skjuter ut bakom drivhjulen, även från stillastående. På enheter med vibrationer tätnar pulserna när spinnet ökar. När däcken får grepp under färd kommer en kort, tyngre puls. Vindbruset och kameran följer bilens fart över marken.
 
 | Modell | Körkänsla | 0–40 km/h med Original |
 | --- | --- | ---: |
-| PV544 | Snabb styrning och kraftig motorbroms | 4,47 s |
-| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 5,16 s |
-| 145 | Lugn styrning, kränger mer i kurvor | 4,62 s |
-| 244 | Direkt styrning, lätt att ställa ut | 4,28 s |
-| 245 | Stadigare bakvagn än 244 | 4,60 s |
-| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 4,10 s |
-| 745 | Lätt motorbroms, håller långa sladdar | 4,43 s |
+| PV544 | Snabb styrning och kraftig motorbroms | 3,44 s |
+| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 3,88 s |
+| 145 | Lugn styrning, kränger mer i kurvor | 3,88 s |
+| 244 | Direkt styrning, lätt att ställa ut | 3,37 s |
+| 245 | Stadigare bakvagn än 244 | 3,71 s |
+| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,20 s |
+| 745 | Lätt motorbroms, håller långa sladdar | 3,47 s |
 
-Tiderna är mätningar i spelet från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
+Tiderna är mätta i version 28 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
 
 ## Dubbla spakar
 
@@ -57,7 +70,7 @@ Tiderna är mätningar i spelet från startplatsen Parkeringen rakt mot affären
 - **Höger spak** ger mer gas ju längre upp du drar och bromsar när du drar nedåt. Håll kvar nedåt i 0,4 sekunder när bilen har stannat för att backa.
 - **HAND** drar handbromsen. Du kan också glida från gasspaken till HAND med höger tumme och tillbaka igen. Då kan du styra med vänster tumme hela tiden.
 
-Styrningen blir lugnare nära mitten när farten ökar. När bakänden släpper kan du snabbare styra emot. Kameran ligger närmare vägen och följer färdriktningen genom sladden. Öppna inställningarna med V eller väderknappen och välj Av, Normal eller Stark under **Fartkänsla**.
+Styrningen blir lugnare nära mitten när farten ökar. När bakänden släpper kan du snabbare styra emot. Kameran följer färdriktningen genom sladden. Öppna inställningarna med V eller väderknappen och välj Av, Normal eller Stark under **Fartkänsla**.
 
 ## Handkontroll och vibrationer
 
@@ -179,7 +192,7 @@ Omgivningen byggs av de här modulerna.
 | `terrain.js`, `groundmesh.js` | Plogvallar, snöhögar och marknätet |
 | `snowfield.js`, `snowtex.js` | Snö, is och asfalt med sina texturer |
 | `tracks.js` | Hjulspår |
-| `powder.js`, `snowlight.js` | Snörök, snöklumpar och ljuset på dem |
+| `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, snökorn i farten, snödrev och ljuset på dem |
 | `daylight.js`, `yardlight.js`, `film.js` | Himmel och dis, lampor och skuggor, exponering och glöd |
 | `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
 | `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |

@@ -79,7 +79,7 @@ export function windSheets(scene,light,firn,field,coarse){
 // at the edges of the picture and thickest just above the ground. They stay
 // where they are in the world, so what they show is how fast the car moves.
 export function rushingGrains(scene,light,coarse){
- const count=coarse?300:460,seeds=new Float32Array(count*4)
+ const count=coarse?360:540,seeds=new Float32Array(count*4)
  let state=7717
  const random=()=>(state=(1664525*state+1013904223)>>>0)/4294967296
  for(let i=0;i<seeds.length;i++)seeds[i]=random()
@@ -106,13 +106,13 @@ export function rushingGrains(scene,light,coarse){
     vec2 s=(to.xy/to.w-from.xy/from.w)*vec2(wide,1.);float len=length(s);
     vec2 dir=len>.00001?s/len:vec2(0.,1.),side=vec2(-dir.y,dir.x);
     vec4 at=mix(from,to,position.y+.5);
-    float size=max(.0016,(.0035+.0075*germ.w*germ.w)*projectionMatrix[1][1]/at.w);
+    float size=max(.0016,(.004+.0085*germ.w*germ.w)*projectionMatrix[1][1]/at.w);
     at.xy+=(side*position.x*size*2.+dir*position.y*size*2.)/vec2(wide,1.)*at.w;
     gl_Position=at;along=position.xy*2.;
     float close=smoothstep(.7,2.2,-a.z)*(1.-smoothstep(9.,17.,-a.z));
     // The same light spread over a longer streak makes it fainter.
     float faint=mix(1.,size*2./(size*2.+len),.55);
-    tone=vec4(min(vec3(2.6),scatterAt(p,.1)*1.25),rush.w*edge*close*faint*(.5+.5*germ.w));
+    tone=vec4(min(vec3(2.6),scatterAt(p,.1)*1.25),min(1.,rush.w*edge*close*faint*(.8+.9*germ.w)));
     if(tone.a<.004)gl_Position=vec4(0.,2.,0.,1.);
    }`,
   fragmentShader:`varying vec4 tone;varying vec2 along;

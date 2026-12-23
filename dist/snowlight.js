@@ -26,7 +26,9 @@ export const snowRadiance=`
   // Ice crystals scatter mostly forwards, so the air glows towards the sun.
   float ahead=max(0.,dot(normalize(p-cameraPosition),keyDir));
   light+=keyTint*(.34+1.7*pow(ahead,9.));
-  light+=lampTint*lampsAt(p)*.86+(shopTint*near.g+coldTint*near.b)*exp(-p.y*.22);
+  // Never darker than the ground below, or snow would look like smoke in the
+  // half-light between two lamp posts.
+  light+=lampTint*max(lampsAt(p)*.86,near.r*.95)+(shopTint*near.g+coldTint*near.b)*exp(-p.y*.22);
   vec3 facing=normalize(vec3(-forward.x,.35,-forward.y));
   light+=headlamps(p,facing,.55,day)*(.62+.5*power)+taillamps(p,vec3(0.,1.,0.),day)*1.5;
   if(flame.w>0.){vec3 d=p-flame.xyz;light+=vec3(2.6,.72,.16)*flame.w*exp(-dot(d,d)*2.59);}
