@@ -72,12 +72,12 @@ vec3 headlamps(vec3 w,vec3 n,float soft,float day){
   float edge=-.011+.030*max(0.,-u)*step(u,0.);
   float carpet=exp(-u*u*3.1)*(1.-smoothstep(edge-.03,edge+.018,v))*exp(-pow((v+.075)/.12,2.)*.7);
   float core=exp(-u*u*46.)*(1.-smoothstep(edge-.012,edge+.012,v))*exp(-pow((v+.022)/.04,2.));
-  float high=mainBeam*(exp(-u*u*22.)*exp(-v*v*260.)*2.7+exp(-u*u*160.)*exp(-v*v*900.)*6.4);
+  float high=mainBeam*(exp(-u*u*22.)*exp(-v*v*260.)*4.2+exp(-u*u*160.)*exp(-v*v*900.)*11.);
   vec3 l=vec3(-dir.x*ahead-left.x*s,-drop,-dir.y*ahead-left.y*s)/d;
   float facing=max(0.,(dot(n,l)+soft)/(1.+soft));
   sum+=(carpet*1.35+core*4.6+high)*facing/(1.8+d2*.052);
  }
- return vec3(1.,.8,.54)*sum*smoothstep(.05,1.3,ahead)*(1.-.8*day)*1.55;
+ return vec3(1.,.83,.60)*sum*smoothstep(.05,1.3,ahead)*(1.-.8*day)*2.6;
 }
 vec3 taillamps(vec3 w,vec3 n,float day){
  vec2 q=w.xz-pos;float behind=-dot(q,dir)-2.36;
@@ -283,7 +283,7 @@ void main(){
  #ifndef COARSE
  boot.xy=mix(boot.xy,texture2D(dents,(mat2(-.28,.96,-.96,-.28)*p)/2.4+.37).xy,step(.5,wide));
  #endif
- tilt-=(boot.xy-.5)*(trod*1.35+.42*packed*(1.-lanes*.6)*(1.-trod))*s*(1.-smoothstep(.012,.06,narrow));
+ tilt-=(boot.xy-.5)*(trod*1.35+.20*packed*(1.-lanes*.6)*(1.-trod))*s*(1.-smoothstep(.012,.06,narrow));
  packed=max(packed,trod*.8);dirt=max(dirt,trod*(.12+.3*smoothstep(.4,.7,wide)));
 
  // ── Materials, in linear light ──
@@ -302,7 +302,7 @@ void main(){
  float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packed*(1.-loose);
  vec3 snow=mix(vec3(.83,.865,.905),vec3(.60,.635,.675),packed*.72);
  snow*=.955+.09*(drift.b*.55+cross_.b*.45)+.08*(grain.b-.5)*close;
- snow*=mix(1.,photo,(.15+.6*packed)*middle);
+ snow*=mix(1.,photo,(.12+.36*packed)*middle);
  // Glazed where tyres have spun, brown with sand where cars have turned.
  snow*=1.+(streak*.30+scraped*.36)*packed*(.4+.6*middle);
  snow=mix(snow,vec3(.215,.19,.165),clamp(dirt,0.,.82)*.62);
@@ -356,7 +356,8 @@ void main(){
   lamps*=1.-(1.-castShade(lampMap,lampView,v,.0032+.0052*min(gap,3.2)))*.94*lampNear;`:''}
   L*=under;lamps*=.25+.75*under;
  }
- vec3 beams=headlamps(v,N,.05+.05*s,day)*step(2.2,z)+taillamps(v,N,day)*smoothstep(-.35,.15,-z-2.2);
+ // Rough snow throws much of a low beam back at the driver.
+ vec3 beams=headlamps(v,N,.12+.20*s,day)*(1.+.7*s)*step(2.2,z)+taillamps(v,N,day)*smoothstep(-.35,.15,-z-2.2);
  if(flame.w>0.){vec3 e=v-flame.xyz;beams+=vec3(1.,.3,.05)*flame.w*1.3*exp(-dot(e,e)*3.4);}
  vec3 direct=keyTint*key*sunlit+lamps+beams;
  vec3 c=albedo*(L+direct);

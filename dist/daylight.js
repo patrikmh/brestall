@@ -214,11 +214,13 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
    }
   }
   const kernel=[1,2/3,2/3,2/3,.25,.25,.25,.25,.25],norm=[.282095,.488603,.488603,.488603,1.092548,1.092548,.315392,1.092548,.546274]
-  // The eye adapts to blue light. Snow in the shade still reads as white.
-  const adapt=c=>{const grey=.24*c[0]+.69*c[1]+.07*c[2];return c.map((x,k)=>(grey+(x-grey)*.7)*[1.05,1,.93][k])}
+  // The eye adapts to blue light, so snow in the shade of a clear day still
+  // reads as white. When the sun has gone the blue is what makes it cold.
+  const {day,night}=climate,blue=1-day.value,rich=.7+.42*blue,tint=[1.05-.14*blue,1+.025*blue,.93+.14*blue]
+  const adapt=c=>{const grey=.24*c[0]+.69*c[1]+.07*c[2];return c.map((x,k)=>Math.max(0,grey+(x-grey)*rich)*tint[k])}
   // Low light from the side brings out every ripple, so what the first bands
   // cannot hold of the afterglow is given back to the terms that lean.
-  const {day,night}=climate,low=1+.95*(1-day.value)*(1-night.value)*(1-.6*climate.storm.value)+.25*night.value
+  const low=1+.95*(1-day.value)*(1-night.value)*(1-.6*climate.storm.value)+.25*night.value
   raw.forEach((c,b)=>sh[b].set(...adapt(c)).multiplyScalar(kernel[b]*norm[b]*(b>1&&b<6?low:1)))
   mean.set(...adapt(up))
   const fit=Array.from({length:5},()=>[0,0,0]),n=N*6
@@ -250,7 +252,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   }
   key.colour.setRGB(...uniforms.keyTint.value.toArray())
   // Under a thick cover the sun lights the cloud, which lights the ground.
-  uniforms.skyGain.value=1.22+.78*(1-day)*(1-night)+1.7*night+day*cloudCover*.42
+  uniforms.skyGain.value=1.22+2.2*(1-day)*(1-night)+3.*night+day*cloudCover*.42
   return key
  }
  return {sky,uniforms,look,change,gather,mean,key,coarse}

@@ -50,7 +50,8 @@ import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
 import {surroundings} from './road-audio.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
-import {makeSnowpack,makeMist} from './winter.js'
+import {makeSnowpack} from './winter.js'
+import {makeMist,makeCrumbs} from './powder.js'
 import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
@@ -94,7 +95,9 @@ const climate={day:{value:0},night:{value:0},storm:{value:0},horizon:{value:new 
 const daylight=R.isWebGLRenderer?createDaylight({R,scene,climate,clouds,coarse:isTouch}):null
 const sky=daylight?.sky??group(scene)
 let lastReflection=-1,previousEye=new V(),previousView=new T.Quaternion()
-let mirrored=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(640,384,{...R.isWebGLRenderer?deepColour(R,isTouch):{},generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorView=new T.Matrix4(),reflectAim=new V
+// The mirror picture needs smaller copies of itself in every frame. Phones can
+// make those on the GPU for half floats, but not always for the packed format.
+let mirrored=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(640,384,{...R.isWebGLRenderer?deepColour(R,false):{},generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorView=new T.Matrix4(),reflectAim=new V
 function reflect(){
 let w=Math.min(isTouch?514:850,Math.round(innerWidth*.54*quality))
 const height=Math.round(w/cam.aspect)
@@ -1388,7 +1391,7 @@ function skyChange(hour,weather){
  if(daylight){
   daylight.change(hour)
   const eve=glare.eve.value=1-.935*day
-  glare.lampTint.value.set(1,.75+.04*night,.47+.08*night).multiplyScalar((.74+.36*night)*eve)
+  glare.lampTint.value.set(1,.76+.07*night,.49+.15*night).multiplyScalar((.76+.32*night)*eve)
   glare.shopTint.value.set(1,.73,.46).multiplyScalar(.78*eve+.03)
   glare.coldTint.value.set(.64,.87,1).multiplyScalar(1.35*eve+.02)
   glare.fogDensity.value=scene.fog.density
@@ -1691,8 +1694,8 @@ function jumpTo(where){
  ;[x,z,yaw]=zones[where].at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;x=15;z=4;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;yaw=view=.16;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
-function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();sprayCloud.visible=false;breath=0}
+function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();crumbs?.clear();sprayCloud.visible=false;breath=0}
 // Obstacles sorted into squares of eight metres.
 const squares=new Map(),none=[]
 for(const o of obstacles){
@@ -1857,7 +1860,7 @@ if(R.isWebGLRenderer){
 }
 marks.count=min(1800,mark);marks.instanceMatrix.needsUpdate=true
 previous.x=x;previous.z=z;previous.yaw=yaw}
-const mist=makeMist(scene,R.isWebGLRenderer,isTouch,canvas,lightField)
+const mist=makeMist(scene,R,isTouch,lightField)
 const grains=isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
 const flecks=new T.BufferGeometry(),bits=new T.BufferAttribute(grainPos,3).setUsage(T.DynamicDrawUsage)
 flecks.setAttribute('position',bits)
@@ -1868,6 +1871,7 @@ const uploadSpray=R.isWebGLRenderer?sprayStream(flecks,grains):null
 let grainMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...lightField,focalPx:{value:700}},vertexShader:snowRadiance+grainsVertex,fragmentShader:grainsFragment})
 const sprayCloud=new T.Points(flecks,grainMaterial)
 sprayCloud.layers.set(1);sprayCloud.frustumCulled=false;sprayCloud.renderOrder=5;scene.add(sprayCloud)
+const crumbs=R.isWebGLRenderer?makeCrumbs(scene,grainMaterial,isTouch?320:900):null
 let speck=0,breath=0
 function powder(dt,sn,cs){
  let any=false
@@ -1877,7 +1881,7 @@ function powder(dt,sn,cs){
   const drift=min(1,abs(slip)*1.18+abs(omega)*.18+.41*chassis.slide)
   const spin=front?0:min(1,chassis.spin*.118),wall=w.bank||0
   const surface=snow(w.px,w.pz)
-  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65)+spin*.278)+.057*drift)
+  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65)+spin*.278)+(front?.07:.17)*drift+.13*spin)
   if(force<.025)continue
   let ejection=(fast+.39*heavy+.13*spin)*(.24+force)
   // Incoming loose snow goes over the shoulders of the tyres. A sliding
@@ -1927,6 +1931,7 @@ function powder(dt,sn,cs){
   grainVel[i+1]-=(9.81+grainVel[i+1]*.27)*dt
   grainPos[i]+=grainVel[i]*dt;grainPos[i+1]+=grainVel[i+1]*dt;grainPos[i+2]+=grainVel[i+2]*dt
   if(grainPos[i+1]<.71&&grainVel[i+1]<0&&grainPos[i+1]<=pack.sample(grainPos[i],grainPos[i+2])+.012){
+   if(r>.93&&grainVel[i+1]>-2.31||r>.62&&r<.72)crumbs?.drop(grainPos[i],.714*pack.sample(grainPos[i],grainPos[i+2])+.012,grainPos[i+2])
    if(r>.858&&grainVel[i+1]<-2.31){
     grainPos[i+1]=pack.sample(grainPos[i],grainPos[i+2])+.019
     grainVel[i+1]*=-.221;grainVel[i]*=.64;grainVel[i+2]*=.64;any=true
@@ -1936,10 +1941,8 @@ function powder(dt,sn,cs){
   if(grainPos[i+1]>.0){firstLive=min(i,firstLive);lastLive=i}
  }
  sprayCloud.visible=any&&lastLive>=firstLive
- if(sprayCloud.visible){
-  if(uploadSpray)uploadSpray(grainPos,grainSeed,firstLive,lastLive)
-  grainMaterial.uniforms.focalPx.value=.5*R.domElement.height/Math.tan(cam.fov*pi/360)
- }
+ if(sprayCloud.visible&&uploadSpray)uploadSpray(grainPos,grainSeed,firstLive,lastLive)
+ grainMaterial.uniforms.focalPx.value=.5*R.domElement.height/Math.tan(cam.fov*pi/360)
 }
 const outlet=new V
 function plume(dt){

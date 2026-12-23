@@ -6,6 +6,7 @@
 // Everything is evaluated in the coordinates of the body. Nothing swims when
 // the car moves and no unwrapped texture is needed.
 import {waistDrop} from './coachwork.js'
+import {masts,doorways,station} from './site.js'
 
 // Texture coordinates in metres on the panel that is actually being shaded.
 // Horizontal pressings use the plan view, the ends use the front view.
@@ -22,27 +23,34 @@ vec3 cellNoise(vec3 p){
 
 // Radiance of the lit things around the lot, in the reflected direction from
 // the exact position of the car. The environment capture is taken from one
-// spot; these keep sliding over the panels while driving.
+// spot; these keep sliding over the panels while driving. The places come
+// from the site plan.
+const number=v=>v.toFixed(2),lamps=masts.length
 export const localLights=`
+const vec3 mastHeads[${lamps}]=vec3[${lamps}](${masts.map(([x,z])=>`vec3(${number(x)},15.6,${number(z)})`).join()});
+float inside(vec2 p,vec2 middle,vec2 half_,float soft){vec2 d=abs(p-middle)-half_;return 1.-smoothstep(-soft,soft,max(d.x,d.y));}
 vec3 yardLights(vec3 at,vec3 ray){
- float front=(-74.45-at.z)/min(-.0001,ray.z);
+ float front=(-74.5-at.z)/min(-.0001,ray.z);
  vec2 hit=at.xy+ray.xy*front;
- vec2 board=abs(hit-vec2(-45.,5.72)),pane=abs(hit-vec2(-19.,2.15));
- float letters=(1.-smoothstep(12.,14.1,board.x))*(1.-smoothstep(1.28,1.67,board.y));
- float shop=(1.-smoothstep(58.,62.,pane.x))*(1.-smoothstep(1.4,2.1,pane.y));
- vec3 sum=(vec3(.72,.4,.055)*letters+vec3(.29,.2,.135)*shop*(.55+.45*cos(hit.x*2.094)))*step(0.,front)*smoothstep(.1,.3,-ray.z);
- for(int i=0;i<6;i++){
-  vec3 mast=vec3(float(i/2-1)*58.,15.85,mod(float(i),2.)*68.-34.)-at;
-  float d2=dot(mast,mast),hot=max(0.,dot(mast*inversesqrt(d2),ray));
-  sum+=vec3(1.,.61,.27)*(1.9*pow(hot,2600.)+.2*pow(hot,190.))/(1.+.0009*d2);
+ vec3 sum=vec3(0.);
+ if(front>0.&&ray.z<-.08){
+  float shop=inside(hit,vec2(29.5,2.2),vec2(24.5,1.75),.16)+inside(hit,vec2(70.4,2.2),vec2(4.8,1.75),.16);
+  float doors=inside(hit,vec2(${number(doorways[0])},2.4),vec2(3.1,2.3),.2)+inside(hit,vec2(${number(doorways[1])},2.4),vec2(3.1,2.3),.2);
+  float towers=inside(hit,vec2(${number(doorways[0])},5.7),vec2(5.4,5.6),.2)+inside(hit,vec2(${number(doorways[1])},5.3),vec2(5.1,5.2),.2);
+  sum=vec3(.80,.47,.045)*inside(hit,vec2(12.2,5.86),vec2(6.5,1.42),.1)+vec3(.03,.12,.38)*inside(hit,vec2(25.9,5.86),vec2(6.7,1.42),.1)
+   +vec3(.95,.90,.78)*inside(hit,vec2(28.7,11.7),vec2(16.6,1.2),.5)*(.62+.38*cos(hit.x*3.4))
+   +vec3(.34,.25,.15)*shop*(.62+.38*cos(hit.x*1.282))+vec3(.52,.42,.28)*doors+vec3(.14,.022,.008)*towers*(1.-min(1.,doors));
+  sum*=smoothstep(.08,.24,-ray.z);
  }
- float up=(4.49-at.y)/max(.0001,ray.y);
- vec2 roof=abs(at.xz+ray.xz*up-vec2(0.,129.));
- float canopy=(1.-smoothstep(10.24,11.37,roof.x))*(1.-smoothstep(5.1,5.87,roof.y))*smoothstep(0.,.13,ray.y);
- sum+=canopy*(vec3(.033,.23,.222)*smoothstep(4.62,5.24,roof.y)+vec3(.57,.84,.93)*exp(-abs(roof.y-3.35)*4.57)*(.58+.42*cos(roof.x*1.65)));
- vec3 road=vec3(at.x<0.?-51.53:51.53,8.35,88.)-at;
- float r2=dot(road,road),near=max(0.,dot(road*inversesqrt(r2),ray));
- return sum+vec3(1.,.61,.27)*(1.6*pow(near,1400.)+.2*pow(near,70.))/(1.+.009*r2);
+ for(int i=0;i<${lamps};i++){
+  vec3 mast=mastHeads[i]-at;
+  float d2=dot(mast,mast),hot=dot(mast*inversesqrt(d2),ray);
+  if(hot>.93)sum+=vec3(1.,.72,.42)*(1.9*pow(hot,2600.)+.2*pow(hot,190.))/(1.+.0009*d2);
+ }
+ float up=(4.55-at.y)/max(.0001,ray.y);
+ vec2 roof=abs(at.xz+ray.xz*up-vec2(${number(station.x)},${number(station.z)}));
+ float canopy=(1.-smoothstep(5.3,5.7,roof.x))*(1.-smoothstep(10.6,11.1,roof.y))*smoothstep(0.,.13,ray.y);
+ return sum+canopy*(vec3(.033,.23,.222)*smoothstep(4.9,5.4,max(roof.x,roof.y-5.4))+vec3(.62,.86,.93)*exp(-abs(roof.x-3.35)*4.57)*(.45+.55*cos(roof.y*1.68)));
 }
 `
 

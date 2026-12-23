@@ -167,7 +167,7 @@ export function parked({g,type,x,col,metallic=0,weather,finish,std,flat,mesh,tub
    // Pressed panel with a raised field and the runner for the sliding door.
    for(const [a,b] of [[-2.38,-1.02],[-.92,.38]]){
     const lip=(i,o)=>[[a+i,.12+i],[b-i,.12+i],[b-i,.9-i],[a+i,.9-i]].map(([z,k])=>frame(s,z,k,o))
-    loft(g,[lip(0,.0065),lip(.012,.013),lip(.05,.0135),lip(.062,.0075),lip(.3,.0075)].map(r=>[...r,r[0]]),coat)
+    loft(g,[lip(0,.0065),lip(.012,.013),lip(.016,.0135),lip(.046,.0135),lip(.05,.013),lip(.062,.008),lip(.066,.0075),lip(.3,.0075)].map(r=>[...r,r[0]]),coat)
    }
    rail(s,span(-2.3,-.98,6),.045,[[.007,-.018],[.018,-.016],[.018,.012],[.007,.016]],mould)
   }else loft(g,stations.map(z=>ks.map(k=>frame(s,z,k))),glass)
