@@ -57,25 +57,29 @@ export function chase(){
   sweep=smooth(sweep,angleGain,angleGain>sweep?7:2.8,dt)
   const handset=touch&&!portrait
   const panoramic=step(1.8,2.4,cam.aspect)
-  const fov=(portrait?63:45.8-3.4*panoramic)+stretch*(portrait?6.6:8.1)+kick*.14
+  // Open the lens as the car pulls away and move the camera forward in
+  // sync. The ground rushes past sooner while the tailgate stays in scale.
+  // Use the same filtered travel in both terms, including under braking.
+  const glide=step(.02,.60,dolly)*Math.min(k,1)
+  const fov=(portrait?63:45.8-3.4*panoramic)+stretch*(portrait?6.6:8.1)+glide*(portrait?6.1:5.3)+kick*.14
             +wide*3.9-near*1.7+sweep*(portrait?4.5:1.3)
   if(Math.abs(cam.fov-fov)>.002){cam.fov=fov;cam.updateProjectionMatrix()}
   const r0=7.73-.41*panoramic+2.18*wide-.9*near
-  // Keep the eye close to the car. A long retreat makes the road move
-  // slowly across the frame and leaves the rear lights too small to read.
-  const radius=r0+dolly*(.77-.37*near-.28*wide)+sweep*(portrait?2.45:.61)+kick*.033
+  // The wide view needs a longer move to compensate for the same lens angle.
+  const radius=r0-glide*(.68-.14*near+.20*wide)+dolly*(.77-.37*near-.28*wide)
+           +sweep*(portrait?2.45:.61)+kick*.033
   const r=portrait?Math.max(radius,(radius-2.44)*.67/cam.aspect+2.44):radius
   const eyeHeight=(handset?1.64:1.75)+wide*1.24-.31*near
            +dolly*(.94-.29*near-.5*wide)+sweep*.25
   const height=eyeHeight+bounce-kick*.016
   const pan=follow*(portrait?.42:.84)
   cam.position.set(x+sa*r+ca*pan,height,z+ca*r-sa*pan)
-  const bottom=handset?.637:portrait?.659:.755
+  const bottom=(handset?.637:portrait?.659:.755)-.005*glide
   const tangent=Math.tan(fov*Math.PI/360)
   // Compensate for acceleration pitch at the bumper so braking into a
   // bank cannot drop the car behind the controls.
   const depression=Math.atan2(height-.06-bounce*.24,r-2.24)-Math.atan((bottom-.5)*2*tangent)
-  const pitch=clamp(depression,.067,.312)
+  const pitch=clamp(depression,.067,.312+.024*glide)
   const aim=4.2+dolly*3.86
   cam.lookAt(x-sa*aim,height-(r+aim)*Math.tan(pitch),z-ca*aim)
   if(live)cam.rotateZ(tilt)

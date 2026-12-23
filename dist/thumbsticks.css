@@ -96,3 +96,23 @@
 #hand svg{width:47%;height:45%;stroke-width:1.75}
 #hud #hand.pulled{background:#ffbc53;color:#171c24;box-shadow:0 0 14px #ffae5180,inset 0 0 0 3px #37230d55}
 @media (prefers-reduced-motion:reduce){.stick-cap{transition:none}}
+
+/* An amber three-stage slip lamp, opposite the handbrake. */
+#spinLamp{
+ --size:clamp(40px,calc(var(--diam)*.33),58px);
+ position:absolute;pointer-events:none;left:calc(var(--edgeL) + 1.09*var(--diam));
+ bottom:calc(var(--floor) + 1.1*var(--diam));transform:translate(-50%,50%);
+ width:var(--size);height:var(--size);display:grid;justify-items:center;align-content:center;
+ border:1px solid #ffc765a3;border-radius:17%;color:#ffbd49;background:linear-gradient(#2c251eeb,#0c1019f7);
+ box-shadow:inset 0 0 0 2px #191919e6,0 2px 6px #05060863;
+ transition:opacity .15s ease-out
+}
+#spinLamp[data-level="0"]{opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
+#spinLamp svg{width:78%;height:auto;stroke-width:2.1;filter:drop-shadow(0 0 3px #ff96078a)}
+#spinLamp span{display:flex;gap:7%;width:61%;margin-top:8%}
+#spinLamp i{height:3px;flex:1;background:currentColor;box-shadow:0 0 4px #ffb13e}
+#spinLamp[data-level="1"] i:nth-child(n+2),#spinLamp[data-level="2"] i:last-child{opacity:.17}
+#hud[data-size="2"] #spinLamp,.testing #spinLamp{display:none}
+@media(max-aspect-ratio:5/4){
+ #spinLamp{left:50%;bottom:calc(var(--floor) + .42*var(--diam))}
+}
