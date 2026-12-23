@@ -1166,6 +1166,12 @@ function build(model,color){
 // built on its first selection and then reused on subsequent visits.
 const factoryPaint=[0x961124,0xd19a22,0x83bada,0xb3bac0,0xe43224,0x124b3e,0xf3eddd]
 const cars=models.map((m,i)=>classicSpecs[m]?null:build(m,factoryPaint[i]))
+// Describe the base car without replacing the driver's choice of trim.
+const manners={
+ 544:'Kvick · stark motorbroms',144:'Mjuk · livlig vid gaslyft',145:'Mjuk · lugn i kurvor',
+ 244:'Direkt · lätt att ställa ut',245:'Stadig · bra bakgrepp',
+ 744:'Fast · rapp på gasen',745:'Stabil · lång sladd'
+}
 function select(n){
  choice=(n+models.length)%models.length
  if(!cars[choice]){
@@ -1175,6 +1181,7 @@ function select(n){
  cars.forEach((v,i)=>{if(v)v.car.visible=i===choice})
  ;({car,body,red,wheels,tails}=cars[choice])
  $('model').textContent=modelName(models[choice])
+ $('manners').textContent=manners[models[choice]]
  reset();tune();garage?.sync()
 }
 const poles=masts.map(([x,z])=>new T.Vector2(x,z))
@@ -1528,7 +1535,7 @@ function updateMotor(ignition=false,now){
  const pop=driveUnit.takePop()
  if(pop)exhaustFlash.fire(pop)
  if(now!==undefined&&!testing&&!unfocused&&!document.hidden)
-  feedback.update(now,chassis,speed,heavy,plough,impact,pop,handbrake(),reverse)
+  feedback.update(now,chassis,speed,heavy,plough,impact,pop,handbrake(),reverse,footBrake)
  if(motor&&!muted)motor.set({
   ...surroundings(chassis,wheels,x,z,view),
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
@@ -1787,7 +1794,17 @@ const swing=angle(path+lead-view)*(1-Math.exp(-dt*(7.6-2.2*sliding)))
 view+=cl(swing,-2.58*dt,2.58*dt)
 }
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
+const spinLamp=$('spinLamp')
+let spinLevel=0
 function gauge(){
+ // Three steps with hysteresis so the lamp doesn't flicker between
+ // levels. A sideways slide alone never lights it.
+ const spin=chassis.powerSlip
+ const level=spin>(spinLevel===3?.67:.78)?3:spin>(spinLevel>=2?.34:.46)?2:spin>(spinLevel?.06:.16)?1:0
+ if(level!==spinLevel){
+  spinLevel=level
+  spinLamp.setAttribute?.('data-level',String(level))
+ }
  if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake())
  if($('hud').dataset?.size==='2')return
  instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':'D'+gear,handbrake(),high,kilometres[choice],flash,trim?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm')
@@ -1842,7 +1859,7 @@ let [u,v]=pos(x,z,yaw),[a,b]=pos(previous.x,previous.z,previous.yaw)
 if(wheelMarks){
  // Angle between where the tyre points and where it is going.
  const heading=yaw+(side<0?wheels.find(w=>w.z<0&&w.pivot.position.x*s>0)?.pivot.rotation.y??0:0),way=atan2(a-u,b-v)
- const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=side>0?min(1,chassis.spin*.12):0
+ const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=side>0?chassis.powerSlip:0
  wheelMarks.add(side+1+(s+1)/2,a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.16+deep*4.2)*(1+skid*.9+spun*.5)))
 }
 let o=stamp,ha=pack.sample(a,b),hb=pack.sample(u,v),length=hypot(u-a,v-b)
@@ -1850,7 +1867,7 @@ let o=stamp,ha=pack.sample(a,b),hb=pack.sample(u,v),length=hypot(u-a,v-b)
  o.rotation.set(-pi/2-atan2(hb-ha,length),atan2(u-a,v-b),0)
  o.scale.set((classicSpecs[models[choice]]?.186:models[choice]<500?.218:.229)+.047*min(1,abs(slip)),hypot(length,hb-ha)+.038,1);o.updateMatrix();if(R.isWebGLRenderer){
  let onSnow=snow(u,v)
- const scuff=side===1?min(1,chassis.spin*.11+abs(slip)):abs(slip)*.52
+ const scuff=side===1?min(1,chassis.powerSlip+abs(slip)):abs(slip)*.52
  marks.setColorAt(mark%1800,tintMark.setScalar((.082+.051*scuff)*(1-onSnow)+onSnow*(.082-.059*scuff)))}
  marks.setMatrixAt(mark++%1800,o.matrix)}
 // One four-wheel stamp never straddles the end of the 1800-slot ring.
@@ -1880,17 +1897,21 @@ function powder(dt,sn,cs){
   const side=Math.sign(w.pivot.position.x),front=w.z<0
   const depth=w.powder,fast=min(1,speed*.095)
   const drift=min(1,abs(slip)*1.18+abs(omega)*.18+.41*chassis.slide)
-  const spin=front?0:min(1,chassis.spin*.118),wall=w.bank||0
+  const spin=front?0:chassis.powerSlip,wall=w.bank||0
   const surface=snow(w.px,w.pz)
-  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65)+spin*.278)+(front?.07:.17)*drift+.13*spin)
+  // A pair of narrow, fast fans starts at the contact patches, even
+  // before the car gets moving. Clear ice throws fewer, finer grains.
+  const spray=spin*(.16+.49*surface)
+  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65))+spray+(front?.07:.17)*drift)
   if(force<.025)continue
-  let ejection=(fast+.39*heavy+.13*spin)*(.24+force)
+  let ejection=(fast+.39*heavy+.46*spin)*(.24+force)
   // Incoming loose snow goes over the shoulders of the tyres. A sliding
   // axle throws most of the powder toward the outside of its track.
   let slide=(vx*cs-vz*sn+omega*w.z)
-  let amount=force*min(1.37,fast+.38*heavy+.39*spin)
+  let amount=force*min(1.37,fast+.38*heavy+.85*spin)
   w.specks+=dt*amount*(isTouch?1130:2070)
-  w.air+=dt*amount*(front?55:74)
+  w.air+=dt*amount*(front?55:74)*(1-.26*spin)
+  const jet=spin*min(12,chassis.spin)
   let base=.073+w.sink+depth*.097
   while(w.specks>=1){
    w.specks--
@@ -1900,21 +1921,23 @@ function powder(dt,sn,cs){
    const bow=wall*(front?1:.21)*min(1,speed*.18)
    const clump=grainSeed[i/3]>.863
    let sideKick=side*(.91+(1.97+3.1*depth+drift*1.4+3.3*bow)*rnd())-slide*.57
-   let back=(reverse?-1:1)*(.18+rnd()*.67)*speed+spin*3.86-bow*4.2
+   let back=(reverse?-1:1)*((.18+rnd()*.67)*speed+jet*(.58+.49*scatter))-bow*4.2
+   sideKick+=side*spin*(.72+1.34*scatter)
    grainPos[i]=w.px+sn*off+cs*side*(.08+rnd()*.073)
    grainPos[i+1]=base+rnd()*.16
    grainPos[i+2]=w.pz+cs*off-sn*side*(.08+rnd()*.073)
    grainVel[i]=sn*back+cs*sideKick+vx*.49
-   grainVel[i+1]=.46+(1.07+2.24*ejection+1.26*depth+drift*.85+bow*2+spin)*scatter**(clump?1.18:1.75)
+   grainVel[i+1]=.46+(1.07+2.24*ejection+1.26*depth+drift*.85+bow*2+spin*(.7+surface))*scatter**(clump?1.18:1.75)
    grainVel[i+2]=cs*back-sn*sideKick+vz*.49
   }
   while(w.air>=1){
    w.air--
    let kick=side*(.82+rnd()*1.78+depth*(1.06+3.67*rnd())+drift*1.31+wall*1.2)-slide*.49
-   let back=(reverse?-1:1)*((.12+rnd()*.41)*speed+spin*2.88)-wall*(front?2:0)
+   let back=(reverse?-1:1)*((.12+rnd()*.41)*speed+jet*.64)-wall*(front?2:0)
+   kick+=side*spin*.96
    mist.spawn(false,w.px+cs*side*.17,base+.04,w.pz-sn*side*.17,
     sn*back+cs*kick+vx*.38,.3+(.84+depth*3.1+spin*1.22+wall*1.44)*rnd(),cs*back-sn*kick+vz*.38,
-    1.01+depth*.57+rnd()*.46,min(.86,.14+.66*force),1.21+depth*1.29+rnd()*.85)
+    1.01+depth*.57+rnd()*.46-.18*spin,min(.86,.14+.66*force),1.21+depth*1.29+rnd()*.85-.27*spin)
    if(!front&&rnd()<.28+spin*.12){
     // Fine mist stays suspended after larger chunks have hit the ground.
     mist.spawn(false,w.px+cs*side*.17,base,w.pz-sn*side*.17,
@@ -2336,7 +2359,9 @@ function spot(x,y,z,size,color){
  const k=-f/p.z,u=W*.5+p.x*k,v=H*.5-p.y*k,r=size*k
  if(u+r<0||v+r<0||u-r>W||v-r>H)return
  const grad=c.createRadialGradient(u,v,0,u,v,r)
- grad.addColorStop(0,color);grad.addColorStop(1,'transparent')
+ // Preserve each puff's hue as its alpha falls. Blending towards
+ // transparent black gives overlapping snow clouds a sooty rim.
+ grad.addColorStop(0,color);grad.addColorStop(1,color.slice(0,7)+'00')
  c.fillStyle=grad;c.fillRect(u-r,v-r,2*r,2*r)
 }
 c.globalCompositeOperation='lighter'
@@ -2370,7 +2395,7 @@ if(z<0||abs(z)<30){
 for(let a of [...tails,...body.userData.rear.stops,...body.userData.rear.backs]){if(!a.material.opacity)continue;let p=a.getWorldPosition(new V);if(e[8]*fx+e[10]*fz<.1){spot(p.x,p.y,p.z,.109+.197*a.material.opacity,body.userData.rear.backs.includes(a)?'#fff5d84b':'#ff12004a')}}
 c.globalCompositeOperation='source-over'
 for(let puff of mist.pool)if(puff.life>0){
- let p=puff.position;c.globalAlpha=puff.alpha*.56
+ let p=puff.position;c.globalAlpha=puff.alpha*(puff.steam?.29:.24)
  spot(p.x,p.y,p.z,puff.radius*.5,puff.shade||'#d7e1ef')}
 if(sprayCloud.visible){
  c.globalAlpha=.78;c.fillStyle='#e2edfa'

@@ -69,6 +69,53 @@ const [l,r]=drive({}),[sl,sr]=drive({powderL:1,ridgeL:.92})
 assert(diff(l,sl)>diff(r,sr)*1.6)
 assert(diff(l,drive({grip:0,slip:.7})[0])>.01)
 assert(diff(l,drive({roof:1})[0])>.009)
+// Isolate the body wake by subtracting the same seeded road mix for a
+// sedan and estate. Wheelspin changes the tyres, not the passing air.
+function road(model,kmh,spin=0,extra={},bank=null){
+ const m=new Motor(rate,bank)
+ m.set({model,speed:kmh/3.6,spin,...extra})
+ const mix=new Float32Array(14400)
+ for(let i=0;i<mix.length;i++){
+  m.road.step(m.controls,m.rand(),m.rand(),m.rand(),m.rand(),bank)
+  mix[i]=(m.road.l+m.road.r)*.5
+ }
+ return mix
+}
+const wakeAt=(kmh,spin=0)=>diff(road(745,kmh,spin),road(744,kmh,spin))
+const slow=wakeAt(20),cruise=wakeAt(40),fast=wakeAt(60)
+assert.equal(wakeAt(0,9),0)
+assert(slow>.0005&&cruise>slow&&fast>cruise&&fast<.005)
+assert(Math.abs(cruise-wakeAt(40,9))<1e-7)
+assert(diff(road(244,40),road(744,40))>.0005)
+assert(diff(road(544,40),road(144,40))>.0005)
+// At rest the only movement comes from excess driven tyre speed. Keep
+// front surface, engine and weather fixed when comparing rear patches.
+for(const bank of [null,samples]){
+ const scrub=(spin,d={})=>road(745,0,spin,d,bank)
+ const ice=scrub(8,{rearGripL:0,rearGripR:0})
+ const snow=scrub(8,{rearGripL:1,rearGripR:1})
+ const brightness=a=>power(a.subarray(1).map((x,i)=>x-a[i]))/power(a)
+ assert(brightness(ice)>1.5*brightness(snow))
+ assert(power(scrub(8))>2*power(scrub(4)))
+ assert(power(scrub(4))>10*power(scrub(0)))
+ for(const lock of [{hand:true},{brake:true}])assert.deepEqual(scrub(8,lock),scrub(0,lock))
+}
+for(const stop of [{hand:true},{brake:true},{shifting:true},{gear:2},{resume:true},{}]){
+ const m=new Motor(rate,samples)
+ m.set({speed:9,slip:.81,slide:1,throttle:1,rpm:4200})
+ render(m,.025)
+ assert.equal(m.road.left.drive,0,'no wheelspin layer on lateral slip')
+ m.set({spin:8})
+ render(m,.032)
+ assert(m.road.left.drive>.7)
+ m.set({spin:0,...stop})
+ assert.equal(m.road.catch>0,!Object.keys(stop).length)
+ render(m,.12)
+ assert(m.road.left.drive<.001)
+ const tail=m.road.catch
+ m.set({spin:0})
+ assert.equal(m.road.catch,tail,'no double catch')
+}
 const original=drive({trim:0})[0],turbo=drive({trim:1,boost:.8})[0]
 assert(diff(original,turbo)>.022)
 assert(diff(turbo,drive({trim:2,boost:.8})[0])>.022)

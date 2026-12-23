@@ -12,7 +12,7 @@ const close=(a,b,tol=1e-6)=>assert(abs(a-b)<=tol,`Expected ${b}, measured ${a}`)
 const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
  const car=new Chassis(model,variants[model]),engine=new Driveline()
  let u=start,v=0,s=0,dt=1/hz,pedal=0,lastG=1,changes=0
- let peak=0,pops=0,lock=-1,pressure=-1,maxRpm=0
+ let peak=0,pops=0,lock=-1,pressure=-1,maxRpm=0,t40=Infinity,peakRoll=0,maxPowerSlip=0
  for(let i=0;i<seconds*hz;i++){
   const t=i/hz,[turn,gas,hand=false,brake=false,back=false]=control(t,engine,car)
   car.rack(dt,turn,false,analogue,u)
@@ -22,6 +22,9 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
   const d=car.omega*dt,dx=u+dt*car.ax,dy=v+dt*car.ay
   u=cos(d)*dx-sin(d)*dy;v=sin(d)*dx+cos(d)*dy
   s+=hypot(u,v)*dt
+  if(hypot(u,v)>=40/3.6)t40=min(t40,t+dt)
+  maxPowerSlip=max(maxPowerSlip,car.powerSlip)
+  peakRoll=max(peakRoll,abs(car.roll))
   if(engine.takePop())pops++
   maxRpm=max(maxRpm,car.rpm)
   pressure=max(pressure,engine.pressure)
@@ -30,7 +33,7 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
   assert(abs(car.omega)<=2.36&&car.gear>0&&car.gear<car.gears.length&&car.rpm<=6200)
   peak=max(peak,abs(car.slip))
  }
- return {u,v,peak,final:car.slip,s,pops,changes,pressure,maxRpm}
+ return {u,v,peak,final:car.slip,s,pops,changes,pressure,maxRpm,t40,peakRoll,maxPowerSlip,spin:car.powerSlip,rpm:car.rpm}
 }
 
 const ice=()=>0,snow=()=>1
@@ -61,6 +64,12 @@ const catches=[]
 for(const m of models){
  const rack=new Chassis(m,variants[m])
  for(let i=0;i<70;i++)rack.rack(1/120,1,true,false,0)
+ // Even the slowest steering setup must cross quickly on a keyboard.
+ const keys=new Chassis(m,variants[m])
+ for(let i=0;i<64;i++)keys.rack(1/120,1,false,false,0)
+ assert(keys.steer>.86)
+ for(let i=0;i<78;i++)keys.rack(1/120,-1,false,false,0)
+ assert(keys.steer<-.9,'keyboard reversal '+m)
  const wheel=rack.contacts[2]
  const diameter=2*(rack.base/Math.sin(wheel.angle)+.0925)
  const early=m===144||m===145
@@ -121,6 +130,42 @@ for(const m of models){
 const meanCatch=catches.reduce((a,b)=>a+b,0)/catches.length
 assert(meanCatch<.32)
 console.log('PASS analogue steering at 40 km/h,',catches.length,'drifts, mean yaw reversal',Math.round(meanCatch*1000),'ms')
+
+// Flat reference patches isolate model tuning from the depth of local snowdrifts.
+const feel={}
+for(const m of models){
+ const starts=[0,1,2].map(tr=>simulate(m,tr,snow,()=>[0,1],0,6).t40)
+ assert(starts[0]<5 && starts[0]>starts[1] && starts[1]>starts[2],'acceleration by trim '+m+' '+starts)
+ const steer=simulate(m,0,()=>.7,()=>[.44,.24],35/3.6,.8,120,true)
+ const coast=simulate(m,0,()=>.5,()=>[0,0],roadSpeed,3)
+ const lift=simulate(m,0,()=>.75,t=>[.5,t<.5?.6:0],roadSpeed,1.2,120,true)
+ const stop=simulate(m,0,snow,()=>[0,0,false,true],roadSpeed,5)
+ feel[m]={starts,steer,coast,lift,stop}
+ for(const tr of [0,1,2]){
+  const launch=simulate(m,tr,ice,()=>[0,1],0,.5)
+  assert(launch.spin>.85 && launch.u<1 && launch.rpm>3500,'flare '+m+' '+tr+' '+JSON.stringify(launch))
+  const exit=simulate(m,tr,ice,t=>[0,t<.5?1:0],0,1)
+  assert.equal(exit.spin,0)
+  const sideways=simulate(m,tr,snow,()=>[.75,0,true],10,.65,120,true)
+  assert(sideways.peak>.07 && sideways.maxPowerSlip===0,'handbrake '+m+' '+tr)
+ }
+}
+// A light foot on clear ice should actually pull away from a burnout.
+for(const hz of [120,144,180]){
+ const pull=(gas,surface=ice)=>simulate(745,0,surface,()=>[0,gas],0,1.25,hz,true)
+ const light=pull(.25),full=pull(1)
+ assert(light.u>1.06*full.u && light.spin<.4 && full.spin>.95)
+ assert(pull(1,snow).u>pull(.25,snow).u)
+ const catchGrip=simulate(745,0,ice,t=>[0,t<.5?1:.22],0,1,hz,true)
+ assert(catchGrip.maxPowerSlip>.95 && catchGrip.spin<.08 && catchGrip.rpm<1900)
+}
+assert(feel[744].starts[0]+.6<feel[144].starts[0])
+assert(feel[544].coast.u+.8<feel[745].coast.u)
+assert(feel[744].stop.s+2<feel[544].stop.s)
+assert(feel[145].steer.peakRoll>1.3*feel[744].steer.peakRoll)
+assert(feel[144].lift.peak>1.4*feel[145].lift.peak)
+assert(feel[244].lift.peak>1.4*feel[245].lift.peak)
+console.log('PASS distinct starts, coast, braking, roll, lift-off, wheelspin and grip recovery')
 
 function release(ticks,hot=60,rpm=4500,block=false){
  const u=new Driveline()
