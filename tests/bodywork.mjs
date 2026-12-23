@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
 import {variants,calibrate,stripRise,archLift} from '../dist/coachwork.js'
 import {rearLayouts} from '../dist/tail.js'
-import {backDoor} from '../dist/estate.js'
+import {estatePressing} from '../dist/estate.js'
 import {gateLine,softwarePane} from '../dist/corners.js'
 
 for(const [id,spec] of Object.entries(variants)){
@@ -15,7 +15,27 @@ for(const [id,spec] of Object.entries(variants)){
  assert.equal(cells.filter(c=>c===0||c===1).length,1,'one brake filament per side')
  if(wagon){
   assert.deepEqual(cells,[0,3,2,4])
-  const door=backDoor(old,spec.sillEnd,spec.roofEnd,old?1.423:1.408)
+  const top=old?1.423:1.408
+  const roof=estatePressing(old,spec,top)
+  const {door,skin,rail,header,joint,reveals}=roof
+  const last=skin.at(-1),upright=roof.post(1)
+  const side=upright.length-1
+  assert.deepEqual(last.slice(side,-side),header)
+  assert.deepEqual(last.slice(-upright.length),upright)
+  assert.deepEqual(joint.at(-1),reveals.at(-1))
+  assert.equal(rail.at(-1)[2],roof.sideEnd(top))
+  for(let i=0;i<skin.length;i++){
+   const row=skin[i]
+   assert.equal(row.length,roof.samples.length)
+   assert.deepEqual(rail[i],row.at(-1))
+   for(let j=0;j<row.length;j++){
+    const [x,y,z]=row[j],other=row.at(-j-1)
+    assert.ok([x,y,z].every(Number.isFinite))
+    assert.ok(x===-other[0]&&y===other[1]&&z===other[2],id+' symmetric roof')
+    assert.ok(y<=spec.stockRoof&&y>=top-.001,id+' roof envelope')
+    if(i)assert.ok(z>skin[i-1][j][2],id+' folded roof row '+i)
+   }
+  }
   const {seam,point,edge,lo,hi}=door
   assert.equal(seam(0),gateLine(old,.914))
   assert.ok(seam(1)<seam(0))
@@ -28,6 +48,10 @@ for(const [id,spec] of Object.entries(variants)){
    assert.ok(middle[1]>previous[1]&&middle[2]<previous[2])
    assert.equal(left[0],-right[0])
    assert.equal(left[2],right[2])
+   const jamb=roof.post(t)
+   assert.deepEqual(jamb[0],point(t,seam(t),.002))
+   assert.equal(jamb.at(-1)[2],roof.sideEnd(jamb[0][1]))
+   for(let j=1;j<jamb.length;j++)assert.ok(jamb[j][2]<jamb[j-1][2],id+' crossed D-post')
    previous=middle
   }
   assert.ok(old?seam(.5)-edge(.5)>.05:seam(.5)-edge(.5)<.02)
@@ -35,7 +59,9 @@ for(const [id,spec] of Object.entries(variants)){
   // Check the silhouette after scaling the whole shell, including
   // the taper at the D-pillars. Ranges protect the two game models
   // from converging again, not a claim of factory glass dimensions.
-  const stations=[point(lo,0),point(hi,0),point(.205,edge(.205)),point(.84,edge(.84))]
+  const stations=[point(lo,0),point(hi,0),point(.205,edge(.205)),point(.84,edge(.84)),
+   point((lo+hi)/2,0),point((lo+hi)/2,.55),point(lo,seam(lo)),point(hi,seam(hi)),
+   ...[0,.5,1].flatMap(t=>{const row=roof.post(t);return [row[0],row[6]]})]
   const mock=new T.Group(),pane=new T.BufferGeometry()
   mock.userData.outlet=new T.Vector3(0,.15,2.52)
   pane.setAttribute('position',new T.Float32BufferAttribute(stations.flat(),3))
@@ -43,12 +69,26 @@ for(const [id,spec] of Object.entries(variants)){
   mock.add(new T.Mesh(pane))
   calibrate(mock,spec,T,null)
   const {position:p,normal:n}=pane.attributes
+  // Measure the visible return from hatch reveal to shoulder, not
+  // the glass width. Keep the lamp seat wide while narrowing the top.
+  const [foot,mid,tip]=[8,10,12].map(i=>(p.getX(i+1)-p.getX(i))*mock.scale.x)
+  assert.ok(foot>mid&&mid>tip&&tip>.05&&tip<.078,id+' D-post width')
   const height=p.getY(1)-p.getY(0),rake=p.getZ(0)-p.getZ(1)
   const width=p.getX(2)*2*mock.scale.x,ratio=p.getX(3)/p.getX(2)
-  assert.ok(old?height>.455&&height<.48:height>.505&&height<.535,id+' glass height')
-  assert.ok(old?rake>.24&&rake<.27:rake>.16&&rake<.19,id+' rear rake')
-  assert.ok(old?width>1.27&&width<1.32:width>1.34&&width<1.39,id+' glass width')
-  assert.ok(old?ratio>.813&&ratio<.854:ratio>.86&&ratio<.9,id+' upper taper')
+  const degrees=(front,back)=>Math.atan2(p.getZ(front)-p.getZ(back),p.getY(back)-p.getY(front))*180/Math.PI
+  const centre=degrees(0,1),post=degrees(6,7)
+  const bow=p.getZ(4)-p.getZ(5)
+  const crown=p.getZ(4)-(p.getZ(0)+p.getZ(1))/2
+  // Check both the centre and the door shut line. Straightening only
+  // the glass would leave the outer silhouette unchanged in profile.
+  assert.ok(old?height>.415&&height<.44:height>.49&&height<.51,id+' glass height')
+  assert.ok(old?rake>.145&&rake<.166:rake>.11&&rake<.133,id+' rear setback')
+  assert.ok(old?centre>19&&centre<21:centre>13&&centre<15,id+' backlight angle')
+  assert.ok(Math.abs(centre-post)<1.5,id+' D-post follows glass')
+  assert.ok(bow>.004&&bow<.013,id+' transverse camber')
+  assert.ok(crown>0&&crown<.007,id+' vertical camber')
+  assert.ok(old?width>1.24&&width<1.27:width>1.34&&width<1.39,id+' glass width')
+  assert.ok(old?ratio>.85&&ratio<.88:ratio>.86&&ratio<.9,id+' upper taper')
   for(let i=0;i<n.count;i++){
    assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<1e-5)
   }
@@ -92,4 +132,4 @@ const red=picture=>picture.data.filter((_,i)=>!(i%4)).reduce((a,b)=>a+b,0)
 assert.ok(red(braking)>red(running))
 stop=false
 assert.equal(lens.userData.lens(),running)
-console.log('PASS 244/245/744/745 · glass, waist, body dimensions and EU rear light circuits')
+console.log('PASS 244/245/744/745 · roof joints, D-posts, glass, waist, body dimensions and EU rear light circuits')
