@@ -17,7 +17,7 @@ const lerp=(x,y,t)=>x+(y-x)*t
 // A cloud is written once, when it is born. Where it has got to and how far it
 // has dissolved is worked out on the graphics card from its age.
 const CLOUD=12
-export function makePowder({R,scene,depth,specks,coarse,light,ground,loader}){
+export function makePowder({R,air,coarse,light,ground,loader}){
  const most=coarse?560:900,store=new T.InstancedInterleavedBuffer(new Float32Array(most*CLOUD),CLOUD,1).setUsage(T.DynamicDrawUsage),data=store.array
  const quad=new T.PlaneGeometry(1,1),geo=new T.InstancedBufferGeometry()
  geo.index=quad.index;geo.setAttribute('position',quad.attributes.position)
@@ -36,9 +36,9 @@ export function makePowder({R,scene,depth,specks,coarse,light,ground,loader}){
    void main(){vec2 at=vec2(vUV.x,clamp(vUV.y,.0005,.9995)/3.);gl_FragColor=vec4(texture2D(sheet,at+vec2(0.,(2.-part)/3.)).rgb,texture2D(sheet,at).g);}`})
   pass(R,m,A);m.uniforms.part.value=1;pass(R,m,B);m.dispose();sheet.dispose()
  })
- const batch=new T.Mesh(geo,new T.ShaderMaterial({...overlay,uniforms:{...light,...ground,sceneDepth:depth,flurry:specks,lightA:{value:A.texture},lightB:{value:B.texture}},
+ const batch=new T.Mesh(geo,new T.ShaderMaterial({...overlay,uniforms:{...light,...ground,sceneDepth:air.depth,flurry:air.specks,subject:air.subject,lightA:{value:A.texture},lightB:{value:B.texture}},
   vertexShader:snowRadiance+cloudLight+`uniform sampler2D field,relief;attribute vec4 born,sent,made;
-   varying vec4 tile,info,sun,lamps,beams;varying vec3 skyA,skyB,skyC,skyD,skyE,skyF,sunWay,lampWay,beamWay;
+   varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay;varying vec3 skyA,skyB,skyC,skyD,skyE,skyF,sunWay;
    vec2 cell(float n){return vec2(mod(n,8.),7.-floor(n/8.));}
    void main(){
     float age=seconds-born.w,t=age/sent.w,fire=step(15.5,made.z),vapour=step(7.5,made.z)*(1.-fire),kind=mod(made.z,8.),shoots=step(1.5,kind)*(1.-vapour),own=made.w;
@@ -71,7 +71,11 @@ export function makePowder({R,scene,depth,specks,coarse,light,ground,loader}){
     vec3 U=(vec4(u,0.,0.)*viewMatrix).xyz,V=(vec4(v,0.,0.)*viewMatrix).xyz,W=(vec4(0.,0.,1.,0.)*viewMatrix).xyz;
     skyA=airAround(U,q,near);skyB=airAround(-U,q,near);skyC=airAround(V,q,near);skyD=airAround(-V,q,near);skyE=airAround(W,q,near);skyF=airAround(-W,q,near);
     #define LOCAL(d) (way=(viewMatrix*vec4(d,0.)).xyz,vec3(dot(way.xy,u),dot(way.xy,v),way.z))
-    sunWay=LOCAL(keyDir);lampWay=LOCAL(lampsFrom);beamWay=LOCAL(beamsFrom);
+    sunWay=LOCAL(keyDir);
+    // With the way to the masts goes how much the cloud gives way for the car,
+    // and with the way to the lamps of the car how far away the car is.
+    lampWay=vec4(LOCAL(lampsFrom),fire>.5?0.:vapour>.5?.55:.88);
+    beamWay=vec4(LOCAL(beamsFrom),-(viewMatrix*vec4(center.x,.874,center.y,1.)).z);
     // Close to the ground there is more snow smoke above, and less light.
     float open=mix(.74,1.07,smoothstep(0.,1.3,q.y-floor_))*(.94+.12*fract(own*17.));
     skyA*=open;skyB*=open;skyC*=open;skyD*=open;skyE*=open;skyF*=open;
@@ -81,15 +85,11 @@ export function makePowder({R,scene,depth,specks,coarse,light,ground,loader}){
     // With the lamps of the car goes how crumbly the cloud is. Young snow smoke
     // is full of grains, later only the finest dust is left.
     beams=vec4(carLight,(1.-vapour)*(1.-fire)*(1.-t)*(1.-t)*smoothstep(.05,.45,made.y));
-    // Where the cloud would hide the car it is thinned out.
-    vec3 toCar=(viewMatrix*vec4(center.x,.874,center.y,1.)).xyz;
-    vec2 past=(at.xy-toCar.xy*(at.z/min(-.1,toCar.z)))*vec2(.60,1.08);
-    float hides=smoothstep(.64,2.01,at.z-toCar.z)*(1.-smoothstep(.3,1.35,length(past)));
-    float fade=smoothstep(0.,.05,t)*(vapour>.5?1.-smoothstep(.2,1.,t):fire>.5?1.-smoothstep(.72,1.,t):(1.-smoothstep(.68,1.,t))*(1.-.62*t))*smoothstep(.6,2.2,-at.z)*(1.-.74*hides);
+    float fade=smoothstep(0.,.05,t)*(vapour>.5?1.-smoothstep(.2,1.,t):fire>.5?1.-smoothstep(.72,1.,t):(1.-smoothstep(.68,1.,t))*(1.-.62*t))*smoothstep(.6,2.2,-at.z);
     info=vec4(f-n,made.y*fade,-at.z,max(.10,half_*.32));
    }`,
-  fragmentShader:`${airDepth}uniform sampler2D lightA,lightB,flurry;
-   varying vec4 tile,info,sun,lamps,beams;varying vec3 skyA,skyB,skyC,skyD,skyE,skyF,sunWay,lampWay,beamWay;
+  fragmentShader:`${airDepth}uniform sampler2D lightA,lightB,flurry;uniform vec4 subject;
+   varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay;varying vec3 skyA,skyB,skyC,skyD,skyE,skyF,sunWay;
    // Light from any direction, put together from the six that are stored. Snow
    // swallows next to nothing, so even the far side of a cloud is never dark.
    float six(vec3 d,vec3 a,vec3 b){vec3 w=d*d;return dot(w,mix(b,a,step(0.,d)));}
@@ -99,9 +99,13 @@ export function makePowder({R,scene,depth,specks,coarse,light,ground,loader}){
     // It bulges towards the viewer in the middle and fades where it meets the
     // ground, a wall or the car.
     float room=sceneZ()-info.z+info.w*(.8*a.a-.1),soft=clamp(room/info.w,0.,1.)*clamp(lamps.w,0.,1.),cover=a.a*info.y*soft,heat=sun.w;
+    // The driver must be able to see the car, so what lies in front of it is
+    // thinned out. subject is the frame around the car in the picture.
+    vec2 off=(gl_FragCoord.xy*2./vec2(textureSize(sceneDepth,0))-subject.xy)/(subject.zw+.012);off*=off;
+    cover*=1.-lampWay.w*(1.-smoothstep(.45,1.7,dot(off,off)))*smoothstep(-.5,.9,beamWay.w-info.z);
     float mean=.45+.55*dot(a.rgb+b,vec3(.16667));vec3 p=.40+.68*a.rgb,n=.40+.68*b;
     vec3 c=(skyA*p.r+skyB*n.r+skyC*p.g+skyD*n.g+skyE*p.b+skyF*n.b)*.225;
-    c+=sun.rgb*six(sunWay,p*p,n*n)*(.60+.80*pow(max(0.,-sunWay.z),4.))+lamps.rgb*(1.55*six(lampWay,p*p,n*n)+.34*mean)+beams.rgb*(.85*six(beamWay,p,n)+.25*mean);
+    c+=sun.rgb*six(sunWay,p*p,n*n)*(.60+.80*pow(max(0.,-sunWay.z),4.))+lamps.rgb*(1.55*six(lampWay.xyz,p*p,n*n)+.34*mean)+beams.rgb*(.85*six(beamWay.xyz,p,n)+.25*mean);
     // Light that bounces about between the grains loses some of its colour.
     c=mix(c,vec3(dot(c,vec3(.24,.69,.07))),.22);
     // Grains, each with a lit side and one in the shade.
@@ -112,7 +116,7 @@ export function makePowder({R,scene,depth,specks,coarse,light,ground,loader}){
     if(heat>0.){float hot=heat*a.a*a.a*clamp(1.75-1.5*mean,.25,1.);gl_FragColor=vec4(vec3(17.,8.,3.)*pow(vec3(hot),vec3(1.25,1.9,3.))*info.y*soft,cover*.30*(1.-heat));return;}
     gl_FragColor=vec4(c*cover,cover);
    }`}))
- batch.frustumCulled=false;batch.renderOrder=2;scene.add(batch)
+ batch.frustumCulled=false;batch.renderOrder=2;air.scene.add(batch)
  let head=0,fresh=0,until=-1,now=0,shot=0
  // Only what has been born since the last picture is sent over.
  store.onUpload(()=>{fresh=0})

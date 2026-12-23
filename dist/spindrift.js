@@ -40,7 +40,8 @@ export function windSheets({scene,depth},light,firn,field,coarse){
     }else if(curtain>.5){
      p=cameraPosition.xz-45.+mod(p+vec2(5.8,-1.5)*storm*seconds*(.8+.4*r)-cameraPosition.xz+45.,90.);
      y=1.6+3.2*r;size=vec2(15.+13.*r,6.+4.*r);
-     alpha=.34*max(0.,storm*1.3-.3)*(.35+.65*gust);
+     // Gone before it leaves the square on one side and comes back on the other.
+     alpha=.34*max(0.,storm*1.3-.3)*(.35+.65*gust)*(1.-smoothstep(31.,44.,max(abs(p.x-cameraPosition.x),abs(p.y-cameraPosition.z))));
     }else if(roof>.5){
      // A veil slides over the edge and falls while it spreads.
      p.x+=t*(3.+6.*wind*.4);p.y+=t*(2.6+2.*r);
@@ -48,7 +49,7 @@ export function windSheets({scene,depth},light,firn,field,coarse){
      alpha=(.05+.34*storm)*smoothstep(.55,.95,gust+storm*.3)*(1.-t*.6);
     }else{
      // The ribbons live in a square that is always centred on the camera.
-     p=cameraPosition.xz-65.+mod(p+vec2((seconds*(2.2+5.*storm)+t*0.),seconds*.4)-cameraPosition.xz+65.,130.);
+     p=cameraPosition.xz-65.+mod(p+vec2(seconds*(2.2+5.*storm),seconds*.4)-cameraPosition.xz+65.,130.);
      y=.07+.714*texture2D(field,fieldUV(p)).r+t*.2*(1.+storm);
      size=vec2(6.5+r*9.,.26+.42*r+.5*storm);
      alpha=(.05+.23*storm)*(.35+.65*gust);

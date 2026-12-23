@@ -79,5 +79,5 @@ export function createAir({R,coarse,film,rig,light,ground,drift}){
   const auto=R.autoClear;R.autoClear=false;R.setRenderTarget(target);R.render(scene,cam);R.setRenderTarget(null);R.autoClear=auto
  }
  function prepare(cam){R.setRenderTarget(target);R.compile(scene,cam)}
- return {scene,depth,specks,target,render,prepare}
+ return {scene,depth,specks,subject:rig.U.subject,target,render,prepare}
 }

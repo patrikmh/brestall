@@ -1847,7 +1847,7 @@ if(R.isWebGLRenderer){
 marks.count=min(1800,mark);marks.instanceMatrix.needsUpdate=true
 previous.x=x;previous.z=z;previous.yaw=yaw}
 // Snow smoke, crumbs in the air and lumps that have landed.
-const mist=film?makePowder({R,scene:air.scene,depth:air.depth,specks:air.specks,coarse:isTouch,light:lightField,ground:snowOn,loader}):makeMist(lightField)
+const mist=film?makePowder({R,air,coarse:isTouch,light:lightField,ground:snowOn,loader}):makeMist(lightField)
 const flying=film?makeGrains({above:foreground,light:lightField,most:isTouch?4200:9000}):null
 const crumbs=film?makeCrumbs({scene,light:lightField,focal:foreground.uniforms.focal,most:isTouch?420:1200}):null
 // The processor moves its own crumbs one by one.
@@ -1908,7 +1908,7 @@ function powder(dt,sn,cs){
    if(!film)continue
    const back=(reverse?-1:1)*(.55*speed+jet*(.8+.3*rnd()))+.6,kick=side*(.5+1.3*rnd()+2.2*depth+wall*2)-slide*.62+side*spin*.8
    mist.spawn(false,w.px+cs*side*.10,base+.02,w.pz-sn*side*.10,sn*back+cs*kick+vx*.30,.32+(.8+.9*ejection+1.6*depth+.7*spin)*(.30+.70*rnd()),cs*back-sn*kick+vz*.30,
-    .40+.26*rnd()+.12*depth,min(1,.48+.62*force)*(front?.5:1),(1.10+.06*speed+.75*force)*(.75+.6*rnd())*(front?.72:1),2+(rnd()<.5))
+    .40+.26*rnd()+.12*depth,min(1,.48+.62*force)*(front?.5:1),(.80+.035*speed+.45*force)*(.75+.5*rnd())*(front?.8:1),2+(rnd()<.5))
   }
   while(w.air>=1){
    w.air--
