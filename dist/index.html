@@ -33,6 +33,10 @@ h1:after{content:"";display:block;width:1.55em;height:.063em;margin:.115em 0 0 .
 #cars{display:flex;align-items:center;gap:10px}
 #prev,#next{display:grid;place-items:center;background:#0b152a5c;width:40px;height:42px;border-radius:4px;border:1px solid #fff4}
 #model{font:italic 800 clamp(23px,2.4vw,42px)/1 Turbo,Impact,sans-serif;text-transform:uppercase;min-width:5.2em;text-align:center}
+#carName{display:grid;gap:4px;text-align:center}
+#manners{font-size:clamp(13px,1.07vw,18px);color:#ffd69a;line-height:1.04;white-space:nowrap;letter-spacing:.018em}
+@media(max-width:670px){#manners{font-size:12px;letter-spacing:0}}
+@media(max-width:365px){#manners{white-space:normal}}
 #tune{display:flex;gap:12px;align-items:center;min-height:44px;background:#0b152a5c;border-radius:4px;padding:8px 18px;font-size:clamp(16px,1.3vw,24px);border:1px solid #fff4}
 #tune svg{color:var(--accent)}
 #go{margin-left:auto;background:var(--accent);color:#151c27;transform:skew(-10deg);font:italic 800 clamp(27px,2.2vw,45px)/1 Turbo,sans-serif;letter-spacing:.03em;padding:.43em 2.25em .48em;box-shadow:0 4px 14px #090e1929}
@@ -153,7 +157,7 @@ h1{text-transform:none}
 <button id="lastTest" hidden>Senaste test</button>
 <header><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13z"/><circle cx="12" cy="9" r="2.7"/></svg><span id="tag">Depot Mantorp <i></i> −6 °C</span></small><h1>Bre’ställ</h1></header>
 <div id="select">
-<div id="cars"><button id="prev" aria-label="Föregående bil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="model" aria-live="polite">Volvo 745 GL</b><button id="next" aria-label="Nästa bil"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div id="cars"><button id="prev" aria-label="Föregående bil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span id="carName" aria-live="polite"><b id="model">Volvo 745 GL</b><span id="manners"></span></span><button id="next" aria-label="Nästa bil"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <button id="tune" title="Byt trimnivå (T)"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span id="trimName">Original</span></button>
 <button id="finish" title="Välj lack (F)" aria-label="Välj lack"><i id="swatch"></i><span>Lack</span></button>
 <button id="go"><span>KÖR</span></button></div>
@@ -177,6 +181,7 @@ h1{text-transform:none}
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
 <summary>Spakar, handkontroll och körtips</summary>
+<p>Den gula bilen med sladdspår visar hjulspinn. Ju fler streck som lyser, desto fortare snurrar bakhjulen i förhållande till marken. Lätta på gasen tills lampan slocknar för att hitta grepp igen.</p>
 <p>Styr åt sidorna med vänster spak. För höger spak uppåt för gas, nedåt för broms. Håll kvar nedåt när bilen stannat för att backa.</p>
 <p>Tryck på HAND eller dra höger tumme direkt till knappen. Släpp när bakänden går ut. Båda spakarna fjädrar tillbaka när du lyfter tummarna.</p>
 <p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den.</p>
@@ -198,6 +203,13 @@ h1{text-transform:none}
 <button id="back" title="Bilval" aria-label="Bilval"><svg viewBox="0 0 24 24"><path d="M3 10l3-6h12l3 6v8H3zM4 10h16M6 14h2m8 0h2M6 18v2m12-2v2"/></svg></button>
 </div>
 <canvas title="Blinkers på sidorna (Q/E) · byt instrument i mitten (M)" id="dial" role="img" aria-label="Hastighet"></canvas>
+<div id="spinLamp" data-level="0" role="img" aria-label="Hjulspinn" title="Hjulspinn">
+ <svg viewBox="0 0 34 27" aria-hidden="true">
+  <path d="M7 11 10 5Q11 3 13 3H21Q23 3 24 5L27 11V16H7ZM7 10H27M10 16V18M24 16V18M11 13h2m8 0h2"/>
+  <path d="M10 21c-6 2 7 2-1 5m15-5c-6 2 7 2-1 5"/>
+ </svg>
+ <span><i></i><i></i><i></i></span>
+</div>
 <div id="sticks">
  <div class="stick-zone" id="steerZone" role="slider" tabindex="0" aria-label="Styrning" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-orientation="horizontal">
   <div class="stick-base" id="steerBase">

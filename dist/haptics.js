@@ -75,8 +75,8 @@ export class DriveFeedback {
    }
   }catch{}
   this.running=false
-  this.end=this.next=this.bumpAt=0
-  this.skid=this.bank=this.hand=false
+  this.end=this.next=this.bumpAt=this.tyreAt=0
+  this.skid=this.spinning=this.bank=this.hand=false
   this.gear=null
  }
  test(now=performance.now()){
@@ -107,16 +107,22 @@ export class DriveFeedback {
    }
   }catch{reject()}
  }
- update(now,chassis,speed,heavy,plough,impact,pop,hand,reverse){
+ update(now,chassis,speed,heavy,plough,impact,pop,hand,reverse,brake=false){
   if(!this.output||!this.level||this.failed)return
   if(now>=this.end)this.running=false
+  const phone=this.output==='phone'
   const moving=sat((speed-.65)/6)
-  const wheelspin=sat((chassis.spin-.8)/7)
-  const slip=Math.max(wheelspin,sat((chassis.slide-.08)*1.3)*moving)
+  const gear=reverse?-1:chassis.gear
+  const changed=this.gear!==null&&this.gear!==gear
+  // Excess rear tread speed can be large even with the car at rest. A
+  // sideways slide can continue after that excess speed has disappeared.
+  const driven=!hand&&!brake&&!reverse&&!changed&&!(chassis.shift>0)
+  const spinning=driven&&chassis.spin>(this.spinning ? .9 : 2.1)
+  const spin=sat((chassis.spin-.9)/8.5)
+  const slip=sat((chassis.slide-.08)*1.3)*moving
   const snow=sat(heavy*1.35+.37*plough)*moving
   // Separate release and recovery thresholds avoid chatter near peak grip.
   const skid=slip>(this.skid ? .13 : .32),bank=snow>(this.bank ? .21 : .44)
-  const gear=reverse?-1:chassis.gear
   let low=0,high=0,ms=0
   if(impact>.75&&now>=this.bumpAt){
    const force=sat(impact/9)
@@ -128,17 +134,28 @@ export class DriveFeedback {
    low=.48+.43*snow;high=.33;ms=127
   }else if(hand&&!this.hand&&speed>1.3){
    low=.44;high=.38;ms=69
-  }else if(this.gear!==null&&this.gear!==gear&&speed>2){
+  }else if(changed&&speed>2){
    low=.42;high=.09;ms=59
-  }else if(skid!==this.skid){
+  }else if(now>=this.tyreAt&&spinning&&!this.spinning){
+   low=.16+.18*spin;high=.79+.21*spin;ms=76
+  }else if(now>=this.tyreAt&&this.spinning&&!spinning&&driven&&speed>1.6){
+   low=.63;high=.18;ms=68
+  }else if(now>=this.tyreAt&&!spinning&&!this.spinning&&skid!==this.skid){
    if(skid){low=.12;high=.61;ms=64}
-   else if(speed>1.6){low=.46;high=.15;ms=58}
+   else if(speed>1.6&&driven&&!this.hand){low=.46;high=.15;ms=58}
   }
   this.skid=skid;this.gear=gear;this.hand=hand;this.bank=bank
-  const phone=this.output==='phone'
+  this.spinning=spinning
   if(ms){
+   // Contact and drivetrain events always take priority over tyre chatter.
+   this.tyreAt=now+Math.max(ms,phone?145:83)
    this.next=now+ms+(phone?136:18)
    this.play(now,low,high,ms)
+  }else if(now>=this.next&&spinning){
+   // A train of separated fast-motor pulses, tightening with wheelspin.
+   // Phone and single-motor devices also convey it through pulse spacing.
+   this.next=now+(phone?260-115*spin:149-69*spin)
+   this.play(now,.10+.23*spin+.56*snow,.62+.38*spin,phone?87:52)
   }else if(now>=this.next&&(skid||snow>.18)){
    // The heavy motor carries snow load, the fast motor carries tyre slip.
    // Isolated ticks on the phone leave room for the next physical event.

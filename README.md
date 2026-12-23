@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 24 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 25 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,7 +12,25 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Dubbla spakar i version 24
+## Hjulspinn och körkänsla i version 25
+
+Prova en stående start med 745 Original på blankis. Ge full gas, lyssna på varvet och titta på hastighetsmätaren. När bakhjulen spinner tänds den gula lampan med sladdspår. Ett till tre streck visar hur mycket snabbare hjulen går än bilen. Lätta på gasen tills bara ett streck lyser och känn hur däcken får tag. På packad snö kan du ge mer gas. En ren sidledssladd eller låst bakaxel tänder inte lampan.
+
+Spinnet hörs som ett rasp på is och ett dovare knaster i snö. Snön skjuter ut bakom drivhjulen, även från stillastående. På enheter med vibrationer tätnar pulserna när spinnet ökar. När däcken får grepp under färd kommer en kort, tyngre puls. Vindbruset och kameran följer bilens fart över marken.
+
+| Modell | Körkänsla | 0–40 km/h med Original |
+| --- | --- | ---: |
+| PV544 | Snabb styrning och kraftig motorbroms | 4,85 s |
+| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 5,33 s |
+| 145 | Lugn styrning, kränger mer i kurvor | 5,01 s |
+| 244 | Direkt styrning, lätt att ställa ut | 4,59 s |
+| 245 | Stadigare bakvagn än 244 | 4,97 s |
+| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 4,37 s |
+| 745 | Lätt motorbroms, håller långa sladdar | 4,72 s |
+
+Tiderna är mätningar i spelet på samma snöiga raksträcka från startpunkten i riktning mot ökande x, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
+
+## Dubbla spakar
 
 - **Vänster spak** styr i sidled. Dra från mitten för små korrigeringar eller tryck direkt på en pil för stort utslag. När du släpper återgår spaken till mitten.
 - **Höger spak** ger mer gas ju längre upp du drar och bromsar när du drar nedåt. Håll kvar nedåt i 0,4 sekunder när bilen har stannat för att backa.

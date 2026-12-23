@@ -42,10 +42,9 @@ for(const [w,h,touch] of [[1440,900,false],[1920,1080,false],[844,390,true],[667
 }
 console.log('Rear camera projections',count)
 
-// Compare motion on the road in a representative landscape viewport, using
-// the actual perspective transform rather than raw FOV or a blur uniform.
-function cruise(kmh,level=1,hz=30){
- const view=chase(),cam=new T.PerspectiveCamera(54,844/390,.05,320)
+// Compare motion using the actual perspective transform in both orientations.
+function cruise(kmh,level=1,hz=30,w=844,h=390){
+ const view=chase(),cam=new T.PerspectiveCamera(54,w/h,.05,320)
  view.intensity=level
  const dt=1/hz,speed=kmh/3.6
  for(let i=0;i<3*hz;i++){
@@ -58,10 +57,12 @@ function cruise(kmh,level=1,hz=30){
  const hit=new T.Vector3(.82,-.97,.5).unproject(cam).sub(cam.position)
  hit.multiplyScalar(-cam.position.y/hit.y).add(cam.position)
  hit.z+=speed/30
- const pixels=(hit.project(cam).x-.82)*422
+ const pixels=(hit.project(cam).x-.82)*w/2
  const width=point.set(.94,.4,2.4).project(cam).x
+ const roof=point.set(0,1.57,2.3).project(cam).y
+ const clearance=(point.set(0,0,-15).project(cam).y-roof)*h/2
  const exposure=view.U.shutter.value*dt
- return {pixels,exposure,width,fov:cam.fov,distance:cam.position.z}
+ return {pixels,exposure,width,clearance,fov:cam.fov,distance:cam.position.z}
 }
 const still=cruise(0),slow=cruise(20),driving=cruise(40),fast=cruise(65)
 assert.equal(still.exposure,0)
@@ -77,6 +78,18 @@ for(const hz of [60,120]){
  const moving=cruise(40,1,hz)
  assert.ok(Math.abs(moving.exposure-driving.exposure)<.0001)
  assert.ok(Math.abs(moving.pixels-driving.pixels)<.02)
+}
+// v24 reference values for the same snow patch and rear body width at
+// parking speeds. Keep the 15 m sight line over a tall estate at 40 km/h.
+for(const [w,h,kmh,px,body] of [
+ [844,390,20,19.703,.18385], [844,390,40,38.313,.15482], [844,390,50,48.169,.14922],
+ [390,844,20,9.614,.38739], [390,844,40,18.234,.34260], [390,844,50,22.937,.33329]
+]){
+ const frame=cruise(kmh,1,30,w,h)
+ const id=w+'×'+h+' at '+kmh+' km/h'
+ assert.ok(frame.pixels>px*1.10&&frame.pixels<px*1.18,'foreground speed '+id)
+ assert.ok(Math.abs(frame.width/body-1)<.02,'rear scale '+id)
+ if(kmh>=40)assert.ok(frame.clearance>10,'road obscured by roof '+id)
 }
 
 // Let a low-speed slide run through opposite lock while the camera catches

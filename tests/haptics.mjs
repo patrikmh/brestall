@@ -6,9 +6,9 @@ import {variants} from '../dist/coachwork.js'
 import {openGarage} from '../dist/garage.js'
 
 const car={spin:0,slide:0,gear:1}
-function sample(f,now,{spin=0,slide=0,gear=1,speed=9,heavy=0,plough=0,impact=0,pop=0,hand=false,reverse=false}={}){
+function sample(f,now,{spin=0,slide=0,gear=1,speed=9,heavy=0,plough=0,impact=0,pop=0,hand=false,reverse=false,brake=false}={}){
  Object.assign(car,{spin,slide,gear})
- f.update(now,car,speed,heavy,plough,impact,pop,hand,reverse)
+ f.update(now,car,speed,heavy,plough,impact,pop,hand,reverse,brake)
 }
 const commands=[],pulses=[]
 let resets=0
@@ -125,6 +125,61 @@ blocked.device(pad)
 late(new Error('old device'))
 await Promise.resolve()
 assert.equal(blocked.failed,false,'old errors cannot disable new controller')
+
+// Hold the lateral slide constant. Rear wheel overspeed should still be
+// recognisable at launch, through a drift and when the wheels hook up.
+function texture(spin,phone=false){
+ const received=[]
+ const f=new DriveFeedback({mobile:phone,nav:{vibrate:ms=>received.push(ms)}})
+ if(!phone)f.device(pad)
+ const first=commands.length
+ for(let t=0;t<2000;t+=10)sample(f,t,{slide:1,spin})
+ return phone?received:commands.slice(first)
+}
+const sliding=texture(0),partial=texture(3),full=texture(10)
+assert.ok(full.length>partial.length&&full.length<=26)
+assert.ok(full[1].weakMagnitude>partial[1].weakMagnitude&&partial[1].weakMagnitude>sliding[1].weakMagnitude)
+assert.ok(full[1].duration<sliding[1].duration)
+const gentle=texture(3,true),rapid=texture(10,true)
+assert.ok(rapid.length>gentle.length&&rapid.length<=14)
+assert.ok(rapid[1]>gentle[1]&&gentle[1]>texture(0,true)[1])
+const drive=new DriveFeedback()
+drive.device(pad)
+sample(drive,0,{speed:0,spin:3})
+const launch=commands.length
+assert.equal(commands.at(-1).duration,76)
+sample(drive,5,{speed:0,spin:1.6})
+sample(drive,10,{speed:0,spin:2.2})
+assert.equal(commands.length,launch,'hysteresis at launch')
+sample(drive,150,{spin:8,slide:1})
+sample(drive,250,{spin:0,slide:1})
+assert.equal(commands.length,launch+2)
+assert.ok(commands.at(-1).strongMagnitude>commands.at(-1).weakMagnitude,'grip even while sliding')
+sample(drive,380,{spin:7,slide:1})
+sample(drive,500,{spin:6,gear:2})
+assert.equal(commands.at(-1).duration,59,'shift has priority')
+const changed=commands.length
+sample(drive,600,{gear:2})
+assert.equal(commands.length,changed,'no grip after shift')
+sample(drive,750,{gear:2,spin:7})
+sample(drive,900,{gear:2,hand:true})
+assert.equal(commands.at(-1).duration,69,'hand brake has priority')
+const held=commands.length
+sample(drive,1050,{gear:2,hand:true})
+assert.equal(commands.length,held,'no grip on hand brake')
+sample(drive,1150,{gear:2,impact:9})
+sample(drive,1170,{gear:2,spin:8})
+assert.equal(commands.length,held+1,'spin does not interrupt impact')
+drive.stop()
+sample(drive,1500)
+assert.equal(commands.length,held+1,'no stale recovery after reset')
+
+sample(drive,1700,{spin:8})
+const beforeBrake=commands.length
+sample(drive,1900,{spin:0,brake:true})
+sample(drive,2050)
+assert.equal(commands.length,beforeBrake,'no grip thump when braking')
+drive.stop()
 
 // The brake trigger is proportional. Full pressure retains keyboard behaviour.
 function slow(pressure){
