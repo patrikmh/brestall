@@ -592,7 +592,7 @@ function build(model,color){
   if(sedan240){
    tube(body,[[s*.845,.912,base+.008],[s*.821,1.031,base-.093],
     [s*.772,1.26,back+.136],[s*.745,1.393,back+.025],[s*.741,1.413,back-.005]],.013,paint)
-  }else tube(body,[[s*.722,top,back],[s*.837,.91,base]],.022,paint)
+  }else if(!R.isWebGLRenderer)tube(body,[[s*.722,top,back],[s*.837,.91,base]],.022,paint)
   if(!sedan240){
    tube(body,[[s*.739,top+.018,front],[s*.74,top+.022,back]],.011,old?bright:mould)
    tube(body,[[s*.735,top-.004,front],[s*.738,top+.003,.32],[s*.738,top-.002,back]],.023,paint)
@@ -639,9 +639,10 @@ function build(model,color){
    loft(body,edges,paint)
    // Metal between the rear pillar and the backlight. The side glass used to
    // show through as a small triangle below the gutter.
-   if(rear&&!sedan240)loft(body,[0,.2,.4,.6,.75,.88,.97,1.035].map(t=>{
+   if(rear&&!sedan240&&R.isWebGLRenderer)loft(body,[0,.2,.4,.6,.75,.88,.97,1.035].map(t=>{
     const h=mix(.914,top,t),edge=.839-.224*(h-.917),z=mix(base,back,min(1,t))
-    return [[k*(edge+.004),h,z-.012],[k*(edge+.011),h,z+.004],[k*(.848-.108*t+.0015),h,mix(start,stop,t)+s*.0155],[k*(.838-.108*t),h,mix(start,stop,t)+s*.0165]]
+    const b=[k*(.838-.108*t),h,mix(start,stop,t)+s*.0175]
+    return [[k*(edge+.011),h,z-.03],[k*(edge+.0165),h,z-.012],[k*(edge+.0155),h,z+.004],[k*(edge+.007),h,z+.0155],[mix(k*(edge+.007),b[0],.6),h,mix(z+.0155,b[2],.6)+.002],b]
    }),paint)
    tube(body,cuts.map(t=>screen(t,k,.005)),narrow?.017:.015,rubber)
    if(old)tube(body,cuts.map(t=>screen(t,k,.018)),sedanScreen?.0068:.0052,bright)
