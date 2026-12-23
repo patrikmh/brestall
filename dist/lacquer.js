@@ -182,9 +182,9 @@ export function lacquer(material,options){
  #include <lights_fragment_maps>
  // The fill light is several times brighter than the visible evening sky.
  // Keep reflections in the same proportion or dark paint looks like primer.
- radiance*=mix(1.6,1.12,noon);
+ radiance*=mix(1.6,1.3,noon);irradiance*=1.-.14*noon;
  #ifdef USE_CLEARCOAT
-  clearcoatRadiance*=mix(2.05,1.22,noon);
+  clearcoatRadiance*=mix(2.05,1.62,noon);
  #endif`)
    .replace('#include <opaque_fragment>',reflections+(body?spill:'')+'\n#include <opaque_fragment>')
  }

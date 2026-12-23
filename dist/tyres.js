@@ -13,12 +13,15 @@ function widthAt(r){
  return a+(b-a)*Math.min(1,Math.max(0,(r-ra)/(rb-ra)))
 }
 
-export function winterTyre(coarse){
- const n=coarse?44:60,around=coarse?36:56
+// Level 0 is for the driven cars, 1 for phones and 2 for parked cars, where
+// the closed tread ribs are far away and half hidden under the arches.
+export function winterTyre(level=0){
+ const coarse=level>0,n=[60,44,26][level],around=[56,36,26][level]
  const at=[],normal=[]
  // Carcass, from one bead over the groove floor to the other.
  const floor=[-.082,-.055,-.02,.02,.055,.082].map(x=>[x,crown(x)-depth])
- const profile=[...wall.map(([x,r])=>[-x,r]),...floor,...wall.slice().reverse()]
+ const side=level<2?wall:wall.filter((_,i)=>[0,3,6,8,9,11].includes(i))
+ const profile=[...side.map(([x,r])=>[-x,r]),...(level<2?floor:[floor[0],floor[2],floor[3],floor[5]]),...side.slice().reverse()]
  const lathe=new T.LatheGeometry(profile.map(([x,r])=>new T.Vector2(r,x)),around).rotateZ(-Math.PI/2).toNonIndexed()
  at.push(...lathe.attributes.position.array);normal.push(...lathe.attributes.normal.array)
  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
@@ -43,9 +46,9 @@ export function winterTyre(coarse){
   for(const s of [-1,1]){
    const o=t+(s>0?step*.5:0)
    block(s*.0555,s*.0925,o,step*.71,2.35)
-   block(s*.0185,s*.0505,o+step*.12,step*.7,2.35)
+   if(level<2)block(s*.0185,s*.0505,o+step*.12,step*.7,2.35)
   }
-  if(!coarse||i%2)block(-.0135,.0135,t+step*.2,step*(coarse?1.5:.78),0)
+  if(level<2&&(!coarse||i%2))block(-.0135,.0135,t+step*.2,step*(coarse?1.5:.78),0)
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(at,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))

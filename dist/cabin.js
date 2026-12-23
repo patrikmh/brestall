@@ -165,6 +165,7 @@ export function cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shad
  }
 
  // Merge. Colour is kept per vertex, the weave comes from the material.
+ function merge(inside,into){
  for(const kind of [true,false]){
   const list=[]
   for(const o of inside.children){
@@ -176,8 +177,36 @@ export function cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shad
   }
   const m=textile(std(0xffffff,kind?.94:.56,kind?0:.03,{side:T.DoubleSide,vertexColors:true,envMapIntensity:kind?.8:1.1}),kind)
   shade.attach(m)
-  const part=mesh(body,mergeGeometries(list),m);part.userData.noBatch=true
+  const part=mesh(into,mergeGeometries(list),m);part.userData.noBatch=part.userData.cabin=true;part.layers.set(1)
+ }}
+ merge(inside,body)
+ // With clear windows an empty seat would drive itself. The driver gets in
+ // when the round starts and is left out of the garage view.
+ const driver=group(body),person=new T.Group()
+ {
+  const coat=std([0x27435c,0x3c4a35,0x5a2f2c,0x2b2d33][[245,244,744,745].indexOf(model)],.95,0),knit=std(0xb23a2c,.97,0),cuff=std(0xd8d2c4,.97,0),glove=std(0x15161a,.7,.01),skin=std(0xb98768,.62,0)
+  woven.add(coat).add(knit).add(cuff)
+  const x=-.387,ringOf=(stations,m,n=20)=>loft(person,stations.map(([y,z,w,d,cx=x])=>Array.from({length:n+1},(_,i)=>{const a=2*Math.PI*i/n+Math.PI/2;return [cx+w*swell(Math.cos(a),.82),y,z+d*swell(Math.sin(a),.9)]})),m)
+  ringOf([[.56,.02,.17,.13],[.66,.035,.175,.135],[.8,.06,.178,.13],[.93,.075,.2,.125],[1.02,.085,.208,.108],[1.066,.09,.18,.092],[1.092,.092,.12,.078],[1.112,.09,.078,.07],[1.15,.084,.07,.066],[1.158,.083,.058,.055]],coat)
+  ringOf([[1.13,.078,.05,.052],[1.165,.07,.053,.062],[1.195,.062,.064,.083],[1.235,.06,.073,.094],[1.265,.062,.075,.096],[1.288,.063,.074,.095]],skin)
+  rounded(person,x,1.222,-.036,.021,.034,.026,skin,.01,2)
+  for(const s of [-1,1]){
+   rounded(person,x+s*.029,1.243,-.0285,.021,.0075,.008,dark,.0035,2)
+   rounded(person,x+s*.077,1.228,.066,.012,.05,.03,skin,.006,2)
+  }
+  ringOf([[1.266,.064,.0785,.0995],[1.271,.064,.0835,.104],[1.292,.065,.084,.1045],[1.299,.065,.081,.1015]],cuff)
+  ringOf([[1.297,.066,.08,.1005],[1.315,.067,.0775,.097],[1.334,.069,.067,.084],[1.348,.071,.05,.062],[1.355,.072,.027,.033],[1.357,.072,.003,.004]],knit)
+  for(const s of [-1,1]){
+   const hand=[-.378+s*.166,1.052,-.366]
+   tube(person,[[x+s*.17,1.018,.085],[x+s*.215,.985,.06],[x+s*.262,.87,-.09],[x+s*.258,.852,-.15]],.052,coat)
+   tube(person,[[x+s*.26,.86,-.13],[x+s*.225,.93,-.25],[hand[0],hand[1]-.022,hand[2]+.035]],.042,coat)
+   rounded(person,...hand,.05,.075,.062,glove,.022,3)
+  }
+  const chest=[[-.735,1.21,b+.03],[-.6,1.098,.128],[-.52,1.052,.0],[-.42,.92,-.062],[-.32,.77,-.088],[-.235,.63,-.05]]
+  loft(person,chest.map(([a,y,z],i)=>[[a-.018,y-.012,z],[a+.016,y+.016,z]]),dark)
  }
+ merge(person,driver)
+ driver.visible=false;body.userData.driver=driver
  const lit=std(0xffffff,.32,0,{map:dials,emissiveMap:dials,emissive:0xe8fff0,emissiveIntensity:.5})
  const face=mesh(body,new T.PlaneGeometry(.335,.092),lit,-.387,.957,fw+.3185);face.userData.noBatch=true;face.rotation.x=-.12
  const radio=mesh(body,new T.PlaneGeometry(.066,.014),new T.MeshBasicMaterial({color:0xff9a3a}),.05,.832,fw+.3702);radio.userData.noBatch=true

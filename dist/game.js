@@ -637,6 +637,12 @@ function build(model,color){
    let edges=[-.016,...cuts,1.022].map(t=>{let [x,y,z]=screen(t,k),outer=(.848-.108*t)*k
     return [[x,y,z],[mix(x,outer,.68),y,z+s*.009],[outer,y,mix(start,stop,t)+s*.014]]})
    loft(body,edges,paint)
+   // Metal between the rear pillar and the backlight. The side glass used to
+   // show through as a small triangle below the gutter.
+   if(rear&&!sedan240)loft(body,[0,.2,.4,.6,.75,.88,.97,1.035].map(t=>{
+    const h=mix(.914,top,t),edge=.839-.224*(h-.917),z=mix(base,back,min(1,t))
+    return [[k*(edge+.004),h,z-.012],[k*(edge+.011),h,z+.004],[k*(.848-.108*t+.0015),h,mix(start,stop,t)+s*.0155],[k*(.838-.108*t),h,mix(start,stop,t)+s*.0165]]
+   }),paint)
    tube(body,cuts.map(t=>screen(t,k,.005)),narrow?.017:.015,rubber)
    if(old)tube(body,cuts.map(t=>screen(t,k,.018)),sedanScreen?.0068:.0052,bright)
   }
@@ -903,7 +909,7 @@ function build(model,color){
   }
  }),transparent:true,depthWrite:false,alphaTest:.1}):null
  // Sidewalls, bead, stamped steel rim, valve and five lugs.
- const tyreShape=R.isWebGLRenderer?winterTyre(isTouch):null,band=sidewall?sidewallBand():null
+ const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
   wheel.scale.set(old?.896:.932,spec.rolling/.323,spec.rolling/.323)
@@ -1032,11 +1038,12 @@ function build(model,color){
  body.userData.stop=brakeLight;brakeLight.userData.noBatch=true
  // Keep the solid shell for shadow and occlusion passes. It follows the same
  // calibration as the visible panels and is then stored away from the scene.
- const caster=R.isWebGLRenderer?casterMesh(body):null
- if(caster)body.add(caster)
+ // The shadow maps are redrawn while driving and leave out the seats.
+ const hidden=R.isWebGLRenderer?{caster:casterMesh(body),silhouette:casterMesh(body,body.children.filter(o=>o.userData.cabin))}:{}
+ for(const m of Object.values(hidden))body.add(m)
  fuse(body);batchSolids(body,false,null,{body,old,wagon})
  calibrate(body,spec,T,cube)
- if(caster){body.remove(caster);body.userData.caster=caster.geometry}
+ for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
  body.userData.spec=spec
  return {car,body,red,wheels,tails,paint}
 }
@@ -1642,7 +1649,7 @@ const occlusion=canvas(128,256,(c,w,h)=>{
  c.filter='blur(8px)';c.fillStyle='#fff';c.fillRect(22,28,84,200)
 })
 const parkShadow=new T.MeshBasicMaterial({map:occlusion,depthWrite:false,transparent:true,color:0x07101b,opacity:.83})
-const parkedTyre=R.isWebGLRenderer?winterTyre(true):null
+const parkedTyre=R.isWebGLRenderer?winterTyre(2):null
 for(let [x,z,col,metallic,type] of [
  [-65,-61,0xd9d3bb,0,'Toyota'],[-61,-61,0x193950,.7,'Saab'],[-43,-62,0xeeeeee,0,'Van'],
  [-28,-62,0xad2c1e,0,'Saab'],[-24,-62,0x6a7280,.9,'Tesla'],[9,-61,0xe9eff5,0,'Tesla'],
@@ -1650,7 +1657,11 @@ for(let [x,z,col,metallic,type] of [
  const g=group(scene,x,0,z),[w,l]={Saab:[1.7,4.68],Van:[2,5.4]}[type]??[1.876,4.71]
  obstacles.push([x,z,w*.5,l*.5])
  if(R.isWebGLRenderer){let shadow=mesh(g,new T.PlaneGeometry(w*1.65,l*1.29),parkShadow,0,.079,0);shadow.rotation.x=-pi/2}
- parked({g,type,x,col,metallic,weather,finish:(o,options)=>batchSolids(o,false,null,options),std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,tyreShape:parkedTyre,firn,shade,R,isTouch})
+ parked({g,type,x,col,metallic,weather,finish(o,options){
+  batchSolids(o,false,null,options)
+  // The blurred reflection in the ice only needs the outer panels.
+  for(const part of o.children)if(part.userData.noBatch)part.layers.set(isTouch?1:0)
+ },std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,tyreShape:parkedTyre,firn,shade,R,isTouch})
 }
 buildDepot({streetBloom,scene,shop,group,mesh,box,cyl,tube,loft,rounded,label,canvas,glow,std,flat,white,alloy,mould,rubber,batchSolids,obstacles,poles,R,isTouch})
 roadside({streetBloom,scene,group,mesh,box,cyl,tube,loft,rounded,label,canvas,glow,std,flat,white,alloy,mould,rubber,obstacles,R,isTouch,snowMap,roadMap})
@@ -1894,7 +1905,7 @@ function updateMotor(){
  impact=0
 }
 function clear(){keys={};gasTouch=null;for(const drop of pedalReset)drop();driveUnit.cancel();exhaustFlash.clear();releaseWheel();document.querySelectorAll('.down').forEach(a=>a.classList.remove('down'))}
-function show(on){homeView();playing=on;if(!R.isWebGLRenderer)resize();$('menu').hidden=on;$('hud').hidden=!on;clear();sound();reset();updateMotor()}
+function show(on){homeView();playing=on;for(const c of cars)if(c.body.userData.driver)c.body.userData.driver.visible=on;if(!R.isWebGLRenderer)resize();$('menu').hidden=on;$('hud').hidden=!on;clear();sound();reset();updateMotor()}
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=()=>reset()
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
 onkeydown=e=>{let k=e.code
@@ -2436,7 +2447,7 @@ function drawFrame(dt){
  }
  // The mirror and main view use the same poses. Update transforms once.
  updateWorld(car)
- shade.update(cars[choice],playing?[]:cars,sun.position,lamp.position,x,z)
+ shade.update(cars[choice],playing?[]:cars,sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.userData.bake()
  scene.matrixWorldAutoUpdate=false
  reflect()

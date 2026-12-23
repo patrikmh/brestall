@@ -12,16 +12,17 @@ const cells=[48,40,96],tiles=[12,8]
 const reach=3.12
 
 // Collect the solid parts before they are merged by material. Badges, screws
-// and other parts smaller than a hand cost triangles without casting anything
-// that can be seen. calibrate() reshapes this mesh together with the body.
-export function casterMesh(body,smallest=.085){
+// and hairline mouldings cost triangles without casting anything that can be
+// seen. calibrate() reshapes this mesh together with the body.
+export function casterMesh(body,skip=null,smallest=.16,thinnest=.034){
  const points=[],faces=[],box=new T.Box3(),size=new T.Vector3(),p=new T.Vector3()
  for(const o of body.children){
   const g=o.geometry,m=o.material
-  if(!o.isMesh||!g||!m||m.transparent||m.isShaderMaterial||m.map)continue
+  if(!o.isMesh||!g||!m||m.transparent||m.isShaderMaterial||m.map||g.type==='ExtrudeGeometry'||g.type==='TubeGeometry'&&g.parameters.radius<.0185||skip?.includes(o))continue
   o.updateMatrix()
   if(!g.boundingBox)g.computeBoundingBox()
-  if(box.copy(g.boundingBox).applyMatrix4(o.matrix).getSize(size).length()<smallest)continue
+  const [,mid,long]=box.copy(g.boundingBox).applyMatrix4(o.matrix).getSize(size).toArray().sort((a,b)=>a-b)
+  if(long<smallest||mid<thinnest)continue
   const base=points.length/3,at=g.attributes.position
   for(let i=0;i<at.count;i++){p.fromBufferAttribute(at,i).applyMatrix4(o.matrix);points.push(p.x,p.y,p.z)}
   if(g.index)for(const i of g.index.array)faces.push(base+i)
@@ -213,10 +214,10 @@ export function carShade({R,climate,coarse}){
   }
   return j
  }
- const poseOf=entry=>entry.rest??={geometry:entry.body.userData.caster,scale:entry.body.scale,size:[1.8,1.44,4.96],
+ const poseOf=entry=>entry.rest??={geometry:entry.body.userData.caster,silhouette:entry.body.userData.silhouette,scale:entry.body.scale,size:[1.8,1.44,4.96],
   wheels:entry.wheels.map(w=>[w.pivot.position.x,w.z,entry.body.userData.spec.rolling])}
  function pose(rest,entry){
-  solids[0].geometry=rest.geometry
+  solids[0].geometry=entry?rest.silhouette:rest.geometry
   if(entry)solids[0].matrixWorld.copy(entry.body.matrixWorld)
   else solids[0].matrixWorld.makeScale(rest.scale.x,rest.scale.y,rest.scale.z)
   rest.wheels.forEach(([x,z,r],i)=>{
@@ -265,30 +266,43 @@ export function carShade({R,climate,coarse}){
  }
  // The car on screen is always measured at once. The rest of the garage and
  // the parked cars are finished a few directions at a time.
- let last=''
- function update(entry,others,sun,mast,x,z){
-  const rest=poseOf(entry)
+ // Shadow maps are stored in the space of the body. A map that is one frame
+ // old still sits exactly on the car; only its angle to the light has aged.
+ const sunLocal=new T.Matrix4(),lampLocal=new T.Matrix4(),back=new T.Matrix4()
+ let sunKey='',lampKey='',turn=0,shown=null
+ function update(entry,others,sun,mast,x,z,sunLevel=1,mastLevel=1){
+  const rest=poseOf(entry),{body}=entry
   advance(rest,rays)
   const next=[...others.map(poseOf),...still].find(r=>!job(r).done)
   if(next)advance(next,coarse?2:6)
-  const j=job(rest),{body}=entry
+  const j=job(rest)
   uniforms.skyField.value=j.volume?.texture??open
   uniforms.fieldLow.value=j.low;uniforms.fieldSpan.value=j.span
-  uniforms.intoField.value.copy(body.matrixWorld).invert().premultiply(wheelBox.makeScale(body.scale.x,body.scale.y,body.scale.z))
-  // A shadow only changes when the car or the light does.
-  const now=[...body.matrixWorld.elements,sun.x,sun.y,sun.z,mast.x,mast.z,entry.wheels[0].pivot.rotation.y].map(v=>v.toFixed(4)).join()+body.userData.spec.length+body.userData.spec.height
-  if(now===last&&!next)return
-  last=now
-  pose(rest,entry)
-  const auto=R.autoClear
-  R.autoClear=false
-  const centre=hold.set(x,.72,z)
-  look(sun,centre);drawDepth(sunTarget)
-  uniforms.sunView.value.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse).premultiply(into)
-  lookFrom(mast,centre);drawDepth(lampTarget,mastView)
-  uniforms.lampView.value.multiplyMatrices(mastView.projectionMatrix,mastView.matrixWorldInverse).premultiply(into)
+  back.copy(body.matrixWorld).invert()
+  uniforms.intoField.value.copy(back).premultiply(wheelBox.makeScale(body.scale.x,body.scale.y,body.scale.z))
+  if(shown!==entry){shown=entry;sunKey=lampKey='';turn=0}
+  const stance=[...body.matrixWorld.elements,entry.wheels[0].pivot.rotation.y].map(v=>v.toFixed(3)).join()
+  const sunNow=stance+sun.toArray().map(v=>v.toFixed(3)),lampNow=stance+mast.toArray().map(v=>v.toFixed(2))
+  // Phones redraw one of the two maps per frame.
+  const drawSun=sunLevel>.02&&sunNow!==sunKey&&(!coarse||turn%2===0||!sunKey)
+  const drawLamp=mastLevel>.05&&lampNow!==lampKey&&(!coarse||turn%2===1||!lampKey)
+  turn++
+  if(drawSun||drawLamp){
+   pose(rest,entry)
+   const auto=R.autoClear,centre=hold.set(x,.72,z)
+   R.autoClear=false
+   if(drawSun){
+    sunKey=sunNow;look(sun,centre);drawDepth(sunTarget)
+    sunLocal.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse).premultiply(into).multiply(body.matrixWorld)
+   }
+   if(drawLamp){
+    lampKey=lampNow;lookFrom(mast,centre);drawDepth(lampTarget,mastView)
+    lampLocal.multiplyMatrices(mastView.projectionMatrix,mastView.matrixWorldInverse).premultiply(into).multiply(body.matrixWorld)
+   }
+   R.autoClear=auto
+  }
+  uniforms.sunView.value.multiplyMatrices(sunLocal,back);uniforms.lampView.value.multiplyMatrices(lampLocal,back)
   uniforms.shadowInfo.value.w=1
-  R.autoClear=auto
  }
  return {attach,stand,update,uniforms,declare:declare+casting,taps}
 }
