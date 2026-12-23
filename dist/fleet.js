@@ -1,4 +1,6 @@
 import * as T from './three.module.js'
+import {casterMesh} from './occlusion.js'
+import {mergeGeometries} from './geometry.js'
 // A shared sheet keeps the parked cars' Fresnel ridges, amber corners,
 // rear prisms, grille insert and wheel centres in one batch per car.
 let fleetSheet
@@ -36,259 +38,428 @@ function optics(canvas){
  return fleetSheet=new T.MeshStandardMaterial({map:sheet,emissiveMap:sheet,emissive:0x595760,roughness:.27,metalness:.18})
 }
 
-// Separate stamped sections, glass openings, lamp layouts and wheels for the three silhouettes.
-// Positive Z faces the shop forecourt, in metres.
-export function parked({g,type,x,col,weather,std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,R,isTouch}){
- const {abs,sin,cos,sqrt,PI}=Math,saab=type==='Saab',lc=type==='Toyota',ev=type==='Tesla'
- const half=saab?.849:.934,ax=lc?1.365:saab?1.268:1.438,tyre=lc?.394:ev?.339:.318,f=lc?2.264:saab?2.253:2.324
- const coat=weather(std(col,ev?.213:.362,.25,{side:T.DoubleSide,envMapIntensity:1.36})),glass=weather(std(0x243849,.166,.61,{side:T.DoubleSide,envMapIntensity:1.7}),true)
- const red=std(0xa01113,.24,.25),ice=std(0xd8e6ee,.77,.02,{side:T.DoubleSide}),orange=std(0xe78416,.3),smoke=std(0x354053,.25,.5),head=std(0xbcced3,.14,.56),chrome=std(0xcfd4d8,.22,.59),shadow=std(0x0b121a,.7,.04,{side:T.DoubleSide})
+// Outline curves. Monotone between the measured points, with an open crease
+// wherever two pressings really meet at an angle (cowl, header, tailgate).
+function outline(points,creases){
+ const cuts=[points[0][0],...creases,points.at(-1)[0]],runs=[]
+ for(let i=1;i<cuts.length;i++)runs.push(points.filter(p=>p[0]>=cuts[i-1]-1e-6&&p[0]<=cuts[i]+1e-6))
+ const slopes=runs.map(run=>run.map((p,i)=>p.slice(1).map((v,k)=>{
+  const back=i?(v-run[i-1][k+1])/(p[0]-run[i-1][0]):null,on=i<run.length-1?(run[i+1][k+1]-v)/(run[i+1][0]-p[0]):null
+  return back===null?on:on===null?back:back*on<=0?0:2/(1/back+1/on)})))
+ return z=>{
+  const r=Math.max(0,runs.findIndex(run=>z<=run.at(-1)[0])),run=runs[z>points.at(-1)[0]?runs.length-1:r],m=slopes[runs.indexOf(run)]
+  z=Math.max(run[0][0],Math.min(run.at(-1)[0],z))
+  const i=Math.max(1,run.findIndex(p=>p[0]>=z)),a=run[i-1],b=run[i],h=b[0]-a[0],t=(z-a[0])/h,u=t*t,v=u*t
+  return a.slice(1).map((y,k)=>(2*v-3*u+1)*y+(v-2*u+t)*h*m[i-1][k]+(3*u-2*v)*b[k+1]+(v-u)*h*m[i][k])
+ }
+}
+const clamp=(t,a=0,b=1)=>Math.max(a,Math.min(b,t)),mix=(a,b,t)=>a+(b-a)*t
+const ease=(a,b,t)=>{t=clamp((t-a)/(b-a));return t*t*(3-2*t)}
+const span=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n))
+
+// Wind-packed snow on a car that has not moved since morning.
+let blanket
+function snowCap(firn){
+ if(blanket)return blanket
+ const m=blanket=new T.MeshStandardMaterial({color:0xdde7f1,roughness:.93,metalness:0,side:T.DoubleSide,envMapIntensity:.9})
+ m.userData.shared=true
+ m.customProgramCacheKey=()=>'snowcap'
+ m.onBeforeCompile=shader=>{
+  shader.uniforms.crustMap={value:firn}
+  shader.vertexShader='varying vec3 cap;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncap=position;')
+  shader.fragmentShader='varying vec3 cap;uniform sampler2D crustMap;\n'+shader.fragmentShader
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ vec3 coarse=texture2D(crustMap,cap.xz*.83).rgb,fine=texture2D(crustMap,cap.xz*3.1+.4).rgb;
+ vec2 tilt=(coarse.rg-.505)*.55+(fine.rg-.505)*.5;
+ normal=normalize(normal+(viewMatrix*vec4(tilt.x,0.,tilt.y,0.)).xyz);
+ diffuseColor.rgb*=.84+.27*coarse.b;`)
+   .replace('#include <opaque_fragment>',`
+ vec3 cell=floor(cap*340.);
+ float glitter=fract(sin(dot(cell,vec3(12.99,78.23,37.72)))*43758.55);
+ outgoingLight+=vec3(.55,.63,.75)*step(.9935,glitter)*pow(max(0.,dot(normalize(vViewPosition),normal)),6.)*.5*(1.-smoothstep(.004,.02,length(fwidth(cap))));
+ #include <opaque_fragment>`)
+ }
+ return m
+}
+
+// Parked cars. The four outlines, their lamps and their trim are kept as short
+// tables; the panels are drawn from them as continuous surfaces with rounded
+// corners, open wheel arches, real window openings and a furnished cabin.
+// Positive Z is the front, in metres.
+export function parked({g,type,x,col,metallic=0,weather,finish,std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,tyreShape,firn,shade,R,isTouch}){
+ const {abs,sin,cos,sqrt,PI}=Math,saab=type==='Saab',lc=type==='Toyota',ev=type==='Tesla',van=type==='Van'
+ const half=saab?.849:van?.985:.934,ax=lc?1.365:saab?1.268:van?1.67:1.438,tyre=lc?.394:van?.35:ev?.339:.318,f=lc?2.264:saab?2.253:van?2.7:2.324
+ const gpu=R.isWebGLRenderer,fine=gpu&&!isTouch
+ const base=gpu?new T.MeshPhysicalMaterial({color:col,clearcoat:1,clearcoatRoughness:.07,envMapIntensity:1.4,side:T.DoubleSide}):std(col,ev?.213:.362,.25,{side:T.DoubleSide})
+ base.userData.metallic=metallic
+ const outlineOf={sill:lc?1.1:van?1.12:.9,header:lc?1.8:van?2.08:1.36}
+ const coat=weather(base,false,ax,outlineOf),glass=weather(std(0x243849,.166,.61,{side:T.DoubleSide,transparent:gpu,depthWrite:!gpu}),true,ax,outlineOf)
+ if(gpu)glass.forceSinglePass=true
+ const red=std(0xa01113,.24,.25),ice=gpu?snowCap(firn):std(0xd8e6ee,.77,.02,{side:T.DoubleSide}),orange=std(0xe78416,.3),smoke=std(0x354053,.25,.5),head=std(0xbcced3,.14,.56),chrome=std(0xcfd4d8,.22,.59),shadow=std(0x0b121a,.7,.04,{side:T.DoubleSide})
  g.rotation.y=([-65,-24,-61,1.6].includes(x)?PI:0)+sin(x)*.088
- // Belt, roofline, width at the drip rail.
+ // Station, belt, roofline and half width at the drip rail.
  const points=lc?[[-f,.985,1.12,.84],[-2.192,1.08,1.31,.84],[-2.133,1.09,1.789,.775],[-2.052,1.09,1.852,.77],[-1.95,1.09,1.87,.77],[.54,1.09,1.87,.77],[.699,1.09,1.841,.76],[1.179,1.088,1.126,.805],[2.125,1.064,1.124,.788],[f,1.006,1.067,.742]]:
+ van?[[-f,1.06,2.0,.86],[-2.64,1.1,2.09,.865],[-2.45,1.11,2.13,.87],[-.6,1.12,2.155,.875],[1.05,1.12,2.14,.87],[1.34,1.115,2.075,.86],[2.17,1.09,1.17,.88],[2.42,1.03,1.09,.86],[f,.9,.94,.8]]:
  saab?[[-f,.76,.852,.68],[-2.08,.827,.948,.72],[-1.76,.856,1.043,.717],[-1.34,.88,1.236,.672],[-.906,.897,1.396,.674],[-.724,.901,1.432,.669],[-.4,.903,1.449,.665],[.26,.905,1.436,.66],[.457,.901,1.386,.667],[.836,.89,.953,.721],[1.053,.869,.935,.743],[1.89,.81,.875,.733],[2.12,.757,.835,.71],[f,.715,.788,.645]]:
  [[-f,.845,.943,.675],[-2.188,.929,1.023,.713],[-1.924,.964,1.059,.717],[-1.609,.978,1.122,.722],[-1.175,.959,1.295,.706],[-.704,.93,1.421,.675],[-.349,.901,1.462,.667],[.022,.88,1.462,.659],[.291,.874,1.432,.653],[.559,.86,1.335,.679],[1.072,.819,.934,.779],[1.27,.787,.855,.804],[1.66,.765,.813,.772],[1.997,.701,.758,.708],[2.205,.645,.704,.652],[f,.559,.605,.535]]
- function profile(z){
-  let b=points.findIndex(e=>e[0]>=z)
-  if(b<1)return (b?points[points.length-1]:points[0]).slice(1)
-  let a=points[b-1],r=(z-a[0])/(points[b][0]-a[0])
-  return a.slice(1).map((v,i)=>v+(points[b][i+1]-v)*r)
+ const profile=outline(points,lc?[-2.133,.699,1.179]:van?[1.34,2.17]:saab?[.457,.836]:[1.072])
+ const cabin=lc?[-2.133,1.179]:van?[-2.64,2.17]:saab?[-1.76,.836]:[-1.924,1.072]
+ // Glazed length of the side, the front edge of the roof and its rear edge.
+ const roof=lc?[-2.06,.69]:van?[-2.5,1.33]:saab?[-.86,.45]:[-.62,.33]
+ const radius=tyre+(lc?.076:van?.06:.042),corner=lc?.11:van?.15:saab?.1:.35,shoulder=.055
+ const plan=z=>half-(ev?.231:.083)*Math.max(0,(abs(z)-1.77)/(f-1.77))**2*(ev&&abs(z)>f-corner?0:1)-(ev?.026*ease(1.7,f-corner,abs(z)):0)+(ev?.012*cos(4*z)*(1-ease(1.4,1.9,abs(z))):0)
+ const sill=lc?.358:van?.29:ev?.176:.232,skirt=lc?.42:van?.33:ev?.156:.262
+ const arch=z=>{const d=abs(abs(z)-ax);return d>radius?mix(sill,skirt,ease(ax+radius,f-corner,abs(z))):tyre+sqrt(Math.max(0,radius**2-d**2))}
+ const swell=ev?[[[.152,.049],[.175,.105],[.244,.113],[.346,.115],[.429,.088],[.529,.041],[.561,.028],[.585,.009],[.605,-.004]],[[.155,.017],[.19,.084],[.288,.114],[.338,.124],[.452,.138],[.491,.125],[.533,.076],[.683,.045],[.819,.035],[.91,.02],[.936,-.004]]]:null
+ const bulge=(y,front)=>{
+  if(!ev)return .012*(1-((y-.62)/.4)**2)
+  const t=swell[front?0:1];if(y<=t[0][0])return t[0][1];if(y>=t.at(-1)[0])return t.at(-1)[1]
+  const i=t.findIndex(p=>p[0]>=y),[a,b]=[t[i-1],t[i]];return mix(a[1],b[1],ease(a[0],b[0],y))}
+ // Walk around the car: tail, rear corner, flank, front corner, nose.
+ const wide=plan(f-corner),face=wide-corner,bow=ev?.033:.02
+ const wraps=fine?8:5,across=fine?6:4,ends=e=>{
+  const list=span(0,face,across).map(u=>({x:u,z:e*(f-bow*(u/face)**2),nx:0,nz:e,w:1})).slice(0,-1)
+  for(const t of span(0,1,wraps)){const a=PI*.5*(1-t);list.push({x:face+corner*cos(a),z:e*(f-corner-bow+(corner)*sin(a)),nx:cos(a),nz:e*sin(a),w:sin(a)**2})}
+  return list}
+ const flank=new Set(span(-f+corner+bow,f-corner-bow,fine?46:28).slice(1,-1).filter(z=>abs(abs(z)-ax)>radius+.03))
+ for(const s of [-1,1]){for(const t of span(0,PI,fine?26:16))flank.add(s*ax-radius*cos(t));for(const e of [-1,1])flank.add(s*ax+e*(radius+.0012))}
+ for(const z of [...cabin,...roof])if(abs(z)<f-corner-bow)flank.add(z)
+ const ring=[...ends(-1),...[...flank].sort((a,b)=>a-b).map(z=>({x:plan(z),z,nx:1,nz:0,w:0})),...ends(1).reverse()]
+ // Height of the hood, deck or roof at any point, crowned across the car.
+ const edgeX=z=>{const c=f-corner-bow,a=abs(z);if(a<=c)return plan(z)-shoulder;const k=clamp((a-c)/(corner-shoulder));return face+(corner-shoulder)*sqrt(Math.max(0,1-k*k))}
+ const crown=(z,u)=>{
+  const [h,t,q]=profile(clamp(z,-f,f)),X=Math.max(face,edgeX(z)),n=Math.min(q,X-.03),x=abs(u)*X
+  if(x<=n){const k=x/n;return t+.021*(1-k*k)-.021*k**7}
+  const k=(x-n)/(X-n),y0=t-.021;return mix(y0,h+.008,k*k*(3-2*k)*.45+k*.55)}
+ // Sill to waist. Over a tall arch the same rows are simply packed closer.
+ const levels=(low,top)=>{const k=clamp((top-low)/.27,.05);return [[-.062,low],[-.03,low+.003*k],[-.011,low+.014*k],[-.002,low+.036*k],...span(low+.085*k,top-.105*k,fine?6:3).map(y=>[-.005*((y-.62)/.22)**2+.004,y]),[-.001,top-.072*k],[-.006,top-.046*k],[-.0155,top-.024*k],[-.03,top-.005*k],[-.045,top+.005],[-shoulder,top+.008]]}
+ const shell=ring.map(p=>{
+  const tail=abs(p.z)>f-corner,low=tail?skirt:arch(p.z),zt=p.z-p.nz*shoulder,top=(p.w===1&&p.nx===0?crown(zt,p.x/face):profile(zt)[0]+.008)-.008
+  return levels(low,Math.max(top,low+.02)).map(([d,y],i)=>{const o=d*(i>5&&p.z<0&&(lc||van)?1-p.w:1)+p.w*bulge(y,p.z>0);return [p.x+p.nx*o,y,p.z+p.nz*o]})})
+ const skins=[]
+ for(const s of [-1,1])skins.push(loft(g,(s>0?shell:[...shell].reverse()).map(row=>row.map(([x,y,z])=>[s*x,y,z])),coat))
+ // Hood and deck meet the last row of the shell exactly.
+ const us=span(-1,1,fine?20:12)
+ for(const [a,b] of [[-f+shoulder,cabin[0]],[cabin[1],f-shoulder]]){
+  const nose=b>0,lo=nose?a:a+bow,hi=nose?b-bow:b
+  const rows=[...new Set([...span(lo,hi,fine?16:9),...points.map(p=>p[0]).filter(z=>z>lo&&z<hi)])].sort((p,q)=>p-q).map(z=>us.map(u=>[u*edgeX(z),crown(z,u),z]))
+  // The last row bows out with the front (or tail) panel below it.
+  const e=nose?1:-1,last=us.map(u=>{const z=e*(f-shoulder-bow*u*u);return [u*face,crown(z,u),z]})
+  nose?rows.push(last):rows.unshift(last)
+  skins.push(loft(g,rows,coat))
  }
- let zs=new Set(points.map(e=>e[0]))
- let radius=tyre+(lc?.076:.042)
- for(let s of [-1,1])for(let i=0;i<=22;i++)zs.add(s*ax-radius*cos(PI*i/22))
- let Z=[...zs].sort((a,b)=>a-b)
- const w=z=>half-(ev?.231:.083)*Math.max(0,(abs(z)-1.77)/(f-1.77))**2+(ev?.014:0)*cos(4*z)
- function arch(z){let diff=abs(abs(z)-ax);return diff>radius+.0001?(lc?.358:ev?.176:.232):tyre+sqrt(Math.max(0,radius**2-diff**2))}
- const cabin=lc?[-2.19,1.179]:saab?[-1.76,.836]:[-1.924,1.072]
- for(let s of [-1,1]){
-  loft(g,Z.map(z=>{
-   let [h]=profile(z),y=arch(z),b=w(z),shelf=Math.max(y+.004,h-.086)
-   return [[s*(b-.054),y,z],[s*(b-.008),y+.015,z],[s*b,(shelf+y)/2,z],[s*b,shelf,z],[s*(b-.021),h-.022,z],[s*(b-.055),h+.009,z],[s*(b-.088),h+.017,z]]
-  }),coat)
-  const frame=(z,k,offset=.0)=>{
-   let [h,t,q]=profile(z),b=w(z)
-   return [s*((b-.073)*(1-k)+(q+.006)*k+offset),h+.011+(t-h-.036)*k,z]
-  }
-  let cabinZ=Z.filter(z=>z>=cabin[0]&&z<=cabin[1])
-  loft(g,cabinZ.map(z=>[frame(z,0),frame(z,.37,.009),frame(z,1)]),glass)
-  tube(g,cabinZ.map(z=>frame(z,0,.002)),.014,ev?chrome:mould)
-  tube(g,cabinZ.map(z=>frame(z,1)),ev?.023:.036,coat)
-  for(let [a,b,width,mat] of lc?[[1.17,.71,.043,coat],[.19,.17,.052,coat],[-.817,-.78,.052,coat],[-2.19,-2.05,.08,coat]]:saab?[[.834,.454,.037,coat],[-.468,-.385,.057,mould],[-1.733,-.85,.103,coat]]:[[1.07,.318,.04,coat],[.027,-.224,.043,mould],[-1.913,-1.099,.062,coat]]){
-   tube(g,[frame(a,0),frame((a+b)*.5,.5,.006),frame(b,1)],width,mat)
-  }
-  if(R.isWebGLRenderer){
-   // Weather seals, A-pillar drainage and wiper arms against the cowl.
-   const end=cabin[1],zp=lc?1.157:saab?.799:.974,hp=profile(zp)[1]+.016
+
+ // Greenhouse. The glass sits a little inside the frames around it.
+ const frame=(s,z,k,out=0)=>{const [h,t,q]=profile(z),b=plan(z);return [s*(mix(b-.066,q+.006,k)+.011*sin(PI*k)+out),mix(h+.012,t-.026,k),z]}
+ const stations=[...new Set([...span(cabin[0],cabin[1],fine?34:20),...points.map(p=>p[0]).filter(z=>z>=cabin[0]&&z<=cabin[1]),...roof])].sort((a,b)=>a-b)
+ const ks=[0,.2,.4,.6,.8,1]
+ // Bands: paths over the side of the cabin with a flat, softly edged section.
+ const band=(s,path,w,m,lift=.004)=>loft(g,path.map(([z,k])=>[[-.5,-.01],[-.46,lift],[-.2,lift+.003],[.2,lift+.003],[.46,lift],[.5,-.01]].map(([u,o])=>{const zz=clamp(z+u*w,cabin[0],cabin[1]);return frame(s,zz,k,o)})),m)
+ const rail=(s,zs,k,section,m)=>loft(g,zs.map(z=>{const p=frame(s,z,k);return section.map(([a,b])=>[p[0]+s*a,p[1]+b,p[2]])}),m)
+ const pillars=lc?[[1.17,.71,.085,coat],[.19,.17,.1,coat],[-.817,-.78,.1,coat],[-2.05,-2.03,.13,coat]]:van?[[2.15,1.36,.1,coat],[.47,.45,.09,coat]]:
+  saab?[[.834,.454,.075,coat],[-.468,-.385,.09,mould],[-1.6,-.93,.17,coat]]:[[1.07,.35,.08,coat],[.027,-.13,.075,mould],[-1.79,-.98,.1,coat]]
+ for(const s of [-1,1]){
+  if(van){
+   const cargo=stations.filter(z=>z<=.47)
+   skins.push(loft(g,cargo.map(z=>ks.map(k=>frame(s,z,k,.006))),coat))
+   loft(g,[.47,...stations.filter(z=>z>.47)].map(z=>ks.map(k=>frame(s,z,k))),glass)
+   // Pressed panel with a raised field and the runner for the sliding door.
+   for(const [a,b] of [[-2.38,-1.02],[-.92,.38]]){
+    const lip=(i,o)=>[[a+i,.12+i],[b-i,.12+i],[b-i,.9-i],[a+i,.9-i]].map(([z,k])=>frame(s,z,k,o))
+    loft(g,[lip(0,.0065),lip(.012,.013),lip(.05,.0135),lip(.062,.0075),lip(.3,.0075)].map(r=>[...r,r[0]]),coat)
+   }
+   rail(s,span(-2.3,-.98,6),.045,[[.007,-.018],[.018,-.016],[.018,.012],[.007,.016]],mould)
+  }else loft(g,stations.map(z=>ks.map(k=>frame(s,z,k))),glass)
+  // Waist seal and the rolled rail over the doors.
+  rail(s,stations,0,[[-.012,.008],[.007,.01],[.013,.004],[.013,-.008],[.004,-.012]],ev?chrome:mould)
+  rail(s,stations.filter(z=>z<=roof[1]+.02),1,[[.004,-.03],[.011,-.024],[.013,-.004],[.006,.015],[-.012,.0265],[-.034,.0285]],coat)
+  rail(s,stations.filter(z=>z>=roof[1]-.02),1,[[.002,-.05],[.01,-.04],[.012,-.006],[.005,.012],[-.018,.0235],[-.046,.0255]],coat)
+  rail(s,stations.filter(z=>z<=roof[1]),1,[[.012,-.032],[.0155,-.028],[.0155,-.021],[.011,-.018]],ev?chrome:mould)
+  for(const [a,b,w,m] of pillars)band(s,span(0,1,7).map(k=>[mix(a,b,k),k]),w,m)
+  if(gpu){
+   // Weather strip on both sides of every post.
+   for(const [i,[a,b,w]] of pillars.entries())for(const e of lc&&i===3?[1]:[-1,1])tube(g,span(.04,.94,4).map(k=>frame(s,clamp(mix(a,b,k)+e*(w*.5+.004),cabin[0]+.01,cabin[1]-.01),k,.003)),.0062,rubber)
+   const end=cabin[1],zp=lc?1.157:saab?.799:van?2.12:.974,hp=profile(zp)[1]+.016
    tube(g,[[s*.063,hp,zp],[s*.17,hp+.009,zp-.009],[s*.619,hp-.019,zp+.009]],.011,rubber)
    tube(g,[[s*.549,hp-.009,zp+.022],[s*.369,hp+.018,zp],[s*.307,hp+.012,zp-.003]],.008,rubber)
-   if(ev){
-    tube(g,[frame(1.05,0),frame(.55,.834),frame(.23,.94),frame(-.3,.97),frame(-.7,.949),frame(-1.06,.821),frame(-1.835,.06)],.017,chrome)
-    tube(g,[frame(-1.858,0),frame(-1.412,.482),frame(-1.061,.841)],.042,coat)
-   }
   }
-  let handles=saab?[-.315]:lc?[.303,-.648]:[.185,-.849]
-  for(let a of handles){
-   let [h]=profile(a)
-   rounded(g,s*(w(a)+.002),h-.094,a,.032,ev?.022:.051,ev?.214:.148,ev?chrome:mould,.01)
-   if(!ev)box(g,s*(w(a)+.02),h-.085,a,.014,.016,.119,alloy)
-   const z=a-.135
-   tube(g,[[s*(w(z)-.016),h-.02,z],[s*(w(z)+.006),h-.18,z-.011],[s*(w(z)+.002),arch(z)+.026,z]],.0048,mould)
+  // Shut lines run down the flank and follow the arch behind them.
+  const side=(y,z)=>{const top=profile(z)[0],row=levels(arch(z),top),i=clamp(row.findIndex(r=>r[1]>=y),1,row.length-1),[a,b]=[row[i-1],row[i]];return plan(z)+mix(a[0],b[0],clamp((y-a[1])/(b[1]-a[1])))}
+  const cut=(z0,to=z0)=>{const top=profile(z0)[0]+.004,low=arch(to)+.02;tube(g,span(0,1,8).map(t=>{const y=mix(top,low,t),z=mix(z0,to,ease(.35,1,t));return [s*(side(y,z)+.0006),y,z]}),.0042,shadow)}
+  const front=lc?1.14:saab?.8:van?1.27:1.03
+  for(const z of lc?[front,.19,[-.817,-.86]]:saab?[front,-.45]:van?[front,.47]:[front,.03,[-.98,-.93]])Array.isArray(z)?cut(...z):cut(z)
+  const handles=saab?[-.315]:lc?[.303,-.648]:van?[.62,-.86]:[.185,-.849]
+  for(const a of handles){
+   const y=profile(a)[0]-.094
+   rounded(g,s*(side(y,a)+.002),y,a,.026,ev?.022:.048,ev?.214:.15,ev?chrome:mould,.01,2)
+   if(!ev)rounded(g,s*(side(y,a)+.017),y+.009,a,.014,.017,.122,lc?chrome:alloy,.006,2)
   }
-  let m=lc?.991:saab?.648:.914
-  rounded(g,s*(half+.052),profile(m)[0]+.109,m,.188,lc?.21:.122,.172,ev?coat:mould,.047)
-  box(g,s*(half-.039),profile(m)[0]+.054,m,.117,.075,.097,mould)
-  rounded(g,s*(half+.052),profile(m)[0]+.109,m-.087,.15,lc?.17:.082,.012,alloy,.004)
+  // Mirror: shell, stem and silvered glass facing the driver.
+  const m=lc?.991:saab?.648:van?1.9:.914,my=profile(m)[0]+(van?.22:.109),mh=van?.3:lc?.21:.122
+  rounded(g,s*(half+.052),my,m,.188,mh,.15,ev?coat:mould,.045,3)
+  rounded(g,s*(half-.05),my-.045,m,.12,.055,.08,mould,.02,2)
+  rounded(g,s*(half+.054),my,m-.076,.155,mh-.036,.012,bright,.005,2)
   if(!ev){
-   box(g,s*half,lc?.579:.48,0,.036,.103,2*(ax-radius),mould)
-   box(g,s*half,lc?.635:.539,0,.041,.013,2*(ax-radius),lc?0xc0ad62:alloy)
+   const y=lc?.6:van?.56:.5,a=-ax+radius+.012,b=ax-radius-.012
+   rounded(g,s*(half+.004),y,(a+b)/2,.03,.092,b-a,mould,.012,2)
+   rounded(g,s*(half+.0195),y+.027,(a+b)/2,.006,.011,b-a,lc?0xc0ad62:alloy,.003)
   }
-  box(g,s*(half-.052),lc?.283:.192,0,.132,.114,2*(ax-radius),lc?alloy:mould)
-  for(let side of [-1,1]){
-   const z=ax*side
-   const tire=(r,d,o,m,n=24)=>{cyl(g,s*o,tyre,z,r,d,m,n).rotation.z=PI*.5}
-   tire(radius,.182,half-.161,shadow,28)
-   tire(tyre,.221,half-.101,rubber,32)
-   tire(tyre*.78,.042,half-.002,mould,32)
-   tire(tyre*(lc?.537:ev?.733:.599),.049,half+.003,alloy)
-   tire(tyre*(lc?.49:ev?.689:.55),.022,half+.025,ev?smoke:shadow)
-   let n=ev?10:saab?3:6
-   if(R.isWebGLRenderer)for(let k=0;k<n;k++){
-    const a=2*PI*k/n,rad=ev?.147:saab?.117:.132
-    let spoke=box(g,s*(half+.039),tyre+rad*cos(a),z+rad*sin(a),.019,ev?.161:.137,ev?(k%2?.042:.08):lc?.046:.13,ev?mould:chrome)
-    spoke.rotation.x=a+(ev?.18:saab?.24:0)
+  rounded(g,s*(half-.06),(lc?.3:van?.25:ev?.17:.2),0,.12,.1,2*(ax-radius)-.02,lc?alloy:mould,.03,2)
+  for(const e of [-1,1]){
+   // Arch liner, rolled lip and, on the off-roader, a moulded flare.
+   const z=ax*e,ringAt=(r,t)=>[tyre+r*sin(t),z+r*cos(t)]
+   const arcs=span(0,PI,fine?26:16)
+   loft(g,arcs.map(t=>[[half-.34,radius+.012],[half-.05,radius+.006],[half-.012,radius]].map(([X,r])=>{const [y,q]=ringAt(r,t);return [s*Math.min(X,plan(q)-.008),y,q]})),shadow)
+   cyl(g,s*(half-.33),tyre+.02,z,radius+.01,.05,shadow,24).rotation.z=PI*.5
+   const flare=lc?.034:saab?.014:van?.012:.008,wideLip=lc?.074:.034
+   loft(g,arcs.map(t=>[[-.004,-.012],[-.002,flare*.7],[.006,flare],[wideLip*.6,flare*.86],[wideLip,-.003]].map(([d,o])=>{const [y,q]=ringAt(radius+d,t);return [s*(side(y,q)+o),y,q]})),lc?mould:coat)
+   // Tyre with the same blocks as the driven cars, and a rim per make.
+   const hub=new T.Group();hub.position.set(s*(half-(lc?.098:van?.12:.105)),tyre,z);hub.rotation.x=.4*e+s;hub.updateMatrix()
+   const put=o=>{o.updateMatrix();o.matrix.premultiply(hub.matrix);o.matrix.decompose(o.position,o.quaternion,o.scale);g.add(o);return o}
+   const k=tyre/.3275
+   if(tyreShape){const t=new T.Mesh(tyreShape,rubber);t.scale.set(lc?1.05:van?.92:.94,k,k);put(t)}
+   else put(cylinder(tyre,.21,rubber,24))
+   const r0=tyre*(ev?.735:lc?.6:.61),depth=lc?.1:.098
+   const dish=(profile,m)=>{const l=new T.Mesh(new T.LatheGeometry(profile.map(([r,d])=>new T.Vector2(r,d)),fine?40:26),m);l.rotation.z=-s*PI/2;return put(l)}
+   if(gpu){
+    dish([[r0+.004,depth-.004],[r0+.002,depth+.008],[r0-.006,depth+.01],[r0-.014,depth],[r0-.022,depth-.03],[r0-.03,.02]],alloy)
+    dish([[r0-.026,.03],[.03,.03]],shadow)
+    // Ventilated disc behind the spokes.
+    dish([[r0*.8,.036],[r0*.8,.05],[r0*.44,.05],[r0*.42,.066],[.0,.066]],smoke)
+   }else put(cylinder(r0,.216,alloy,18))
+   const n=ev?10:saab?3:van?0:6,metal=ev?smoke:chrome
+   for(let i=0;i<n;i++){
+    const a=2*PI*i/n+.3,w0=ev?.02:saab?.05:.026,w1=ev?.026:saab?.074:.034,twist=ev?.1:saab?.16:0
+    const spoke=[[.05,w0*1.25,depth+.004],[r0*.34,w0,depth+.012],[r0*.68,(w0+w1)*.5,depth+.008],[r0-.012,w1,depth-.004]].map(([r,w,d],j)=>[[-w,d-.028],[-w,d-.004],[-w*.72,d],[w*.72,d],[w,d-.004],[w,d-.028]].map(([o,q])=>{
+     const b=a+twist*(r/r0)**2;return [s*q,r*cos(b)-o*sin(b),r*sin(b)+o*cos(b)]}))
+    const m=loft(g,spoke,metal);g.remove(m);put(m)
    }
-   tire(lc?.071:saab?.113:.078,.041,half+.037,ev?0x353c44:chrome)
-   tire(.048,.019,half+.057,mould)
-   if(R.isWebGLRenderer){
-    for(let j=0;j<(saab?4:ev?5:6);j++){
-     const a=j*PI*2/(saab?4:ev?5:6)
-     cyl(g,s*(half+.062),tyre+.064*sin(a),z+.064*cos(a),.011,.016,ev?shadow:alloy,6).rotation.z=PI*.5
-    }
-    const ring=mesh(g,new T.TorusGeometry(tyre*.85,.006,4,22),mould,s*(half+.011),tyre,z)
-    ring.rotation.y=PI*.5
+   if(van&&gpu){
+    dish([[r0-.022,depth-.008],[r0*.8,depth-.01],[r0*.74,depth+.006],[r0*.5,depth+.018],[r0*.4,depth+.012],[.05,depth+.014],[0,depth+.015]],std(0x8f959b,.4,.45))
+    for(let i=0;i<8;i++){const a=i*PI/4;const h=new T.Mesh(new T.CylinderGeometry(.014,.014,.006,10),shadow);h.position.set(s*(depth+.004),r0*.68*cos(a),r0*.68*sin(a));h.rotation.z=PI/2;put(h)}
    }
-   const lip=[]
-   for(let j=0;j<=16;j++){let a=PI*j/16,u=z+radius*cos(a);lip.push([s*w(u),tyre+radius*sin(a)+.004,u])}
-   tube(g,lip,lc?.034:saab?.024:.014,lc?mould:coat)
+   const cap=new T.Mesh(new T.CylinderGeometry(saab?.062:.04,saab?.066:.045,.02,20),ev?smoke:chrome);cap.position.x=s*(depth+.012);cap.rotation.z=-s*PI/2;put(cap)
+   for(let i=0;i<(saab?4:5);i++){const a=i*2*PI/(saab?4:5),b=new T.Mesh(new T.CylinderGeometry(.0085,.0085,.016,6),alloy);b.position.set(s*(depth+.014),.055*cos(a),.055*sin(a));b.rotation.z=PI/2;put(b)}
   }
  }
- // Glass, roof pressing, frost caps, windscreen seals.
- function hood(z,rise=0){
-  let [h,t,q]=profile(z)
-  return [[-q-.012,t-.026+rise,z],[-q*.89,t+rise,z],[0,t+.021+rise,z],[q*.89,t+rise,z],[q+.012,t-.026+rise,z]]
- }
- for(let i=0;i<points.length-1;i++){
-  let a=points[i][0],b=points[i+1][0],center=(a+b)*.5
-  let clear=(a>=cabin[0]&&b<=cabin[1])&&(ev||center<(lc?-2.05:-.875)||center>(lc?.69:.448))
-  loft(g,[hood(a),hood(b)],clear?glass:coat)
-  if(!clear&&(lc||center<.55||center>1.3)&&Math.abs(center)<f-.2)loft(g,[hood(a,.012),hood(b,.012)],ice)
-  if(a<cabin[0]||a>=cabin[1]){
-   for(let s of [-1,1])loft(g,[a,b].map(z=>{
-    let [h,t,q]=profile(z)
-    return [[s*(q-.006),t-.014,z],[s*(w(z)-.068),h+.012,z]]
-   }),coat)
-  }
- }
- for(let s of [-1,1]){
-  let z=f*s,[h,t,q]=profile(z)
-  rounded(g,0,(t+.257)/2,z-s*.062,w(z)*2-.059,t-.237,.171,coat,.052)
-  if(!ev)rounded(g,0,lc?.407:.346,z+s*.038,2*w(z)+.062,.172,ev?.1:.19,ev?coat:lc?chrome:mould,.044)
- }
- box(g,0,lc?.368:.251,0,half*1.76,.188,f*1.89,shadow)
+ function cylinder(r,d,m,n){const o=new T.Mesh(new T.CylinderGeometry(r,r,d,n),m);o.rotation.z=PI/2;return o}
 
- if(R.isWebGLRenderer){
+ // Roof, windscreen and backlight as three separate pressings.
+ const tailR=corner,nip=z=>lc||van?tailR-sqrt(Math.max(0,tailR**2-Math.max(0,(lc?cabin[0]:-f)+tailR-z)**2)):0
+ const over=(z,u,lift=0)=>{const [,t,q]=profile(z),k=abs(u);return [u*(q+.004-nip(z)),t+.021*(1-k*k)-.026*k**8+lift,z]}
+ const zone=(a,b,n)=>[...new Set([...span(a,b,n),...points.map(p=>p[0]).filter(z=>z>a&&z<b)])].sort((p,q)=>p-q)
+ skins.push(loft(g,zone(lc?cabin[0]:roof[0],roof[1],fine?16:9).map(z=>us.map(u=>over(z,u))),ev?glass:coat))
+ loft(g,zone(roof[1],cabin[1],fine?10:6).map(z=>us.map(u=>over(z,u))),glass)
+ if(!lc&&!van)loft(g,zone(cabin[0],roof[0],fine?10:6).map(z=>us.map(u=>over(z,u))),glass)
+ if(van)skins.push(loft(g,zone(-f,roof[0],4).map(z=>us.map(u=>over(z,u))),coat))
+ // Rubber and a black ceramic edge around the bonded screens.
+ const seams=[[roof[1],1],[cabin[1],-1],...(lc||van?[]:[[roof[0],-1],[cabin[0],1]])]
+ for(const [z,d] of seams)loft(g,[0,.006,.03].map((o,i)=>us.map(u=>over(z+d*o,u,[.002,.005,.0025][i]))),rubber)
+ let tailZ
+ if(lc||van){
+  // Upright tail: cap from the roof down to the belt.
+  const zt=lc?-f:-f,tailTop=lc?profile(cabin[0])[1]:profile(-f)[1],belt=profile(-f)[0]
+  const w=y=>lc?mix(.868,.781,clamp((y-1.05)/.74)):mix(.921,.868,clamp((y-1.06)/.94))
+  const zAt=y=>lc?mix(-f+.02,cabin[0],clamp((y-1.12)/.67)**1.6):-f-.004+.02*clamp((y-1.06)/.94)**2
+  tailZ=y=>zAt(y)
+  const levelsUp=[...span(belt-.02,tailTop-.035,fine?12:7).map(y=>[y,0]),[tailTop-.012,.006],[tailTop+.006,.02],[tailTop+.016,.05]]
+  const walk=[...span(0,1,fine?6:4).map(t=>[0,t]),...span(0,1,fine?7:4).map(t=>[1,t])]
+  for(const s of [-1,1])skins.push(loft(g,levelsUp.map(([y,d])=>walk.map(([part,t])=>{
+   const X=w(y)-d*.6,Z=zAt(y)+d,c=PI*.5*t
+   return part?t<1?[s*(X-tailR+tailR*sin(c)),y,Z+tailR-tailR*cos(c)]:[s*X,y,Math.max(cabin[0]+.045,Z+tailR+.02)]:[s*(X-tailR)*t,y,Z]})),coat))
+ }
+
+ // Interior: dark tub up to the waist, seats, dashboard and a wheel.
+ if(gpu){
+  const cloth=std(saab?0x4a3a34:lc?0x555049:van?0x2a2e36:0x24262b,.93,0),trim=std(0x15171b,.62,.02)
+  const waist=profile(0)[0],rows=van?[1.0]:lc?[.32,-.62]:saab?[-.02,-.86]:[.12,-.82],roofIn=profile(0)[1]-.05
+  const zs=[cabin[0]+(saab||ev?.35:.12),van?.38:cabin[0]+.7,.2,cabin[1]-.22]
+  loft(g,(van?[.36,.8,1.4,cabin[1]-.2]:zs).map(z=>span(-1,1,6).map(u=>[u*(plan(z)-.09),profile(z)[0]-.05-.12*(1-u**6),z])),trim)
+  if(van)rounded(g,0,(waist+roofIn)*.5-.06,.36,2*half-.24,roofIn-waist+.3,.03,trim,.01)
+  for(const z of rows)for(const s of [-1,1]){
+   const x=s*half*.43,h=waist+.02
+   rounded(g,x,h,z,.5,.5,.14,cloth,.055,2).rotation.x=-.24
+   rounded(g,x,h+.27,z-.1,.27,.17,.09,cloth,.04,2).rotation.x=-.16
+   for(const e of [-1,1])cyl(g,x+e*.06,h+.18,z-.08,.007,.1,alloy,6)
+  }
+  const zd=cabin[1]-(van?.32:.3),yd=profile(cabin[1])[1]-.05
+  loft(g,span(-1,1,8).map(u=>[[yd+.012,cabin[1]-.05],[yd+.03,zd+.12],[yd+.024,zd+.03],[yd-.01,zd],[yd-.17,zd+.03]].map(([y,z])=>[u*(half-.13),y-.012*u**4,z])),trim)
+  const hx=half*.43,wheel=mesh(g,new T.TorusGeometry(.18,.0145,8,30),trim,hx,yd+.02,zd-.14);wheel.rotation.x=.42
+  rounded(g,hx,yd+.05,zd+.04,.34,.09,.14,trim,.035,2)
+  tube(g,[[hx,yd-.02,zd],[hx,yd+.015,zd-.12]],.03,trim)
+  rounded(g,0,profile(roof[1])[1]-.07,roof[1]-.05,.22,.06,.03,trim,.02,2)
+ }
+ // Panels under the car and the lower valances.
+ rounded(g,0,lc?.4:van?.34:.27,0,half*1.72,.16,f*1.84,shadow,.05)
+ const bumper=(e,rows,m,back)=>{
+  const c=ends(e),path=[...c,...span(f-corner,back,4).slice(1).map(z=>({x:plan(z),z:e*z,nx:1,nz:0,w:0}))]
+  const full=[...[...path].reverse().map(p=>({...p,x:-p.x,nx:-p.nx})),...path.slice(1)]
+  loft(g,(e<0?full:full.reverse()).map((p,i,all)=>{const k=ease(0,.06,Math.min(i,all.length-1-i)/all.length);return rows.map(([d,y])=>[p.x+p.nx*(d*(.35+.65*k)),y,p.z+p.nz*(d*(.35+.65*k))])}),m)
+ }
+ if(ev)for(const e of [-1,1])bumper(e,[[.0,.128],[.05,.13],[.062,.142],[.06,.16],[.045,.17]],mould,ax+radius+.05)
+ else{
+  const y=lc?.322:van?.36:.268,h=lc?.17:van?.21:.165,back=ax+radius+(lc?.02:.06),m=lc?chrome:mould
+  const section=[[-.05,y-.002],[.026,y],[.05,y+.012],[.064,y+.035],[.067,y+h*.45],[.062,y+h*.52],[.062,y+h*.62],[.068,y+h*.7],[.062,y+h-.018],[.045,y+h-.004],[.012,y+h],[-.05,y+h]]
+  for(const e of [-1,1]){
+   bumper(e,section,m,back)
+   if(saab||van)bumper(e,[[.062,y+h*.5],[.0665,y+h*.53],[.0665,y+h*.6],[.062,y+h*.64]],van?mould:alloy,back+.02)
+  }
+ }
+ // Lamp that turns the corner on the panel itself. from/to count along the
+ // walk around the car: 0 is the first point of the corner, 1 the last.
+ const wrap=(s,e,y0,y1,from,to,m,lift=.008)=>{
+  const at=t=>{
+   if(t<=1){const a=PI*.5*(1-t);return [face+corner*cos(a),f-corner-(1-t)*0+corner*sin(a)-bow,cos(a),sin(a)]}
+   const z=f-corner-bow-(t-1)*.3;return [plan(z),z,1,0]}
+  const rows=[[0,-.006],[.05,lift*.8],[.14,lift],[.86,lift],[.95,lift*.8],[1,-.006]]
+  return loft(g,span(from,to,9).map((t,i)=>{const [X,Z,nx,nz]=at(t),end=i===0||i===9?-.006-lift:0
+   return rows.map(([v,d])=>{const y=mix(y0,y1,v),o=d+end+nz*nz*bulge(y,e>0);return [s*(X+nx*o),y,e*(Z+nz*o)]})}),m)
+ }
+ // Snow left on the flat panels, thinner towards every edge.
+ if(gpu){
+  const seedy=(a,b)=>.5+.22*sin(a*5.1+x)+.17*sin(b*4.3-x*2.1+a*2.7)+.11*sin(a*11.7+b*9.1)
+  const cover=(a,b,at,lift,rim=.09)=>{
+   const n=fine?22:13,m=fine?18:11
+   loft(g,span(0,1,n).map(v=>span(-1,1,m).map(u=>{
+    const z=mix(a,b,v),e=Math.min((1-abs(u))*.75,v*abs(b-a),(1-v)*abs(b-a)),p=at(z,u*.95),k=ease(-.004,rim,e-.03*seedy(u*3,z*2))
+    return [p[0],p[1]-.004+lift*sqrt(k)*(.72+.5*seedy(u,z)),p[2]]})),ice)
+  }
+  const top=(z,u)=>[u*edgeX(z)*.93,crown(z,u*.93),z]
+  if(!ev)cover(cabin[1]+.09,f-(van?.1:.22),top,.03)
+  if(!van&&!lc)cover(-f+.09,cabin[0]-.02,top,.028,.05)
+  cover(lc?-1.98:van?-2.48:ev?-.52:roof[0]+.03,roof[1]-.05,(z,u)=>over(z,u*.94),lc||van?.052:.04)
+ }else{
+  // Flat frost panels for the software renderer.
+  loft(g,span(cabin[1]+.1,f-.25,3).map(z=>us.map(u=>[u*edgeX(z)*.85,crown(z,u*.85)+.012,z])),ice)
+  loft(g,span(roof[0]+.05,roof[1]-.06,4).map(z=>us.map(u=>over(z,u*.94,.012))),ice)
+ }
+ // Put a lamp or an emblem on the panel in front of it.
+ const ray=new T.Raycaster(),aim=new T.Vector3()
+ for(const m of skins)m.updateMatrixWorld()
+ const locals=skins.map(m=>{const c=new T.Mesh(m.geometry,m.material);c.updateMatrixWorld();return c})
+ function seat(px,py,e){
+  ray.set(aim.set(px,py,e*(f+1)),new T.Vector3(0,0,-e))
+  const hit=ray.intersectObjects(locals,false)[0]
+  return hit?hit.point.z:e*f
+ }
+
+ // Everything from here on sits on the finished panels: wipers, grille,
+ // lamps, badges and number plates.
+ const dressing=g.children.length
+ if(gpu){
   for(let k of [-1,1]){
-   const y=lc?1.121:saab?.939:.927,z=lc?1.165:saab?.844:1.074
-   const dy=lc?.063:saab?.039:.024,dx=lc?.302:.279
+   const y=lc?1.121:van?1.18:saab?.939:.927,z=lc?1.165:van?2.17:saab?.844:1.074
+   const dy=lc||van?.063:saab?.039:.024,dx=lc||van?.302:.279
    const stem=k*dx
-   tube(g,[[stem-.152,y+.009,z],[stem+.07,y+dy,z-.031],[stem+.178,y+dy+.024,z-.051]],.012,mould)
-   tube(g,[[stem-.272,y+dy-.024,z-.018],[stem+.009,y+dy+.009,z-.034],[stem+.268,y+dy+.042,z-.058]],.011,rubber)
-   if(!ev){
-    let l=lc?.688:.538
-    for(let ht of lc?[.617,.833]:[.625]){
-     for(let j=-5;j<=5;j++)box(g,k*l+j*.019,ht,f+(lc?.119:.084),.005,lc?.127:.184,.004,chrome)
-     box(g,k*l,ht+.025,f+(lc?.12:.085),lc?.217:.288,.007,.004,smoke)
-    }
-    const y=lc?.855:.645,zz=lc?1.84:1.919
-    box(g,k*w(zz),y,zz,.023,.052,.121,orange)
-    box(g,k*.729,.354,-f-.141,.079,.12,.028,shadow)
-    box(g,k*.729,.369,-f-.161,.048,.037,.018,red)
-   }
+   tube(g,[[stem-.152,y+.012,z],[stem+.07,y+dy+.006,z-.031],[stem+.178,y+dy+.03,z-.051]],.009,mould)
+   tube(g,[[stem-.272,y+dy-.018,z-.018],[stem+.009,y+dy+.015,z-.034],[stem+.268,y+dy+.048,z-.058]],.0075,rubber)
+   // Shut lines along the bonnet and the boot lid.
+   for(const [a,b] of [[cabin[1]+.03,f-.13],...(lc||van||ev?[]:[[-f+.16,cabin[0]-.03]])])tube(g,span(a,b,12).map(z=>{const u=k*(ev?.78:.86);return [u*edgeX(z),crown(z,u)+.0022,z]}),.0036,shadow)
   }
-  if(saab){
-   box(g,0,.631,f+.103,.019,.176,.015,mould)
-   for(let k of [-1,1]){
-    box(g,k*.382,.633,f+.099,.012,.22,.02,chrome)
-    box(g,k*.767,.625,f+.091,.012,.201,.019,rubber)
-    for(let j=0;j<6;j++)box(g,k*.724,.548+.031*j,f+.086,.074,.006,.007,0xf5a445)
-   }
-   box(g,0,.839,-f-.057,.228,.029,.045,mould)
-   tube(g,[[.06,1.055,-1.757],[.081,1.121,-1.626],[.437,1.177,-1.501]],.014,rubber)
-   cyl(g,-.597,.186,-f-.063,.039,.219,chrome,10).rotation.x=PI*.5
-   cyl(g,-.597,.186,-f-.173,.034,.01,shadow,10).rotation.x=PI*.5
-  }
-  if(lc){
-   box(g,0,1.145,-f-.036,1.476,.023,.025,rubber)
-   tube(g,[[-.62,1.212,-f-.043],[-.317,1.269,-f-.045],[.132,1.285,-f-.047]],.017,mould)
-   cyl(g,.606,1.113,-f-.265,.083,.045,mould,14).rotation.x=PI*.5
+ }
+ if(!ev&&!van){
+  for(let k of [-1,1]){
+   const y=lc?.855:.645,zz=lc?1.84:1.919
+   rounded(g,k*(plan(zz)+.002),y,zz,.016,.05,.118,orange,.006,2)
+   rounded(g,k*(lc?.66:.56),lc?.36:.315,-f-.066,.1,.036,.012,red,.005,2)
   }
  }
  if(lc){
-  rounded(g,0,.79,f+.036,1.688,.386,.079,mould,.026)
-  for(let n=-2;n<=2;n++)box(g,0,.768+.067*n,f+.084,1.053,.019,.016,chrome)
-  label(g,0,.783,f+.098,.557,.131,'TOYOTA','#f6f7ee','#17202a')
+  rounded(g,0,.79,f+.016,1.688,.386,.079,mould,.026,2)
+  for(let n=-2;n<=2;n++)rounded(g,0,.768+.067*n,f+.061,1.053,.019,.016,chrome,.005)
+  label(g,0,.783,f+.0745,.557,.131,'TOYOTA','#f6f7ee','#17202a')
   for(let s of [-1,1]){
    for(let h of [.617,.833]){
-    rounded(g,s*.688,h,f+.082,.263,.173,.045,chrome,.016)
-    rounded(g,s*.688,h,f+.106,.231,.142,.023,head,.012)
+    rounded(g,s*.688,h,f+.058,.263,.173,.045,chrome,.016,2)
+    rounded(g,s*.688,h,f+.076,.231,.142,.023,head,.012,2)
    }
-   box(g,s*.689,.414,f+.142,.261,.084,.014,orange)
-   box(g,s*.876,.756,f-.155,.036,.124,.206,orange)
-   for(let j=0;j<3;j++)box(g,s*.733,.63+.147*j,-f-.036,.195,.133,.066,[red,head,orange][j])
-   tube(g,[[s*.787,1.875,-2],[s*.787,1.974,-2],[s*.787,1.974,.38],[s*.787,1.875,.38]],.021,alloy)
-   box(g,0,1.987,s*.921-.789,1.62,.049,.107,mould)
+   rounded(g,s*.689,.407,f+.068,.261,.07,.014,orange,.006)
+   wrap(s,1,.7,.812,.45,1.62,orange)
+   for(let j=0;j<3;j++)rounded(g,s*.733,.63+.147*j,-f-.018,.195,.133,.05,[red,head,orange][j],.01,2)
+   tube(g,[[s*.7,1.862,-2],[s*.7,1.96,-1.97],[s*.7,1.967,-1.9],[s*.7,1.967,.28],[s*.7,1.96,.35],[s*.7,1.862,.38]],.017,alloy)
+   rounded(g,0,1.967,s*.921-.789,1.42,.036,.09,mould,.014,2)
   }
-  rounded(g,0,1.412,-f+.078,1.473,.568,.155,glass,.056)
-  cyl(g,.606,1.113,-f-.108,.393,.229,rubber,30).rotation.x=PI/2
-  cyl(g,.606,1.113,-f-.226,.21,.062,alloy).rotation.x=PI/2
-  label(g,-.244,.883,-f-.05,.72,.127,'LAND CRUISER','#f7f2e3','#292d35').rotation.y=PI
+  // Tailgate glass in its own recess, spare wheel on a swing-away bracket.
+  const paneAt=(lo,hi,w,r,d)=>[0,.02,.07,.2,.5,.8,.93,.98,1].map(v=>{const y=mix(lo,hi,v),e=Math.min(y-lo,hi-y),c=e<r?r-sqrt(Math.max(0,r*r-(r-e)**2)):0
+   return us.map(u=>[u*(w-c),y,tailZ(y)-d])})
+  loft(g,paneAt(1.225,1.725,.7,.09,.0035),shadow);loft(g,paneAt(1.245,1.705,.68,.08,.0085),glass)
+  rounded(g,.606,1.0,-f-.045,.34,.07,.07,mould,.02,2)
+  if(tyreShape){
+   const spare=new T.Mesh(tyreShape,rubber),k=tyre/.3275;spare.scale.set(1.05,k,k);spare.position.set(.5,1.06,-f-.17);spare.rotation.y=PI/2;g.add(spare)
+   const plate=new T.Mesh(new T.LatheGeometry([[0,-.1],[.09,-.1],[.1,-.074],[.2,-.07],[.222,-.106],[.236,-.108],[.232,-.1]].map(([r,d])=>new T.Vector2(r,d)),30),alloy);plate.rotation.x=PI/2;plate.position.set(.5,1.06,-f-.17);g.add(plate)
+  }else{cyl(g,.5,1.06,-f-.12,.393,.229,rubber,30).rotation.x=PI/2;cyl(g,.5,1.06,-f-.24,.21,.05,alloy).rotation.x=PI/2}
+  label(g,-.33,.93,-f-.022,.5,.088,'LAND CRUISER','#f7f2e3','#292d35').rotation.y=PI
+  if(gpu)tube(g,[[-.62,1.262],[-.36,1.3],[-.02,1.312]].map(([a,b])=>[a,b,tailZ(b)-.02]),.0085,mould)
  }else if(saab){
-  rounded(g,0,.627,f+.051,.774,.227,.072,mould,.027)
-  for(let i=-3;i<=3;i++)box(g,0,.634+.025*i,f+.096,.727,.008,.01,chrome)
+  rounded(g,0,.627,f+.029,.774,.227,.072,mould,.027,2)
+  for(let i=-3;i<=3;i++)rounded(g,0,.634+.025*i,f+.0695,.727,.008,.01,chrome,.003)
   for(let s of [-1,1]){
-   rounded(g,s*.538,.625,f+.049,.308,.21,.068,head,.018)
-   box(g,s*.725,.62,f+.052,.087,.208,.063,orange)
-   box(g,s*.528,.568,f+.091,.24,.017,.021,rubber)
-   for(let i=0;i<3;i++)rounded(g,s*(.35+.158*i),.641,-f-.057,.154,.172,.051,[head,red,orange][i])
-   box(g,s*.51,.51,-f-.072,.481,.081,.047,red)
+   rounded(g,s*.538,.625,f+.028,.308,.21,.068,head,.018,2)
+   rounded(g,s*.725,.62,f+.027,.087,.208,.063,orange,.012,2)
+   rounded(g,s*.528,.568,f+.066,.24,.017,.021,rubber,.006)
+   for(let i=0;i<3;i++)rounded(g,s*(.35+.158*i),.641,-f-.022,.154,.172,.051,[head,red,orange][i],.012,2)
+   rounded(g,s*.51,.51,-f-.026,.481,.081,.047,red,.012,2)
+   rounded(g,s*.382,.633,f+.0735,.012,.22,.02,chrome,.004)
   }
-  rounded(g,0,1.007,-2.066,1.56,.075,.271,mould,.024).rotation.x=.1
-  label(g,.552,.812,-f-.056,.338,.085,'SAAB','#ede2da','#26232c').rotation.y=PI
-  label(g,-.529,.812,-f-.056,.379,.078,'900 turbo','#ede2da','#26232c').rotation.y=PI
-  cyl(g,0,.819,f-.069,.054,.022,smoke).rotation.x=.274
+  loft(g,span(-1,1,14).map(u=>[[-1.95,-.002],[-1.97,.03],[-2.05,.045],[-2.15,.05],[-2.17,.04],[-2.16,.026],[-2.06,.012]].map(([z,y])=>[u*.77,1.0+y-.02*u**6,z+.02*u**4])),mould)
+  label(g,.552,.812,-f-.012,.29,.073,'SAAB','#ede2da','#26232c').rotation.y=PI
+  label(g,-.529,.812,-f-.012,.325,.067,'900 turbo','#ede2da','#26232c').rotation.y=PI
+  if(gpu){
+   rounded(g,0,.631,f+.077,.019,.176,.015,mould,.005)
+   rounded(g,0,.839,-f-.02,.228,.029,.04,mould,.01)
+   tube(g,[[.06,1.062,-1.757],[.081,1.128,-1.626],[.437,1.184,-1.501]],.011,rubber)
+   cyl(g,-.597,.2,-f+.02,.031,.2,chrome,18).rotation.x=PI*.5
+   cyl(g,-.597,.2,-f-.081,.026,.004,shadow,18).rotation.x=PI*.5
+  }
+ }else if(van){
+  // Plain delivery van without a maker's name.
+  rounded(g,0,.735,f+.004,1.02,.2,.05,mould,.03,2)
+  for(let i=-2;i<=2;i++)rounded(g,0,.735+.034*i,f+.032,.94,.009,.01,smoke,.004)
+  for(let s of [-1,1]){
+   rounded(g,s*.675,.742,f-.004,.31,.2,.05,chrome,.03,3)
+   rounded(g,s*.675,.742,f+.017,.28,.17,.024,head,.024,3)
+   wrap(s,1,.65,.82,.12,1.45,orange)
+   for(let i=0;i<3;i++)wrap(s,-1,.62+.125*i,.739+.125*i,.06,1.0,[red,head,orange][i])
+   // Rear doors with separate windows.
+   rounded(g,s*.41,1.56,-f+.002,.66,.6,.024,shadow,.05,3)
+   loft(g,span(1.28,1.84,4).map(y=>span(-1,1,6).map(u=>[s*.41+u*.31,y,tailZ(y)-.017])),glass)
+   rounded(g,s*.06,1.06,-f-.022,.03,.15,.03,mould,.008,2)
+   for(const h of [.86,1.3,1.86])rounded(g,s*.752,h,-f-.012,.04,.07,.03,coat,.012,2)
+  }
+  box(g,0,1.4,-f-.012,.008,1.42,.006,shadow)
  }else{
-  // Rounded nose and rear valance with a continuous return to the wheel
-  // openings. The corners wrap back under the lamp housings.
-  const graphite=std(0x151d27,.287,.36,{side:T.DoubleSide})
-  const reflector=std(0x94091a,.193,.18,{side:T.DoubleSide})
-  const crystal=std(0x536579,.18,.52,{side:T.DoubleSide})
-  for(const end of [-1,1]){
-   const rows=end===1?
-    [[.152,.049,.956],[.175,.105,.986],[.244,.113,1],[.346,.115,1],[.429,.088,1],[.529,.041,.991],[.561,.028,.988],[.585,.009,.965],[.605,-.004,.916]]:
-    [[.155,.017,.936],[.19,.084,.962],[.288,.114,.99],[.338,.124,.997],[.452,.138,1],[.491,.125,1],[.533,.076,1],[.683,.045,1],[.819,.035,.998],[.91,.02,.97],[.936,-.004,.935]]
-   loft(g,rows.map(([yy,d,scale])=>[-1,-.923,-.84,-.77,-.714,-.651,-.56,-.39,0,.39,.56,.651,.714,.77,.84,.923,1].map(u=>{
-    const a=abs(u),corner=Math.max(0,(a-.618)/.382)
-    return [u*.932*scale,yy+corner*Math.max(0,yy-.39)*.14,end*(f+d*(1-corner**2)-.033*a*a-.353*corner**2)]
-   })),coat)
-   // Under the rolled corner, close the tapered lip up to the arch.
-   for(const side of [-1,1]){
-    loft(g,[.162,.184,.236,.34,.411].map(y=>{
-     const tuck=Math.max(0,.248-y)
-     return [[side*(.785-tuck*.35),y,end*(f-.069)],
-      [side*(.883-tuck*.49),y,end*(f-.24)],
-      [side*(.917-tuck*.44),y,end*(f-.369)],
-      [side*(.926-tuck*.51),y,end*(f-.448)],
-      [side*(.912-tuck*.49),y,end*(f-.487)]]
-    }),coat)
-   }
-   const z=end*(f+.075)
-   rounded(g,0,.169,z,1.31,.048,.118,graphite,.019)
-  }
-  rounded(g,0,.258,f+.111,1.046,.101,.039,graphite,.032)
+  const graphite=std(0x151d27,.287,.36,{side:T.DoubleSide}),reflector=std(0x94091a,.193,.18,{side:T.DoubleSide}),crystal=std(0x536579,.18,.52,{side:T.DoubleSide})
+  rounded(g,0,.258,f+.111,1.046,.101,.039,graphite,.032,2)
+  // Lamps follow the panel they are set into. Every point is projected on it.
+  const on=(px,py,e,lift)=>[px,py,seat(px,py,e)+e*lift]
   for(const s of [-1,1]){
-   // Tapered daytime light guides around two dark projector barrels.
-   const band=[[.355,.561,.044,.024],[.485,.628,.016,.105],[.582,.682,-.005,.148],[.671,.719,-.012,.151],[.745,.741,-.052,.106],[.79,.766,-.118,.071],[.862,.777,-.264,.007]]
-   const optic=band.map(([x,y,d,h])=>[[s*x,y,f+d],[s*(x+.007),y-h*.42,f+d+.037],[s*(x+.004),y-h,f+d+.056]])
+   const strip=[[.355,.561,.024],[.42,.594,.066],[.485,.625,.105],[.582,.669,.144],[.671,.699,.143],[.745,.713,.1],[.79,.723,.062],[.842,.727,.012]]
+   const optic=strip.map(([x,y,h])=>[[s*x,y,.003],[s*(x+.002),y-h*.12,.009],[s*(x+.004),y-h*.5,.011],[s*(x+.003),y-h*.9,.008],[s*(x+.002),y-h,.001]].map(([a,b,l])=>on(a,b,1,l)))
    loft(g,optic,graphite)
-   tube(g,optic.map(k=>k[0]),.0095,alloy)
-   tube(g,optic.map(k=>k[2]),.011,mould)
-   tube(g,band.map(([x,y,d,h])=>[s*x,y-.018,f+d+.026]),.0125,head)
-   for(let [x,y,d] of [[.552,.589,.044],[.656,.623,.037]]){
-    cyl(g,s*x,y,f+d,.041,.047,alloy,14).rotation.x=PI/2
-    cyl(g,s*x,y,f+d+.026,.032,.01,graphite,14).rotation.x=PI/2
-    cyl(g,s*x,y+.003,f+d+.032,.022,.005,head,12).rotation.x=PI/2
+   tube(g,optic.map(k=>k[0]),.0042,alloy);tube(g,optic.map(k=>k[4]),.0042,mould)
+   tube(g,strip.map(([x,y,h])=>on(s*x,y-h*.17,1,.012)),.0062,head)
+   for(let [x,y] of [[.572,.582],[.672,.618]]){
+    const [,,z]=on(s*x,y,1,.004)
+    cyl(g,s*x,y,z,.036,.03,alloy,20).rotation.x=PI/2
+    cyl(g,s*x,y,z+.014,.029,.006,graphite,20).rotation.x=PI/2
+    cyl(g,s*x,y+.003,z+.018,.02,.004,head,16).rotation.x=PI/2
    }
-   tube(g,[[s*.589,.275,f+.108],[s*.69,.284,f+.069],[s*.77,.334,f-.008]],.024,graphite)
-   tube(g,[[s*.631,.293,f+.117],[s*.728,.306,f+.052],[s*.764,.333,f+.021]],.006,chrome)
-   const tail=[[.256,.856,.051,.056],[.412,.851,.058,.094],[.59,.861,.059,.145],[.686,.864,.045,.147],[.767,.875,.012,.124],[.839,.895,-.08,.085],[.89,.907,-.205,.013]]
-   const path=(h,off)=>tail.map(([x,y,d,height])=>[s*(x+off*.27),y-h*height,-f-d-off])
-   loft(g,[path(0,0),path(.33,.009),path(.91,.011),path(1,.004)],reflector)
-   tube(g,path(0,0),.009,mould)
-   tube(g,path(.18,.014),.012,red)
-   tube(g,path(1,.003),.011,rubber)
-   loft(g,[path(.46,.018).slice(1,-1),path(.72,.018).slice(1,-1)],graphite)
-   tube(g,path(.58,.021).slice(1,-1),.009,crystal)
-   tube(g,[[s*.568,.922,-f-.021],[s*.589,.856,-f-.07],[s*.605,.711,-f-.075],[s*.59,.552,-f-.068],[s*.518,.523,-f-.093],[0,.524,-f-.102]],.005,graphite)
-   tube(g,[[s*.432,.343,-f-.122],[s*.603,.346,-f-.121],[s*.701,.36,-f-.081]],.017,reflector)
-   for(const z of [f+.062,-f-.074]){
-    const y=z>0?.524:.835
-    tube(g,[[0,y,z],[s*.049,y+.006,z],[s*.081,y+.006,z]],.008,chrome)
-    tube(g,[[0,y-.062,z],[s*.012,y-.015,z],[s*.059,y-.01,z]],.006,chrome)
+   tube(g,[[.589,.275],[.65,.28],[.71,.293],[.765,.32]].map(([x,y])=>on(s*x,y,1,.004)),.019,graphite)
+   tube(g,[[.631,.293],[.69,.3],[.735,.312]].map(([x,y])=>on(s*x,y,1,.02)),.005,chrome)
+   const tail=[[.256,.856,.056],[.412,.851,.094],[.59,.861,.145],[.686,.864,.147],[.767,.868,.124],[.835,.868,.075],[.868,.868,.02]]
+   const path=(h,off)=>tail.map(([x,y,height])=>on(s*x,y-h*height,-1,.003+off))
+   loft(g,[path(0,-.002),path(.12,.008),path(.5,.012),path(.88,.009),path(1,-.002)],reflector)
+   tube(g,path(0,.001),.0042,mould);tube(g,path(1,.001),.0042,rubber)
+   tube(g,path(.2,.012),.0062,red);tube(g,path(.6,.0135).slice(1,-1),.0055,crystal)
+   tube(g,[[.6,.8],[.604,.711],[.59,.552],[.518,.523],[.26,.522],[0,.522]].map(([x,y])=>on(s*x,y,-1,.0006)),.0036,shadow)
+   tube(g,[[.432,.343],[.52,.344],[.603,.346],[.701,.36]].map(([x,y])=>on(s*x,y,-1,.003)),.014,reflector)
+   for(const [e,y] of [[1,.524],[-1,.835]]){
+    tube(g,[[0,y],[s*.049,y+.006],[s*.081,y+.006]].map(([a,b])=>on(a,b,e,.004)),.008,chrome)
+    tube(g,[[0,y-.062],[s*.012,y-.015],[s*.059,y-.01]].map(([a,b])=>on(a,b,e,.004)),.006,chrome)
    }
   }
  }
- if(R.isWebGLRenderer){
+ if(gpu){
   const lenses=optics(canvas)
   function detail(x,y,z,width,height,i,yaw=0){
    const disc=i>4
@@ -300,57 +471,50 @@ export function parked({g,type,x,col,weather,std,flat,mesh,tube,cyl,box,loft,rou
    piece.rotation.y=yaw
    return piece
   }
-  const a=lc?.7:saab?.458:.368
-  const b=lc?1.179:saab?.836:1.072
-  const edge=(z,k,d)=>{let [,y,q]=profile(z);return [q*k,y+.021-.022*Math.abs(k)+d,z]}
-  for(const z of [a,b])tube(g,[-.95,-.5,0,.5,.95].map(k=>edge(z,k,.006)),.014,rubber)
   for(let s of [-1,1]){
-   for(let t of [-1,1])detail(s*(half+.068),tyre,t*ax,.079,.079,saab?5:ev?6:7,s*PI*.5)
-   const rails=points.map(p=>p[0]).filter(z=>z>=cabin[0]&&z<=cabin[1])
-   tube(g,rails.map(z=>edge(z,s*.968,-.002)),.014,mould)
-   tube(g,rails.map(z=>[s*(w(z)-.059),profile(z)[0]+.022,z]),.006,ev?chrome:alloy)
-   const seam=ev?[b,1.27,1.66,1.997,2.205]:[b,b+.08,1.4,1.67,1.899,f-.086,f-.017]
-   tube(g,seam.map(z=>edge(z,s*(ev?.72:.873),.004)),.0052,mould)
-   const sill=lc?.332:saab?.267:.241
-   tube(g,[[s*(w(b)-.015),profile(b)[0],b],[s*(half+.004),profile(b)[0]-.156,b+.015],[s*(half+.004),sill+.131,ax-radius-.097],[s*(half-.018),sill,ax-radius-.143]],.0048,mould)
+   if(!van)for(let t of [-1,1])detail(s*(half+(lc?.0265:.0165)),tyre,t*ax,.072,.072,saab?5:ev?6:7,s*PI*.5)
    if(saab){
-    detail(s*.538,.625,f+.087,.292,.197,0)
-    detail(s*.724,.622,f+.089,.083,.198,1)
-    rounded(g,s*.799,.621,f-.055,.043,.194,.214,orange,.018)
-    detail(s*.822,.619,f-.057,.186,.181,1,s*PI/2)
-    rounded(g,s*.811,.352,f-.178,.092,.153,.579,mould,.036)
-    tube(g,[[s*.013,.447,f+.103],[s*.686,.443,f+.104],[s*.804,.432,f+.049],[s*.843,.433,f-.134],[s*.847,.436,f-.444]],.011,chrome)
-    tube(g,[[s*.078,.738,f+.084],[s*.707,.739,f+.084],[s*.788,.73,f-.003],[s*.821,.704,f-.18],[s*.855,.692,1.847],[s*.854,.708,1.201],[s*.849,.734,.872]],.011,mould)
-    for(let i=0;i<3;i++)detail(s*(.35+.158*i),.641,-f-.084,.144,.158,[0,2,1][i],PI)
-    detail(s*.51,.51,-f-.097,.471,.075,2,PI)
-    tube(g,[[s*.42,.57,f+.106],[s*.493,.555,f+.106],[s*.559,.559,f+.107]],.0095,alloy)
-    tube(g,[[s*.823,.679,f-.177],[s*.828,.643,f-.178],[s*.828,.515,f-.172]],.008,rubber)
-    tube(g,[[s*.471,.762,-f-.019],[s*.687,.762,-f-.018],[s*.768,.771,-f+.006],[s*.808,.783,-2.097]],.009,alloy)
+    detail(s*.538,.625,f+.063,.292,.197,0)
+    detail(s*.724,.622,f+.0595,.083,.198,1)
+    wrap(s,1,.523,.716,.12,1.5,orange)
+    for(let i=0;i<3;i++)detail(s*(.35+.158*i),.641,-f-.0485,.144,.158,[0,2,1][i],PI)
+    detail(s*.51,.51,-f-.0505,.471,.075,2,PI)
+    tube(g,[[s*.42,.57,f+.078],[s*.493,.555,f+.078],[s*.559,.559,f+.079]],.007,alloy)
    }else if(lc){
-    for(const ht of [.617,.833])detail(s*.688,ht,f+.122,.228,.139,0)
-    detail(s*.689,.414,f+.151,.24,.076,1)
-    for(let i=0;i<3;i++)detail(s*.733,.63+.147*i,-f-.07,.181,.126,[2,0,1][i],PI)
-    tube(g,[[s*.041,.985,f+.049],[s*.79,.988,f+.032],[s*.879,.981,f-.104]],.014,alloy)
-    tube(g,[[s*.488,.295,f+.038],[s*.657,.31,f+.046],[s*.851,.337,f-.039],[s*.9,.367,f-.21]],.018,mould)
+    for(const ht of [.617,.833])detail(s*.688,ht,f+.0885,.228,.139,0)
+    detail(s*.689,.407,f+.0757,.24,.06,1)
+    for(let i=0;i<3;i++)detail(s*.733,.63+.147*i,-f-.0435,.181,.126,[2,0,1][i],PI)
+   }else if(van){
+    detail(s*.675,.742,f+.0298,.262,.154,0)
    }
   }
   if(saab){
-   detail(0,.633,f+.089,.743,.2,4)
-   for(let ht of [.524,.744])box(g,0,ht,f+.101,.772,.012,.014,chrome)
-   detail(0,.82,f-.067,.088,.088,5).rotation.x=-1.291
-   rounded(g,0,.243,f+.011,1.365,.069,.112,mould,.023)
-   detail(0,.243,f+.069,.86,.047,4)
-   for(let x of [-.38,.38])detail(x,.963,1.054,.302,.09,4).rotation.x=-1.508
+   detail(0,.633,f+.066,.743,.2,4)
+   for(let ht of [.524,.744])rounded(g,0,ht,f+.074,.772,.012,.014,chrome,.004)
+   detail(0,crown(f-.085,0)+.003,f-.085,.07,.07,5).rotation.x=-1.291
   }
   if(ev)detail(0,.258,f+.132,1.009,.079,4)
  }
- const number=({'-65':'BRG 164','-61':'CJT 900','-28':'MTP 883','-24':'LWX 24B','9':'BSE 85P','29':'CRT 628','1.6':'ATJ 073'})[x]||'KDL 516'
+ const number=({'-65':'BRG 164','-61':'CJT 900','-43':'BKL 361','-28':'MTP 883','-24':'LWX 24B','9':'BSE 85P','22':'JDN 49S','29':'CRT 628','1.6':'ATJ 073'})[x]||'KDL 516'
  for(let s of [-1,1]){
-  const y=s===1?(lc?.396:ev?.402:.369):(lc?.642:ev?.633:.594)
-  let a=lc&&s<0?-.228:0
-  const mount=ev?(s<0?.069:.124):.162
-  rounded(g,a,y,s*(f+mount),.537,.126,.041,mould,.008)
-  label(g,a,y,s*(f+mount+.023),.498,.108,number,'#09111c','#e1e6e3').rotation.y=s<0?PI:0
+  const y=s===1?(lc?.396:ev?.402:van?.455:.349):(lc?.6:ev?.633:van?.78:.6)
+  const a=lc&&s<0?-.36:0
+  const z=s>0&&!ev?f+(van?.075:.076):seat(a,y,s)+s*.014
+  rounded(g,a,y,z,.533,.122,.022,mould,.008,2)
+  label(g,a,y,z+s*.0125,.498,.108,number,'#09111c','#e1e6e3').rotation.y=s<0?PI:0
  }
- fuse(g)
+ for(const m of locals)m.geometry=null
+ // Panes of one car go into one draw, like every other finish.
+ if(gpu){
+  const panes=g.children.filter(o=>o.material===glass)
+  const rest=rests[type]??={geometry:casterMesh(g).geometry,scale:new T.Vector3(1,1,1),size:[2*half,profile(0)[1]+(lc?.16:.04),2*f+.1],wheels:[-1,1].flatMap(s=>[-1,1].map(e=>[s*(half-.1),e*ax,tyre]))}
+  g.updateMatrixWorld(true)
+  const seen=shade.stand(rest,g.matrixWorld)
+  shade.attach(coat,seen);shade.attach(glass,seen)
+  const pane=mergeGeometries(panes.map(o=>{o.updateMatrix();const q=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();return q.applyMatrix4(o.matrix)}))
+  for(const o of panes)g.remove(o)
+  mesh(g,pane,glass)
+  fuse(g);finish(g,{parked:ax,seen})
+ }else fuse(g)
 }
+const rests={}

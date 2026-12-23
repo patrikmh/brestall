@@ -243,9 +243,9 @@ function batchSolids(parent,staticWorld=false,pickup=null,driven=false){
    let m=type==='flat'?flat(0xffffff):type==='gloss'?std(0xffffff,.235,.77):type==='satin'?std(0xffffff,.33,.32):std(0xffffff,.54,.088)
    if(type!=='flat'){
     if(pickup)wheelPatina(m,pickup,firn,pickup.radius,climate.day)
-    else if(driven)trimFinish(m,{climate,spray:roadMap,flecks:drops,crust:firn,...driven})
+    else if(driven)trimFinish(m,{climate,spray:roadMap,flecks:drops,crust:firn,residue:parkedSalt,...driven})
     else scuff(m,type,staticWorld)
-    if(pickup||driven)shade.attach(m)
+    if(pickup||driven)shade.attach(m,driven?.seen)
    }
    m.vertexColors=true;m.side=double?T.DoubleSide:T.FrontSide
    items.forEach(o=>o.removeFromParent())
@@ -374,10 +374,11 @@ const shade=carShade({R,climate,coarse:isTouch})
 // Finish for a car: lacquer on the panels, frosted glazing in the windows.
 function weather(m,glass=false,body=null,old=false,wagon=false){
  if(!R.isWebGLRenderer)return m
- const place={climate,spray:roadMap,flecks:drops,crust:firn,body,old,wagon,parked:body?0:1.4,residue:parkedSalt}
+ const parked=typeof body==='number'
+ const place={climate,spray:roadMap,flecks:drops,crust:firn,...parked?{parked:body,residue:parkedSalt,...old}:{body,old,wagon}}
  if(glass)glazing(m,place)
  else lacquer(m,{...place,metallic:m.userData.metallic})
- if(body)shade.attach(m)
+ if(!parked)shade.attach(m)
  return m
 }
 const steeringFace=R.isWebGLRenderer?new T.MeshBasicMaterial({map:loader.load('./art/r-sport.webp'),alphaTest:.5,color:0xbbbbc0}):null
@@ -1637,126 +1638,20 @@ function wave(t){
  a.setZ(j,q*(.12*sin(5*q+3*i-4*t+a.getY(j))+.04*sin(t*5-q*11)))}
  a.needsUpdate=true;f.geometry.computeVertexNormals()}}
 
-function fleet(g,van,w,l,col,x){
- const p=weather(std(col,.348,.24,{side:T.DoubleSide})),win=weather(std(0x192737,.156,.52,{side:T.DoubleSide}),true),ice=std(0xc9d6e5,.72,.01,{side:T.DoubleSide})
- const c=w*.5,h=van?2.16:1.425,f=l*.5,ax=van?1.67:1.347,back=van?-f+.108:-1.456,rake=van?1.53:.618,rimT=van?1.148:.934,front=van?2.14:1.315
- const dark=std(0x0c131d,.52,.09),sidecol=std(0x303641,.41,.13)
- const y=van?.93:.81
- g.rotation.y=(x===-65||x===22||x===-24?pi:0)+sin(x*.5)*.084
- const barrel=van?.35:.313
- const band=(levels,material)=>loft(g,levels.map(([y,w,f,b,r])=>[[w-r,y,b],[w,y,b+r],[w,y,f-r],[w-r,y,f],[0,y,f+.035],[-w+r,y,f],[-w,y,f-r],[-w,y,b+r],[-w+r,y,b],[0,y,b-.021],[w-r,y,b]]),material)
- band([[.27,c-.085,f-.13,-f+.09,.07],[.43,c-.023,f-.024,-f+.026,.079],[.68,c,f,-f,.096],[y+.008,c-.027,f-.03,-f+.04,.063],[y+.046,c-.063,f-.107,-f+.078,.07]],p)
- rounded(g,0,y+.031,0,w-.166,.058,l-.245,p,.026)
- if(van){
-  rounded(g,0,1.395,-1.082,w-.056,1.454,3.137,p,.098,2)
-  rounded(g,0,1.044,1.266,w-.079,.291,1.87,p,.087,2)
- }else{
-  rounded(g,0,.91,-.054,w-.149,.073,2.966,p,.031)
-  rounded(g,0,.863,1.66,w-.237,.027,.749,ice)
-  rounded(g,0,.863,-1.739,w-.248,.023,.639,ice)
- }
- let q=van?.125:.198
- band([[rimT,c-.066,front,back,.097],[h-.127,c-q+.028,rake+.115,back+(van?.021:.526),.1],[h-.063,c-q,rake,back+(van?.024:.643),.07]],win)
- let end=van?back+.032:back+.633
- rounded(g,0,h-.045,(rake+end)*.5,w-2*q+.106,.142,rake-end+.158,p,.062,2)
- rounded(g,0,h+.033,(rake+end)*.5,w-2*q+.096,.064,rake-end+.143,ice,.03,2)
- for(let s of [-1,1]){
-  tube(g,[[s*(c-.075),rimT,front-.05],[s*(c-q+.054),h-.136,rake+.031],[s*(c-q+.021),h-.02,rake-.036]],.047,p)
-  tube(g,[[s*(c-.062),rimT,back+.052],[s*(c-q+.03),h-.063,end+.067]],.067,p)
-  let bz=van?.498:-.123
-  tube(g,[[s*(c-.042),rimT-.01,bz],[s*(c-q+.02),h-.025,bz-.04]],.049,van?p:dark)
-  rounded(g,s*c,rimT+.086,front-.156,.197,van?.227:.113,.168,mould,.04)
-  box(g,s*(c-.007),rimT-.092,bz+.19,.049,.043,.173,dark)
-  box(g,s*c,.574,0,.033,.077,2*ax-.72,mould)
-  box(g,s*(c-.031),.431,0,.035,.013,2*ax-.74,alloy)
-  if(van){
-   for(let h of [.816,1.883])box(g,s*.839,h,-f-.023,.1,.132,.066,alloy)
-   box(g,s*.382,.702,-f+.002,.676,.029,.043,sidecol)
-   box(g,s*.41,1.11,-f-.028,.758,.037,.034,mould)
-   box(g,s*.74,1.269,-f-.089,.149,.097,.022,0xd66a26)
-   for(let i=-4;i<=4;i++)box(g,s*c*.634+i*.039,y-.102,f+.048,.011,.143,.009,alloy)
-   tube(g,[[s*.34-.26,1.209,2.131],[s*.34+.21,1.278,2.084]],.014,mould)
-   const side=s<0?pi:0
-   label(g,0,.39,(f+.115)*s,.492,.097,x<0?'BKL 361':'JDN 49S','#111c26','#e1e1dc').rotation.y=side
-   rounded(g,s*(c-.022),1.534,-1.158,.032,.79,2.713,sidecol,.014)
-   rounded(g,s*(c-.01),1.534,-1.158,.036,.753,2.658,p,.015)
-   box(g,s*c,1.032,-1.229,.018,.036,2.334,alloy)
-   box(g,s*(c-.018),1.15,.473,.015,1.27,.028,mould)
-  }
-  for(let a of [-1,1]){
-   function wheel(r,d,x,m){cyl(g,s*x,barrel,a*ax,r,d,m,20).rotation.z=pi/2}
-   wheel(barrel+.042,.104,c-.05,shadowTrim)
-   wheel(barrel,.169,c-.064,rubber)
-   wheel(.194,.068,c-.006,alloy)
-   wheel(.153,.03,c+.023,mould)
-   wheel(.109,.026,c+.036,steel)
-   wheel(.058,.021,c+.049,dark)
-  }
-  rounded(g,s*c*.634,y-.102,f-.015,w*.229,.172,.121,0xbec5c8,.038)
-  rounded(g,s*c*.852,y-.129,f-.011,w*.052,.133,.122,0xb5671c,.019)
-  rounded(g,s*c*.738,van?1.079:.711,-f+.013,van?.182:.401,van?.593:.212,.134,0x821111,.031)
-  rounded(g,s*c*.738,van?1.126:.751,-f-.036,van?.183:.353,.063,.071,0xca9e78)
-  rounded(g,0,.382,f*s,w+.026,.167,.187,mould,.062)
-  rounded(g,0,.414,f*s,w+.03,.031,.196,sidecol,.012)
-  box(g,0,.388,(f+.103)*s,.509,.105,.018,0xd4d3bb)
-  if(van)rounded(g,s*.407,1.506,-f+.031,.751,.738,.095,win,.04)
- }
- if(van){
-  box(g,0,1.24,-f-.025,.022,1.65,.039,mould)
-  box(g,.141,.948,-f-.062,.204,.069,.067,mould)
-  box(g,0,1.991,-f-.024,.359,.041,.044,0xb70c1b)
- }
- rounded(g,0,y-.129,f+.013,w*.43,.24,.122,dark,.055)
- for(let j=0;j<4;j++)box(g,0,y-.187+j*.05,f+.078,w*.36,.012,.014,alloy)
- box(g,0,.237,0,w*.84,.193,l*.935,rubber)
- fuse(g)
-}
-
 const occlusion=canvas(128,256,(c,w,h)=>{
  c.filter='blur(8px)';c.fillStyle='#fff';c.fillRect(22,28,84,200)
 })
 const parkShadow=new T.MeshBasicMaterial({map:occlusion,depthWrite:false,transparent:true,color:0x07101b,opacity:.83})
-for(let [x,z,col,van,type] of [
- [-65,-61,0xd9d3bb,0,'Toyota'],[-61,-61,0x193950,0,'Saab'],[-43,-62,0xeeeeee,1],
- [-28,-62,0xad2c1e,0,'Saab'],[-24,-62,0x6a7280,0,'Tesla'],[9,-61,0xe9eff5,0,'Tesla'],
- [22,-61,0x34415a,1],[29,-61,0xcca572,0,'Toyota'],[1.6,139.1,0x324646,0,'Saab']]){
-let g=group(scene,x,0,z),w=van?2:1.82,l=van?5.4:4.4
-if(type){
- l=type==='Saab'?4.68:4.71;w=type==='Saab'?1.7:1.876
+const parkedTyre=R.isWebGLRenderer?winterTyre(true):null
+for(let [x,z,col,metallic,type] of [
+ [-65,-61,0xd9d3bb,0,'Toyota'],[-61,-61,0x193950,.7,'Saab'],[-43,-62,0xeeeeee,0,'Van'],
+ [-28,-62,0xad2c1e,0,'Saab'],[-24,-62,0x6a7280,.9,'Tesla'],[9,-61,0xe9eff5,0,'Tesla'],
+ [22,-61,0x34415a,.3,'Van'],[29,-61,0xcca572,.8,'Toyota'],[1.6,139.1,0x324646,.6,'Saab']]){
+ const g=group(scene,x,0,z),[w,l]={Saab:[1.7,4.68],Van:[2,5.4]}[type]??[1.876,4.71]
  obstacles.push([x,z,w*.5,l*.5])
- if(R.isWebGLRenderer){let shade=mesh(g,new T.PlaneGeometry(w*1.65,l*1.29),parkShadow,0,.079,0);shade.rotation.x=-pi/2}
- parked({g,type,x,col,weather,std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,R,isTouch})
- continue
+ if(R.isWebGLRenderer){let shadow=mesh(g,new T.PlaneGeometry(w*1.65,l*1.29),parkShadow,0,.079,0);shadow.rotation.x=-pi/2}
+ parked({g,type,x,col,metallic,weather,finish:(o,options)=>batchSolids(o,false,null,options),std,flat,mesh,tube,cyl,box,loft,rounded,label,canvas,fuse,alloy,bright,mould,rubber,tyreShape:parkedTyre,firn,shade,R,isTouch})
 }
-obstacles.push([x,z,w*.5,l*.5])
-if(R.isWebGLRenderer){let shade=mesh(g,new T.PlaneGeometry(w*1.52,l*1.28),parkShadow,0,.026,0);shade.rotation.x=-pi/2;fleet(g,van,w,l,col,x);continue}
-rounded(g,0,.61,0,w,.65,l,col,.147,2)
-rounded(g,0,1.15,van?0:-.12,w-.16,.52,van?l-.12:2.72,0x1b2937,.172)
-box(g,0,van?1.54:1.435,van?0:-.12,w-.12,van?.29:.1,van?l-.13:2.76,0xc0cfdd)
-if(van)box(g,0,1.37,-.76,2,1.36,3.83,col)
-for(let s of [-1,1]){
-for(let a of [-1,1])cyl(g,s*(w/2-.075),.32,a*l*.31,.31,.205,black,12).rotation.z=pi/2
-box(g,.65*s,.71,l/2,.38,.16,.08,0xb7bac3)
-box(g,.65*s,.71,-l/2,.38,.16,.08,0x751523)}
-rounded(g,0,.39,l/2,w,.15,.13,mould,.034)
-rounded(g,0,.622,l/2+.011,.647,.219,.041,shadowTrim)
-for(let s of [-1,1]){
- for(let sign of [-1,1])cyl(g,s*(w/2+.03),.321,sign*l*.31,.198,.121,alloy,16).rotation.z=pi/2
- rounded(g,s*.95,1.01,1.14,.176,.125,.129,mould)
- box(g,s*.76,.647,l/2+.045,.118,.074,.032,0xd66f16)}
-if(van){
- rounded(g,0,1.702,1.23,w,.83,2.95,col,.079)
- let wind=rounded(g,0,1.339,2.399,1.833,.831,.25,0x0c1722)
- wind.rotation.x=-.588
- for(let s of [-1,1])box(g,s*.994,1.309,1.38,.043,.639,1.39,0x151f28)
-}else{
- for(let k of [-1,1]){let wind=rounded(g,0,1.145,k*1.336,1.628,.73,.279,0x121e2c,.085)
- wind.rotation.x=-k*.795}
-}
-box(g,0,.581,l/2+.011,.524,.116,.016,steel)
-box(g,0,.17,.1,w*.89,.19,l*.92,shadowTrim)
-for(let s of [-1,1])box(g,s*w*.454,1.09,.21,.057,.63,.079,mould)
-fuse(g)}
 buildDepot({streetBloom,scene,shop,group,mesh,box,cyl,tube,loft,rounded,label,canvas,glow,std,flat,white,alloy,mould,rubber,batchSolids,obstacles,poles,R,isTouch})
 roadside({streetBloom,scene,group,mesh,box,cyl,tube,loft,rounded,label,canvas,glow,std,flat,white,alloy,mould,rubber,obstacles,R,isTouch,snowMap,roadMap})
 if(R.isWebGLRenderer)uni.yardMap.value=bakeYard(canvas,obstacles,isTouch)

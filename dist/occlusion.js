@@ -9,8 +9,7 @@ import * as T from './three.module.js'
 // (the first four spherical harmonics). One filtered fetch then gives diffuse
 // occlusion along the normal and specular occlusion along the reflection.
 const cells=[48,40,96],tiles=[12,8]
-const low=new T.Vector3(-1.2,-.06,-2.78),span=new T.Vector3(2.4,1.76,5.56)
-const reach=3.12,middle=new T.Vector3(0,.72,0)
+const reach=3.12
 
 // Collect the solid parts before they are merged by material. Badges, screws
 // and other parts smaller than a hand cost triangles without casting anything
@@ -38,9 +37,12 @@ export function casterMesh(body,smallest=.085){
 // Declarations and the shared lookup. Injected in every material on the cars.
 const declare=`
 uniform highp sampler3D skyField;
-uniform highp sampler2DShadow sunMap,lampMap;
-uniform mat4 intoField,sunView,lampView;
+uniform mat4 intoField;
 uniform vec3 fieldLow,fieldSpan;
+`
+const casting=`
+uniform highp sampler2DShadow sunMap,lampMap;
+uniform mat4 sunView,lampView;
 uniform vec4 shadowInfo;
 float castShade(highp sampler2DShadow map,mat4 view,vec3 w,float soft){
  vec4 h=view*vec4(w,1.);
@@ -64,8 +66,12 @@ const measure=`
  vec3 fieldRay=normalize(mat3(intoField)*inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix));
  float openSky=clamp(skyView.x+2.*dot(opening,fieldNormal),0.,1.);
  float openRay=clamp(skyView.x+3.*dot(opening,fieldRay),0.,1.);
- float sunLit=mix(1.,castShade(sunMap,sunView,shadeWorld+shadeNormal*.014,shadowInfo.x),shadowInfo.w);
- float lampLit=mix(1.,castShade(lampMap,lampView,shadeWorld+shadeNormal*.014,shadowInfo.y),shadowInfo.w);
+ #ifdef CAR_CASTS
+  float sunLit=mix(1.,castShade(sunMap,sunView,shadeWorld+shadeNormal*.014,shadowInfo.x),shadowInfo.w);
+  float lampLit=mix(1.,castShade(lampMap,lampView,shadeWorld+shadeNormal*.014,shadowInfo.y),shadowInfo.w);
+ #else
+  float sunLit=1.,lampLit=1.;
+ #endif
 `
 // Light that bounces between pale panels fills a corner more than light
 // between dark ones. Fit from Jimenez et al., Practical Realtime Strategies
@@ -100,7 +106,7 @@ export function carShade({R,climate,coarse}){
  const open=new T.Data3DTexture(new Uint8Array([255,128,128,128]),1,1,1)
  open.needsUpdate=true
  const uniforms={
-  skyField:{value:open},intoField:{value:new T.Matrix4()},fieldLow:{value:low},fieldSpan:{value:span},
+  skyField:{value:open},intoField:{value:new T.Matrix4()},fieldLow:{value:new T.Vector3()},fieldSpan:{value:new T.Vector3(1,1,1)},
   sunMap:{value:sunTarget.depthTexture},lampMap:{value:lampTarget.depthTexture},
   sunView:{value:new T.Matrix4()},lampView:{value:new T.Matrix4()},
   shadowInfo:{value:new T.Vector4(.0045,.0065,.0011,0)}
@@ -108,17 +114,19 @@ export function carShade({R,climate,coarse}){
  const taps=coarse?4:9
 
  // Insert the lookup in a material that already has its own shader edits.
- function attach(material){
+ // Parked cars pass their own field and skip the moving shadow maps.
+ function attach(material,own=uniforms){
+  const moving=own===uniforms
   const compile=material.onBeforeCompile,key=material.customProgramCacheKey
   material.onBeforeCompile=(shader,renderer)=>{
    compile.call(material,shader,renderer)
-   Object.assign(shader.uniforms,uniforms)
-   shader.fragmentShader='#define CAR_SHADE\n#define SHADE_TAPS '+taps+'\n'+declare+shader.fragmentShader
+   Object.assign(shader.uniforms,own)
+   shader.fragmentShader='#define CAR_SHADE\n'+(moving?'#define CAR_CASTS\n#define SHADE_TAPS '+taps+'\n':'')+declare+(moving?casting:'')+shader.fragmentShader
     .replace('#include <lights_fragment_begin>',measure+'\n#include <lights_fragment_begin>')
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+apply)
   }
-  const own=Object.hasOwn(material,'customProgramCacheKey')?key.call(material):compile.toString()
-  material.customProgramCacheKey=()=>'shade-'+own
+  const base=Object.hasOwn(material,'customProgramCacheKey')?key.call(material):compile.toString()
+  material.customProgramCacheKey=()=>(moving?'shade-':'still-')+base
   return material
  }
 
@@ -161,9 +169,9 @@ export function carShade({R,climate,coarse}){
  const flat='void main(){gl_Position=vec4(position.xy,0.,1.);}'
  const rays=coarse?44:80,probe=canAccumulate?depthTarget(coarse?256:512,false):null
  const gather=new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneFactor,
-  uniforms:{depths:{value:probe?.depthTexture},aim:{value:new T.Matrix4()},ray:{value:new T.Vector3()},low:{value:low},span:{value:span}},
+  uniforms:{depths:{value:probe?.depthTexture},aim:{value:new T.Matrix4()},ray:{value:new T.Vector3()},low:{value:null},span:{value:null},plan:{value:new T.Vector2()}},
   vertexShader:flat,fragmentShader:`
-  uniform highp sampler2D depths;uniform mat4 aim;uniform vec3 ray,low,span;
+  uniform highp sampler2D depths;uniform mat4 aim;uniform vec3 ray,low,span;uniform vec2 plan;
   const vec3 cells=vec3(${cells.map(n=>n+'.').join()});
   void main(){
    vec2 px=floor(gl_FragCoord.xy),tile=floor(px/cells.xy);
@@ -176,7 +184,7 @@ export function carShade({R,climate,coarse}){
    float seen=dot(step(vec4(s.z-.0036),z),vec4(.25));
    if(ray.y<0.){
     // Downward rays end on the snow, which is itself dark below the car.
-    vec2 g=abs(p.xz-ray.xz*p.y/min(ray.y,-.03))-vec2(.79,2.18);
+    vec2 g=abs(p.xz-ray.xz*p.y/min(ray.y,-.03))-plan;
     float away=length(max(g,vec2(0.)))+min(max(g.x,g.y),0.);
     seen*=mix(.06,1.,smoothstep(-.31,.79,away));
    }
@@ -194,30 +202,31 @@ export function carShade({R,climate,coarse}){
   const old=R.getRenderTarget();quad.material=material
   R.setRenderTarget(target,layer);R.render(quadScene,quadCam);R.setRenderTarget(old)
  }
+ // rest: solid geometry, its scale, wheels as [x, z, radius] and the outer size.
  const jobs=new Map()
- function job(entry){
-  let j=jobs.get(entry)
+ function job(rest){
+  let j=jobs.get(rest)
   if(!j){
-   j={next:0,done:false,sums:null,volume:null}
-   if(!canAccumulate)j.done=true
-   jobs.set(entry,j)
+   const [w,h,l]=rest.size
+   j={next:0,done:!canAccumulate,sums:null,volume:null,low:new T.Vector3(-w*.5-.3,-.06,-l*.5-.3),span:new T.Vector3(w+.6,h+.32,l+.6),users:[]}
+   jobs.set(rest,j)
   }
   return j
  }
- function place(entry,resting){
-  const {body,wheels,car}=entry,spec=body.userData.spec
-  solids[0].geometry=body.userData.caster
-  if(resting)solids[0].matrixWorld.makeScale(body.scale.x,body.scale.y,body.scale.z)
-  else solids[0].matrixWorld.copy(body.matrixWorld)
-  wheels.forEach((w,i)=>{
-   const m=solids[i+1].matrixWorld,r=spec.rolling*.985
-   if(resting)m.makeTranslation(w.pivot.position.x,spec.rolling,w.z)
-   else m.copy(w.pivot.matrixWorld)
-   m.multiply(wheelBox.makeScale(.196,r,r))
+ const poseOf=entry=>entry.rest??={geometry:entry.body.userData.caster,scale:entry.body.scale,size:[1.8,1.44,4.96],
+  wheels:entry.wheels.map(w=>[w.pivot.position.x,w.z,entry.body.userData.spec.rolling])}
+ function pose(rest,entry){
+  solids[0].geometry=rest.geometry
+  if(entry)solids[0].matrixWorld.copy(entry.body.matrixWorld)
+  else solids[0].matrixWorld.makeScale(rest.scale.x,rest.scale.y,rest.scale.z)
+  rest.wheels.forEach(([x,z,r],i)=>{
+   const m=solids[i+1].matrixWorld
+   if(entry)m.copy(entry.wheels[i].pivot.matrixWorld);else m.makeTranslation(x,r,z)
+   m.multiply(wheelBox.makeScale(.196,r*.985,r*.985))
   })
  }
- function advance(entry,count){
-  const j=job(entry)
+ function advance(rest,count){
+  const j=job(rest)
   if(j.done)return
   const auto=R.autoClear
   R.autoClear=false
@@ -226,14 +235,16 @@ export function carShade({R,climate,coarse}){
    const old=R.getRenderTarget(),tone=R.getClearColor(new T.Color()),alpha=R.getClearAlpha()
    R.setRenderTarget(j.sums);R.setClearColor(0,0);R.clear();R.setClearColor(tone,alpha);R.setRenderTarget(old)
   }
-  place(entry,true)
-  gather.uniforms.depths.value=probe.depthTexture
+  pose(rest)
+  const u=gather.uniforms,[w,h,l]=rest.size
+  u.depths.value=probe.depthTexture;u.low.value=j.low;u.span.value=j.span;u.plan.value.set(w*.5-.11,l*.5-.3)
+  hold.set(0,h*.5,0)
   for(;count>0&&j.next<rays;count--,j.next++){
    const y=1-(2*j.next+1)/rays,r=Math.sqrt(1-y*y),a=j.next*2.399963
-   gather.uniforms.ray.value.set(Math.cos(a)*r,y,Math.sin(a)*r)
-   look(gather.uniforms.ray.value,middle)
+   u.ray.value.set(Math.cos(a)*r,y,Math.sin(a)*r)
+   look(u.ray.value,hold)
    drawDepth(probe)
-   gather.uniforms.aim.value.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse).premultiply(into)
+   u.aim.value.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse).premultiply(into)
    pass(gather,j.sums)
   }
   if(j.next===rays){
@@ -241,23 +252,34 @@ export function carShade({R,climate,coarse}){
    store.uniforms.sums.value=j.sums.texture
    for(let i=0;i<cells[2];i++){store.uniforms.slice.value=i;pass(store,j.volume,i)}
    j.sums.dispose();j.sums=null;j.done=true
+   for(const u of j.users)u.skyField.value=j.volume.texture
   }
   R.autoClear=auto
  }
- // The car on screen is always measured at once. The others are finished a few
- // directions at a time while the garage is open.
+ // Uniforms for one parked car. Cars of the same make share the volume.
+ const still=[]
+ function stand(rest,matrix){
+  const j=job(rest),u={skyField:{value:j.volume?.texture??open},intoField:{value:matrix.clone().invert()},fieldLow:{value:j.low},fieldSpan:{value:j.span}}
+  j.users.push(u);if(!still.includes(rest))still.push(rest)
+  return u
+ }
+ // The car on screen is always measured at once. The rest of the garage and
+ // the parked cars are finished a few directions at a time.
  let last=''
  function update(entry,others,sun,mast,x,z){
-  advance(entry,rays)
-  for(const o of others)if(!job(o).done){advance(o,coarse?2:5);break}
-  const j=job(entry),{body}=entry
+  const rest=poseOf(entry)
+  advance(rest,rays)
+  const next=[...others.map(poseOf),...still].find(r=>!job(r).done)
+  if(next)advance(next,coarse?2:6)
+  const j=job(rest),{body}=entry
   uniforms.skyField.value=j.volume?.texture??open
+  uniforms.fieldLow.value=j.low;uniforms.fieldSpan.value=j.span
   uniforms.intoField.value.copy(body.matrixWorld).invert().premultiply(wheelBox.makeScale(body.scale.x,body.scale.y,body.scale.z))
   // A shadow only changes when the car or the light does.
   const now=[...body.matrixWorld.elements,sun.x,sun.y,sun.z,mast.x,mast.z,entry.wheels[0].pivot.rotation.y].map(v=>v.toFixed(4)).join()+body.userData.spec.length+body.userData.spec.height
-  if(now===last)return
+  if(now===last&&!next)return
   last=now
-  place(entry,false)
+  pose(rest,entry)
   const auto=R.autoClear
   R.autoClear=false
   const centre=hold.set(x,.72,z)
@@ -268,5 +290,5 @@ export function carShade({R,climate,coarse}){
   uniforms.shadowInfo.value.w=1
   R.autoClear=auto
  }
- return {attach,update,uniforms,declare,taps}
+ return {attach,stand,update,uniforms,declare:declare+casting,taps}
 }

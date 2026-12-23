@@ -49,7 +49,7 @@ const declare=`
 uniform sampler2D spray,flecks,crustMap;
 uniform float stationWagon,earlyCar,noon,midnight,overcast,noseSign,axle;
 uniform vec4 residue;
-uniform vec2 pigment;
+uniform vec2 pigment,opening;
 varying vec3 localPos,localNor;
 ${panelMapping}${localLights}
 `
@@ -80,8 +80,9 @@ const layers=`
  #include <roughnessmap_fragment>
  ${weathering}
  // Hoar frost holds on along the gutters, the cowl and the lid shoulders.
- float seat=smoothstep(1.318,1.392,h)*smoothstep(.46,.72,across)
-  +smoothstep(1.35,1.415,h)*smoothstep(0.,.16,along-mix(1.0,1.96,stationWagon))
+ float roofLine=h-opening.y;
+ float seat=smoothstep(-.054,.02,roofLine)*smoothstep(.46,.72,across)
+  +smoothstep(-.022,.043,roofLine)*smoothstep(0.,.16,along-mix(1.0,1.96,stationWagon))
   +exp(-abs(along-mix(1.63,2.33,stationWagon))*20.)*smoothstep(.858,.938,h)*(1.-smoothstep(.96,1.036,h));
  float frost=smoothstep(.43,.71,fineCrust.b*.62+crust.b*.45-.05*grain)*clamp(seat,0.,1.);
  float covered=max(film,frost);
@@ -127,7 +128,8 @@ export function setPigment(material,metallic){
  if(p)p.value[0]=metallic,p.value[1]=.09*metallic
 }
 
-const surroundings=({climate,spray,flecks,crust,body,old,wagon,parked,residue})=>({
+const surroundings=({climate,spray,flecks,crust,body,old,wagon,parked,residue,sill=.905,header=1.372})=>({
+opening:{value:[sill+.02+.02*!!old,header]},
  spray:{value:spray},flecks:{value:flecks},crustMap:{value:crust},stationWagon:{value:+!!wagon},earlyCar:{value:+!!old},
  noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:parked?-1:1},axle:{value:parked||1.33+.055*!old},
  residue:body?.userData.residue??residue,pigment:{value:[0,0]}})
@@ -244,7 +246,7 @@ export function glazing(material,options){
  float grain=texture2D(spray,co*1.9).g;
  float speck=texture2D(flecks,co*vec2(1.47,2.9)+.4).r;
  float ends=smoothstep(.3,.5,abs(localNor.z)),rearPane=ends*step(.5,along),windscreen=ends*step(along,.5);
- float top=min(h-.925-.02*earlyCar,1.372-h);
+ float top=min(h-opening.x,opening.y-h);
  float side=mix(1.,mix(.79-.1*clamp((h-.92)*2.2,0.,1.),.76-.11*clamp((h-.92)*2.2,0.,1.),rearPane)-across,ends);
  float rim=min(top,side);
  // Ice grows in from the seals and thins out over the heated middle.
@@ -254,7 +256,7 @@ export function glazing(material,options){
  // Two overlapping sweeps on the windscreen, one on the tailgate.
  vec2 a=vec2(localPos.x*noseSign+.12,h-.94)*vec2(1.,1.16),b=vec2(localPos.x*noseSign-.55,h-.94)*vec2(1.,1.16);
  float sweep=windscreen*min(length(a),length(b))+(1.-windscreen)*length(vec2(localPos.x-.028,(h-.95)*1.05))-mix(.575,.545,windscreen);
- float wiped=max(windscreen,rearPane*stationWagon)*step(.925,h);
+ float wiped=max(windscreen,rearPane*stationWagon)*step(opening.x,h);
  float line=wiped*(1.-smoothstep(.003,.017,abs(sweep)))*(.35+.65*grain);
  float clean=wiped*(1.-smoothstep(-.012,.004,sweep));
  float dried=(.09+.34*smoothstep(.12,.7,speck)*(1.-.6*rearPane)+.2*(grain-.33))*(1.-.93*clean);
