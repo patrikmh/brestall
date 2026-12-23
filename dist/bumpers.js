@@ -4,6 +4,13 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
  const {sin,cos,PI:pi}=Math
  const skin=std(0x2d3034,.44,.113),bead=std(0x515358,.4,.19),grey=std(0x48494a,.55,.13)
  const reach=old?2.48:2.47
+ // The side returns sit higher than the bottom of the pressed body.
+ // Compensate for part of its waist drop, tapering to the light recess.
+ const returnLift=(z,y)=>{
+  const t=Math.min(1,Math.max(0,(z-1.785)/.484))
+  const k=Math.min(1,Math.max(0,(y-.25)/.207))
+  return (.002+(old?.013:.034)*t*t*(3-2*t))*(.21+.79*k)
+ }
  for(const sign of [-1,1]){
   const rear=sign>0
   const side=old?.9065:.895
@@ -23,10 +30,11 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
    }
    half.push([side,2.217,pi/2,0])
   }
-  const end=old?(rear?1.914:1.952):(rear?1.839:1.886)
+  const end=old?(rear?(wagon?1.943:1.914):1.952):(rear?(wagon?1.874:1.839):1.886)
   half.push([side,2.181,pi/2,0],[side-.003,end+.058,pi/2,0],[side-.005,end+.018,pi/2,0],[side-.01,end+.005,1.98,0],[side-.026,end,2.94,0],[.819,end,pi,0])
   const path=[...half.slice(1).reverse().map(([x,z,a,r])=>[-x,z,-a,r]),...half]
-  const rise=old?(rear?.012:.004):rear?-.005:0
+  const estate=rear&&wagon
+  const rise=estate?(old?.008:0):old?(rear?.012:.004):rear?-.005:0
   const pts=rear?path.reverse():path
   function wrap(profile,mat){
    loft(body,pts.map(([x,z,a,r])=>profile.map(([d,y])=>{
@@ -34,13 +42,14 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
     // Keep the side end cap snug against the quarter. The thick black
     // energy absorber on the 700 steps down below the centre rib.
     const bottom=Math.max(0,Math.min(1,(.404-y)/.098))
-    const roll=rear?bottom*(old?.009:wagon?.033:.022)*(.22+.78*cap):0
+    const roll=rear&&!wagon?bottom*(old?.009:.022)*(.22+.78*cap):0
     const radius=rear?Math.max(0,Math.min(1,(Math.abs(x)-.54)/.354)):0
     const crown=rear?.004*(1-radius**2):0
-    return [x+sin(a)*d,y+rise+.008*r*lip+.006*(1-cap)-roll+crown,sign*(z+cos(a)*d)]
+    const height=y+rise+.008*r*lip+.006*(1-cap)-roll+crown+(estate?returnLift(z,y):0)
+    return [x+sin(a)*d,height,sign*(z+cos(a)*d)]
    })),mat)
   }
-  const low=old?.30:.308
+  const low=estate?(old?.308:.302):old?.30:.308
   wrap([[-.095,low+.012],[-.045,low-.002],[-.023,low],[-.012,low+.006],[-.003,low+.019],
    [.002,.348],[.004,.378],[.003,.386],[-.004,.389],[-.004,.401],[.004,.403],[.005,.434],[.004,.447],[-.003,.458],[-.013,.467],[-.031,.471],[-.077,.473],[-.121,.473],[-.205,.467]],skin)
   wrap([[.001,.388],[.002,.39],[.001,.395],[-.002,.398],[-.002,.4]],rubber)
@@ -66,7 +75,20 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
   if(rear){
    // The narrow dark gap below the sill remains visible above the bar.
    wrap([[-.104,.478],[-.086,.483],[-.072,.484],[-.068,.478]],rubber)
-   wrap([[-.156,.251],[-.117,.252],[-.091,.258],[-.076,.267],[-.052,.28],[-.027,low+.009]],old?rubber:grey)
+   if(wagon){
+    // Separate valance. Rolling the whole extrusion around the last
+    // corner produced a triangular spike underneath each end cap.
+    const bottom=old?.254:.228
+    const cross=[[-.025,low+.024],[-.034,low+.002],[-.05,low-.009],
+     [-.062,low-.021],[-.071,bottom+.014],[-.092,bottom+.002],[-.15,bottom]]
+    const skirt=pts.filter(([x,z,a,r])=>z>=2.181&&!r)
+    loft(body,skirt.map(([x,z,a])=>cross.map(([d,y])=>{
+     const side=Math.max(0,Math.min(1,(2.395-z)*4.67))
+     const h=y+rise+returnLift(z,y)+side*side*(low+.015-y)
+     return [x+sin(a)*d,h,z+cos(a)*d]
+    })),old?rubber:grey)
+    if(!old)wrap([[-.004,.458],[.0005,.455],[.002,.449],[.003,.445]],rubber)
+   }else wrap([[-.156,.251],[-.117,.252],[-.091,.258],[-.076,.267],[-.052,.28],[-.027,low+.009]],old?rubber:grey)
    rounded(body,0,.467,2.34,1.56,.034,.069,rubber,.009)
    rounded(body,0,.254,2.127,1.336,.125,.441,rubber,.035)
    if(!old&&gpu){

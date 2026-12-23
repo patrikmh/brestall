@@ -114,14 +114,14 @@ const spill=`
  // Body coordinates have already been lowered by calibrate(). Locate the
  // light pools in the original panel coordinates shared with tailAssembly.
  float panelY=h+panelDrop;
- float plateY=mix(mix(.634,.626,earlyCar),mix(.713,.727,earlyCar),stationWagon);
+ float plateY=mix(mix(.634,.626,earlyCar),mix(.709,.724,earlyCar),stationWagon);
  vec2 plate=vec2(across,panelY-plateY);
  vec2 edgeOfPlate=max(abs(plate)-vec2(.268,.063),vec2(0.));
  outgoingLight*=1.-tailMask*.38*exp(-length(edgeOfPlate)*46.);
  vec2 recess=abs(plate+vec2(.0,.009))-vec2(mix(.323,.299,earlyCar),.068);
  float borderDistance=length(max(recess,0.))+min(0.,max(recess.x,recess.y))-.047;
  float fold=exp(-abs(borderDistance)*73.);
- float handle=exp(-abs(panelY-mix(.807,.562,earlyCar))*76.)*(1.-smoothstep(.128,.232,across));
+ float handle=exp(-abs(panelY-mix(.813,.566,earlyCar))*76.)*(1.-smoothstep(.128,.232,across));
  outgoingLight*=1.-tailMask*stationWagon*(.222*fold+.45*handle);
  vec2 brake=vec2(mix(mix(.721,.427,earlyCar),.795,stationWagon),mix(mix(.585,.682,earlyCar),.581,stationWagon));
  vec2 reversing=vec2(mix(mix(.515,.59,earlyCar),.792,stationWagon),mix(.692,.743,stationWagon));
@@ -219,8 +219,10 @@ export function trimFinish(material,options){
  ${weathering}
  float bright=smoothstep(.2,.6,metalness);
  float shelf=smoothstep(.74,.93,localNor.y)*smoothstep(2.17,2.27,abs(along))*smoothstep(.41,.45,h)*(1.-smoothstep(.5,.55,h));
- float settled=shelf*smoothstep(.4,.62,fineCrust.b*.55+crust.b*.5);
- film=max(film-.34*drops,0.)*mix(1.,.55,bright);
+ float settled=shelf*smoothstep(.4,.62,fineCrust.b*.55+crust.b*.5)*(1.-.7*bright);
+ // Salt clings to the bottom lip. The upper bead sheds most of it.
+ float bar=stationWagon*smoothstep(1.74,2.1,abs(along))*smoothstep(.24,.35,h);
+ film=max(film-.34*drops,0.)*mix(1.,.41,bright)*(1.-.61*bar);
  float covered=max(film,settled);
  float pebble=texture2D(spray,co*7.3).r-.36;
  diffuseColor.rgb*=1.+(.42*pebble*(1.-smoothstep(.002,.012,pixel))+.22*(broad-.36))*(1.-bright);
@@ -235,6 +237,9 @@ export function trimFinish(material,options){
  vec3 at=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
  vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
  float facing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),glaze=(1.-roughnessFactor)*(1.-roughnessFactor);
+ // The narrow rolled stainless edges catch the light even from behind.
+ float stripe=smoothstep(-.35,.17,ray.y)*(1.-smoothstep(.32,.94,ray.y));
+ outgoingLight+=bright*glaze*(.075+.38*stripe)*vec3(.77,.85,1.)*(.22+.78*noon)*(1.-covered);
  outgoingLight+=yardLights(at,ray)*mix(vec3(.05),material.specularColor,bright)*(1.+7.*facing*facing*facing)*glaze*openRay*2.6*(1.-.93*noon);
  #include <opaque_fragment>`)
  }
@@ -260,8 +265,8 @@ export function glazing(material,options){
  float grain=texture2D(spray,co*1.9).g;
  float speck=texture2D(flecks,co*vec2(1.47,2.9)+.4).r;
  float ends=smoothstep(.3,.5,abs(localNor.z)),rearPane=ends*step(.5,along),windscreen=ends*step(along,.5);
- float edgeBase=.916-panelDrop;
- float sill=opening.x-panelDrop;
+ float edgeBase=mix(.916,.9,stationWagon)-panelDrop;
+ float sill=mix(opening.x,mix(.905,.914,earlyCar),rearPane*stationWagon)-panelDrop;
  float top=min(h-sill,opening.y-h);
  float side=mix(1.,mix(.79-.1*clamp((h-.92)*2.2,0.,1.),.76-.11*clamp((h-.92)*2.2,0.,1.),rearPane)-across,ends);
  float rim=min(top,side);
@@ -271,14 +276,15 @@ export function glazing(material,options){
  float haze=.05+.16*smoothstep(.5,.75,lace)*(1.-smoothstep(0.,.27,rim));
  // Two overlapping sweeps on the windscreen, one on the tailgate.
  vec2 a=vec2(localPos.x*noseSign+.12,h-.94)*vec2(1.,1.16),b=vec2(localPos.x*noseSign-.55,h-.94)*vec2(1.,1.16);
- vec2 blade=vec2(localPos.x-.014*earlyCar,(h-edgeBase-mix(.034,.009,earlyCar))*1.047);
+ vec2 blade=vec2(localPos.x-.014*earlyCar,(h-edgeBase-mix(.049,-.016,earlyCar))*1.047);
  float sweep=windscreen*min(length(a),length(b))+(1.-windscreen)*length(blade)-mix(.575,.545,windscreen);
  float wiped=max(windscreen,rearPane*stationWagon)*step(sill,h);
  float line=wiped*(1.-smoothstep(.003,.017,abs(sweep)))*(.35+.65*grain);
  float clean=wiped*(1.-smoothstep(-.012,.004,sweep));
  float dried=(.09+.34*smoothstep(.12,.7,speck)*(1.-.6*rearPane)+.2*(grain-.33))*(1.-.93*clean);
  // Thirteen heater wires melt narrow bands across the rear window.
- float heater=(h-edgeBase-.018*earlyCar)*14./(.465-.069*earlyCar);
+ vec2 heating=mix(vec2(.018*earlyCar,.465-.069*earlyCar),mix(vec2(.022,.482),vec2(.032,.435),earlyCar),stationWagon);
+ float heater=(h-edgeBase-heating.x)*14./heating.y;
  float wire=.5+.5*cos(6.283185*heater);
  haze+=rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth(heater))));
  float cover=clamp(max(ice*.9,haze*(1.-.8*clean)+.42*dried+.3*line),0.,.93);
@@ -297,7 +303,15 @@ export function glazing(material,options){
  vec3 gloss=(radiance*openRay+min(yardLights(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
  vec3 crystals=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*cover;
  crystals+=vec3(.248,.003,.001)*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
- float tint=mix(.2,.27,rearPane)+.05*(1.-ends);
+ // The long side lights and tailgate pick up the blue horizon above
+ // the car. Keep the centre brake light visible through the heated pane.
+ float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
+ float tint=mix(.2,.27,rearPane)+.05*(1.-ends)+cargo*(.237+.15*smoothstep(.86,1.28,h));
+ vec3 horizon=mix(vec3(.026,.06,.113),vec3(.098,.189,.244),noon);
+ float band=smoothstep(.01,.13,ray.y)*(1.-.73*smoothstep(.26,.65,ray.y));
+ // Retain the warm reflection of the lamps in the side panes.
+ gloss*=1.+cargo*(.18+.31*(1.-noon));
+ gloss+=horizon*(.045+.135*band)*cargo*openRay*(1.-cover);
  gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*.4,vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
    .replace('#include <fog_fragment>',`
  #ifdef USE_FOG

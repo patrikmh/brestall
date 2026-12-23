@@ -1,7 +1,7 @@
 // Run from the checkout with node tests/bodywork.mjs
 import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
-import {variants,calibrate,stripRise} from '../dist/coachwork.js'
+import {variants,calibrate,stripRise,archLift} from '../dist/coachwork.js'
 import {rearLayouts} from '../dist/tail.js'
 import {backDoor} from '../dist/estate.js'
 import {gateLine,softwarePane} from '../dist/corners.js'
@@ -31,6 +31,33 @@ for(const [id,spec] of Object.entries(variants)){
    previous=middle
   }
   assert.ok(old?seam(.5)-edge(.5)>.05:seam(.5)-edge(.5)<.02)
+
+  // Check the silhouette after scaling the whole shell, including
+  // the taper at the D-pillars. Ranges protect the two game models
+  // from converging again, not a claim of factory glass dimensions.
+  const stations=[point(lo,0),point(hi,0),point(.205,edge(.205)),point(.84,edge(.84))]
+  const mock=new T.Group(),pane=new T.BufferGeometry()
+  mock.userData.outlet=new T.Vector3(0,.15,2.52)
+  pane.setAttribute('position',new T.Float32BufferAttribute(stations.flat(),3))
+  pane.setAttribute('normal',new T.Float32BufferAttribute(stations.flatMap(()=>[.2,.3,1]),3))
+  mock.add(new T.Mesh(pane))
+  calibrate(mock,spec,T,null)
+  const {position:p,normal:n}=pane.attributes
+  const height=p.getY(1)-p.getY(0),rake=p.getZ(0)-p.getZ(1)
+  const width=p.getX(2)*2*mock.scale.x,ratio=p.getX(3)/p.getX(2)
+  assert.ok(old?height>.455&&height<.48:height>.505&&height<.535,id+' glass height')
+  assert.ok(old?rake>.24&&rake<.27:rake>.16&&rake<.19,id+' rear rake')
+  assert.ok(old?width>1.27&&width<1.32:width>1.34&&width<1.39,id+' glass width')
+  assert.ok(old?ratio>.813&&ratio<.854:ratio>.86&&ratio<.9,id+' upper taper')
+  for(let i=0;i<n.count;i++){
+   assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<1e-5)
+  }
+  assert.equal(archLift(old,0),0)
+  assert.equal(archLift(old,1),0)
+  assert.ok(archLift(old,.71)>0)
+  assert.equal(archLift(old,.71),archLift(old,-.71))
+  assert.ok(spec.bLean>0&&spec.cLean>spec.bLean)
+  assert.ok(spec.roofEnd-spec.dWidth>spec.cPost-spec.cLean+.75)
  }else{
   assert.deepEqual(lamps[0],old?[5,5,4]:[4,5,0])
   assert.deepEqual(lamps[1],old?[1,2,3]:[4,2,3])

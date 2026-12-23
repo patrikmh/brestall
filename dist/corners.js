@@ -31,7 +31,7 @@ function fillet(dist,r){
 }
 export function gateLine(old,y){
  const k=clamp((y-.489)/.423)
- return (old?.739:.724)+(old?.016:.006)*k-(old?.041:.013)*sq(1-k)
+ return (old?.739:.724)+(old?.016:.006)*k-(old?.051:.008)*sq(1-k)
 }
 // u increases outwards across each lamp. The outermost edge leans back with
 // the bonnet on the front and returns into the pressed quarter on the rear.

@@ -75,7 +75,14 @@ const fragmentShader=`
   float bands=1.-.23*line(v-.125,.009)-.25*line(v-.9,.011);
   float rim=(.32+.68*smoothstep(.009,.079,edge))*(1.-.21*side*side);
   vec3 dye=clear?vec3(.344,.398,.413):amber?vec3(.659,.118,.0017):vec3(.178,.0018,.0051);
-  if(code>3.5&&!positionOnly)dye*=.81;
+  if(code>3.5&&!positionOnly)dye*=.81+.14*estate;
+  // Ribs in the larger estate lens break up the reflection. The
+  // reflector is deeper than the clear reversing-light cell above it.
+  if(estate>.5){
+   float bevel=smoothstep(.03,.13,v)*(1.-smoothstep(.88,.985,v));
+   dye*=mix(.72,1.,bevel)*(.92+.12*flute);
+   if(amber)dye*=vec3(1.,.79,.65);
+  }
   float para=.124+.59*bowl+.203*flute+.31*stray+bandsY+.042*dimple;
   para+=.269*cutoff+.29*cup*(.42+.46*lower+.47*ribs.x)+.32*shaft+.084*foil+.111*vertical;
   vec3 color=dye*(.33+.79*day)*(.37+.64*para+.15*emboss);
@@ -99,7 +106,8 @@ const fragmentShader=`
   if(tail&&estate>.5){
    float cut=mix(.31,.24,early);
    float ref=1.-smoothstep(cut-.011,cut+.011,v);
-   color=mix(color,vec3(.216,.0007,.003)*(.72+.18*dimple+.47*day),ref);
+   float catEye=.71+.21*dimple+.13*cos((u+v)*97.)*aa.x*aa.y;
+   color=mix(color,vec3(.157,.0007,.003)*(catEye+.46*day),ref);
    color*=1.-.68*line(v-cut,.014);
    color+=vec3(.045,.018,.009)*line(v-cut+.032,.006);
   }
@@ -138,7 +146,7 @@ export function tailAssembly(opts){
  const bus={day,stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0},estate:{value:+wagon},early:{value:+old}}
  const glass=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:bus}):null
  body.userData.rear.bus=bus
- const div=wagon?(old?[.505,.616,.705,.784,.897]:[.502,.626,.705,.774,.886]):(old?[.518,.625,.738]:[.53,.639,.747])
+ const div=wagon?(old?[.511,.633,.706,.782,.881]:[.512,.629,.707,.777,.892]):(old?[.518,.625,.738]:[.53,.639,.747])
  const lo=div[0],hi=div.at(-1),x0=old?.342:.304
  for(const s of [-1,1]){
   const panel=corner({...opts,s,x0,lo,hi})
