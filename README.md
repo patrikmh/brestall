@@ -1,16 +1,27 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen vid Depot Mantorp. Varje bil har tre trimnivåer.
+Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer.
 
 ## Starta spelet
 
-Version 25 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 26 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Banan, snön och ljuset i version 26
+
+[Se parkeringen och macken i version 25 och 26](docs/omgivning-v26.webp). Bilderna är tagna med spelkameran i skymning.
+
+Banan är nu ungefär 420 × 520 meter. Du kan köra hela varvet runt Depot på Runvägen, Bygdevägen, Hedvägen och den stora vägen i söder. Fälten går också att köra på, men den djupa snön bromsar bilen. Tryck V och välj startplats: Parkeringen, Lastbilarna, Macken eller Baksidan.
+
+- **Hjulspår** – däckmönstret pressas ner i snön och lös snö skjuts upp längs kanterna. Spåren ligger kvar ungefär 40 meter runt bilen på dator och 28 meter på mobil.
+- **Snörök** – hjulspinn och sladdar river upp snö som lyses av bromsljus, helljus och lyktstolpar. Klumparna som slungas iväg blir liggande bredvid spåren.
+- **Ljus** – ljuset på marken, diset vid horisonten och reflexerna i isen följer himlen. Varje lampa kastar egna skuggor.
+- **Omgivning** – affären, macken, grannhusen och skogen är nya. Skyltarna på grannhusen är påhittade.
 
 ## Hjulspinn och körkänsla i version 25
 
@@ -20,15 +31,15 @@ Spinnet hörs som ett rasp på is och ett dovare knaster i snö. Snön skjuter u
 
 | Modell | Körkänsla | 0–40 km/h med Original |
 | --- | --- | ---: |
-| PV544 | Snabb styrning och kraftig motorbroms | 4,85 s |
-| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 5,33 s |
-| 145 | Lugn styrning, kränger mer i kurvor | 5,01 s |
-| 244 | Direkt styrning, lätt att ställa ut | 4,59 s |
-| 245 | Stadigare bakvagn än 244 | 4,97 s |
-| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 4,37 s |
-| 745 | Lätt motorbroms, håller långa sladdar | 4,72 s |
+| PV544 | Snabb styrning och kraftig motorbroms | 4,47 s |
+| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 5,16 s |
+| 145 | Lugn styrning, kränger mer i kurvor | 4,62 s |
+| 244 | Direkt styrning, lätt att ställa ut | 4,28 s |
+| 245 | Stadigare bakvagn än 244 | 4,60 s |
+| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 4,10 s |
+| 745 | Lätt motorbroms, håller långa sladdar | 4,43 s |
 
-Tiderna är mätningar i spelet på samma snöiga raksträcka från startpunkten i riktning mot ökande x, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
+Tiderna är mätningar i spelet från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
 
 ## Dubbla spakar
 
@@ -149,13 +160,31 @@ Bilarna är uppdelade i flera moduler.
 
 Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.
 
+Omgivningen byggs av de här modulerna.
+
+| Modul | Innehåll |
+| --- | --- |
+| `site.js` | Kartan: vägar, byggnader, hinder, lampor och startplatser |
+| `terrain.js`, `groundmesh.js` | Plogvallar, snöhögar och marknätet |
+| `snowfield.js`, `snowtex.js` | Snö, is och asfalt med sina texturer |
+| `tracks.js` | Hjulspår |
+| `powder.js`, `snowlight.js` | Snörök, snöklumpar och ljuset på dem |
+| `daylight.js`, `yardlight.js`, `film.js` | Himmel och dis, lampor och skuggor, exponering och glöd |
+| `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
+| `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |
+| `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
+| `thin.js` | Lätta kopior av parkerade bilar på håll |
+| `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
+
+Flyttar du något i `site.js` kan du köra `node tests/site.mjs`. Testet kontrollerar att startplatserna är fria, att vägarna är öppna och att alla platser går att nå.
+
 Kör testerna med Node.js 24.
 
 ```sh
 npm test
 ```
 
-För att bygga om WebAssembly-filerna med Zig 0.12 kör du `sh native/build.sh`. För att återskapa snötexturen kör du `node native/firn.mjs`.
+För att bygga om WebAssembly-filerna kör du `sh native/build.sh` med clang och wasm-ld från LLVM 15 eller senare. Med Zig 0.12 kör du `ZIG=zig sh native/build.sh`. För att återskapa snötexturen kör du `node native/firn.mjs`.
 
 ## Material
 

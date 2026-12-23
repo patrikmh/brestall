@@ -1,4 +1,3 @@
-import {snowRadiance} from './snowlight.js'
 import {site,halls,station,shelters,masts,trucks,zones} from './site.js'
 import * as T from './three.module.js'
 
@@ -83,11 +82,12 @@ export function makeSnowpack(mask,plan){
   [11.8,-19.2,4.2,1.88,.34,.154],[7.8,-31,6.7,1.57,.14,.245],
   [10,4.2,3.8,1.53,-.75,.144],[18.6,2.1,3.1,1.29,-1.06,.153],
   [15.9,8.52,4.6,1.31,-.27,.146],[-6,5.5,8,2.1,.12,.199],
-  [23,-9.6,5.45,1.52,.68,.196],[33,11.8,5.6,1.46,-.44,.191]]
+  [23,-9.6,5.45,1.52,.68,.196],[33,11.8,5.6,1.46,-.44,.12]]
  for(const d of features)drift(...d)
  for(let j=0;j<190;j++){
   const x=-73+random()*147,z=-60+random()*184
-  if(x>1&&x<28&&z>-34&&z<15)continue
+  // Room to get going from the start place and to slide a full circle.
+  if(x>1&&x<28&&z>-34&&z<15||x>26&&x<54&&z>-52&&z<34)continue
   let a=random()*1.7-.85,w=1+random()*1.4,l=2.9+random()*6.3,h=.07+.17*random()
   drift(x,z,l,w,a,h)
   if(j%3==0)drift(x+.56*l*cos(a),z+.56*l*sin(a)-1,l*.51,w*.68,a-.29,h*.65)
@@ -107,8 +107,8 @@ export function makeSnowpack(mask,plan){
  for(const [x,z,l] of trucks)drift(x+2.3,z+l*.3,l*.62,1.15,1.52,.19)
  // Intermittent wind slabs, a scalloped edge and a longer wind shadow.
  const slabs=[[8.7,-35,7,5.25,.04,.5],[3,-9,6.3,3.54,.8,.452],[23,-3,6.93,3.6,-1.23,.52],[-27,13,9,4.6,-.38,.5],[-33,-21,6,4,.9,.48],
- [-51,-14,5.8,4.1,.24,.5],[-60,58,7,4.7,1.12,.5],[41,61,7.3,4.8,.58,.45],[32,-43,8,4,-.17,.5],[59,-34,7,4.2,-1.36,.5],[24,28,6.2,3.8,1,.5],
- [-17,43,9.3,3.5,.15,.55],[10,58,6,5.4,.51,.46],[-46,66,8,4,-.14,.5],[-20,-46,7.2,3.5,-.88,.44],[64,24,7,4.6,.84,.52],[38,-6,5.8,3.3,-1.11,.46],
+ [-51,-14,5.8,4.1,.24,.5],[-60,58,7,4.7,1.12,.5],[41,61,7.3,4.8,.58,.45],[32,-43,8,4,-.17,.26],[59,-34,7,4.2,-1.36,.5],[24,28,6.2,3.8,1,.5],
+ [-17,43,9.3,3.5,.15,.55],[10,58,6,5.4,.51,.46],[-46,66,8,4,-.14,.5],[-20,-46,7.2,3.5,-.88,.44],[64,24,7,4.6,.84,.52],[38,-6,5.8,3.3,-1.11,.17],
  [-10,24,4.5,3.6,.24,.48],[37,95,8.2,4,.3,.52],[-14,104,7,4.6,-.5,.5],[-46,110,8,3.6,.2,.5],[66,74,6,3.4,1.2,.44],[4,117,9,3.2,-.1,.5]]
  for(let [x,z,l,w,a,h] of slabs){
   drift(x,z,l,w,a,h)
@@ -193,109 +193,4 @@ export function makeSnowpack(mask,plan){
  }
  function reset(){depth.set(unpacked);clean();texture.needsUpdate=true}
  return {sample,crush,texture,reset,flush}
-}
-
-// Billboards are instanced so a dense rooster tail costs one draw call.
-// They have finite lives in world space, including after a sudden spin.
-export function makeMist(scene,webgl,mobile,canvas,lightField){
- const count=mobile?310:494
- let seed=910,random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
- const pool=Array.from({length:count},()=>({position:new T.Vector3(),v:new T.Vector3(),life:0}))
- let head=0,n=0,offsets,sizes,colors,geo,batch
- if(webgl){
-  const sheet=canvas(192,192,(c,w,h)=>{
-   for(let j=0;j<244;j++){
-    const a=6.283*random(),r=.368*Math.sqrt(random()),cx=(.5+r*cos(a))*w,cy=(.5+r*sin(a))*h
-    const l=5+random()*21
-    let g=c.createRadialGradient(cx,cy,0,cx,cy,l)
-    g.addColorStop(0,'rgba(255,255,255,'+(.15*(1-r*2.68))+')')
-    g.addColorStop(.64,'rgba(255,255,255,'+(.046*(1-r*2.68))+')')
-    g.addColorStop(1,'rgba(255,255,255,0)')
-    c.fillStyle=g;c.fillRect(cx-l,cy-l,2*l,2*l)
-   }
-  })
-  const quad=new T.PlaneGeometry(1,1)
-  geo=new T.InstancedBufferGeometry()
-  geo.index=quad.index;geo.setAttribute('position',quad.attributes.position);geo.setAttribute('uv',quad.attributes.uv)
-  function attrib(name,k){
-   let a=new T.InstancedBufferAttribute(new Float32Array(count*k),k)
-   a.setUsage(T.DynamicDrawUsage);geo.setAttribute(name,a);return a
-  }
-  offsets=attrib('centerP',3);sizes=attrib('extent',3);colors=attrib('mistTint',4)
-  batch=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...lightField,puff:{value:sheet}},
-    vertexShader:snowRadiance+`attribute vec3 centerP,extent;
-    attribute vec4 mistTint;varying vec4 tint;varying vec2 tile;
-    void main(){
-     tile=uv;
-     vec4 mv=viewMatrix*vec4(centerP,1.);
-     float a=cos(extent.z),b=sin(extent.z);
-     mv.xy+=mat2(a,b,-b,a)*(position.xy*extent.xy);
-     vec3 point=centerP+(vec4(mv.xy-(viewMatrix*vec4(centerP,1.)).xy,0.,0.)*viewMatrix).xyz;
-     tint=vec4(scatterAt(point,.98)*mistTint.r,mistTint.a);
-     tint.a*=smoothstep(-.08,.14,point.y+.051);
-     tint.a*=smoothstep(.76,2.1,-mv.z);
-     vec3 toCar=(viewMatrix*vec4(center.x,.874,center.y,1.)).xyz;
-     vec2 separation=mv.xy-toCar.xy*(mv.z/min(-.1,toCar.z));
-     float pass=length(separation*vec2(.756,1.14));
-     float cover=1.-smoothstep(.28,1.325,pass);
-     float front=smoothstep(.64,2.01,mv.z-toCar.z);
-     tint.a*=1.-.694*front*cover;
-     gl_Position=projectionMatrix*mv;
-    }`,
-    fragmentShader:`uniform sampler2D puff;varying vec4 tint;varying vec2 tile;
-    void main(){
-     float m=texture2D(puff,tile).a;
-     float grain=texture2D(puff,fract(tile*2.13)).a;
-     float wisps=texture2D(puff,fract(tile*4.9+vec2(.4,.1))).a;
-     float mask=min(1.,pow(m,.92)*(.97+1.43*grain+.57*wisps));
-     gl_FragColor=vec4(tint.rgb,tint.a*mask);
-    }`}))
-  batch.layers.set(1);batch.frustumCulled=false;batch.renderOrder=4;batch.visible=false
-  scene.add(batch)
- }
- function spawn(steam,x,y,z,vx,vy,vz,lifetime,strength,span){
-  let p=pool[head++%count]
-  p.position.set(x,y,z);p.v.set(vx,vy,vz)
-  p.life=p.total=lifetime;p.steam=steam;p.base=strength;p.size=span
-  p.angle=random()*6.28;p.twist=random()*4.6-2.3
- }
- function update(dt,x,z,sn,cs,brake){
-  n=0
-  for(const p of pool){
-   if(p.life<=0)continue
-   p.life-=dt
-   if(p.life<=0)continue
-   let steam=p.steam,t=1-p.life/p.total,age=t*p.total
-   let r=p.position,v=p.v,drag=exp(-dt*(steam?2.16:2.55))
-   const wind=lightField.storm.value,swirl=steam?.45:1.55
-   const WX=.61+wind*3.63+swirl*sin(age*4.26+p.angle),WZ=.21-wind+swirl*cos(age*3.15-p.angle)
-   v.x=WX+(v.x-WX)*drag;v.z=WZ+(v.z-WZ)*drag
-   v.y=steam?lerp(v.y,.416+.19*t,1-drag):v.y*drag+(.41*sin(age*7+p.angle)-.4)*dt
-   r.addScaledVector(v,dt);r.y=max(.077,r.y)
-   p.angle+=dt*p.twist*(1.-.77*t)
-   p.radius=p.size*(steam?.087+1.29*t**.75:.173+.96*Math.sqrt(t))
-   p.alpha=p.base*(1-t)**(steam?1.82:1.55)*min(1,.32+age*18)
-   if(!webgl){
-    const fx=(r.x-x)*cs-(r.z-z)*sn,fz=(r.x-x)*sn+(r.z-z)*cs
-    let warm=hypot(r.x-58*Math.round(r.x/58),abs(r.z)-34)<13
-    let tail=fz>2&&fz<4.2&&abs(fx)<1.64&&r.y<1.4
-    p.shade=tail&&brake?'#ff5a37':tail&&lightField.back.value?'#fffbd8':warm?'#ffd3a0':fz< -2&&abs(fx)<2.1?'#fff3c9':'#c6daed'
-    continue
-   }
-   offsets.setXYZ(n,r.x,r.y,r.z)
-   sizes.setXYZ(n,p.radius*1.14,p.radius*(steam?.9:.83),p.angle)
-   colors.setXYZW(n,(steam?.753:1.045)*(.882+.17*cos(p.angle)),0,0,p.alpha)
-   n++
-  }
-  if(webgl){
-   batch.visible=n>0;geo.instanceCount=n
-   if(n)for(const attr of [offsets,sizes,colors]){
-    attr.clearUpdateRanges()
-    attr.addUpdateRange(0,n*attr.itemSize)
-    attr.needsUpdate=true
-   }
-  }
- }
- function clear(){for(let p of pool)p.life=0;head=n=0;if(batch)batch.visible=false}
- return {pool,spawn,update,clear}
 }

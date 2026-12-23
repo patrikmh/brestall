@@ -62,7 +62,8 @@ export function createFilm({R,coarse,rig,climate}){
   fragmentShader:`varying vec2 vUV;uniform sampler2D picture,bloom;uniform float bloomSum;
   ${opticsGLSL}
   #ifdef DEPTH_DETAIL
-  float Z(vec2 co){float s=texture2D(distZ,co).x;return 16./(320.-s*319.95);}
+  // The near and far planes of the camera in game.js.
+  float Z(vec2 co){float s=texture2D(distZ,co).x;return .16*900./(900.-s*899.84);}
   float cavity(){
    vec2 slope=1./vec2(textureSize(distZ,0));
    float z=Z(vUV);

@@ -50,12 +50,13 @@ import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
 import {surroundings} from './road-audio.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
-import {makeSnowpack,makeMist} from './winter.js'
+import {makeSnowpack} from './winter.js'
+import {makeMist,makeCrumbs} from './powder.js'
 import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
 import * as T from './three.module.js'
-const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.05,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
+const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.16,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
 document.body.prepend(R.domElement)
 const isTouch=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches
 const rig=chase()
@@ -94,7 +95,9 @@ const climate={day:{value:0},night:{value:0},storm:{value:0},horizon:{value:new 
 const daylight=R.isWebGLRenderer?createDaylight({R,scene,climate,clouds,coarse:isTouch}):null
 const sky=daylight?.sky??group(scene)
 let lastReflection=-1,previousEye=new V(),previousView=new T.Quaternion()
-let mirrored=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(640,384,{...R.isWebGLRenderer?deepColour(R,isTouch):{},generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorView=new T.Matrix4(),reflectAim=new V
+// The mirror picture needs smaller copies of itself in every frame. Phones can
+// make those on the GPU for half floats, but not always for the packed format.
+let mirrored=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(640,384,{...R.isWebGLRenderer?deepColour(R,false):{},generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorView=new T.Matrix4(),reflectAim=new V
 function reflect(){
 let w=Math.min(isTouch?514:850,Math.round(innerWidth*.54*quality))
 const height=Math.round(w/cam.aspect)
@@ -365,7 +368,8 @@ function build(model,color){
  if(vintage)body.userData.classic=vintage
  body.userData.rear={red,brakeChamber,backChamber,stops,backs}
  body.userData.residue={value:new T.Vector4(.043,.043,0,0)}
- let paint=weather(new T.MeshPhysicalMaterial({color,metalness:.12,roughness:.46,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.5,side:T.DoubleSide}),false,body,old,wagon)
+ // The colour lies under the lacquer, which takes nearly all of the shine.
+ let paint=weather(new T.MeshPhysicalMaterial({color,metalness:.12,roughness:.46,specularIntensity:.32,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.5,side:T.DoubleSide}),false,body,old,wagon)
  let glass=weather(std(0x10212e,.155,.33,{transparent:true,opacity:.512,side:T.DoubleSide,envMapIntensity:1,depthWrite:false}),true,body,old,wagon)
  paint.userData.carFinish=true
  glass.forceSinglePass=true
@@ -1394,8 +1398,10 @@ function skyChange(hour,weather){
  sun.intensity=(1.61+day*1.65-night*1.13)*(1-.48*cloudCover)
  if(daylight){
   daylight.change(hour)
+  // After sunset only the glow in the sky is left of the sun.
+  const gone=(1-day)*(1-night);sun.intensity*=1-.55*gone;sun.color.lerp(new T.Color(1,.5,.42),.6*gone)
   const eve=glare.eve.value=1-.935*day
-  glare.lampTint.value.set(1,.75+.04*night,.47+.08*night).multiplyScalar((.74+.36*night)*eve)
+  glare.lampTint.value.set(1,.76+.07*night,.49+.15*night).multiplyScalar((.76+.32*night)*eve)
   glare.shopTint.value.set(1,.73,.46).multiplyScalar(.78*eve+.03)
   glare.coldTint.value.set(.64,.87,1).multiplyScalar(1.35*eve+.02)
   glare.fogDensity.value=scene.fog.density
@@ -1698,8 +1704,8 @@ function jumpTo(where){
  ;[x,z,yaw]=zones[where].at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;x=15;z=4;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;yaw=view=.16;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
-function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();sprayCloud.visible=false;breath=0}
+function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();crumbs?.clear();sprayCloud.visible=false;breath=0}
 // Obstacles sorted into squares of eight metres.
 const squares=new Map(),none=[]
 for(const o of obstacles){
@@ -1855,8 +1861,8 @@ let [u,v]=pos(x,z,yaw),[a,b]=pos(previous.x,previous.z,previous.yaw)
 if(wheelMarks){
  // Angle between where the tyre points and where it is going.
  const heading=yaw+(side<0?wheels.find(w=>w.z<0&&w.pivot.position.x*s>0)?.pivot.rotation.y??0:0),way=atan2(a-u,b-v)
- const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=side>0?min(1,chassis.spin*.12):0
- wheelMarks.add(a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.16+deep*4.2)*(1+skid*.9+spun*.5)))
+ const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=side>0?chassis.powerSlip:0
+ wheelMarks.add(side+1+(s+1)/2,a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.16+deep*4.2)*(1+skid*.9+spun*.5)))
 }
 let o=stamp,ha=pack.sample(a,b),hb=pack.sample(u,v),length=hypot(u-a,v-b)
  o.position.set((u+a)/2,(ha+hb)*.5+.012,(v+b)/2)
@@ -1874,7 +1880,7 @@ if(R.isWebGLRenderer){
 }
 marks.count=min(1800,mark);marks.instanceMatrix.needsUpdate=true
 previous.x=x;previous.z=z;previous.yaw=yaw}
-const mist=makeMist(scene,R.isWebGLRenderer,isTouch,canvas,lightField)
+const mist=makeMist(scene,R,isTouch,lightField,{field:{value:pack.texture},relief:{value:terrain?.texture}})
 const grains=isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
 const flecks=new T.BufferGeometry(),bits=new T.BufferAttribute(grainPos,3).setUsage(T.DynamicDrawUsage)
 flecks.setAttribute('position',bits)
@@ -1885,6 +1891,7 @@ const uploadSpray=R.isWebGLRenderer?sprayStream(flecks,grains):null
 let grainMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...lightField,focalPx:{value:700}},vertexShader:snowRadiance+grainsVertex,fragmentShader:grainsFragment})
 const sprayCloud=new T.Points(flecks,grainMaterial)
 sprayCloud.layers.set(1);sprayCloud.frustumCulled=false;sprayCloud.renderOrder=5;scene.add(sprayCloud)
+const crumbs=R.isWebGLRenderer?makeCrumbs(scene,grainMaterial,isTouch?320:900):null
 let speck=0,breath=0
 function powder(dt,sn,cs){
  let any=false
@@ -1897,7 +1904,7 @@ function powder(dt,sn,cs){
   // A pair of narrow, fast fans starts at the contact patches, even
   // before the car gets moving. Clear ice throws fewer, finer grains.
   const spray=spin*(.16+.49*surface)
-  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65))+spray+.057*drift)
+  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65))+spray+(front?.07:.17)*drift)
   if(force<.025)continue
   let ejection=(fast+.39*heavy+.46*spin)*(.24+force)
   // Incoming loose snow goes over the shoulders of the tyres. A sliding
@@ -1932,7 +1939,7 @@ function powder(dt,sn,cs){
    kick+=side*spin*.96
    mist.spawn(false,w.px+cs*side*.17,base+.04,w.pz-sn*side*.17,
     sn*back+cs*kick+vx*.38,.3+(.84+depth*3.1+spin*1.22+wall*1.44)*rnd(),cs*back-sn*kick+vz*.38,
-    1.01+depth*.57+rnd()*.46-.18*spin,.56+.42*force,1.21+depth*1.29+rnd()*.85-.27*spin)
+    1.01+depth*.57+rnd()*.46-.18*spin,min(.86,.14+.66*force),1.21+depth*1.29+rnd()*.85-.27*spin)
    if(!front&&rnd()<.28+spin*.12){
     // Fine mist stays suspended after larger chunks have hit the ground.
     mist.spawn(false,w.px+cs*side*.17,base,w.pz-sn*side*.17,
@@ -1950,6 +1957,7 @@ function powder(dt,sn,cs){
   grainVel[i+1]-=(9.81+grainVel[i+1]*.27)*dt
   grainPos[i]+=grainVel[i]*dt;grainPos[i+1]+=grainVel[i+1]*dt;grainPos[i+2]+=grainVel[i+2]*dt
   if(grainPos[i+1]<.71&&grainVel[i+1]<0&&grainPos[i+1]<=pack.sample(grainPos[i],grainPos[i+2])+.012){
+   if(r>.93&&grainVel[i+1]>-2.31||r>.62&&r<.72)crumbs?.drop(grainPos[i],.714*pack.sample(grainPos[i],grainPos[i+2])+.012,grainPos[i+2])
    if(r>.858&&grainVel[i+1]<-2.31){
     grainPos[i+1]=pack.sample(grainPos[i],grainPos[i+2])+.019
     grainVel[i+1]*=-.221;grainVel[i]*=.64;grainVel[i+2]*=.64;any=true
@@ -1959,10 +1967,8 @@ function powder(dt,sn,cs){
   if(grainPos[i+1]>.0){firstLive=min(i,firstLive);lastLive=i}
  }
  sprayCloud.visible=any&&lastLive>=firstLive
- if(sprayCloud.visible){
-  if(uploadSpray)uploadSpray(grainPos,grainSeed,firstLive,lastLive)
-  grainMaterial.uniforms.focalPx.value=.5*R.domElement.height/Math.tan(cam.fov*pi/360)
- }
+ if(sprayCloud.visible&&uploadSpray)uploadSpray(grainPos,grainSeed,firstLive,lastLive)
+ grainMaterial.uniforms.focalPx.value=.5*R.domElement.height/Math.tan(cam.fov*pi/360)
 }
 const outlet=new V
 function plume(dt){
@@ -2135,7 +2141,11 @@ for(const l of lampSites){
 const eve=(1-.935*climate.day.value),under=cl(1-(hypot(max(0,abs(x-168)-6),max(0,abs(z-63.6)-11))/9),0,1)
 lamp.position.set(first[0],first[1]+.1,first[2]);fillLamp.position.set(runner[0],runner[1]+.1,runner[2])
 lamp.intensity=(first[1]>10?1032:300)*eve*(1-under);fillLamp.intensity=(runner[1]>10?927:270)*eve*cl(next/max(.001,best)*1.6-.25,0,1)
-lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)
+if(daylight){
+ // The same tint as on the snow, so that a car under a lamp belongs there.
+ const {x:r,y:g,z:b}=glare.lampTint.value
+ lamp.color.setRGB(1,g/r,b/r);fillLamp.color.copy(lamp.color);lamp.intensity*=.74;fillLamp.intensity*=.74
+}else{lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)}
 if(under>0){fillLamp.position.set(168,4.3,z<63.6?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
 glare.lampNear.value=cl(best*1.5-.12,0,1)
 updateBeams();if(playing)gauge()
@@ -2275,7 +2285,7 @@ function sampleMap(t){
  return t.userData.bitmap
 }
 const paintFloor=softwareFloor()
-const cullVP=new T.Frustum(),cc=new T.Matrix4(),screenMVP=new T.Matrix4(),snorm=new T.Matrix3(),temp=new T.Vector3(),tempCol=new T.Color(),projected=[]
+const cullVP=new T.Frustum(),cc=new T.Matrix4(),screenMVP=new T.Matrix4(),print=new T.Matrix4(),snorm=new T.Matrix3(),temp=new T.Vector3(),tempCol=new T.Color(),projected=[]
 // Dispatch after physics and camera placement. The CPU can update the
 // lights, instruments and all snow particles while the workers shade ice.
 let job=null
@@ -2339,10 +2349,10 @@ function present(){
 // Blend tyre prints only once the asynchronous ground strips have joined
 // the foreground. Reject distant and out-of-frame quads before projecting.
 for(let i=max(0,mark-450);i<mark;i++){
- marks.getMatrixAt(i%1800,m)
- temp.setFromMatrixPosition(m).applyMatrix4(mat)
+ marks.getMatrixAt(i%1800,print)
+ temp.setFromMatrixPosition(print).applyMatrix4(mat)
  if(temp.z>-.66||temp.z< -58||abs(temp.x)>1-W*.5*temp.z/f||abs(temp.y)>1-H*.5*temp.z/f)continue
- draw(marks,m)
+ draw(marks,print)
 }
 c.putImageData(img,0,0);speedFilter()
 function spot(x,y,z,size,color){

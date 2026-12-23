@@ -90,7 +90,7 @@ export function parked({g,type,x,col,metallic=0,weather,finish,std,flat,mesh,tub
  const {abs,sin,cos,sqrt,PI}=Math,saab=type==='Saab',lc=type==='Toyota',ev=type==='Tesla',van=type==='Van'
  const half=saab?.849:van?.985:.934,ax=lc?1.365:saab?1.268:van?1.67:1.438,tyre=lc?.394:van?.35:ev?.339:.318,f=lc?2.264:saab?2.253:van?2.7:2.324
  const gpu=!!R.isWebGLRenderer,fine=gpu&&!isTouch
- const base=gpu?new T.MeshPhysicalMaterial({color:col,clearcoat:1,clearcoatRoughness:.07,envMapIntensity:1.4,side:T.DoubleSide}):std(col,ev?.213:.362,.25,{side:T.DoubleSide})
+ const base=gpu?new T.MeshPhysicalMaterial({color:col,specularIntensity:.4,clearcoat:1,clearcoatRoughness:.07,envMapIntensity:1.4,side:T.DoubleSide}):std(col,ev?.213:.362,.25,{side:T.DoubleSide})
  base.userData.metallic=metallic
  const outlineOf={sill:lc?1.1:van?1.12:.9,header:lc?1.8:van?2.08:1.36}
  const coat=weather(base,false,ax,outlineOf),glass=weather(std(0x243849,.166,.61,{side:T.DoubleSide,transparent:gpu,depthWrite:!gpu}),true,ax,outlineOf)
@@ -167,7 +167,7 @@ export function parked({g,type,x,col,metallic=0,weather,finish,std,flat,mesh,tub
    // Pressed panel with a raised field and the runner for the sliding door.
    for(const [a,b] of [[-2.38,-1.02],[-.92,.38]]){
     const lip=(i,o)=>[[a+i,.12+i],[b-i,.12+i],[b-i,.9-i],[a+i,.9-i]].map(([z,k])=>frame(s,z,k,o))
-    loft(g,[lip(0,.0065),lip(.012,.013),lip(.05,.0135),lip(.062,.0075),lip(.3,.0075)].map(r=>[...r,r[0]]),coat)
+    loft(g,[lip(0,.0065),lip(.012,.013),lip(.016,.0135),lip(.046,.0135),lip(.05,.013),lip(.062,.008),lip(.066,.0075),lip(.3,.0075)].map(r=>[...r,r[0]]),coat)
    }
    rail(s,span(-2.3,-.98,6),.045,[[.007,-.018],[.018,-.016],[.018,.012],[.007,.016]],mould)
   }else loft(g,stations.map(z=>ks.map(k=>frame(s,z,k))),glass)

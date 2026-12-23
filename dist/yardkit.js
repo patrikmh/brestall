@@ -112,7 +112,7 @@ const surface=`
   float ledge=smoothstep(.62,.93,kitBase.y),blown=smoothstep(.25,.95,dot(kitBase,vec3(-.94,.18,-.27)));
   // Two scales at once, so that no patch of snow comes back along a wall.
   float cling=texture2D(driftMap,kitUV*.31+kitBase.xz).b*.6+texture2D(driftMap,kitUV.yx*.083+.37).b*.4;
-  float white=max(ledge*smoothstep(.22,.5,cling+ledge*.22),blown*smoothstep(.50,.72,cling)*.5)*(1.-kitShelter);
+  float white=max(ledge*smoothstep(.22,.5,cling+ledge*.22),blown*smoothstep(.36,.66,cling)*.24)*(1.-kitShelter);
   base=mix(base,vec3(.78,.82,.86),white*.93);metalnessFactor*=1.-white;roughnessFactor=mix(roughnessFactor,.9,white);
  }
  diffuseColor.rgb=base;roughnessFactor=clamp(roughnessFactor,.05,1.);

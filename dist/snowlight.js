@@ -26,39 +26,43 @@ export const snowRadiance=`
   // Ice crystals scatter mostly forwards, so the air glows towards the sun.
   float ahead=max(0.,dot(normalize(p-cameraPosition),keyDir));
   light+=keyTint*(.34+1.7*pow(ahead,9.));
-  light+=lampTint*lampsAt(p)*.62+(shopTint*near.g+coldTint*near.b)*exp(-p.y*.22);
+  light+=lampTint*lampsAt(p)*.86+(shopTint*near.g+coldTint*near.b)*exp(-p.y*.22);
   vec3 facing=normalize(vec3(-forward.x,.35,-forward.y));
   light+=headlamps(p,facing,.55,day)*(.62+.5*power)+taillamps(p,vec3(0.,1.,0.),day)*1.5;
   if(flame.w>0.){vec3 d=p-flame.xyz;light+=vec3(2.6,.72,.16)*flame.w*exp(-dot(d,d)*2.59);}
-  return light*mix(1.04,.84,dust);
+  // Light that bounces about between the grains loses some of its colour.
+  return mix(light,vec3(dot(light,vec3(.24,.69,.07))),.22)*mix(1.04,.84,dust);
  }
 `
+// Dust, crumbs and lumps. The seed decides which: the largest are lumps that
+// can be told apart, with a lit side and one in the shade.
 export const grainsVertex=`
- attribute float seed;uniform float focalPx;varying float strength;varying vec3 colorGrain;
- varying vec2 sweep;
+ attribute float seed;uniform float focalPx;varying float strength,lump,rest;varying vec3 colorGrain;varying vec3 form;
  void main(){
+  float still=floor(seed),s=seed-still;rest=still;
   vec4 mv=viewMatrix*vec4(position,1.);
   gl_Position=projectionMatrix*mv;
-  float crystal=seed*seed;
-  float chunk=smoothstep(.932,1.,seed);
-  gl_PointSize=clamp((.013+crystal*.034+chunk*.085)*focalPx/max(.1,-mv.z),1.,17.);
-  strength=step(.01,position.y)*smoothstep(.72,1.54,-mv.z)*(.5+.5*seed);
-  float phase=seed*741.+seconds*(9.+seed*6.);
-  sweep=vec2(cos(phase),sin(phase));
-  colorGrain=scatterAt(position,.16)*(.8+.2*seed+.95*pow(abs(sweep.y),34.));
+  float chunk=smoothstep(.932,1.,s);lump=step(.62,s);
+  float size=(.010+.026*s*s+chunk*.054)*focalPx/max(.1,-mv.z);
+  gl_PointSize=clamp(size,1.5,30.);
+  strength=step(.001,position.y)*smoothstep(.72,1.54,-mv.z)*min(1.,size*size*.45+.06)*(lump>.5?1.:.35+.5*s);
+  float phase=s*741.+seconds*(5.+s*5.)*(1.-still);
+  form=vec3(phase,s*517.,sin(phase*.7));
+  colorGrain=scatterAt(position,.16);
  }
 `
 export const grainsFragment=`
- varying float strength;varying vec3 colorGrain;varying vec2 sweep;
+ varying float strength,lump,rest;varying vec3 colorGrain,form;
  void main(){
-  vec2 p=gl_PointCoord-.5;
-  vec2 uv=mat2(sweep.x,sweep.y,-sweep.y,sweep.x)*p;
-  float d=length(vec2(uv.x*1.22,uv.y))+.142*abs(uv.x-uv.y);
-  d=max(d,max(abs(uv.y+.31*uv.x)*1.22,abs(uv.x-.52*uv.y)*1.26));
-  float mask=1.-smoothstep(.239,.51,d);
-  // A lit side, a blue side and a bright rim where the lump is thin.
-  float sun=.9-.78*p.y+.2*step(.05,uv.x)+.3*smoothstep(.144,.333,d)*max(0.,-sweep.x);
-  sun+=.163*step(.018,uv.y*.73-uv.x)*step(.083,uv.y);
-  gl_FragColor=vec4(colorGrain*sun*mix(vec3(.86,.94,1.06),vec3(1.),smoothstep(-.3,.25,-p.y)),mask*strength);
+  vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p);
+  if(lump<.5){float a=1.-smoothstep(.05,1.,d);gl_FragColor=vec4(colorGrain*1.05,a*strength);return;}
+  // Broken blocks with five to seven sides, each with its own light.
+  float turn=atan(p.y,p.x)+form.x,sides=5.+floor(mod(form.y,3.)),part=6.283185/sides,face=floor(turn/part),q=turn-(face+.5)*part;
+  float r=.80*cos(part*.5)/cos(q)*(1.+.13*cos(turn*2.+form.y*1.7)+.05*sin(turn*3.+form.y));
+  d/=r;if(d>1.||rest>.5&&p.y<-.42)discard;
+  float edge=(face+.5)*part-form.x,flat_=smoothstep(.34,.52,d+.12*sin(face*2.7+form.y));
+  vec3 n=normalize(mix(vec3(.25*sin(form.y*5.),.3,1.),vec3(cos(edge),sin(edge),.42),flat_)+.22*vec3(sin(p.y*9.+form.y*7.),sin(p.x*8.+form.y*3.),0.));
+  float light=clamp(.56+.44*n.y+.16*n.x*form.z,0.,1.);
+  gl_FragColor=vec4(colorGrain*mix(vec3(.30,.38,.54),vec3(1.10,1.08,1.05),light),(1.-smoothstep(.80,1.,d))*strength);
  }
 `

@@ -33,7 +33,7 @@ const vertexShader='varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(positio
 
 function bake(R,size,height,span,strength,coarse){
  const raw=new T.WebGLRenderTarget(size,size,{type:T.HalfFloatType,depthBuffer:false,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping})
- const out=new T.WebGLRenderTarget(size,size,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:coarse?4:8})
+ const out=new T.WebGLRenderTarget(size,size,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:4})
  const flat={depthTest:false,depthWrite:false,vertexShader}
  const draw=new T.ShaderMaterial({...flat,fragmentShader:`varying vec2 vUV;${noiseGLSL}
   ${height}

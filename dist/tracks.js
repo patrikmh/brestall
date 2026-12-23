@@ -29,13 +29,14 @@ export function wheelTracks(R,coarse){
  const stamp=new T.Mesh(geo,new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,side:T.DoubleSide,
   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{corner:{value:new T.Vector2},span:{value:1}},
   // ends: from and to in the world. press: width, depth, slide, distance
-  // rolled. twist: heading of the wheel and which side the snow goes.
+  // rolled. twist: heading of the wheel, which side the snow goes, how much
+  // of it, and the bend from the piece before, so that the ends meet.
   vertexShader:`attribute vec4 ends,press,twist;uniform vec2 corner;uniform float span;
   varying vec2 at;varying vec4 work,lean;
   void main(){
    vec2 a=ends.xy,b=ends.zw,run=b-a;float l=max(length(run),.001);
-   vec2 u=run/l,v=vec2(-u.y,u.x);float wide=press.x*.5+.27;
-   vec2 p=mix(a,b,position.y+.5)+u*(position.y*.02)+v*position.x*2.*wide;
+   vec2 u=run/l,v=vec2(-u.y,u.x);float wide=press.x*.5+.27,c=cos(twist.w),s=sin(twist.w);
+   vec2 p=mix(a+vec2(c*v.x-s*v.y,s*v.x+c*v.y)*position.x*2.*wide,b+v*position.x*2.*wide,position.y+.5)+u*(position.y*.003);
    at=vec2(position.x*2.*wide,press.w+(position.y+.5)*l);work=press;lean=twist;
    gl_Position=vec4((p-corner)/span*2.-1.,0.,1.);
   }`,
@@ -71,11 +72,15 @@ export function wheelTracks(R,coarse){
   const first=Math.min(count,size-from)
   for(const [a,b] of [[from,first],[0,count-first]])rows?wipe(0,top+a,size,b):wipe(a,top,b,size)
  }
- function clear(){for(const w of windows)w.cx=null;n=0}
- function add(x0,z0,x1,z1,width,depth,slide,rolled,side,loose){
+ const last=Array.from({length:4},()=>[NaN,NaN,0]),{atan2,PI,hypot}=Math
+ function clear(){for(const w of windows)w.cx=null;for(const l of last)l[0]=NaN;n=0}
+ function add(wheel,x0,z0,x1,z1,width,depth,slide,rolled,side,loose){
   if(n>=most)return
-  const i=n++*4
-  ends.set([x0,z0,x1,z1],i);press.set([width,depth,slide,rolled],i);twist.set([rolled*3.1,side,loose,0],i)
+  const i=n++*4,way=atan2(z1-z0,x1-x0),before=last[wheel]
+  let bend=hypot(before[0]-x0,before[1]-z0)<.02?before[2]-way:0
+  bend-=2*PI*Math.round(bend/(2*PI));if(Math.abs(bend)>.9)bend=0
+  before[0]=x1;before[1]=z1;before[2]=way
+  ends.set([x0,z0,x1,z1],i);press.set([width,depth,slide,rolled],i);twist.set([rolled*3.1,side,loose,bend],i)
  }
  // Move both windows with the car, then press the latest tracks into them.
  function update(x,z){
