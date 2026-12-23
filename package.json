@@ -1,0 +1,8 @@
+{
+  "name": "brestall",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node tests/chassis.mjs && node tests/view.mjs"
+  }
+}

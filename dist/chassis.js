@@ -1,0 +1,170 @@
+// Volvo 1987 MY press kit, chassis, AT ratios, weights and dimensions:
+// volvoclub.org.uk/press/pdf/presskits/1987MY-PressKit.pdf
+// Mid-range kerb mass (kg), front static share, yaw radius of gyration (m).
+// The 700 baseline uses the GLE. Inertia, CG height, tyre curves and converter
+// are game estimates, not measured vehicle data. All forces below are per kg.
+const chassis={
+ 244:[1347,.53,1.235],245:[1391,.51,1.308],
+ 744:[1339,.56,1.285],745:[1397,.53,1.366]
+}
+const {sin,cos,abs,min,max,sign,atan,atan2,tan,sqrt,exp,PI}=Math
+const clip=(v,l=0,h=1)=>max(l,min(h,v))
+const axleRatio=[0,2.45,1.45,1,.69]
+export const travel=PI*3.5
+function approach(v,target,k,dt){return v+(target-v)*(1-exp(-k*dt))}
+export class Chassis{
+ constructor(model,spec){
+  this.model=model
+  const [kg,share,radius]=chassis[model],old=model<500
+  const {base,frontTrack,rearTrack,rolling}=spec
+  this.mass=kg;this.share=share;this.inertia=radius*radius
+  this.base=base;this.offset=(share-.5)*base;this.rolling=rolling
+  this.cgHeight=old?.518:.506
+  this.steeringRatio=old?17.3:16.9
+  this.lock=atan(base/(sqrt(((old?4.9:4.95)-.0925)**2-base**2)-frontTrack/2))
+  this.final=old?3.73:3.91
+  this.contacts=[]
+  for(const s of [-1,1])for(const front of [true,false]){
+   this.contacts.push({front,s,x:s*(front?frontTrack:rearTrack)*.5,
+    arm:(front?1:-1)*base*.5-this.offset,angle:0,velocity:0,grip:.5,weight:.25,bank:0,alpha:0})
+  }
+  this.reset()
+ }
+ reset(){
+  this.driveUtil=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
+  this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
+  this.gear=1;this.rpm=850
+  this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
+  for(const t of this.contacts){t.alpha=t.velocity=t.angle=t.bank=0;t.grip=.5;t.weight=.25}
+ }
+ rack(dt,input,rim,swipe,u){
+  // The actual rim has full travel at any speed. Filter digital keys and
+  // thumb swipes near centre, allowing faster unwind into opposite lock.
+  const opposing=input*this.steer<0,returning=!input
+  let target=input
+  if(!rim){
+   if(swipe)target=input*(.65+.35*input*input)
+   else target*=1-.49*clip((abs(u)-3)/12)*(1-.55*clip(abs(this.slip)*2.1))
+  }
+  const rate=rim?55:swipe?22:returning?10+clip(abs(u)/10)*4:opposing?11:6.7
+  const step=dt*(rim?12:swipe?5.7:opposing?4.9:returning?3.8:2.55)
+  this.steer+=clip((target-this.steer)*(1-exp(-rate*dt)),-step,step)
+  if(abs(this.steer)<.0008&&returning)this.steer=0
+  // Match ratio at centre and kerb-to-kerb turning circle at the stops.
+  const near=travel/this.steeringRatio
+  const angle=this.steer*(near+(this.lock-near)*this.steer**2)
+  this.curvature=tan(angle)/this.base
+  for(const t of this.contacts)if(t.front)t.angle=atan2(this.base*this.curvature,1+t.x*this.curvature)
+ }
+ // Position origin is the axle midpoint. u and v are forward and right
+ // velocities at the CG. Positive steer and yaw rate turn to the left.
+ step(dt,u,v,x,z,sn,cs,surface,gas,mult,trim,brake,hand,reverse,plough){
+  const V=abs(u),speed=Math.hypot(u,v)
+  this.slip=atan2(v,max(1.6,V))
+  const fwd=this.base*.5,latTransfer=clip(this.sway*this.cgHeight/(9.81*1.43),-.19,.19)
+  const frontShare=clip(this.share-this.surge*this.cgHeight/(9.81*this.base),.34,.69)
+  const live=clip((speed-.65)/2.5),dynamic=live*live*(3-2*live)
+  let rearCap=0,frontCap=0,snow=0
+  for(const t of this.contacts){
+   const zOff=t.front?-fwd:fwd
+   let patch=surface(x+cs*t.x+sn*zOff,z-sn*t.x+cs*zOff)
+   t.grip=approach(t.grip,patch,17+1.6*speed,dt)
+   const weight=(t.front?frontShare:1-frontShare)*.5-t.s*latTransfer*(t.front?.56:.44)
+   t.weight=weight
+   // Distinct peak, breakaway and recovery on each patch, with a small
+   // reduction in effective coefficient at high vertical tyre load.
+   t.cap=9.81*weight*(.218+.335*t.grip)*(1-.235*(weight-.25))
+   if(t.front)frontCap+=t.cap
+   else rearCap+=t.cap
+   snow+=t.grip
+  }
+  this.grip=snow*.25;this.mu=(frontCap+rearCap)/9.81
+  this.shift=max(0,this.shift-dt);this.lockout=max(0,this.lockout-dt)
+  const final=trim?3.73:this.final
+  const ratio=(reverse?2.22:axleRatio[this.gear])*final
+  const crank=ratio*30/(PI*this.rolling)
+  const torque=184*(1-.18*min(1.28,((this.rpm-3030)/2940)**2))
+  const conversion=1+.32*clip(1-V/6)
+  const demand=brake||hand?0:gas*mult*torque*ratio*.89*conversion/(this.rolling*this.mass)*
+   (reverse?.61*clip(1-V/8):1)*(1-.63*clip(this.shift/.13))*clip((6320-this.rpm)/380)
+  // Excess wheel torque feeds rear tyre slip, engine speed and snow spray.
+  const overload=max(0,demand/rearCap-.88)
+  const targetSpin=(reverse?1.8:8.4+trim*2.7)*(1-exp(-1.35*overload))
+  this.spin=approach(this.spin,targetSpin,hand?47:targetSpin>this.spin?7.4:10.8,dt)
+  const breakaway=clip(this.spin/(6+trim*2))
+  // A tyre takes a moment to find clean snow again after a sudden lift.
+  // Restoring all cornering force in one simulation tick makes the rear
+  // axle snap straight, particularly between two throttle applications.
+  this.driveUtil=approach(this.driveUtil,hand?1:breakaway,hand?31:gas>.6?13:7.6,dt)
+  const yaw=this.omega,engineDrag=(.08+.39*clip(V/9))*(1-gas)
+  let ax=0,ay=0,moment=0,skid=0
+  for(const t of this.contacts){
+   // Ackermann geometry, longitudinal and transverse velocity at each hub.
+   const du=u+yaw*t.x,dv=v-yaw*t.arm
+   const c=cos(t.angle),s=sin(t.angle),along=c*du-s*dv,across=s*du+c*dv
+   const locked=!t.front&&hand
+   const alpha=atan2(across,max(1.4,abs(along)))
+   t.alpha=approach(t.alpha,alpha,17+min(44,5*abs(along)),dt)
+   const a=abs(t.alpha)
+   const peak=.126+.109*t.grip
+   const norm=clip(a/peak)
+   const brush=(1-(1-norm)**3)*(1-(.24-.13*t.grip)*clip((a-peak)*2.5))
+   let fx=0
+   if(locked)fx=-.83*t.cap*clip(along*1.8,-1,1)
+   else if(brake)fx=-(t.front?.94:.81)*t.cap*clip(along*3,-1,1)
+   else if(!t.front){
+    const limit=(.865+.061*breakaway+.015*trim)*t.cap
+    // An open axle shares torque. Added preload on the tuned cars allows
+    // the tyre with better grip to take more on a split ice/snow surface.
+    const split=.5+(.21+.29*trim)*(t.cap/rearCap-.5)
+    fx=(reverse?-1:1)*min(demand*split,limit)-engineDrag*clip(along,-1,1)*.5
+    fx=clip(fx,-limit,limit)
+   }
+   const budget=sqrt(max(0,t.cap*t.cap-fx*fx))
+   const loose=clip(this.driveUtil-breakaway)
+   const fy=-sign(t.alpha)*brush*budget*(locked?.138:t.front?1:1-.47*loose)
+   const F=fx*c+fy*s,B=fy*c-fx*s
+   const shove=t.bank*min(1.34,.085*speed)
+   ax+=F;ay+=B;moment+=F*t.x-B*t.arm-shove*t.x*sign(u)
+   t.velocity=locked?0:along+(t.front?0:(reverse?-1:1)*this.spin)
+   skid=max(skid,a*(t.front?.53:1))
+  }
+  // Oppose translational motion without reversing a nearly stopped car.
+  const drag=.123+.00186*speed*speed+.088*this.grip+plough*min(speed*.4,2.35)
+  ax-=clip(u/dt,-drag,drag)
+  ay-=clip(v,-5,5)*plough*.25
+  const slip=this.slip,drift=clip((abs(slip)-.067)*2.7)*dynamic
+  const counter=clip(-this.steer*sign(slip)*3)
+  // Modest stability assistance for digital controls. Lifting restores
+  // rear lateral capacity and countersteer adds yaw damping, not a snap
+  // back to the heading. With the handbrake pulled the axle stays loose.
+  const assist=hand?.08:(.64+.36*(1-gas)+.39*counter)
+  const damping=.21+drift*(1.13+.66*counter)*assist
+  let omega=yaw+dt*(moment/this.inertia-damping*yaw-drift*slip*assist*1.33)
+  // At walking speed blend into the non-slipping rolling constraint.
+  const rolling=u*this.curvature
+  const correction=(1-dynamic)*(1-exp(-dt*29))
+  omega+=correction*(rolling-omega)
+  ay+=correction*((-rolling*this.base*this.share-v)/dt-ay)
+  this.omega=clip(omega,-2.36,2.36)
+  this.ax=ax;this.ay=ay
+  this.slide=clip((skid-.042)*2.91+breakaway*.23)
+  this.surge=approach(this.surge,ax,9.3,dt)
+  this.sway=approach(this.sway,clip(ay,-6,6),10,dt)
+  this.dRoll+=dt*((this.sway*.0138-this.roll)*105-12.4*this.dRoll)
+  this.dPitch+=dt*((this.surge*.0109-this.pitch)*124-14*this.dPitch)
+  this.roll+=dt*this.dRoll;this.pitch+=dt*this.dPitch
+  const coupled=(V+this.spin)*crank
+  const stall=840+gas*(1380+130*trim)
+  const converter=max(stall,coupled+gas*max(115,410-13*V))
+  // Don't skip gears when the back wheels light up on ice.
+  if(reverse)this.gear=1
+  else if(!this.lockout&&!hand){
+   let g=this.gear
+   if(g<4&&coupled>3140+gas*1860&&V*crank>2550+880*gas-439*breakaway*clip(1-abs(this.steer)*4)&&abs(slip)<.48)g++
+   else if(g>1&&V*crank<1090+gas*617)g--
+   if(g!==this.gear){this.gear=g;this.shift=.152;this.lockout=.58}
+  }
+  this.rpm=approach(this.rpm,clip(hand?stall:converter,810,6200),gas>.48?12:7.8,dt)
+ }
+}

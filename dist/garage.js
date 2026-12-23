@@ -1,0 +1,83 @@
+const palette=[
+ ['Vinröd',0x961124],['Senapsgul',0xd19a22],['Isblå',0x83bada],['Silvergrå',0xb3bac0],
+ ['Polarvit',0xf3eddd],['Mörkgrön',0x124b3e],['Midnattsblå',0x142447],['Svart',0x12161a],
+ ['Signalröd',0xe43224],['Koppar',0xbb5421],['Champagne',0xb59b75],['Petrol',0x247988]]
+export function openGarage({cars,choice,onSky,onMotion,onCamera,jump,onPause}){
+ if(!document.querySelector)return
+ const $=n=>document.getElementById(n),key='brestall-settings-1'
+ let config={}
+ try{config=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ let hour=Number.isFinite(config.hour)?Math.max(0,Math.min(23.5,config.hour)):16.5
+ let mode=[0,1,2,3].includes(config.mode)?config.mode:2,size=[0,1,2].includes(config.size)?config.size:0
+ const reduce=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+ let motion=[0,1,2].includes(config.motion)?config.motion:reduce?0:1
+ let colors=cars.map((v,i)=>palette[config.colors?.[i]]?config.colors[i]:i)
+ let tach=config.tach===true
+ let camera=[0,1,2].includes(config.camera)?config.camera:1
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,camera}))}catch{}}
+ function buttons(id,list,act){
+  return list.map((name,i)=>{
+   let b=document.createElement('button');b.textContent=name;b.onclick=()=>act(i)
+   $(id).appendChild(b);return b
+  })
+ }
+ function select(id,i){Array.from($(id).children).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
+ const times=[8,12,16.5,23]
+ buttons('presets',['Gryning','Dag','Kväll','Natt'],i=>{hour=times[i];change()})
+ buttons('weatherModes',['Klart','Mulet','Snöfall','Snöyra'],i=>{mode=i;change()})
+ function changeCamera(i){
+  camera=i;onCamera(camera);select('chaseModes',camera);save()
+ }
+ buttons('chaseModes',['Nära','Följ','Överblick'],changeCamera)
+ onCamera(camera);select('chaseModes',camera)
+ buttons('motion',['Av','Normal','Stark'],i=>{motion=i;onMotion(i);select('motion',i);save()})
+ function dialView(i){
+  tach=!!i
+  if(size===2)size=0
+  change()
+ }
+ buttons('dialView',['Hela panelen','Varvräknare'],dialView)
+ buttons('scales',['Stor','Liten','Dold'],i=>{size=i;change()})
+ buttons('zones',['Parkeringen','Utfarten','Macken'],i=>{close();jump(i)})
+ buttons('paintList',palette.map(()=>''),i=>{colors[choice()]=i;sync();save()}).forEach((b,i)=>{
+  b.title=palette[i][0];b.setAttribute('aria-label',b.title);b.style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))
+ })
+ function sync(){
+  cars.forEach((v,i)=>v.paint.color.setHex(palette[colors[i]][1]))
+  const model=[745,244,245,744][choice()]
+  $('driftModel').textContent='Volvo '+model+' · '+[
+   'Den långa kombin behöver lite tid för att börja rotera. Styr emot tidigt när den väl släpper.',
+   'Den kortare hjulbasen gör att bilen svarar snabbt. Prova små rattutslag och korta gaspådrag.',
+   'Kombin har mer vikt över bakhjulen än 244. Ge den lite mer gas när du vill få ut bakänden.',
+   'Sedanen har relativt lite vikt på bakhjulen. Håll igen på gasen när du kommer ut på blankisen.'
+  ][choice()]
+  let i=colors[choice()]
+  $('swatch').style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))
+  $('tone').textContent=palette[i][0];select('paintList',i)
+ }
+ let appliedHour,appliedMode
+ function change(){
+  $('timeOfDay').value=hour;$('hour').textContent=String(Math.floor(hour)).padStart(2,'0')+(hour%1?':30':':00')
+  $('hud').dataset.size=size
+  $('hud').dataset.mode=tach?'rpm':'all'
+  select('dialView',+tach)
+  select('presets',times.indexOf(hour));select('weatherModes',mode);select('scales',size)
+  // Changing the speedometer size must not recapture the cubemap.
+  if(hour!==appliedHour||mode!==appliedMode){
+   onSky(hour,mode);appliedHour=hour;appliedMode=mode
+  }
+  save()
+ }
+ function open(colors){
+  onPause(true);$('glass').hidden=false
+  $('caption').textContent=colors?'Välj lack':'Körmiljö'
+  $('conditions').hidden=colors;$('colours').hidden=!colors
+  $('panel').scrollTop=0;$('accept').focus()
+ }
+ function close(){$('glass').hidden=true;onPause(false);document.activeElement?.blur()}
+ $('weather').onclick=()=>open(false);$('finish').onclick=()=>open(true)
+ $('timeOfDay').oninput=e=>{hour=+e.target.value;change()}
+ $('glass').onclick=e=>{if(e.target===$('glass'))close()}
+ $('accept').onclick=close
+ onMotion(motion);select('motion',motion);sync();change();return {sync,open,close,cycleCamera:()=>changeCamera((camera+1)%3),toggleDials:()=>dialView(!tach)}
+}

@@ -1,0 +1,53 @@
+// Volvo 1987 passenger car dimensions, Volvo press kit p.35. Model in metres.
+// Rounding follows workshop units; trim, EU front end and optional equipment
+// follow the image references. Bumper to bumper excludes the ball and lamps.
+const two={width:1.72,base:2.65,frontTrack:1.43,rearTrack:1.36,nose:2.29}
+const seven={width:1.76,base:2.77,frontTrack:1.47,rearTrack:1.46,nose:2.288}
+export const variants={
+ 244:{...two,length:4.82,height:1.438,rolling:.311,stockRoof:1.498,bPost:.267,cPost:1.158,screen:-.748,header:-.221,roofEnd:1.166,sillEnd:1.581},
+ 245:{...two,length:4.84,height:1.450,rolling:.322,stockRoof:1.501,bPost:.267,cPost:1.131,screen:-.748,header:-.221,roofEnd:2.121,sillEnd:2.306},
+ 744:{...seven,length:4.785,height:1.410,rolling:.316,stockRoof:1.481,bPost:.273,cPost:1.196,screen:-.798,header:-.193,roofEnd:1.242,sillEnd:1.601},
+ 745:{...seven,length:4.785,height:1.435,rolling:.316,stockRoof:1.481,bPost:.273,cPost:1.182,screen:-.798,header:-.193,roofEnd:2.166,sillEnd:2.306}
+}
+export const halfTrack=(spec,z)=>(z<0?spec.frontTrack:spec.rearTrack)*.5
+// Keep the wheel centres, wheel openings and lower door stampings fixed.
+// Correct the pressed roof, pillars and bonnet together, transforming the
+// normal with the inverse transpose of the local deformation.
+export function calibrate(body,spec,T,cube){
+ const {width,height,stockRoof,base,length,nose}=spec
+ const old=base<2.7,ax=base*.5,limit=old?2.486:2.476
+ const lead=limit-nose,trail=length-nose-limit
+ const rise=old?.003:-.006
+ const dy=(height-rise-stockRoof)/(stockRoof-.91)
+ const hood=old?.043:.066
+ const a=ax+.431,b=2.225,span=b-a
+ const clamp=t=>Math.max(0,Math.min(1,t))
+ const v=new T.Vector3(),n=new T.Vector3(),rot=new T.Quaternion(),iRot=rot.clone(),local=new T.Matrix4()
+ function form(v,n){
+  const z=v.z,y=v.y,f=clamp((-z-a)/span),t=clamp((z-a)/span)
+  const neck=clamp((-z-.88)/1.382),top=clamp((y-.464)/.42)
+  const dz=1-(f>0&&f<1?lead/span:0)+(t>0&&t<1?trail/span:0)
+  const slope=neck>0&&neck<1?hood*top/1.382:0
+  const factor=1-(top>0&&top<1?hood*neck/.42:0)+(y>.91?dy:0)+(y>.51&&y<.91?rise/.40:0)
+  v.y+=rise*clamp((y-.51)/.4)+dy*Math.max(0,y-.91)-hood*neck*top
+  v.z+=f*lead+t*trail
+  if(n)n.set(n.x,n.y/factor,(n.z-slope*n.y/factor)/dz).normalize()
+ }
+ form(body.userData.outlet)
+ for(const item of body.children){
+  if(!item.isMesh){form(item.position);continue}
+  item.updateMatrix()
+  local.copy(item.matrix).invert();rot.copy(item.quaternion);iRot.copy(rot).invert()
+  const g=item.geometry===cube?(item.geometry=cube.clone()):item.geometry
+  const {position:p,normal:a}=g.attributes
+  for(let j=0;j<p.count;j++){
+   v.fromBufferAttribute(p,j).applyMatrix4(item.matrix)
+   if(a)n.fromBufferAttribute(a,j).applyQuaternion(rot)
+   form(v,a?n:null)
+   v.applyMatrix4(local);p.setXYZ(j,v.x,v.y,v.z)
+   if(a){n.applyQuaternion(iRot);a.setXYZ(j,n.x,n.y,n.z)}
+  }
+  g.boundingSphere=null;g.boundingBox=null
+ }
+ body.scale.x=width/(2*.9125)
+}
