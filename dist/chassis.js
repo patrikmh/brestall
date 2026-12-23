@@ -154,9 +154,17 @@ export class Chassis{
   this.dRoll+=dt*((this.sway*.0138-this.roll)*105-12.4*this.dRoll)
   this.dPitch+=dt*((this.surge*.0109-this.pitch)*124-14*this.dPitch)
   this.roll+=dt*this.dRoll;this.pitch+=dt*this.dPitch
+  // Both the tachometer and the audio use the same crank speed. At low
+  // speed the usual converter stall floor used to swallow the first part
+  // of the flare. Blend between stall and coupled speed as the rear tyres
+  // spin up. Do not count spin twice or rev from lateral sliding alone.
   const coupled=(V+this.spin)*crank
   const stall=840+gas*(1380+130*trim)
-  const converter=max(stall,coupled+gas*max(115,410-13*V))
+  const rollingRPM=coupled+gas*max(115,410-13*V)
+  const flare=hand||brake||reverse?0:clip(this.spin/5)*gas
+  const window=flare*1580
+  const transition=window>0?clip(1-abs(stall-rollingRPM)/window):0
+  const converter=max(stall,rollingRPM)+.25*window*transition*transition
   // Don't skip gears when the back wheels light up on ice.
   if(reverse)this.gear=1
   else if(!this.lockout&&!hand){
@@ -165,6 +173,9 @@ export class Chassis{
    else if(g>1&&V*crank<1090+gas*617)g--
    if(g!==this.gear){this.gear=g;this.shift=.152;this.lockout=.58}
   }
-  this.rpm=approach(this.rpm,clip(hand?stall:converter,810,6200),gas>.48?12:7.8,dt)
+  // Unloaded revs rise quickly. Catching grip couples the driveline
+  // again faster than an ordinary lift, independent of display FPS.
+  const response=(gas>.48?12:7.8)+(converter>this.rpm?9*flare:5*this.driveUtil)
+  this.rpm=approach(this.rpm,clip(hand?stall:converter,810,6200),response,dt)
  }
 }

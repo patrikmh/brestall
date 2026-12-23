@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo 244, 245, 744 eller 745, ställ
 
 ## Starta spelet
 
-Version 16 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 17 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -27,6 +27,20 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 | Esc | Tillbaka till bilval |
 
 På mobilen kan du vrida ratten eller dra i sidled för att styra. Tryck på gasen och dra nedåt för att dosera pådraget.
+
+## Motorljud och vinterväglag
+
+Kör `node native/audio.mjs prov.wav` från projektets rot för att jämföra samma 745 och samma pedalrörelser med Original, Turbo och Busbygge. Varje körning är 15 sekunder. Använd ett nytt filnamn varje gång.
+
+- Vid 5 sekunder går bakhjulen ut på is. Bakhjulens hastighet påverkar motorvarv, mätare och ljud.
+- Vid 6,65 sekunder släpper föraren gasen i 200 ms. Laddtrycket styr ventilens pys. Drivlinan avgör om återpådraget ger en avgassmäll.
+- Vid 10 sekunder träffar vänster och höger hjul snövallen vid olika tidpunkter.
+
+Ljudmotorn blandar en simulerad rak fyra med korta, bearbetade [inspelningar från en Volvo 240 DL](dist/art/credits.txt). Original har dämpat avgasljud. Turbo och Busbygge har olika avgassystem, turbinljud och avlastning. Kaross och kameravstånd påverkar klangen. Profilerna är tolkningar för spelet.
+
+`dist/art/vinter.pcm` är 16-bitars little-endian mono i 16 kHz. Den innehåller startmotor (1,00 s), tomgång (3,20 s), insug (1,14 s) och däck i snö (3,32 s). Web Audio fortsätter med enbart syntes om filen saknas. Om AudioWorklet saknas schemaläggs samma stereomix i korta buffertar. Utan Web Audio spelas en enklare varvtalsstyrd slinga per trimnivå. `node native/audio.mjs --loops` återskapar dessa tre WAV-filer.
+
+Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och hjulspinn.
 
 ## Utveckling
 

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {Chassis,travel} from '../dist/chassis.js'
 import {variants} from '../dist/coachwork.js'
 import {Driveline} from '../dist/driveline.js'
-import {Motor} from '../dist/motor.js'
+// Keep the driveline and its sound checks together under npm test.
+import './audio.mjs'
 const {abs,sin,cos,max,min,hypot}=Math
 const close=(a,b,tol=1e-6)=>assert(abs(a-b)<=tol,`Expected ${b}, measured ${a}`)
 const simulate=(model,trim,patch,control,start,seconds,hz=120)=>{
@@ -92,17 +93,4 @@ function release(ticks,hot=60,rpm=4500,block=false){
 for(const t of [0,1,9,11,33,50,100])close(release(t),0)
 for(const t of [12,21,32])assert(release(t,35,3800)>0)
 close(release(21,34),0);close(release(21,44,3799),0);close(release(21,60,4300,true),0)
-for(const rate of [44100,48000]){
- const plain=new Motor(rate),pop=new Motor(rate)
- const len=Math.floor(rate/2),a=new Float32Array(len),b=new Float32Array(len)
- for(const motor of [plain,pop])motor.set({rpm:4300,trim:1,boost:.7,throttle:1})
- pop.set({pop:1});plain.write(a);pop.write(b)
- let diff=0
- for(let i=0;i<len;i++){
-  assert(Number.isFinite(b[i])&&abs(b[i])<1)
-  diff=max(diff,abs(a[i]-b[i]))
-  if(i>=len-300)close(a[i],b[i],.001)
- }
- assert(diff>.3)
-}
-console.log('PASS 4 body styles, 3 tunes, 2 surfaces, boost, launch, brakes, turn symmetry, catch, reverse, timed lift and PCM transients')
+console.log('PASS 4 body styles, 3 tunes, 2 surfaces, boost, launch, brakes, turn symmetry, catch, reverse and timed lift')

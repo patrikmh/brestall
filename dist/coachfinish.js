@@ -43,17 +43,17 @@ export function wheelPatina(material,pickup,texture,rolling,day){
    float pixel=fwidth(turn*150.);
    diffuseColor.rgb*=1.-.55*tread*(1.-floorOfGroove)*(1.-smoothstep(.05,.09+pixel,blade))*(1.-smoothstep(.25,.7,pixel));
    // Packed snow in the grooves, a grey bloom on the wall, salt on the rim.
-   float packed=floorOfGroove*smoothstep(.62-.3*packedIce,.82-.26*packedIce,.35+.6*lace.b+.1*grains.g);
+   float grooveSnow=floorOfGroove*smoothstep(.62-.3*packedIce,.82-.26*packedIce,.35+.6*lace.b+.1*grains.g);
    float bloom=rubberWall*(1.-tread)*(.09+.2*packedIce)*smoothstep(.3,.72,grains.b);
    float scuffed=tread*(1.-floorOfGroove)*(.05+.3*packedIce)*smoothstep(.42,.75,grains.b);
    float lip=exp(-abs(radius-.197)*170.)*smoothstep(.4,.7,grains.b)*(.22+.4*packedIce);
    float salt=barrel*(.05+.12*packedIce)*smoothstep(.32,.72,grains.b);
    float dust=clamp(bloom+scuffed+lip+salt,0.,.8);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.37,.385),dust);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.77,.85),packed*.92);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.77,.85),grooveSnow*.92);
    diffuseColor.rgb*=1.+.24*(grains.g-.5);
-   roughnessFactor=clamp(mix(roughnessFactor+.16*(grains.r-.5),.93,max(dust,packed)),.1,.97);
-  `).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(dust,packed);')
+   roughnessFactor=clamp(mix(roughnessFactor+.16*(grains.r-.5),.93,max(dust,grooveSnow)),.1,.97);
+  `).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(dust,grooveSnow);')
    .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nradiance*=mix(1.7,1.12,noon);')
  }
 }

@@ -5,6 +5,7 @@
 //
 // Everything is evaluated in the coordinates of the body. Nothing swims when
 // the car moves and no unwrapped texture is needed.
+import {waistDrop} from './coachwork.js'
 
 // Texture coordinates in metres on the panel that is actually being shaded.
 // Horizontal pressings use the plan view, the ends use the front view.
@@ -47,7 +48,7 @@ vec3 yardLights(vec3 at,vec3 ray){
 
 const declare=`
 uniform sampler2D spray,flecks,crustMap;
-uniform float stationWagon,earlyCar,noon,midnight,overcast,noseSign,axle;
+uniform float stationWagon,earlyCar,noon,midnight,overcast,noseSign,axle,panelDrop;
 uniform vec4 residue;
 uniform vec2 pigment,opening;
 varying vec3 localPos,localNor;
@@ -110,14 +111,26 @@ const reflections=`
 // right beside them, never on the entire tailgate.
 const spill=`
  float tailMask=smoothstep(2.218,2.305,along);
- vec2 plate=vec2(across,h-mix(.63,.71,stationWagon));
+ // Body coordinates have already been lowered by calibrate(). Locate the
+ // light pools in the original panel coordinates shared with tailAssembly.
+ float panelY=h+panelDrop;
+ float plateY=mix(mix(.634,.626,earlyCar),mix(.713,.727,earlyCar),stationWagon);
+ vec2 plate=vec2(across,panelY-plateY);
  vec2 edgeOfPlate=max(abs(plate)-vec2(.268,.063),vec2(0.));
  outgoingLight*=1.-tailMask*.38*exp(-length(edgeOfPlate)*46.);
- float lampX=mix(.516,.75,stationWagon);
+ vec2 recess=abs(plate+vec2(.0,.009))-vec2(mix(.323,.299,earlyCar),.068);
+ float borderDistance=length(max(recess,0.))+min(0.,max(recess.x,recess.y))-.047;
+ float fold=exp(-abs(borderDistance)*73.);
+ float handle=exp(-abs(panelY-mix(.807,.562,earlyCar))*76.)*(1.-smoothstep(.128,.232,across));
+ outgoingLight*=1.-tailMask*stationWagon*(.222*fold+.45*handle);
+ vec2 brake=vec2(mix(mix(.721,.427,earlyCar),.795,stationWagon),mix(mix(.585,.682,earlyCar),.581,stationWagon));
+ vec2 reversing=vec2(mix(mix(.515,.59,earlyCar),.792,stationWagon),mix(.692,.743,stationWagon));
+ vec2 running=vec2(mix(mix(.643,.501,earlyCar),.78,stationWagon),.575);
+ vec2 panel=vec2(across,panelY);
  vec3 lit=vec3(.108,.065,.022)*exp(-15.*abs(across-.124)-21.*abs(plate.y+.043))
-  +vec3(.199,.003,.001)*exp(-12.4*length(vec2(across-.74,h-.559)))
-  +vec3(.576,.008,.001)*residue.z*exp(-13.6*length(vec2(across-lampX,h-mix(.568,.827,stationWagon))))
-  +vec3(.56,.468,.321)*residue.w*exp(-13.*length(vec2(across-lampX,h-.695)));
+  +vec3(.199,.003,.001)*exp(-12.4*length(panel-running))
+  +vec3(.576,.008,.001)*residue.z*exp(-13.6*length(panel-brake))
+  +vec3(.56,.468,.321)*residue.w*exp(-13.*length(panel-reversing));
  outgoingLight+=lit*tailMask*(1.-.86*noon)*(.42+diffuseColor.rgb);
 `
 
@@ -129,7 +142,8 @@ export function setPigment(material,metallic){
 }
 
 const surroundings=({climate,spray,flecks,crust,body,old,wagon,parked,residue,sill=.905,header=1.372})=>({
-opening:{value:[sill+.02+.02*!!old,header]},
+ panelDrop:{value:body?waistDrop(old,wagon):0},
+ opening:{value:[sill+.02+.02*!!old,header]},
  spray:{value:spray},flecks:{value:flecks},crustMap:{value:crust},stationWagon:{value:+!!wagon},earlyCar:{value:+!!old},
  noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:parked?-1:1},axle:{value:parked||1.33+.055*!old},
  residue:body?.userData.residue??residue,pigment:{value:[0,0]}})
@@ -246,7 +260,9 @@ export function glazing(material,options){
  float grain=texture2D(spray,co*1.9).g;
  float speck=texture2D(flecks,co*vec2(1.47,2.9)+.4).r;
  float ends=smoothstep(.3,.5,abs(localNor.z)),rearPane=ends*step(.5,along),windscreen=ends*step(along,.5);
- float top=min(h-opening.x,opening.y-h);
+ float edgeBase=.916-panelDrop;
+ float sill=opening.x-panelDrop;
+ float top=min(h-sill,opening.y-h);
  float side=mix(1.,mix(.79-.1*clamp((h-.92)*2.2,0.,1.),.76-.11*clamp((h-.92)*2.2,0.,1.),rearPane)-across,ends);
  float rim=min(top,side);
  // Ice grows in from the seals and thins out over the heated middle.
@@ -255,14 +271,16 @@ export function glazing(material,options){
  float haze=.05+.16*smoothstep(.5,.75,lace)*(1.-smoothstep(0.,.27,rim));
  // Two overlapping sweeps on the windscreen, one on the tailgate.
  vec2 a=vec2(localPos.x*noseSign+.12,h-.94)*vec2(1.,1.16),b=vec2(localPos.x*noseSign-.55,h-.94)*vec2(1.,1.16);
- float sweep=windscreen*min(length(a),length(b))+(1.-windscreen)*length(vec2(localPos.x-.028,(h-.95)*1.05))-mix(.575,.545,windscreen);
- float wiped=max(windscreen,rearPane*stationWagon)*step(opening.x,h);
+ vec2 blade=vec2(localPos.x-.014*earlyCar,(h-edgeBase-mix(.034,.009,earlyCar))*1.047);
+ float sweep=windscreen*min(length(a),length(b))+(1.-windscreen)*length(blade)-mix(.575,.545,windscreen);
+ float wiped=max(windscreen,rearPane*stationWagon)*step(sill,h);
  float line=wiped*(1.-smoothstep(.003,.017,abs(sweep)))*(.35+.65*grain);
  float clean=wiped*(1.-smoothstep(-.012,.004,sweep));
  float dried=(.09+.34*smoothstep(.12,.7,speck)*(1.-.6*rearPane)+.2*(grain-.33))*(1.-.93*clean);
  // Thirteen heater wires melt narrow bands across the rear window.
- float wire=.5+.5*cos(6.283185*(h-.921-.023*earlyCar)*14./(.441-.055*earlyCar));
- haze+=rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth((h-.92)*32.))));
+ float heater=(h-edgeBase-.018*earlyCar)*14./(.465-.069*earlyCar);
+ float wire=.5+.5*cos(6.283185*heater);
+ haze+=rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth(heater))));
  float cover=clamp(max(ice*.9,haze*(1.-.8*clean)+.42*dried+.3*line),0.,.93);
  diffuseColor.rgb=mix(vec3(.31,.32,.335),vec3(.56,.655,.77),clamp(ice+haze*2.2,0.,1.));
  roughnessFactor=mix(.06,.7,cover);`)
@@ -278,6 +296,7 @@ export function glazing(material,options){
  float mirror=clamp(.075+.93*f*f*facing,0.,1.);
  vec3 gloss=(radiance*openRay+min(yardLights(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
  vec3 crystals=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*cover;
+ crystals+=vec3(.248,.003,.001)*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
  float tint=mix(.2,.27,rearPane)+.05*(1.-ends);
  gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*.4,vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
    .replace('#include <fog_fragment>',`

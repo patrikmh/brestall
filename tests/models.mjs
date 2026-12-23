@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
 import {casterMesh} from '../dist/occlusion.js'
 import {sidewallBand,winterTyre} from '../dist/tyres.js'
+import {variants,waistDrop} from '../dist/coachwork.js'
+import {glazing,lacquer} from '../dist/lacquer.js'
+import {wheelPatina} from '../dist/coachfinish.js'
 
 // Generated car parts: finite numbers, real dimensions and a fixed budget.
 const triangles=g=>(g.index?.count??g.attributes.position.count)/3
@@ -23,6 +26,31 @@ budget.forEach((limit,level)=>{
  assert(triangles(tyre)<limit,`tyre ${level} uses ${triangles(tyre)} triangles`)
 })
 assert(sidewallBand().attributes.position.array.every(Number.isFinite))
+
+// Both finishes must track the calibrated shell and the live brake/reverse
+// channels. Parked cars use their own dimensions, without a Volvo waist drop.
+function shaderFor(material){
+ const {vertexShader,fragmentShader}=T.ShaderLib.standard
+ const shader={vertexShader,fragmentShader,uniforms:{}}
+ material.onBeforeCompile(shader)
+ return shader
+}
+for(const id of Object.keys(variants)){
+ const old=Number(id)<500,wagon=id.endsWith('5')
+ const body=new T.Group()
+ body.userData.residue={value:new T.Vector4()}
+ for(const finish of [glazing,lacquer]){
+  const {uniforms}=shaderFor(finish(new T.MeshPhysicalMaterial(),{body,old,wagon,climate:{}}))
+  assert.equal(uniforms.panelDrop.value,waistDrop(old,wagon))
+  assert.equal(uniforms.residue,body.userData.residue)
+  const parked=finish(new T.MeshPhysicalMaterial(),{parked:1.35,climate:{}})
+  assert.equal(shaderFor(parked).uniforms.panelDrop.value,0)
+ }
+}
+const wheelMaterial=new T.MeshStandardMaterial()
+wheelPatina(wheelMaterial,{value:.25},null,.316,{value:1})
+// "packed" is a reserved layout qualifier on GLSL ES compilers.
+assert.doesNotMatch(shaderFor(wheelMaterial).fragmentShader,/\bfloat\s+packed\b/)
 
 // The shadow proxy keeps large panels and drops glass and thin trim.
 const body=new T.Group,panel=new T.Mesh(new T.BoxGeometry(1.6,.5,4),new T.MeshStandardMaterial)
