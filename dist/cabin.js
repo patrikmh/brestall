@@ -68,14 +68,14 @@ export function cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shad
   // Contrast panel, set into the bolsters. It shows the stripe in the weave.
   cushion(x,[[.6,.146,.146,.016,0],[.78,.2,.152,.017,0],[.95,.25,.15,.016,0],[1.032,.276,.135,.01,0],[1.05,.282,.1,.004,0]].map(([y,z,w,d,k])=>[y,z-.077,w,d,k]),inlay,18)
   rounded(inside,x,.5,-.06,.52,.17,.53,cloth,.062,3)
-  rounded(inside,x,.3,.0,.42,.24,.42,dark,.02)
+  rounded(inside,x,.368,.0,.42,.135,.42,dark,.02)
   headrest(x,1.205,.31)
  }
  // Rear bench with two seating positions.
  const bench=wagon?1.12:1.07,lip=wagon?.995:.962
  cushion(0,[[.5,-.02,.6,.04,0],[.56,0,.632,.075,.03],[.74,.045,.642,.078,.042],[lip-.09,.098,.64,.07,.034],[lip-.028,.116,.622,.056,.016],[lip,.122,.585,.032,0],[lip+.008,.124,.53,.012,0]].map(([y,z,w,d,k])=>[y,z+bench,w,d,k]),cloth,40,1)
  rounded(inside,0,.49,.86,1.27,.17,.5,cloth,.06,2)
- for(const s of [-1,1])headrest(s*.387,lip+.11,bench+.135)
+ if(!wagon||!old)for(const s of [-1,1])headrest(s*.387,lip+(wagon?.085:.11),bench+.135)
 
  for(const s of [-1,1]){
   // Door cards: padded top rail, recess, armrest and map pocket.
@@ -91,10 +91,11 @@ export function cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shad
   const post=(rows,m=pale)=>loft(inside,rows.map(([h,z0,z1])=>[[wall(h)-.005,z0-.01],[wall(h)-.034,z0],[wall(h)-.044,(z0+z1)*.5],[wall(h)-.034,z1],[wall(h)-.005,z1+.01]].map(([x,z])=>[s*x,h,z])),m)
   const hs=[.93,1.05,1.2,1.33,top-.03],up=h=>(h-.914)/(top-.914)
   post(hs.map(h=>[h,mix(fw,front,up(h))+.004,mix(fw,front,up(h))+.068]))
-  post(hs.map(h=>[h,b-.018+.05*up(h),b+.066+.05*up(h)]),old?dark:pale)
+  const {bLean=.05,cLean,dWidth}=spec
+  post(hs.map(h=>[h,b-.018+bLean*up(h),b+.066+bLean*up(h)]),old?dark:pale)
   if(wagon){
-   post(hs.map(h=>[h,c-.052-.059*up(h),c+.045-.059*up(h)]))
-   post(hs.map(h=>[h,mix(base-.128,back-.12,up(h)),mix(base-.035,back-.035,up(h))]))
+   post(hs.map(h=>[h,c-.046-cLean*up(h),c+.046-cLean*up(h)]))
+   post(hs.map(h=>[h,mix(base,back,up(h))-dWidth,mix(base-.035,back-.035,up(h))]))
    rounded(inside,s*.752,.897,(c+base)*.5+.02,.1,.055,base-c-.1,vinyl,.02,2)
    // Gas struts for the tailgate.
    const lo=[s*.726,.985,base-.135],hi=[s*.69,top-.062,back-.055],half=lo.map((v,i)=>mix(v,hi[i],.54))
@@ -111,7 +112,8 @@ export function cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shad
    rounded(inside,x(1.005)-s*.006,1.005,z+.012,.013,.05,.044,dark,.005,2)
    box(inside,x(.973)-s*.006,.973,z+.012,.003,.026,.026,metal)
   }
-  strap(b+.03,1.29);strap((wagon?c:1.27)+.012,wagon?1.25:1.17)
+  strap(b+(wagon?bLean*up(1.29):.03),1.29)
+  strap(wagon?c-cLean*up(1.25):1.282,wagon?1.25:1.17)
  }
 
  // Dashboard. The crown of the pad falls away at the ends and towards the glass.

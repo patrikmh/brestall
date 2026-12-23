@@ -4,13 +4,22 @@ Ett vinterspel för mobil och dator. Välj Volvo 244, 245, 744 eller 745, ställ
 
 ## Starta spelet
 
-Version 17 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 18 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Volvo 245 och 745
+
+Jämför [245 GL](docs/volvo-245-v18.webp) och [745 GL](docs/volvo-745-v18.webp) före och efter ändringarna. Bilderna visar samma kameravinklar i version 17 och 18.
+
+- **245 GL** har en högre, rundad bakruta med blank list, utanpåliggande gångjärn och ett bredare handtag under registreringsskylten.
+- **745 GL** har en rakare baklucka, en bred svart kant i bakrutan och en stötfångare som följer sidolisten fram till hjulhuset.
+
+Båda modellerna är byggda efter fotografier. Karossmåtten styr spelets grundform. Rutornas konturer och utrustningen är tolkningar av bilar från sent 1980-tal.
 
 ## Körning
 
@@ -46,10 +55,15 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 `dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren och skriptet som skapar snötexturen.
 
-Bilarna är uppdelade i flera moduler:
+Bilarna är uppdelade i flera moduler.
 
 | Modul | Innehåll |
 | --- | --- |
+| `coachwork.js` | Mått, stolpar och hjulhus |
+| `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
+| `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |
+| `bumpers.js` | Stötfångare och nedre karossplåtar |
+| `tail.js` | Bakljus och blinkers |
 | `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
 | `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
 | `cabin.js` | Kupé, instrument och förare |

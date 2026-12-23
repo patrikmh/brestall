@@ -5,9 +5,9 @@ const two={width:1.72,base:2.65,frontTrack:1.43,rearTrack:1.36,nose:2.29}
 const seven={width:1.76,base:2.77,frontTrack:1.47,rearTrack:1.46,nose:2.288}
 export const variants={
  244:{...two,length:4.82,height:1.438,rolling:.311,stockRoof:1.498,bPost:.282,cPost:1.137,screen:-.698,header:-.205,roofEnd:1.166,sillEnd:1.581},
- 245:{...two,length:4.84,height:1.450,rolling:.322,stockRoof:1.501,bPost:.282,cPost:1.103,screen:-.698,header:-.205,roofEnd:2.108,sillEnd:2.307},
+ 245:{...two,length:4.84,height:1.450,rolling:.322,stockRoof:1.501,bLean:.024,cLean:.122,dWidth:.119,bPost:.282,cPost:1.103,screen:-.698,header:-.205,roofEnd:2.064,sillEnd:2.307},
  744:{...seven,length:4.785,height:1.410,rolling:.316,stockRoof:1.481,bPost:.270,cPost:1.193,screen:-.79,header:-.174,roofEnd:1.265,sillEnd:1.608},
- 745:{...seven,length:4.785,height:1.435,rolling:.316,stockRoof:1.481,bPost:.270,cPost:1.181,screen:-.79,header:-.174,roofEnd:2.147,sillEnd:2.305}
+ 745:{...seven,length:4.785,height:1.435,rolling:.316,stockRoof:1.481,bLean:.085,cLean:.099,dWidth:.151,bPost:.270,cPost:1.224,screen:-.79,header:-.174,roofEnd:2.147,sillEnd:2.305}
 }
 export const waistDrop=(old,estate)=>old?(estate?.023:.012):(estate?.063:.041)
 const clamp=t=>Math.max(0,Math.min(1,t))
@@ -17,6 +17,12 @@ const rearReturn=z=>(z-1.785)/.484
 // The low rubbing strip stays level over the return of the rear wing.
 export const stripRise=(z,estate)=>waistDrop(false,estate)*ramp(rearReturn(z))
 export const halfTrack=(spec,z)=>(z<0?spec.frontTrack:spec.rearTrack)*.5
+// The edge of the pressed arch sits higher at the shoulders than
+// a semicircle, especially on the squarer 700. Shared by lip and liner.
+export function archLift(old,u){
+ const a=clamp(Math.abs(u)),p=a*a
+ return (old?.012:.028)*4*p*(1-p)
+}
 // Keep the wheel centres, wheel openings and lower door stampings fixed.
 // Correct the pressed roof, pillars and bonnet together, transforming the
 // normal with the inverse transpose of the local deformation.
@@ -48,10 +54,22 @@ export function calibrate(body,spec,T,cube){
   const upper=1-ramp(shoulder),lower=fore*belt*(1-aft)+lift*aft
   const amt=drop*upper
   v.y-=amt*lower
+  // Tumblehome continues through the D-post, the gutter and the
+  // hinge pads. Use a single transform so all three stay in contact.
+  let tx=1,ty=0,tz=0
+  if(estate&&z>1.44&&y>.91){
+   const u=(z-1.44)/.766,h=(y-.91)/.548
+   const pull=old?.046:.029,amount=ramp(u)*pull
+   tx-=amount*ramp(h)
+   ty=-v.x*amount*slopeOf(h)/.548
+   tz=-v.x*pull*slopeOf(u)*ramp(h)/.766
+   v.x*=tx
+  }
   if(n){
    const slopeY=factor+drop*lower*slopeOf(shoulder)/.522-amt*(fore*slopeOf(waist)/.333*(1-aft)+slopeOf(valance)/.261*aft)
    const slopeZ=slope-amt*(slopeOf(bonnet)/.91*belt*(1-aft)+(lift-fore*belt)*slopeOf(rear)/.484)
-   n.set(n.x,n.y/slopeY,(n.z-slopeZ*n.y/slopeY)/dz).normalize()
+   const nx=n.x/tx,ny=(n.y-ty*nx)/slopeY
+   n.set(nx,ny,(n.z-slopeZ*ny-tz*nx)/dz).normalize()
   }
  }
  form(body.userData.outlet)

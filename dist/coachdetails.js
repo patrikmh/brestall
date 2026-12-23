@@ -1,4 +1,5 @@
 import {flankWidth} from './corners.js'
+import {stripRise} from './coachwork.js'
 import * as T from './three.module.js'
 
 // The original 200 pull is a paddle recessed into a rubber escutcheon.
@@ -138,4 +139,81 @@ export function windowChannel({body,s,loft,ws,old,gpu,rubber,bright,gap},shape,m
   sweep([[-w,.004],[-w,.016],[-w+.003,.021],[.005,.023],[w,.018],[w,.007]],rubber)
   if(metal)sweep([[.003,.0225],[.005,.024],[.009,.022]],bright)
  }else sweep([[-w,.016],[w,.016]],gap)
+}
+
+// Swept against the real quarter instead of straight boxes. Break each
+// door moulding at its shut line and use short rolled ends at the gaps.
+export function estateStrips({body,s,old,fw,b,c,ax,loft,bright,alloy,gap,mould}){
+ const arch=ax+.358
+ const cut=old?[-2.2,fw+.018,b,c,2.218]:[-2.211,-arch,-ax+.35,fw+.018,b,ax-.35,arch,2.239]
+ for(let j=1;j<cut.length;j++){
+  if(!old&&(j===2||j===6))continue
+  const rear=j===cut.length-1
+  const start=cut[j-1]+.003,end=cut[j]-.003
+  const steps=Math.ceil((end-start)/(old?.19:rear?.075:.21))
+  const sections=[start,start+.004,start+.008]
+  for(let i=1;i<steps;i++)sections.push(start+(end-start)*i/steps)
+  sections.push(end-.008,end-.004,end)
+  const sweep=(profile,mat)=>{
+   const rows=sections.map(z=>{
+    const f=Math.min(1,(z-start)/.008,(end-z)/.008)
+    const h=old?.769:.503+(rear?stripRise(z,true):0)
+    const d=old?.016:.024
+    return profile.map(([a,x])=>{
+     const y=h+a*d*(.83+.17*f)
+     const outer=flankWidth(old,z,y)-.002
+     return [s*(outer+x*f),y,z]
+    })
+   })
+   loft(body,s<0?rows.reverse():rows,mat)
+  }
+  sweep([[-1,-.005],[-1,.009],[-.81,.015],[-.6,.017],[.59,.017],[.87,.014],[1,.005],[1,-.008]],gap)
+  sweep([[.24,.017],[.39,.018],[.62,.017],[.73,.014]],old?bright:alloy)
+ }
+ if(old)return
+ // The 700's ribbed bumper terminates in a tapered black shield. Its
+ // top follows the rub strip, the lower edge runs into the mud flap.
+ for(const end of [-1,1]){
+  const stations=[arch+.006,arch+.022,arch+.051,1.851,1.878,1.916,2.056,2.128,2.169,2.202,2.217,2.237,2.253,2.278]
+  const rows=stations.map(q=>{
+   const z=q*end,rise=end>0?stripRise(q,true):0
+   const inset=.008*Math.max(0,Math.min(1,(q-2.227)/.051))
+   const sweep=(h,d)=>[s*(.891+d-inset),h,z]
+   const top=.494+rise-(end<0?.028:.041)*Math.min(1,Math.max(0,(q-2.223)/.028)),bottom=.258+rise*.57
+   // Follow the last few degrees of the arch, including its fillet.
+   const lip=Math.max(0,1-(q-arch-.006)/.053)
+   return [sweep(bottom+.019,-.05),sweep(bottom+.003,-.024),sweep(bottom+.007,-.009),
+    sweep(bottom+.026,-.002),sweep(top-.094,.001),sweep(top-.024,.002),
+    sweep(top,.001),sweep(top,-.029)].map(([x,y,z])=>[x,y,z+end*lip*.047*Math.max(0,(top-y)/.235)])
+  })
+  loft(body,end*s<0?rows.reverse():rows,mould)
+ }
+}
+
+// Thin return on the filler door, with a folded edge and a finger recess.
+// Follow the changing camber of the wing under the door.
+export function fillerDoor({body,s,old,loft,paint,gap}){
+ const z=old?1.856:1.812,h=old?.624:.709,w=old?.084:.091,a=old?.073:.07
+ const ring=(inset,d)=>{
+  let points=[]
+  for(let i=0;i<4;i++)for(let j=0;j<=4;j++){
+   const angle=Math.PI*(i+j/4)*.5
+   const r=Math.max(.005,.014-inset*.43)
+   const l=z+(i===0||i===3?1:-1)*(w-r-inset)+r*Math.cos(angle)
+   const y=h+(i<2?1:-1)*(a-r-inset)+r*Math.sin(angle)
+   points.push([s*(flankWidth(old,l,y)+d),y,l])
+   if(i===3&&j===4){
+    const lip=Math.max(0,1-Math.abs(inset-.004)/.009)
+    for(const dy of [-.017,-.011,0,.011,.017]){
+     const notch=lip*(1-(dy/.017)**2)
+     points.push([s*(flankWidth(old,l,h+dy)+d-.002*notch),h+dy,l-.006*notch])
+    }
+   }
+  }
+  return points.concat([points[0]])
+ }
+ loft(body,[ring(-.003,.0001),ring(-.001,.002),ring(.004,.0024),ring(.008,.0001)],gap)
+ const inner=ring(.048,.006)
+ loft(body,[ring(.002,.0022),ring(.003,.004),ring(.007,.005),ring(.02,.005),inner,
+  inner.map(([x,y,l])=>[s*(flankWidth(old,z,h)+.006),h,l])],paint)
 }
