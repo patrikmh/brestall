@@ -1685,7 +1685,7 @@ function followSnow(dt){
  body.position.y=heave
 }
 // The four challenges. They only look at how the car moves.
-const RESULTS='brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))||{}}catch{return {}}})(),
+const RESULTS='brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
  keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
 const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
 let chime=0
@@ -2014,7 +2014,7 @@ if(R.isWebGLRenderer){
 }
 const updateWorld=prepareWorld(scene,cars.filter(Boolean),sky,headlight.target,!!film)
 const exhaustFlash=makeFlash(scene,glow,!!film)
-let warmDust=!!film
+let warmDust=!!film,cold=!!film
 function drawFrame(dt){
  rig.update(cam,dt,playing&&!overlay,x,z,yaw,speed,time,beam,[0,.09,.63,1.24][mode])
  if(!film)return R.render(scene,cam)
@@ -2043,6 +2043,9 @@ function drawFrame(dt){
  land.prepare(cam)
  if(numSnow)uploadStorm(cam,flakes,flakeType,numSnow,x,z)
  film.resize()
+ // Build every shader while the menu shows. The first push on the throttle
+ // must not wait for the one that draws the snow.
+ if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam)}
  // Submit the real powder shader once before the tyres start moving.
  // A single zero-strength point with depth writes disabled is invisible.
  const prime=warmDust&&!sprayCloud.visible

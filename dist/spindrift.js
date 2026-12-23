@@ -122,11 +122,13 @@ export function rushingGrains(scene,light,coarse){
  mesh.frustumCulled=false;mesh.layers.set(1);mesh.renderOrder=4;mesh.userData.noBatch=true;mesh.visible=false
  scene.add(mesh)
  // Velocity over the ground, how the camera is turned and how strongly the
- // player wants to feel the speed (0 switches the streaks off).
+ // player wants to feel the speed (0 switches the streaks off). They are drawn
+ // unseen in the menu, so that nothing has to be prepared at the first start.
+ let first=3
  return (vx,vz,view,stretch)=>{
   const speed=Math.hypot(vx,vz),t=Math.min(1,Math.max(0,(speed-2.5)/8))
   rush.value.set(vx,vz,.026,t*(2-t)*Math.min(1.25,stretch*1.3)*.8)
   eyes.value.set(-Math.sin(view),-Math.cos(view))
-  mesh.visible=rush.value.w>.01
+  mesh.visible=rush.value.w>.01||first-->0
  }
 }
