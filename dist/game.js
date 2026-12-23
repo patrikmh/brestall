@@ -184,9 +184,9 @@ function batchSolids(parent,pickup=null,driven=false){
    let m=type==='flat'?flat(0xffffff):type==='gloss'?std(0xffffff,.235,.77):type==='satin'?std(0xffffff,.33,.32):std(0xffffff,.54,.088)
    if(type!=='flat'){
     if(pickup)wheelPatina(m,pickup,firn,pickup.radius,climate.day)
-    else if(driven)trimFinish(m,{climate,spray:roadMap,flecks:drops,crust:firn,residue:parkedSalt,...driven})
+    else if(driven)trimFinish(m,{climate,spray:roadMap,flecks:drops,crust:firn,...driven})
     else scuff(m,type)
-    if(pickup||driven)shade.attach(m,driven?.seen)
+    if(pickup||driven)shade.attach(m)
    }
    m.vertexColors=true;m.side=double?T.DoubleSide:T.FrontSide
    items.forEach(o=>o.removeFromParent())
@@ -333,16 +333,14 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  }
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
-const parkedSalt={value:new T.Vector4(.3,.34,0,0)}
 const shade=carShade({R,climate,coarse:isTouch})
 // Finish for a car: lacquer on the panels, frosted glazing in the windows.
 function weather(m,glass=false,body=null,old=false,wagon=false){
  if(!R.isWebGLRenderer)return m
- const parked=typeof body==='number'
- const place={climate,spray:roadMap,flecks:drops,crust:firn,...parked?{parked:body,residue:parkedSalt,...old}:{body,old,wagon}}
+ const place={climate,spray:roadMap,flecks:drops,crust:firn,body,old,wagon}
  if(glass)glazing(m,place)
  else lacquer(m,{...place,metallic:m.userData.metallic})
- if(!parked)shade.attach(m)
+ shade.attach(m)
  return m
 }
 const steeringFace=R.isWebGLRenderer?new T.MeshBasicMaterial({map:loader.load('./art/r-sport.webp'),alphaTest:.5,color:0xbbbbc0}):null
@@ -1269,7 +1267,7 @@ const fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:r
  {at:bay(2,1,1),model:'van',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.5,cover:'swept',askew:.02},
  {at:bay(2,-1,2),model:'hatch',colour:0x9a1418,number:'MTP 883',dirt:.55,frost:.95,snow:.9,cover:'deep',askew:.05},
  {at:bay(3,-1,0),model:'volt',colour:0xdde2e6,metallic:.3,number:'XEL 04K',dirt:.5,frost:.1,snow:.15,askew:-.03},
- {at:bay(3,1,4),model:'cross',colour:0x4f6272,metallic:.9,number:'ATJ 07B',dirt:.8,frost:.05,snow:.1,awake:1,askew:.04},
+ {at:bay(3,1,4),model:'cross',colour:0x8298a8,metallic:.8,number:'ATJ 07B',dirt:.8,frost:.05,snow:.1,awake:1,askew:.04},
  {at:bay(5,-1,1),model:'rover',colour:0x9c8f74,number:'CRT 628',dirt:.9,frost:.8,snow:1,cover:'deep',askew:-.02},
  {at:bay(5,1,0),model:'hatch',colour:0x8e969c,metallic:1,number:'LWX 24R',dirt:.7,frost:.4,snow:.5,cover:'swept',askew:-.05},
  {at:bay(7,-1,1),model:'estate',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.9,snow:.9,cover:'deep',askew:.03},

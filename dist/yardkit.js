@@ -118,7 +118,7 @@ const surface=`
  diffuseColor.rgb=base;roughnessFactor=clamp(roughnessFactor,.05,1.);
 `
 
-// lofty: things that lie on top of something and always see the whole sky.
+// lofty: for things that lie on top of something and see the whole sky.
 export function kitMaterial({uniforms,textures,coarse,pane=false,lofty=false}){
  const m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:1,envMapIntensity:1,side:pane?T.DoubleSide:T.FrontSide,...pane?{transparent:true,depthWrite:false,premultipliedAlpha:true}:{}})
  m.customProgramCacheKey=()=>'kit'+coarse+pane+lofty
@@ -425,12 +425,12 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
   g.setIndex(n>65535?new T.Uint32BufferAttribute(b.f,1):new T.Uint16BufferAttribute(b.f,1))
   return g
  }
- // Snow of any shape, given in world coordinates.
+ // Snow of any shape on top of something, given in world coordinates.
  let peak=null
- function heap({p,n,f},open=false){
+ function heap({p,n,f}){
   const {c,t}=paints.snow,count=p.length/3,x=p[0],z=p[2],near=lights.filter(([a,,b])=>abs(a-x)<50&&abs(b-z)<50)
   const fill=v=>Array.from({length:count*4},(_,i)=>v[i&3])
-  const m=new T.Mesh(geometry({p,n,f,c:fill(c),t:fill(t),u:new Array(count*2).fill(0)},near),open?peak??=kitMaterial({uniforms:shared,textures,coarse,lofty:true}):solid)
+  const m=new T.Mesh(geometry({p,n,f,c:fill(c),t:fill(t),u:new Array(count*2).fill(0)},near),peak??=kitMaterial({uniforms:shared,textures,coarse,lofty:true}))
   m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m);return m
  }
  const details=[]

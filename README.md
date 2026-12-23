@@ -4,13 +4,23 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 26 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 27 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Parkerade bilar i version 27
+
+[Se parkeringen i version 26 och 27](docs/parkerade-v27.webp). Bilderna i varje par är tagna från samma plats i skymning.
+
+De parkerade bilarna är nu sju egna modeller utan riktiga märken: småbil, kombi, suv, elbil, äldre vardagsbil, terrängbil och skåpbil. De ersätter de tidigare bilarna framför affären och vid macken.
+
+- **Snö och frost** – några bilar har stått sedan dagen innan och är täckta av snö. Andra har borstats av i hast, och ett par har nyss kommit.
+- **Lyktor och skyltar** – baklyktor och nummerskyltar reflekterar när du lyser på dem. En suv nära entrén går på tomgång med ljuset tänt.
+- **Skarvar, rutor och smuts** – dörrar, luckor och lister har egna skarvar. Isen växer in från rutornas kanter och slask samlas bakom hjulen.
 
 ## Banan, snön och ljuset i version 26
 
@@ -140,7 +150,7 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 ## Utveckling
 
-`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren och skriptet som skapar snötexturen.
+`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen och verktyget som formar de parkerade bilarna.
 
 Bilarna är uppdelade i flera moduler.
 
@@ -156,7 +166,8 @@ Bilarna är uppdelade i flera moduler.
 | `cabin.js` | Kupé, instrument och förare |
 | `tyres.js` | Vinterdäck med mönster |
 | `coachfinish.js` | Fälgar och slask |
-| `fleet.js` | De parkerade bilarna |
+| `fleet.js`, `fleetcoat.js` | De parkerade bilarna: placering, lack, glas, frost och smuts |
+| `inflate.js` | Packar upp bilmodellerna i `art/fleet.bin` |
 
 Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.
 
@@ -173,7 +184,6 @@ Omgivningen byggs av de här modulerna.
 | `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
 | `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |
 | `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
-| `thin.js` | Lätta kopior av parkerade bilar på håll |
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
 
 Flyttar du något i `site.js` kan du köra `node tests/site.mjs`. Testet kontrollerar att startplatserna är fria, att vägarna är öppna och att alla platser går att nå.
@@ -185,6 +195,8 @@ npm test
 ```
 
 För att bygga om WebAssembly-filerna kör du `sh native/build.sh` med clang och wasm-ld från LLVM 15 eller senare. Med Zig 0.12 kör du `ZIG=zig sh native/build.sh`. För att återskapa snötexturen kör du `node native/firn.mjs`.
+
+De parkerade bilarna beskrivs med kurvor och mått i `native/fleet/models.mjs`. Kör `node native/fleet/build.mjs` när du har ändrat något där. Skriptet räknar fram karosser, hjul, kupéer, snö och tre detaljnivåer och skriver `dist/art/fleet.bin`. Det tar ungefär tre minuter på två processorkärnor. Vilka bilar som står var, med lack, skylt, frost och snö, ställer du in i `game.js`.
 
 ## Material
 

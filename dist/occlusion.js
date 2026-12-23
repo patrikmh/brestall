@@ -69,12 +69,8 @@ const measure=`
  vec3 fieldRay=normalize(mat3(intoField)*inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix));
  float openSky=clamp(skyView.x+2.*dot(opening,fieldNormal),0.,1.);
  float openRay=clamp(skyView.x+3.*dot(opening,fieldRay),0.,1.);
- #ifdef CAR_CASTS
-  float sunLit=mix(1.,castShade(sunMap,sunView,shadeWorld+shadeNormal*.014,shadowInfo.x),shadowInfo.w);
-  float lampLit=mix(1.,castShade(lampMap,lampView,shadeWorld+shadeNormal*.014,shadowInfo.y),shadowInfo.w);
- #else
-  float sunLit=1.,lampLit=1.;
- #endif
+ float sunLit=mix(1.,castShade(sunMap,sunView,shadeWorld+shadeNormal*.014,shadowInfo.x),shadowInfo.w);
+ float lampLit=mix(1.,castShade(lampMap,lampView,shadeWorld+shadeNormal*.014,shadowInfo.y),shadowInfo.w);
 `
 // Light that bounces between pale panels fills a corner more than light
 // between dark ones. Fit from Jimenez et al., Practical Realtime Strategies
@@ -92,7 +88,7 @@ export function carShade({R,climate,coarse}){
  if(!R.isWebGLRenderer)return null
  const gl=R.getContext()
  const canAccumulate=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
- // The two light directions that matter for a parked car: daylight and the
+ // The two light directions that matter for a car: daylight and the
  // nearest mast. One tap already filters four texels in hardware.
  const edge=coarse?768:1536
  function depthTarget(n,compare){
@@ -117,19 +113,17 @@ export function carShade({R,climate,coarse}){
  const taps=coarse?4:9
 
  // Insert the lookup in a material that already has its own shader edits.
- // Parked cars pass their own field and skip the moving shadow maps.
- function attach(material,own=uniforms){
-  const moving=own===uniforms
+ function attach(material){
   const compile=material.onBeforeCompile,key=material.customProgramCacheKey
   material.onBeforeCompile=(shader,renderer)=>{
    compile.call(material,shader,renderer)
-   Object.assign(shader.uniforms,own)
-   shader.fragmentShader='#define CAR_SHADE\n'+(moving?'#define CAR_CASTS\n#define SHADE_TAPS '+taps+'\n':'')+declare+(moving?casting:'')+shader.fragmentShader
+   Object.assign(shader.uniforms,uniforms)
+   shader.fragmentShader='#define CAR_SHADE\n#define SHADE_TAPS '+taps+'\n'+declare+casting+shader.fragmentShader
     .replace('#include <lights_fragment_begin>',measure+'\n#include <lights_fragment_begin>')
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+apply)
   }
   const base=Object.hasOwn(material,'customProgramCacheKey')?key.call(material):compile.toString()
-  material.customProgramCacheKey=()=>(moving?'shade-':'still-')+base
+  material.customProgramCacheKey=()=>'shade-'+base
   return material
  }
 
@@ -211,7 +205,7 @@ export function carShade({R,climate,coarse}){
   let j=jobs.get(rest)
   if(!j){
    const [w,h,l]=rest.size
-   j={next:0,done:!canAccumulate,sums:null,volume:null,low:new T.Vector3(-w*.5-.3,-.06,-l*.5-.3),span:new T.Vector3(w+.6,h+.32,l+.6),users:[]}
+   j={next:0,done:!canAccumulate,sums:null,volume:null,low:new T.Vector3(-w*.5-.3,-.06,-l*.5-.3),span:new T.Vector3(w+.6,h+.32,l+.6)}
    jobs.set(rest,j)
   }
   return j
@@ -255,19 +249,11 @@ export function carShade({R,climate,coarse}){
    store.uniforms.sums.value=j.sums.texture
    for(let i=0;i<cells[2];i++){store.uniforms.slice.value=i;pass(store,j.volume,i)}
    j.sums.dispose();j.sums=null;j.done=true
-   for(const u of j.users)u.skyField.value=j.volume.texture
   }
   R.autoClear=auto
  }
- // Uniforms for one parked car. Cars of the same make share the volume.
- const still=[]
- function stand(rest,matrix){
-  const j=job(rest),u={skyField:{value:j.volume?.texture??open},intoField:{value:matrix.clone().invert()},fieldLow:{value:j.low},fieldSpan:{value:j.span}}
-  j.users.push(u);if(!still.includes(rest))still.push(rest)
-  return u
- }
- // The car on screen is always measured at once. The rest of the garage and
- // the parked cars are finished a few directions at a time.
+ // The car on screen is always measured at once. The rest of the garage is
+ // finished a few directions at a time.
  // Shadow maps are stored in the space of the body. A map that is one frame
  // old still sits exactly on the car; only its angle to the light has aged.
  const sunLocal=new T.Matrix4(),lampLocal=new T.Matrix4(),back=new T.Matrix4()
@@ -275,7 +261,7 @@ export function carShade({R,climate,coarse}){
  function update(entry,others,sun,mast,x,z,sunLevel=1,mastLevel=1){
   const rest=poseOf(entry),{body}=entry
   advance(rest,rays)
-  const next=[...others.map(poseOf),...still].find(r=>!job(r).done)
+  const next=others.map(poseOf).find(r=>!job(r).done)
   if(next)advance(next,coarse?2:6)
   const j=job(rest)
   uniforms.skyField.value=j.volume?.texture??open
@@ -306,5 +292,5 @@ export function carShade({R,climate,coarse}){
   uniforms.sunView.value.multiplyMatrices(sunLocal,back);uniforms.lampView.value.multiplyMatrices(lampLocal,back)
   uniforms.shadowInfo.value.w=1
  }
- return {attach,stand,update,uniforms,declare:declare+casting,taps}
+ return {attach,update,uniforms,declare:declare+casting,taps}
 }

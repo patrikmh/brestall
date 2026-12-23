@@ -12,7 +12,7 @@ import {models} from './models.mjs'
 import {fittings} from './fittings.mjs'
 import {kinds} from './kinds.mjs'
 import {tracer,openness} from './light.mjs'
-import {blanket,berms} from './snow.mjs'
+import {blanket} from './snow.mjs'
 const {abs,min,max,sqrt,sin,cos,hypot,round,PI}=Math
 
 // A bag of triangles with a normal and a kind for every corner.
@@ -182,7 +182,7 @@ export function pack(cars){
  const bytes=[],head=[]
  const ints=(list,wide=2)=>{const at=bytes.length;for(let k=0;k<wide;k++)for(const v of list)bytes.push(v>>8*k&255);return [at,list.length]}
  const zig=v=>v<0?-2*v-1:2*v
- const oct=n=>{const l=abs(n[0])+abs(n[1])+abs(n[2])||1;let a=n[0]/l,b=n[1]/l;if(n[2]<0)[a,b]=[(1-abs(b))*(a<0?-1:1),(1-abs(a))*(b<0?-1:1)];return [round(a*8191),round(b*8191)]}
+ const oct=n=>{const l=abs(n[0])+abs(n[1])+abs(n[2])||1;let a=n[0]/l,b=n[1]/l;if(n[2]<0)[a,b]=[(1-abs(b))*(a<0?-1:1),(1-abs(a))*(b<0?-1:1)];return [round(a*4095),round(b*4095)]}
  const store=({p,n,k,a,f})=>{
   // Order the points as the triangles use them. 0 is a new one, other numbers
   // count backwards from the latest.
@@ -190,7 +190,7 @@ export function pack(cars){
   for(const t of f)for(const v of t)if(id[v]<0){id[v]=order.length;order.push(v);idx.push(0)}else idx.push(order.length-id[v])
   const delta=list=>{let q=0;return list.map(v=>{const d=v-q<<16>>16;q=v;return zig(d)})},ax=g=>delta(order.map(g))
   const o=order.map(v=>oct(n[v]))
-  return {n:order.length,p:[0,1,2].map(c=>ints(ax(v=>round(p[v][c]*1e4)))),o:[0,1].map(c=>ints(delta(o.map(v=>v[c])))),
+  return {n:order.length,p:[0,1,2].map(c=>ints(ax(v=>round(p[v][c]*5e3)))),o:[0,1].map(c=>ints(delta(o.map(v=>v[c])))),
    k:ints(order.map(v=>k[v]),1),v:ints(order.map(v=>viewOf(n[v])),1),a:ints(order.map(v=>round(clamp(a[v])*255)),1),i:ints(idx)}
  }
  for(const c of cars){
@@ -205,7 +205,7 @@ export function pack(cars){
   head.push({name:c.name,front:s.front,rear:s.rear,half:s.half,tall:s.tall,axle:s.axle,wheel:s.wheel,track:s.track??s.half-.125,sill:s.sill,belt:c.belt,screen:[s.screen.y,s.screen.z,s.screen.rake],plate:s.plate,
    levels:[{solid:store(out.near),one:store(out.one),glass:store(out.glass),wheel:wheel(out.wheels[0])},{solid:store(out.middle),one:store(out.middleOne),glass:store(out.pale),wheel:wheel(out.wheels[1])},{solid:store(out.far),one:store(out.farOne),wheel:wheel(out.wheels[2])}],
    lines:{kind:ints(lines.map(l=>l[0]),1),at:[0,1,2,3].map(k=>ints(lines.map(l=>{const v=k<2?l[k+1]:l[k+1]-l[k-1],d=k<2?v-seen[k]:v;if(k<2)seen[k]=v;return zig(d)})))},
-   snow:[...c.snow.map(l=>l.map(bare)),bare(c.berms)]})
+   snow:c.snow.map(l=>l.map(bare))})
  }
  const json=Buffer.from(JSON.stringify(head)),size=Buffer.alloc(4);size.writeUInt32LE(json.length)
  return deflateRawSync(Buffer.concat([size,json,Buffer.from(bytes)]),{level:9})
@@ -213,10 +213,10 @@ export function pack(cars){
 
 function finished(name,number){
  const t=Date.now(),c=car(name);shadeAll(c)
- const body=shape(c.s).solid,snow=['deep','swept'].map((v,i)=>blanket(c,body,v,3+i+number*2)),drift=berms(c,number+1),{s,out}=c
- console.log(name,c.raw,'triangles →',2*(out.near.f.length+out.glass.f.length)+out.one.f.length+4*out.wheels[0].faces.length,'snow',snow.map(l=>l.map(m=>m.faces.length)).join(' '),drift.faces.length,Date.now()-t,'ms')
+ const body=shape(c.s).solid,snow=['deep','swept'].map((v,i)=>blanket(c,body,v,3+i+number*2)),{s,out}=c
+ console.log(name,c.raw,'triangles →',2*(out.near.f.length+out.glass.f.length)+out.one.f.length+4*out.wheels[0].faces.length,'snow',snow.map(l=>l.map(m=>m.faces.length)).join(' '),Date.now()-t,'ms')
  const {front,rear,half,tall,axle,wheel,track,sill,plate}=s,{y,z,rake}=s.screen
- return {name,out,marks:c.marks,belt:c.belt,snow,berms:drift,s:{front,rear,half,tall,axle,wheel,track,sill,plate,screen:{y,z,rake}}}
+ return {name,out,marks:c.marks,belt:c.belt,snow,s:{front,rear,half,tall,axle,wheel,track,sill,plate,screen:{y,z,rake}}}
 }
 const names=Object.keys(models)
 if(!isMainThread&&workerData?.fleet)parentPort.on('message',i=>{parentPort.postMessage([i,finished(names[i],i)])})

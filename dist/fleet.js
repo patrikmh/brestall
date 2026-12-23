@@ -20,7 +20,7 @@ export function read(packed){
  const column=(c,scale=1)=>{const o=new Float32Array(c[1]);let q=0;for(let i=0;i<o.length;i++){q=q+back(word(c,i))<<16>>16;o[i]=q*scale}return o}
  const plain=([at,n])=>b.subarray(start+at,start+at+n)
  const unpack=g=>{
-  const [x,y,z]=g.p.map(c=>column(c,1e-4)),[u,v]=g.o.map(c=>column(c,1/8191)),n=g.n,p=new Float32Array(n*3),q=new Float32Array(n*3),faces=new Uint32Array(g.i[1])
+  const [x,y,z]=g.p.map(c=>column(c,2e-4)),[u,v]=g.o.map(c=>column(c,1/4095)),n=g.n,p=new Float32Array(n*3),q=new Float32Array(n*3),faces=new Uint32Array(g.i[1])
   for(let i=0;i<n;i++){
    p[i*3]=x[i];p[i*3+1]=y[i];p[i*3+2]=z[i]
    let a=u[i],c=v[i],d=1-abs(a)-abs(c);if(d<0)[a,c]=[(1-abs(c))*(a<0?-1:1),(1-abs(a))*(c<0?-1:1)]
@@ -32,7 +32,7 @@ export function read(packed){
  }
  for(const m of models){
   for(const l of m.levels)for(const k in l)l[k]=unpack(l[k])
-  m.snow=m.snow.map(s=>Array.isArray(s)?s.map(unpack):unpack(s))
+  m.snow=m.snow.map(s=>s.map(unpack))
   const kind=plain(m.lines.kind),at=m.lines.at.map((c,k)=>k<2?column(c,5e-4):Array.from({length:c[1]},(_,i)=>back(word(c,i))*5e-4))
   m.lines=Array.from(kind,(k,i)=>[k,at[0][i],at[1][i],at[0][i]+at[2][i],at[1][i]+at[3][i]])
  }
@@ -135,9 +135,8 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
   const snow=[[],[]]
   if(r.cover){
    const pick=m.snow[r.cover==='deep'?0:1],flip=i%2?-1:1
-   for(const k of [0,1]){const o=kit.heap(place(pick[k],r,flip),true);o.layers.set(k?MIRROR:1);if(k)o.layers.enable(CAST);snow[k].push(o)}
+   for(const k of [0,1]){const o=kit.heap(place(pick[k],r,flip));o.layers.set(k?MIRROR:1);if(k)o.layers.enable(CAST);snow[k].push(o)}
   }
-  if(r.cover==='deep'||r.settled){const o=kit.heap(place(m.snow[2],r,i%2?-1:1));o.layers.set(1);snow[0].push(o)}
   const lit=r.awake?pools(g,m,floor,canvas):null
   cars.push({x:r.x,z:r.z,turn:r.turn,tail:m.rear,sets:[near,middle,far],snow,shown:-1,awake:r.awake??0,lit,breath:0})
  }
@@ -171,12 +170,14 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
 function pools(g,m,floor,canvas){
  const sheet_=(far,wide)=>canvas(128,128,(c,w,h)=>{
   c.fillStyle='#000';c.fillRect(0,0,w,h);c.globalCompositeOperation='lighter'
-  for(const x of [-1,1]){const r=c.createRadialGradient(w/2+x*w*wide,h*.06,0,w/2+x*w*wide,h*far,h*.62);for(const [t,v] of [[0,150],[.25,86],[.55,30],[1,0]])r.addColorStop(t,`rgb(${v},${v},${v})`);c.fillStyle=r;c.fillRect(0,0,w,h)}
+  for(const x of [-1,1]){const r=c.createRadialGradient(w/2+x*w*wide,h*far*.7,0,w/2+x*w*wide,h*far,h*.60);for(const [t,v] of [[0,150],[.25,86],[.55,30],[1,0]])r.addColorStop(t,`rgb(${v},${v},${v})`);c.fillStyle=r;c.fillRect(0,0,w,h)}
+  // Nothing but a dim edge right below the bumper.
+  c.globalCompositeOperation='multiply';const near=c.createLinearGradient(0,0,0,h*.2);for(const [t,v] of [[0,0],[.35,60],[.7,190],[1,255]])near.addColorStop(t,`rgb(${v},${v},${v})`);c.fillStyle=near;c.fillRect(0,0,w,h*.2)
  })
- return [[1,3.8,6.6,.20,.10,[.55,.53,.49]],[-1,4.2,3.4,.26,.12,[.50,.012,.005]]].map(([e,W,L,far,wide,tone])=>{
+ return [[1,4.4,7,.30,.09,[.55,.53,.49]],[-1,4.4,3.8,.24,.12,[.62,.014,.006]]].map(([e,W,L,far,wide,tone])=>{
   const map=sheet_(far,wide),geo=new T.PlaneGeometry(W,L).rotateX(-Math.PI/2);if(e<0)geo.rotateY(Math.PI)
   const o=new T.Mesh(geo,new T.MeshBasicMaterial({map,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}))
-  o.position.set(0,floor+.03,(e>0?m.front:m.rear)+e*L/2);o.userData.noBatch=true;o.layers.set(1);o.updateMatrix();o.matrixAutoUpdate=false;g.add(o);o.updateMatrixWorld();return [o,tone]
+  o.position.set(0,floor+.03,(e>0?m.front:m.rear)+e*(L/2-.45));o.userData.noBatch=true;o.layers.set(1);o.updateMatrix();o.matrixAutoUpdate=false;g.add(o);o.updateMatrixWorld();return [o,tone]
  })
 }
 function contact(m,canvas){

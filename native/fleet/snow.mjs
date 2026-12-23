@@ -79,19 +79,3 @@ export function blanket({s,top},body,style,seed){
  const run=reducer(m,m.points.map(p=>normalAt(solid,p,.004)),m.faces.map(()=>0),.02)
  return [run(deep?3000:2200),run(deep?560:420,.3)]
 }
-
-// Snow that the wind has packed around the four wheels.
-export function berms({s},seed){
- const f=(x,Y,Z)=>{
-  let v=1
-  for(const a of [-1,1])for(const b of [-1,1]){
-   const u=x-a*(s.half-.13),w=Z-b*s.axle,d=hypot(u*.86,w*.74),n=layers(x*4+seed,Z*4,seed),h=.075*(1+.9*n)*exp(-((max(0,d-.12)/.17)**2))-.03
-   v=min(v,Y-h)
-  }
-  return v*.75
- }
- const m=sample(f,[-s.half-.5,-.035,-s.axle-.75],[s.half+.5,.16,s.axle+.75],.026)
- cut(m,f,(x,Y)=>-.022-Y,.026,-1)
- comb(m,f,12)
- return reducer(m,m.points.map(p=>normalAt(f,p,.004)),m.faces.map(()=>0),.02)(900)
-}
