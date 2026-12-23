@@ -24,6 +24,8 @@ import {snowRadiance,grainsVertex,grainsFragment} from './snowlight.js'
 import {chase,opticsGLSL} from './optics.js'
 import {parked} from './fleet.js'
 import {openGarage} from './garage.js'
+import {createGamepadInput} from './gamepad.js'
+import {DriveFeedback} from './haptics.js'
 import {roadField,roadside} from './road.js'
 import {createFront} from './front.js'
 import {cluster} from './dials.js'
@@ -2073,6 +2075,26 @@ $('tune').onclick=()=>{tunes[choice]=(trim+1)%3;tune()}
 $('prev').onclick=()=>select(choice-1)
 $('next').onclick=()=>select(choice+1)
 let blocked=false,overlay=false,garage
+const feedback=new DriveFeedback({mobile:isTouch||globalThis.navigator?.maxTouchPoints>0})
+const controller=createGamepadInput()
+let controls=null,unfocused=false,preferPhone=false
+function readControls(){
+ if(testing||unfocused||document.hidden)return
+ controls=controller.poll()
+ if(controls.active)preferPhone=false
+ feedback.device(controls.pad,preferPhone)
+ if(overlay)garage?.syncFeedback()
+ if(controls.start){
+  if(overlay)garage?.close()
+  else if(playing)garage?.open(false)
+  else show(true)
+  return
+ }
+ if(overlay)return
+ if(controls.lights)toggleLights()
+ if(playing&&controls.reset)reset()
+}
+const handbrake=()=>!!(keys.Space||controls?.hand)
 function audioState(state){
  const problem=state==='blocked'&&playing&&!muted
  if(problem===blocked&&state!=='off')return
@@ -2093,19 +2115,21 @@ const driveUnit=new Driveline()
 let trip=0,footBrake=false
 const indicatorPhase=()=>signal&&(time-signalStart)%.733<.37?signal:0
 if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor()
-function updateMotor(ignition=false){
+function updateMotor(ignition=false,now){
  const pop=driveUnit.takePop()
  if(pop)exhaustFlash.fire(pop)
+ if(now!==undefined&&!testing&&!unfocused&&!document.hidden)
+  feedback.update(now,chassis,speed,heavy,plough,impact,pop,handbrake(),reverse)
  if(motor&&!muted)motor.set({
   ...surroundings(chassis,wheels,x,z,view),
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
   rpm,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
-  brake:footBrake,hand:!!keys.Space,high,flash:indicatorPhase(),impact,pop,
+  brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
   storm:climate.storm.value,camera:rig.view
  })
  impact=0
 }
-function clear(){keys={};gasTouch=null;for(const drop of pedalReset)drop();driveUnit.cancel();exhaustFlash.clear();releaseWheel();document.querySelectorAll('.down').forEach(a=>a.classList.remove('down'))}
+function clear(){controller.reset();feedback.stop();keys={};gasTouch=null;for(const drop of pedalReset)drop();driveUnit.cancel();exhaustFlash.clear();releaseWheel();document.querySelectorAll('.down').forEach(a=>a.classList.remove('down'))}
 function show(on){
  homeView();playing=on
  for(const c of cars)if(c?.body.userData.driver)c.body.userData.driver.visible=on
@@ -2132,10 +2156,14 @@ if(k=='Space'||k.startsWith('Arrow')||k=='Enter')e.preventDefault()
 if(!playing){if(e.repeat)return;if(k==='KeyR'||k==='Escape')homeView();if(k==='KeyH')toggleLights();if(k=='Enter'||k=='Space'||k=='KeyW'||k=='ArrowUp')show(true);if(k=='ArrowLeft')$('prev').click();if(k=='ArrowRight')$('next').click();if(k=='KeyT')$('tune').click()}
 else if(k=='Escape')show(false);else if(k=='KeyR')reset();else if(k==='KeyH'&&!e.repeat)toggleLights();keys[k]=true}
 onkeyup=e=>keys[e.code]=false
-onblur=()=>{inspect.pointers.clear();clear();motor?.pause()};onfocus=()=>{if(playing&&!overlay&&!muted&&!demo?.finished)motor?.unlock()}
+onblur=()=>{unfocused=true;inspect.pointers.clear();clear();motor?.pause()};onfocus=()=>{unfocused=false;if(playing&&!overlay&&!muted&&!demo?.finished)motor?.unlock()}
 if(typeof window!=='undefined'){
  const resume=()=>{if(playing&&!overlay&&!muted&&!demo?.finished)motor?.unlock()}
  for(const name of ['pointerdown','pointerup','touchend','keydown','pageshow'])window.addEventListener(name,resume,{passive:true})
+ window.addEventListener('pagehide',clear)
+ window.addEventListener('gamepaddisconnected',e=>{
+  if(controls?.pad?.index===e.gamepad.index){controller.reset();feedback.device(null)}
+ })
  document.addEventListener?.('visibilitychange',()=>{if(document.hidden){clear();motor?.pause()}else resume()})
 }
 oncontextmenu=e=>e.preventDefault()
@@ -2152,7 +2180,7 @@ for(let [id,k] of [['gas','pedal'],['stop','KeyS'],['hand','Space']]){
  }
  el.onpointerdown=e=>{
   if(!playing||overlay||owner!==null||e.button>0)return
-  owner=e.pointerId;el.setPointerCapture(owner);keys[k]=true;el.classList.add('down')
+  preferPhone=true;owner=e.pointerId;el.setPointerCapture(owner);keys[k]=true;el.classList.add('down')
   if(id==='gas'){gasTouch={y:e.clientY};setGas(1)}
  }
  el.onpointermove=e=>{
@@ -2207,6 +2235,7 @@ function releaseWheel(e){
 }
 pad.onpointerdown=e=>{
  if(finger||!playing||overlay||e.button>0)return
+ preferPhone=true
  const b=boss.getBoundingClientRect?.(),r=(b?.width||0)*.5
  const cx=(b?.left||0)+r,cy=(b?.top||0)+r,dx=e.clientX-cx,dy=e.clientY-cy
  const d=hypot(dx,dy),circular=r>0&&d>r*.49&&d<r*1.14
@@ -2306,16 +2335,19 @@ function jumpTo(where){
  yaw=view=where===1?pi:-2.16
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=0;releaseWheel();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;x=15;z=4;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;yaw=view=.16;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=0;releaseWheel();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;x=15;z=4;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;yaw=view=.16;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;mark=marks.count=0;grainPos.fill(0);mist.clear();sprayCloud.visible=false;breath=0}
 let approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k)),angle=a=>atan2(sin(a),cos(a))
 function drive(dt){
-let pedal=keys.KeyW||keys.ArrowUp?1:(keys.pedal?gasTouch?.amount??0:0)
-let gas=pedal>.01,stop=!!(keys.KeyS||keys.ArrowDown),hand=!!keys.Space
-let input=cl(axis+Number(!!(keys.KeyA||keys.ArrowLeft))-Number(!!(keys.KeyD||keys.ArrowRight)),-1,1)
+const pedal=keys.KeyW||keys.ArrowUp?1:max(keys.pedal?gasTouch?.amount??0:0,controls?.gas||0)
+const pressure=keys.KeyS||keys.ArrowDown?1:controls?.brake||0
+const gas=pedal>.01,stop=pressure>.01,hand=handbrake()
+// Standard axes are positive right. Our steering rack is positive left.
+const stick=controls?.steer||0
+let input=cl(axis-stick+Number(!!(keys.KeyA||keys.ArrowLeft))-Number(!!(keys.KeyD||keys.ArrowRight)),-1,1)
 beam=approach(beam,high?1:0,26,dt)
 let fx=-sin(yaw),fz=-cos(yaw),rx=-fz,rz=fx,u=vx*fx+vz*fz,l=vx*rx+vz*rz
-chassis.rack(dt,input,!!finger?.circular,!!finger&&!finger.circular,u)
+chassis.rack(dt,input,!!finger?.circular,!!stick||!!finger&&!finger.circular,u)
 steer=chassis.steer
 speed=hypot(u,l);kilometres[choice]+=speed*dt*.001;slip=atan2(l,max(1.6,abs(u)))
 if(!stop||gas||hand){delayR=0;reverse=false}
@@ -2323,11 +2355,13 @@ else if(!reverse){
  delayR=u<.22?delayR+dt:0
  reverse=delayR>=.4
 }
-let brake=(stop&&!reverse)||(gas&&u<-.4)
-footBrake=brake
+const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
+footBrake=!!brake
 const open=(gas||reverse)&&!brake
-throttle=approach(throttle,open?(reverse?1:pedal):0,open?22:33,dt)
-const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake||pedal>0&&pedal<.87,rpm,throttle,trim)
+throttle=approach(throttle,open?(reverse?pressure:pedal):0,open?22:33,dt)
+const partial=pedal>0&&pedal<.87
+const trigger=partial&&pedal===controls?.gas
+const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake||partial&&!trigger,rpm,throttle,trim,trigger)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
 chassis.step(dt,u,l,x,z,-fx,rx,snow,throttle,torque,trim,brake,hand,reverse,plough)
 grip=chassis.grip
@@ -2374,7 +2408,7 @@ for(let j=0;j<4;j++){
  w.pivot.rotation.y=t.angle
  w.wheel.rotation.x-=dt*t.velocity/w.radius
 }
-rearLights(brake||hand,reverse)
+rearLights(footBrake||hand,reverse)
 if(body.userData.rs)body.userData.rs.rotation.z=steer*travel
 view+=angle(yaw-cl(slip,-1.25,1.25)*.83*cl(u/4,0,1)-view)*(1-Math.exp(-dt*5.2))
 }
@@ -2382,7 +2416,7 @@ const instruments=cluster($('dial')),kilometres=models.map(()=>0)
 function gauge(){
  if(rsport.style&&gauge.lastSteer!==steer){rsport.style.transform='rotate('+(-steer*travel)+'rad)';gauge.lastSteer=steer}
  if($('hud').dataset?.size==='2')return
- instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':'D'+gear,!!keys.Space,high,kilometres[choice],flash,trim?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm')
+ instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':'D'+gear,handbrake(),high,kilometres[choice],flash,trim?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm')
 }
 const tread=canvas(128,192,(c,w,h)=>{
  let g=c.createLinearGradient(0,0,w,0)
@@ -2681,7 +2715,7 @@ function drawFrame(dt){
 }
 
 select(0)
-garage=openGarage({cars,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,onPause(b){overlay=b;clear()
+garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,onPause(b){overlay=b;clear()
  if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
 }})
 // Optional local readout. Use unmodified frame timestamps, not the clamped
@@ -2739,9 +2773,10 @@ if(demo){
  }
 }
 meter.update(now)
+readControls()
 let dt=cl((now-last)/1000,0,R.isWebGLRenderer?.08:.148);last=now;time+=dt
 if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)drive(dt/n)}trail();
-updateMotor()}
+updateMotor(false,now)}
 if(!playing&&showFront)orbit+=angle(2.23-orbit)*(1-Math.exp(-7*dt))
 wave(time*(1+.9*climate.storm.value))
 let a=playing?view:yaw+orbit+.59+(inspect.active?0:.064*sin(time*.27))

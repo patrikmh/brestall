@@ -129,7 +129,7 @@ export class Chassis{
    const brush=(1-(1-norm)**3)*(1-(.24-.13*t.grip)*clip((a-peak)*2.5))
    let fx=0
    if(locked)fx=-.83*t.cap*clip(along*1.8,-1,1)
-   else if(brake)fx=-(t.front?.94:.81)*t.cap*clip(along*3,-1,1)
+   else if(brake)fx=-(t.front?.94:.81)*t.cap*clip(along*3,-1,1)*brake
    else if(!t.front){
     const limit=(.865+.061*breakaway+.015*trim)*t.cap
     // An open axle shares torque. Added preload on the tuned cars allows
