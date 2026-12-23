@@ -15,21 +15,22 @@ export function chase(){
   airborne:{value:0},elapsed:{value:0},power:{value:0},nose:{value:new T.Vector4()},
   softness:{value:0}
  }
- let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,follow=0,bounce=0,kick=0,previousSpeed=0
+ let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,follow=0,bounce=0,kick=0,previousSpeed=null
  const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
- const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=follow=bounce=kick=previousSpeed=0;U.shutter.value=0}
- function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch){
+ const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=follow=bounce=kick=0;previousSpeed=null;U.shutter.value=U.softness.value=0}
+ function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip){
   const k=live?level:0
-  const speedGain=step(3.2,22.4,speed)
-  stretch=smooth(stretch,k*speedGain,4.8,dt)
-  if(!live)stretch=0
+  // Use most of the lens travel at parking-lot speeds (5–45 km/h),
+  // reserving the last third for the faster road beyond the forecourt.
+  const speedGain=.66*step(1.5,12.6,speed)+.34*step(4.5,23,speed)
+  stretch=live?smooth(stretch,k*speedGain,5.6,dt):0
   // Small lateral weight shift and suspension reaction, never white-noise shake.
-  const turn=clamp(-rate*.5+slip*.68,-1,1)
-  tilt=smooth(tilt,k*speedGain*(turn*.021+roll*.039),5.2,dt)
-  follow=smooth(follow,k*turn*speedGain*.58,4.3,dt)
-  const accel=clamp((speed-previousSpeed)/Math.max(.001,dt),-9,6)
-  previousSpeed=speed
-  kick=smooth(kick,k*accel*step(1,8,speed),6.8,dt)
+  const turn=clamp(rate*.28+slip*.61,-1,1)
+  tilt=smooth(tilt,stretch*(turn*.014+roll*.039),5.2,dt)
+  follow=smooth(follow,stretch*turn*.52,5.3,dt)
+  const accel=previousSpeed===null||dt<=0?0:clamp((speed-previousSpeed)/dt,-5,5)
+  previousSpeed=live?speed:null
+  kick=smooth(kick,k*accel*step(.6,5,speed),7.4,dt)
   bounce=smooth(bounce,k*(heave*.52+rough*.014*Math.sin(clock*20.36)),10,dt)
   // Frame the actual bottom of the rear tyres, reserving room for the
   // instrument pod in landscape. Distance, pitch and field of view travel
@@ -46,27 +47,35 @@ export function chase(){
    return
   }
   const near=Math.max(0,1-framing),wide=Math.max(0,framing-1)
-  const movement=step(.55,14.4,speed)
+  // Lift gently as we leave the line so the road is visible over a tall
+  // estate roof, then gain much less height as the foreground accelerates.
+  const movement=.26*step(.5,5.4,speed)+.74*step(.55,14.4,speed)
   dolly=smooth(dolly,movement,movement>dolly?4.7:2.55,dt)
-  const angleGain=step(.045,.97,Math.abs(slip))
+  // A camera trailing a turn can see more of the flank than the slip
+  // suggests. Measure the broadside relative to the actual camera heading.
+  const angleGain=step(.04,.82,Math.abs(Math.sin(bodyAngle)))
   sweep=smooth(sweep,angleGain,angleGain>sweep?7:2.8,dt)
   const handset=touch&&!portrait
   const panoramic=step(1.8,2.4,cam.aspect)
-  const fov=(portrait?63:45.8-3.4*panoramic)+dolly*(portrait?3.:4.4)+stretch*2.35+kick*.05
-            +wide*3.9-near*1.7+sweep*(portrait?4.5:1.55)
+  const fov=(portrait?63:45.8-3.4*panoramic)+stretch*(portrait?6.6:8.1)+kick*.14
+            +wide*3.9-near*1.7+sweep*(portrait?4.5:1.3)
   if(Math.abs(cam.fov-fov)>.002){cam.fov=fov;cam.updateProjectionMatrix()}
   const r0=7.73-.41*panoramic+2.18*wide-.9*near
-  const radius=r0+dolly*(2.33-1.08*near-1.32*wide)+sweep*(portrait?2.45:.61)+kick*.013
+  // Keep the eye close to the car. A long retreat makes the road move
+  // slowly across the frame and leaves the rear lights too small to read.
+  const radius=r0+dolly*(.77-.37*near-.28*wide)+sweep*(portrait?2.45:.61)+kick*.033
   const r=portrait?Math.max(radius,(radius-2.44)*.67/cam.aspect+2.44):radius
   const eyeHeight=(handset?1.64:1.75)+wide*1.24-.31*near
-           +dolly*(1.35-.59*near-.84*wide)+sweep*.25
-  const height=eyeHeight+bounce-kick*.012
+           +dolly*(.94-.29*near-.5*wide)+sweep*.25
+  const height=eyeHeight+bounce-kick*.016
   const pan=follow*(portrait?.42:.84)
   cam.position.set(x+sa*r+ca*pan,height,z+ca*r-sa*pan)
-  const bottom=handset?.643:portrait?.664:.759
+  const bottom=handset?.637:portrait?.659:.755
   const tangent=Math.tan(fov*Math.PI/360)
-  const depression=Math.atan2(eyeHeight-.06,r-2.24)-Math.atan((bottom-.5)*2*tangent)
-  const pitch=clamp(depression+(bounce*.41-kick*.011)/r,.067,.312)
+  // Compensate for acceleration pitch at the bumper so braking into a
+  // bank cannot drop the car behind the controls.
+  const depression=Math.atan2(height-.06-bounce*.24,r-2.24)-Math.atan((bottom-.5)*2*tangent)
+  const pitch=clamp(depression,.067,.312)
   const aim=4.2+dolly*3.86
   cam.lookAt(x-sa*aim,height-(r+aim)*Math.tan(pitch),z-ca*aim)
   if(live)cam.rotateZ(tilt)
@@ -76,8 +85,8 @@ export function chase(){
   vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
   U.worldFromScreen.value.copy(vp).invert()
   U.transport.value.multiplyMatrices(old,U.worldFromScreen.value)
-  U.shutter.value=(valid&&live&&dt>.001&&prevEye.distanceToSquared(cam.position)<15&&level)?
-   Math.min(3.5,level*.023*step(3.7,16.3,speed)/dt):0
+  U.shutter.value=(valid&&live&&stretch>.065&&dt>.001&&prevEye.distanceToSquared(cam.position)<15)?
+   Math.min(3.5,.024*stretch/dt):0
   U.softness.value=live?stretch:0
   old.copy(vp);prevEye.copy(cam.position);valid=live
   U.eye.value.copy(cam.position);U.elapsed.value=time
