@@ -4,13 +4,32 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 28 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 29 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Fyra utmaningar i version 29
+
+[Se de fyra utmaningarna](docs/utmaningar-v29.webp). Bilderna är tagna under körning på mobil.
+
+Kör fram till en gul skylt. Högst upp i bild står vad du ska göra, och försöket startar när du sätter i gång. Du kan alltid köra därifrån.
+
+| Utmaning | Så gör du | Brons | Silver | Guld |
+| --- | --- | ---: | ---: | ---: |
+| Rutan | Kör över linjen, dra handbromsen och stanna baklänges mellan de fyra pinnarna. Den ligger rakt fram från startplatsen. | 50 poäng | 70 poäng | 88 poäng |
+| Runt stolpen | Sladda runt lyktstolpen, innanför ringen på snön. Rätar bilen upp sig är försöket slut. | 1 varv | 2 varv | 3 varv |
+| Portarna | Sladda genom fem portar, från valfritt håll. Nuddar du en pinne räknas inte porten. Tiden skiljer lika resultat åt. | 3 av 5 | 4 av 5 | 5 av 5 |
+| Plogvallen | Håll bakvagnen intill vallen genom kurvan på Hedvägen. | 12 m | 22 m | 34 m |
+
+- **Resultat** – webbläsaren sparar ditt bästa. Tryck V för att se det och för att flytta bilen till en utmaning.
+- **Försök igen** – tryck på resultatet, omstartsknappen, R eller B på handkontrollen. Då börjar samma utmaning om.
+- **Pinnarna** – viker sig när bilen kör på dem och fjädrar upp igen.
+
+Reglerna och platserna finns i `trials.js`. Kör `node tests/trials.mjs` när du har ändrat något där.
 
 ## Gas, sladd och fartkänsla i version 28
 
@@ -142,9 +161,9 @@ Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-place
 | C | Byt mellan Nära, Följ och Överblick |
 | H | Helljus |
 | Q och E | Blinkers |
-| V | Väder, tid, kamera, instrument och startplats |
+| V | Väder, tid, kamera, instrument, utmaningar och startplats |
 | M | Växla mellan instrumentpanel och varvräknare |
-| R | Återställ bilen |
+| R | Börja om, eller försök igen i en utmaning |
 | Esc | Tillbaka till bilval |
 
 ## Motorljud och vinterväglag
@@ -196,6 +215,7 @@ Omgivningen byggs av de här modulerna.
 | `daylight.js`, `yardlight.js`, `film.js` | Himmel och dis, lampor och skuggor, exponering och glöd |
 | `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
 | `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |
+| `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
 | `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
 

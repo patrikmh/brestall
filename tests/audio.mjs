@@ -176,6 +176,15 @@ for(const model of models)for(const trim of [0,1,2]){
  assert(history[1]>history[0]+700,[model,trim,history])
  assert(Math.abs(history[0]-history[2])<115,[model,trim,history])
 }
+// Six short chimes for the challenges, each heard over full throttle and gone
+// again within three seconds.
+for(const chime of [1,2,3,4,5,6]){
+ const plain=new Motor(rate,samples),bell=new Motor(rate,samples),d={rpm:3600,throttle:1,speed:9,spin:5}
+ plain.set(d);bell.set({...d,chime});const [a]=render(plain,3),[b]=render(bell,3)
+ const strength=(from,to)=>diff(a.slice(from*rate,to*rate),b.slice(from*rate,to*rate))
+ assert(strength(0,.2)>.02,'chime '+chime+' '+strength(0,.2));assert(strength(2.8,3)<1e-9);assert.equal(bell.notes.length,0)
+ bell.set({throttle:.5});assert.equal(bell.notes.length,0)
+}
 // An afterfire must be audible and settle back to the dry mix.
 for(const rate of [44100,48000]){
  const plain=new Motor(rate),pop=new Motor(rate)

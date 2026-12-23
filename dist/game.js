@@ -1495,7 +1495,7 @@ function readControls(){
  }
  if(overlay)return
  if(controls.lights)toggleLights()
- if(playing&&controls.reset)reset()
+ if(playing&&controls.reset)restart()
 }
 const handbrake=()=>!!(keys.Space||controls?.hand||sticks.hand)
 function audioState(state){
@@ -1543,7 +1543,7 @@ function show(on){
  $('menu').hidden=on;$('hud').hidden=!on
  clear();reset();sound(on)
 }
-$('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=()=>reset()
+$('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
 onkeydown=e=>{let k=e.code
 if(testing){
@@ -1560,7 +1560,7 @@ if(!e.repeat&&(k==='KeyV'||k==='KeyF'&&!playing)){garage?.open(k==='KeyF');retur
 if(!e.repeat&&(k==='KeyQ'||k==='KeyE'))indicate(k==='KeyQ'?-1:1)
 if(k=='Space'||k.startsWith('Arrow')||k=='Enter')e.preventDefault()
 if(!playing){if(e.repeat)return;if(k==='KeyR'||k==='Escape')homeView();if(k==='KeyH')toggleLights();if(k=='Enter'||k=='Space'||k=='KeyW'||k=='ArrowUp')show(true);if(k=='ArrowLeft')$('prev').click();if(k=='ArrowRight')$('next').click();if(k=='KeyT')$('tune').click()}
-else if(k=='Escape')show(false);else if(k=='KeyR')reset();else if(k==='KeyH'&&!e.repeat)toggleLights();keys[k]=true}
+else if(k=='Escape')show(false);else if(k=='KeyR')restart();else if(k==='KeyH'&&!e.repeat)toggleLights();keys[k]=true}
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{unfocused=true;inspect.pointers.clear();clear();motor?.pause()};onfocus=()=>{unfocused=false;if(playing&&!overlay&&!muted&&!demo?.finished)motor?.unlock()}
 if(typeof window!=='undefined'){
@@ -1695,6 +1695,9 @@ function judge(dt){
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  board.draw(referee.view())
 }
+// Start over. In the middle of a challenge, or right after one, that means the
+// same challenge again.
+function restart(){const v=referee.view();if(v&&v.state!=='near')jumpTo(v.t.at);else reset()}
 function jumpTo(at){
  if(!playing)show(true);else reset()
  ;[x,z,yaw]=at;view=yaw

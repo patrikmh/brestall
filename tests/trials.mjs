@@ -102,6 +102,13 @@ const turn=(length,angle)=>(t,s,way)=>way+angle*min(1,max(0,(s-17)/(length-17)))
  const short=drive(fresh(),along(1.9),{speed:9,slide:(t,s)=>s>20&&s<40?-.5:0,seconds:9.5}).ends[0]
  assert(short.score>12&&short.score<24&&short.medal===1,short.score)
 }
+// The plate shows the right challenge from the place where it starts, and
+// nothing out on the open car park.
+for(const t of trials){
+ const game=fresh({[t.id]:{score:t.medals[0],medal:1}}),[x,z,yaw]=t.at,still={x,z,yaw,vx:0,vz:0,speed:0,slip:0,hand:false,impact:0}
+ game.update(dt,still);assert.equal(game.view()?.t.id,t.id);assert.equal(game.view().state,'near');assert.equal(game.view().best.medal,1)
+ game.update(dt,{...still,x:20,z:110});assert.equal(game.view(),null)
+}
 // Leaving is always allowed, and a new session starts without anything left over.
 {
  const game=fresh();drive(game,round(10),{speed:7,slide:()=>.5,seconds:5});assert.equal(game.running,'stolpen')

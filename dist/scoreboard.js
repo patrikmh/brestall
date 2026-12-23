@@ -29,7 +29,7 @@ export function scoreboard({get,again}){
   }else if(state==='run'){
    const next=t.medals[v.medal]
    set('trialName','text',t.name);set('trial','medal',v.medal);set('trialScore','text',v.score)
-   set('trialNote','text',t.id==='rutan'?'Handbroms och halvt varv':v.gap!==undefined&&v.gap<9?'Bakvagnen '+v.gap.toFixed(1).replace('.',',')+' m från vallen':next?metals[v.medal+1]+' vid '+next+' '+t.unit:'Guld, fortsätt')
+   set('trialNote','text',t.id==='rutan'?'Handbroms och halvt varv':v.gap!==undefined&&v.gap<9?v.gap<.15?'Bakvagnen i vallen':'Bakvagnen '+v.gap.toFixed(1).replace('.',',')+' m från vallen':next?metals[v.medal+1]+' vid '+next+' '+t.unit:'Guld, fortsätt')
   }else{
    set('trialName','text',v.medal?metals[v.medal]+(v.record?', nytt rekord':''):v.record?'Nytt rekord':t.name)
    set('trial','medal',v.medal);set('trialScore','text',v.text);set('trialNote','text',v.note)

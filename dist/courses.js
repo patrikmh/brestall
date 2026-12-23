@@ -8,16 +8,17 @@ import {trials,poles} from './trials.js'
 const {PI,abs,sin,cos,min,max,hypot,ceil}=Math
 const red=0xd8261c,blue=0x1f57c4,orange=0xf0681a,yellow=0xffb21e
 
+const slab=(c,...a)=>{c.beginPath();if(c.roundRect)c.roundRect(...a);else c.rect(...a.slice(0,4));c.fill()}
 // Black pictograms on yellow, drawn in a square of 100 units.
 const icon=draw=>(c,W,H)=>{
  c.save();c.clearRect(0,0,W,H);c.scale(W/100,H/100)
- c.fillStyle='#15181c';c.beginPath();c.roundRect(0,0,100,100,13);c.fill();c.fillStyle='#ffc23c';c.beginPath();c.roundRect(3.5,3.5,93,93,10.5);c.fill()
+ c.fillStyle='#15181c';slab(c,0,0,100,100,13);c.fillStyle='#ffc23c';slab(c,3.5,3.5,93,93,10.5)
  c.fillStyle=c.strokeStyle='#15181c';c.lineCap=c.lineJoin='round';draw(c);c.restore()
 }
 // The car from above, nose up.
 function body(c,x,y,turn,k=1){
  c.save();c.translate(x,y);c.rotate(turn);c.scale(k,k)
- c.beginPath();c.roundRect(-7.6,-16,15.2,32,4.6);c.fill();c.fillStyle='#ffc23c';c.beginPath();c.roundRect(-5.4,-7.6,10.8,5,1.4);c.fill();c.beginPath();c.roundRect(-5,8,10,3.2,1);c.fill();c.restore()
+ slab(c,-7.6,-16,15.2,32,4.6);c.fillStyle='#ffc23c';slab(c,-5.4,-7.6,10.8,5,1.4);slab(c,-5,8,10,3.2,1);c.restore()
 }
 function arrow(c,pts,head=9){
  const [[a,b],[x,y]]=pts.slice(-2),l=hypot(x-a,y-b)||1,u=(x-a)/l,v=(y-b)/l

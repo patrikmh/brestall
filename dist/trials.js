@@ -16,8 +16,8 @@ const bend=lines.find(l=>l.kind==='street'&&l.line[0][0]===59&&l.line[0][1]===60
 // and heading, where zero faces south.
 export const trials=[
  {id:'rutan',name:'Rutan',rule:'Dra handbromsen och stanna baklänges i rutan',medals:[50,70,88],unit:'poäng',box,at:[43,24,.16],signs:[[45.4,3.2,.1]]},
- {id:'stolpen',name:'Runt stolpen',short:'Stolpen',rule:'Sladda så många varv du kan',medals:[1,2,4],unit:'varv',post:{x:post[0],z:post[1],reach:17},at:[29,24,1.56],signs:[[20.4,23.6,PI/2-.1]]},
- {id:'portar',name:'Portarna',rule:'Sladda genom de fem portarna',medals:[3,4,5],unit:'av 5',gates,at:[-34.6,73,.02],signs:[[-28.6,58.6,-.1],[-28.4,-39,PI+.1]]},
+ {id:'stolpen',name:'Runt stolpen',short:'Stolpen',rule:'Sladda så många varv du kan',medals:[1,2,3],unit:'varv',post:{x:post[0],z:post[1],reach:19},at:[29,24,1.56],signs:[[23.4,43.4,PI/2+.35]]},
+ {id:'portar',name:'Portarna',rule:'Sladda genom de fem portarna',medals:[3,4,5],unit:'av 5',gates,at:[-34.6,73,.02],signs:[[-26.4,59,-.15],[-26.4,-39.6,PI+.15]]},
  {id:'vallen',name:'Plogvallen',rule:'Håll bakvagnen intill vallen genom kurvan',medals:[12,22,34],unit:'m',bend,at:[56,59.6,-PI/2],signs:[[72.8,54.2,-PI/2+.15]]}
 ]
 // How far along the bend and how far out from its centre line a point lies.
@@ -48,7 +48,7 @@ for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
 for(let q=15;q<=58;q+=7)poles.push({...besideBend(q,.75),trial:'vallen',gate:-1})
 // The plough has been here just before you, so no drifts lie in the way.
 // Circles as x, z, radius and, for the lamp post, an inner radius.
-export const cleared=[[post[0],post[1],19,2.4],[box.x,box.z,9],[37.6,-9,6],[39.6,3,6],...gates.map(g=>[g.x,g.z,8]),...gates.slice(1).map((g,i)=>[-32,(g.z+gates[i].z)/2,7])]
+export const cleared=[[post[0],post[1],22,2.4],[box.x,box.z,9],[37.6,-9,6],[39.6,3,6],...gates.map(g=>[g.x,g.z,8]),...gates.slice(1).map((g,i)=>[-32,(g.z+gates[i].z)/2,7])]
 
 const decimal=(v,n)=>v.toFixed(n).replace('.',',')
 export const shown=(id,score)=>id==='stolpen'?decimal(floor(score*10+1e-6)/10,1)+' varv':id==='portar'?floor(score)+' av 5':id==='vallen'?floor(score)+' m':Math.round(score)+' poäng'
@@ -75,7 +75,7 @@ export function createTrials({edge,saved={},keep=()=>{}}){
  }
  const rules={
   stolpen:{
-   distance:(t,car)=>hypot(car.x-t.post.x,car.z-t.post.z)-t.post.reach,
+   distance:(t,car)=>max(0,hypot(car.x-t.post.x,car.z-t.post.z)-t.post.reach-4),
    ready(t,car,dt){
     const d=hypot(car.x-t.post.x,car.z-t.post.z),turn=around(t,car)
     this.held=d<t.post.reach&&car.speed>3.2&&abs(car.slip)>SLIDE&&abs(turn)>.14?(this.held||0)+dt:0
@@ -93,7 +93,7 @@ export function createTrials({edge,saved={},keep=()=>{}}){
    live:()=>shown('stolpen',run.score),bar:()=>1-run.loose/.85
   },
   portar:{
-   distance:(t,car)=>max(0,min(...[t.gates[0],t.gates.at(-1)].map(g=>hypot(car.x-g.x,car.z-g.z)))-6),
+   distance:(t,car)=>max(0,min(...[t.gates[0],t.gates.at(-1)].map(g=>hypot(car.x-g.x,car.z-g.z)))-12),
    ready(t,car){
     for(const [i,k] of [[0,1],[t.gates.length-1,-1]]){
      const g=t.gates[i],c=crossing(g,car)
@@ -131,7 +131,7 @@ export function createTrials({edge,saved={},keep=()=>{}}){
    live:()=>shown('portar',run.score),marks:()=>[0,1,2,3,4].map(i=>run.marks[i]??'')
   },
   rutan:{
-   distance:(t,car)=>max(0,hypot(car.x-t.box.x,car.z-t.box.z)-t.box.run-15),
+   distance(t,car){const [a,b]=inBox(t.box,car);return abs(a)>11?1e3:max(0,abs(b)-t.box.run-14)},
    ready(t,car){
     const [a,b]=inBox(t.box,car),[,q]=inBox(t.box,last??car),r=t.box.run
     if(abs(a)<9)for(const s of [1,-1])if(s*q>r&&s*b<=r&&car.speed>4.4)begin(t,{side:s,yaw:car.yaw,turned:0,hand:false,still:0,hit:new Set})
@@ -151,13 +151,13 @@ export function createTrials({edge,saved={},keep=()=>{}}){
     if(out>.35)return finish(0,'Utanför rutan',decimal(max(.1,out),1)+' m')
     if(!run.hand)return finish(0,'Dra handbromsen på vägen in','0 poäng')
     if(abs(run.turned)<1.9)return finish(0,'Vänd bilen helt om','0 poäng')
-    const points=max(1,min(100,Math.round(104-24*off-1.15*skew-9*run.hit.size)))
+    const points=max(5,min(100,Math.round(102-13*off-.95*skew-8*run.hit.size)))
     finish(points,`${decimal(hypot(a,b),1)} m fel, ${Math.round(skew)}° snett`)
    },
    live(){const [a,b]=inBox(trials[0].box,last);return decimal(max(0,hypot(a,b)),0)+' m'}
   },
   vallen:{
-   distance(t,car){const p=onBend(car.x,car.z);return p.off>9?1e3:max(0,16-p.s,p.s-bank.to+4)},
+   distance(t,car){const p=onBend(car.x,car.z);return p.off>9?1e3:max(0,8-p.s,p.s-bank.to+4)},
    ready(t,car,dt){
     const g=tail(car);this.held=g.ok?(this.held||0)+dt:0
     if(this.held>.2){this.held=0;begin(t,{gap:g.gap})}
