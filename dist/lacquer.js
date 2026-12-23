@@ -1,0 +1,289 @@
+// Automotive finish in four layers: pigment, aluminium flake, clear lacquer
+// and whatever the road has thrown at it. Dirt and frost replace the lacquer
+// instead of being painted on top of its reflections, so a clean panel stays
+// deep and wet while the sills go dry and matt.
+//
+// Everything is evaluated in the coordinates of the body. Nothing swims when
+// the car moves and no unwrapped texture is needed.
+
+// Texture coordinates in metres on the panel that is actually being shaded.
+// Horizontal pressings use the plan view, the ends use the front view.
+export const panelMapping=`
+vec2 panelPlane(vec3 p,vec3 n){
+ vec3 a=abs(n);
+ return a.y>max(a.x,a.z)*1.04?p.xz:a.x>a.z?p.zy:p.xy;
+}
+vec3 cellNoise(vec3 p){
+ p=fract(floor(p)*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);
+ return fract((p.xxy+p.yxx)*p.zyx);
+}
+`
+
+// Radiance of the lit things around the lot, in the reflected direction from
+// the exact position of the car. The environment capture is taken from one
+// spot; these keep sliding over the panels while driving.
+export const localLights=`
+vec3 yardLights(vec3 at,vec3 ray){
+ float front=(-74.45-at.z)/min(-.0001,ray.z);
+ vec2 hit=at.xy+ray.xy*front;
+ vec2 board=abs(hit-vec2(-45.,5.72)),pane=abs(hit-vec2(-19.,2.15));
+ float letters=(1.-smoothstep(12.,14.1,board.x))*(1.-smoothstep(1.28,1.67,board.y));
+ float shop=(1.-smoothstep(58.,62.,pane.x))*(1.-smoothstep(1.4,2.1,pane.y));
+ vec3 sum=(vec3(.72,.4,.055)*letters+vec3(.29,.2,.135)*shop*(.55+.45*cos(hit.x*2.094)))*step(0.,front)*smoothstep(.1,.3,-ray.z);
+ for(int i=0;i<6;i++){
+  vec3 mast=vec3(float(i/2-1)*58.,15.85,mod(float(i),2.)*68.-34.)-at;
+  float d2=dot(mast,mast),hot=max(0.,dot(mast*inversesqrt(d2),ray));
+  sum+=vec3(1.,.61,.27)*(1.9*pow(hot,2600.)+.2*pow(hot,190.))/(1.+.0009*d2);
+ }
+ float up=(4.49-at.y)/max(.0001,ray.y);
+ vec2 roof=abs(at.xz+ray.xz*up-vec2(0.,129.));
+ float canopy=(1.-smoothstep(10.24,11.37,roof.x))*(1.-smoothstep(5.1,5.87,roof.y))*smoothstep(0.,.13,ray.y);
+ sum+=canopy*(vec3(.033,.23,.222)*smoothstep(4.62,5.24,roof.y)+vec3(.57,.84,.93)*exp(-abs(roof.y-3.35)*4.57)*(.58+.42*cos(roof.x*1.65)));
+ vec3 road=vec3(at.x<0.?-51.53:51.53,8.35,88.)-at;
+ float r2=dot(road,road),near=max(0.,dot(road*inversesqrt(r2),ray));
+ return sum+vec3(1.,.61,.27)*(1.6*pow(near,1400.)+.2*pow(near,70.))/(1.+.009*r2);
+}
+`
+
+const declare=`
+uniform sampler2D spray,flecks,crustMap;
+uniform float stationWagon,earlyCar,noon,midnight,overcast,noseSign,axle;
+uniform vec4 residue;
+uniform vec2 pigment;
+varying vec3 localPos,localNor;
+${panelMapping}${localLights}
+`
+// How much slush, dried salt and frost sits on this point of the body.
+const weathering=`
+ float h=localPos.y,along=localPos.z*noseSign,across=abs(localPos.x);
+ vec2 co=panelPlane(localPos,localNor);
+ bool lid=abs(localNor.y)>.72;
+ float pixel=max(length(dFdx(localPos)),length(dFdy(localPos)));
+ float grain=texture2D(spray,co*1.37).g;
+ float broad=texture2D(spray,co*.37+.21).r;
+ vec3 crust=texture2D(crustMap,co*.91).rgb;
+ vec3 fineCrust=texture2D(crustMap,co*3.7+.13).rgb;
+ float speck=texture2D(flecks,co*vec2(.93,1.86)+vec2(.11*along,0.)).r;
+ float runs=lid?broad:texture2D(spray,vec2(co.x*2.3,co.y*.19+.05*co.x)).r;
+ // Slush leaves the tyre and climbs the panel behind each arch. The two
+ // sides keep separate loads while driving.
+ float load=mix(residue.x,residue.y,step(0.,localPos.x));
+ float fan=exp(-abs(along+axle-.57)*2.35)+1.18*exp(-abs(along-axle-.55)*2.1);
+ float tide=.352+.175*fan*smoothstep(.45,.8,across)+.27*(broad-.37)+.13*(crust.b-.45)+.2*load;
+ float film=(1.-smoothstep(tide-.13,tide+.155,h))*(.38+.62*crust.b+.5*(runs-.36));
+ float drops=smoothstep(.16,.62,speck)*(1.-smoothstep(tide+.02,tide+.31+.16*fan,h));
+ film=clamp(max(film,.74*drops)*(.74+.5*load),0.,.93);
+ float dryness=clamp(1.7*(fineCrust.b-.3)+.55*drops-.35*(1.-smoothstep(.2,.42,h)),0.,1.);
+ vec3 slushTone=mix(vec3(.071,.066,.062),vec3(.4,.405,.42),dryness);
+`
+const layers=`
+ #include <roughnessmap_fragment>
+ ${weathering}
+ // Hoar frost holds on along the gutters, the cowl and the lid shoulders.
+ float seat=smoothstep(1.318,1.392,h)*smoothstep(.46,.72,across)
+  +smoothstep(1.35,1.415,h)*smoothstep(0.,.16,along-mix(1.0,1.96,stationWagon))
+  +exp(-abs(along-mix(1.63,2.33,stationWagon))*20.)*smoothstep(.858,.938,h)*(1.-smoothstep(.96,1.036,h));
+ float frost=smoothstep(.43,.71,fineCrust.b*.62+crust.b*.45-.05*grain)*clamp(seat,0.,1.);
+ float covered=max(film,frost);
+ diffuseColor.rgb=mix(diffuseColor.rgb,slushTone,film);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.69,.79),frost);
+ roughnessFactor=clamp(mix(roughnessFactor,.88,covered)+.05*(grain-.4),.08,.96);
+`
+const reflections=`
+ vec3 eyeRay=normalize(vViewPosition);
+ vec3 at=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
+ #ifdef USE_CLEARCOAT
+  vec3 polished=clearcoatNormal;float gloss=material.clearcoat;
+ #else
+  vec3 polished=normal;float gloss=1.-covered;
+ #endif
+ #ifndef CAR_SHADE
+  float openRay=smoothstep(-.05,.62,h+.4*localNor.y);
+ #endif
+ vec3 ray=inverseTransformDirection(reflect(-eyeRay,polished),viewMatrix);
+ float facing=1.-clamp(dot(polished,eyeRay),0.,1.),schlick=.068+.932*facing*facing*facing*facing*facing;
+ outgoingLight+=yardLights(at,ray)*schlick*gloss*openRay*5.4*(1.-.93*noon);
+ float winterLight=.58+noon*.42-midnight*.34;
+`
+// The brake lamps, reversing lamps and number plate light spill on the metal
+// right beside them, never on the entire tailgate.
+const spill=`
+ float tailMask=smoothstep(2.218,2.305,along);
+ vec2 plate=vec2(across,h-mix(.63,.71,stationWagon));
+ vec2 edgeOfPlate=max(abs(plate)-vec2(.268,.063),vec2(0.));
+ outgoingLight*=1.-tailMask*.38*exp(-length(edgeOfPlate)*46.);
+ float lampX=mix(.516,.75,stationWagon);
+ vec3 lit=vec3(.108,.065,.022)*exp(-15.*abs(across-.124)-21.*abs(plate.y+.043))
+  +vec3(.199,.003,.001)*exp(-12.4*length(vec2(across-.74,h-.559)))
+  +vec3(.576,.008,.001)*residue.z*exp(-13.6*length(vec2(across-lampX,h-mix(.568,.827,stationWagon))))
+  +vec3(.56,.468,.321)*residue.w*exp(-13.*length(vec2(across-lampX,h-.695)));
+ outgoingLight+=lit*tailMask*(1.-.86*noon)*(.42+diffuseColor.rgb);
+`
+
+// Solid enamel or metallic base coat under the same lacquer.
+export function setPigment(material,metallic){
+ material.metalness=.03+.5*metallic;material.roughness=.52-.15*metallic
+ const p=material.userData.pigment
+ if(p)p.value[0]=metallic,p.value[1]=.09*metallic
+}
+
+const surroundings=({climate,spray,flecks,crust,body,old,wagon,parked,residue})=>({
+ spray:{value:spray},flecks:{value:flecks},crustMap:{value:crust},stationWagon:{value:+!!wagon},earlyCar:{value:+!!old},
+ noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:parked?-1:1},axle:{value:parked||1.33+.055*!old},
+ residue:body?.userData.residue??residue,pigment:{value:[0,0]}})
+const varyings=shader=>{
+ shader.vertexShader='varying vec3 localPos,localNor;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;localNor=normal;')
+}
+
+export function lacquer(material,options){
+ const {body,metallic=0}=options,own=surroundings(options)
+ material.userData.shared=true;material.userData.pigment=own.pigment
+ setPigment(material,metallic)
+ material.customProgramCacheKey=()=>'lacquer-'+(body?'driven':'parked')
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,own);varyings(shader)
+  shader.fragmentShader=declare+shader.fragmentShader
+   .replace('#include <roughnessmap_fragment>',layers)
+   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,0.,covered);')
+   .replace('#include <normal_fragment_maps>',`
+ #include <normal_fragment_maps>
+ // Aluminium flake. The grid doubles in size with distance, so the sparkle
+ // is always about a pixel wide and never turns into shimmer. Only lamps
+ // and the sun pick out single flakes; the sky sees their average.
+ vec3 calmNormal=normal;
+ if(pigment.y>0.){
+  float octave=max(0.,log2(pixel*1.3/.0011)),o=floor(octave);
+  vec3 a=cellNoise(localPos/(.0011*exp2(o))),b=cellNoise(localPos/(.0022*exp2(o))+19.);
+  normal=normalize(normal+(mix(a,b,octave-o)-.5)*pigment.y*(1.-covered));
+ }`)
+   .replace('#include <clearcoat_normal_fragment_maps>',`
+ #include <clearcoat_normal_fragment_maps>
+ #ifdef USE_CLEARCOAT
+ {
+  // Sheet metal is never perfectly flat, and lacquer dries with a faint
+  // orange peel that only shows in the reflections up close.
+  vec3 w=localPos*vec3(17.,21.,15.),flatness=abs(localNor);
+  vec3 wave=vec3(sin(w.y+1.7*sin(w.z*.63)),sin(w.z+1.3*sin(w.x*.71)),sin(w.x+1.9*sin(w.y*.57)))*.0019;
+  vec2 dimple=(texture2D(crustMap,co*5.3).rg-.505)*.021*(1.-smoothstep(.0009,.0046,pixel));
+  vec3 peel=lid?vec3(dimple.x,0.,dimple.y):flatness.x>flatness.z?vec3(0.,dimple.y,dimple.x):vec3(dimple.xy,0.);
+  clearcoatNormal=normalize(clearcoatNormal+(viewMatrix*vec4(wave+peel,0.)).xyz);
+ }
+ #endif`)
+   .replace('#include <lights_physical_fragment>',`
+ #include <lights_physical_fragment>
+ #ifdef USE_CLEARCOAT
+  material.clearcoat*=1.-.95*covered;
+  material.clearcoatF0=vec3(.057);
+  material.clearcoatRoughness=min(1.,material.clearcoatRoughness+.52*covered+.05*smoothstep(.36,.6,grain)*(1.-smoothstep(.0,.9,h)));
+ #endif`)
+   .replace('#include <lights_fragment_maps>',`geometryNormal=calmNormal;
+ #include <lights_fragment_maps>
+ // The fill light is several times brighter than the visible evening sky.
+ // Keep reflections in the same proportion or dark paint looks like primer.
+ radiance*=mix(1.6,1.12,noon);
+ #ifdef USE_CLEARCOAT
+  clearcoatRadiance*=mix(2.05,1.22,noon);
+ #endif`)
+   .replace('#include <opaque_fragment>',reflections+(body?spill:'')+'\n#include <opaque_fragment>')
+ }
+ return material
+}
+
+// Bumpers, mouldings, seals and bright trim share one batch per gloss level.
+// Moulded plastic gets a fine grain and dries grey along its lower edges.
+// Snow settles on the flat top of the bumpers.
+export function trimFinish(material,options){
+ const own=surroundings(options)
+ material.customProgramCacheKey=()=>'trim'
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,own);varyings(shader)
+  shader.fragmentShader=declare+shader.fragmentShader
+   .replace('#include <roughnessmap_fragment>',`
+ #include <roughnessmap_fragment>
+ ${weathering}
+ float bright=smoothstep(.2,.6,metalness);
+ float shelf=smoothstep(.74,.93,localNor.y)*smoothstep(2.17,2.27,abs(along))*smoothstep(.41,.45,h)*(1.-smoothstep(.5,.55,h));
+ float settled=shelf*smoothstep(.4,.62,fineCrust.b*.55+crust.b*.5);
+ film=max(film-.34*drops,0.)*mix(1.,.55,bright);
+ float covered=max(film,settled);
+ float pebble=texture2D(spray,co*7.3).r-.36;
+ diffuseColor.rgb*=1.+(.42*pebble*(1.-smoothstep(.002,.012,pixel))+.22*(broad-.36))*(1.-bright);
+ // Sun-bleached plastic is a touch lighter where it faces the sky.
+ diffuseColor.rgb+=vec3(.012,.0125,.0135)*(1.-bright)*max(0.,localNor.y);
+ diffuseColor.rgb=mix(diffuseColor.rgb,slushTone*(.8+.4*bright),film);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.71,.81),settled);
+ roughnessFactor=clamp(mix(roughnessFactor+.34*pebble*(1.-bright),.9,covered)+.06*(grain-.4),.09,.97);`)
+   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-covered;')
+   .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nradiance*=mix(1.7,1.12,noon);')
+   .replace('#include <opaque_fragment>',`
+ vec3 at=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
+ vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+ float facing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),glaze=(1.-roughnessFactor)*(1.-roughnessFactor);
+ outgoingLight+=yardLights(at,ray)*mix(vec3(.05),material.specularColor,bright)*(1.+7.*facing*facing*facing)*glaze*openRay*2.6*(1.-.93*noon);
+ #include <opaque_fragment>`)
+ }
+ return material
+}
+
+// Window glass is drawn premultiplied: reflections are added in full while the
+// pane itself only dims the cabin a little. Frost, dried salt and the marks
+// from the wipers decide how much of the inside is hidden.
+export function glazing(material,options){
+ const {body}=options,own=surroundings(options)
+ material.userData.shared=true;material.premultipliedAlpha=true
+ material.customProgramCacheKey=()=>'glazing-'+(body?'driven':'parked')
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,own);varyings(shader)
+  shader.fragmentShader=declare+shader.fragmentShader
+   .replace('#include <roughnessmap_fragment>',`
+ #include <roughnessmap_fragment>
+ float h=localPos.y,along=localPos.z*noseSign,across=abs(localPos.x);
+ vec2 co=panelPlane(localPos,localNor);
+ vec3 crust=texture2D(crustMap,co*1.27+.31).rgb;
+ vec3 fineCrust=texture2D(crustMap,co*4.3).rgb;
+ float grain=texture2D(spray,co*1.9).g;
+ float speck=texture2D(flecks,co*vec2(1.47,2.9)+.4).r;
+ float ends=smoothstep(.3,.5,abs(localNor.z)),rearPane=ends*step(.5,along),windscreen=ends*step(along,.5);
+ float top=min(h-.925-.02*earlyCar,1.372-h);
+ float side=mix(1.,mix(.79-.1*clamp((h-.92)*2.2,0.,1.),.76-.11*clamp((h-.92)*2.2,0.,1.),rearPane)-across,ends);
+ float rim=min(top,side);
+ // Ice grows in from the seals and thins out over the heated middle.
+ float lace=.62*crust.b+.5*fineCrust.b;
+ float ice=smoothstep(.0,1.,clamp((.021+.115*(lace-.36)-rim)*17.,0.,1.));
+ float haze=.05+.16*smoothstep(.5,.75,lace)*(1.-smoothstep(0.,.27,rim));
+ // Two overlapping sweeps on the windscreen, one on the tailgate.
+ vec2 a=vec2(localPos.x*noseSign+.12,h-.94)*vec2(1.,1.16),b=vec2(localPos.x*noseSign-.55,h-.94)*vec2(1.,1.16);
+ float sweep=windscreen*min(length(a),length(b))+(1.-windscreen)*length(vec2(localPos.x-.028,(h-.95)*1.05))-mix(.575,.545,windscreen);
+ float wiped=max(windscreen,rearPane*stationWagon)*step(.925,h);
+ float line=wiped*(1.-smoothstep(.003,.017,abs(sweep)))*(.35+.65*grain);
+ float clean=wiped*(1.-smoothstep(-.012,.004,sweep));
+ float dried=(.09+.34*smoothstep(.12,.7,speck)*(1.-.6*rearPane)+.2*(grain-.33))*(1.-.93*clean);
+ // Thirteen heater wires melt narrow bands across the rear window.
+ float wire=.5+.5*cos(6.283185*(h-.921-.023*earlyCar)*14./(.441-.055*earlyCar));
+ haze+=rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth((h-.92)*32.))));
+ float cover=clamp(max(ice*.9,haze*(1.-.8*clean)+.42*dried+.3*line),0.,.93);
+ diffuseColor.rgb=mix(vec3(.31,.32,.335),vec3(.56,.655,.77),clamp(ice+haze*2.2,0.,1.));
+ roughnessFactor=mix(.06,.7,cover);`)
+   .replace('#include <metalnessmap_fragment>','float metalnessFactor=0.;')
+   .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\nradiance=getIBLRadiance(geometryViewDir,geometryNormal,.05+.4*cover)*mix(2.1,1.35,noon);\n#endif')
+   .replace('#include <opaque_fragment>',`
+ vec3 eyeRay=normalize(vViewPosition),at=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
+ #ifndef CAR_SHADE
+  float openRay=smoothstep(.3,1.05,h),openSky=openRay;
+ #endif
+ vec3 ray=inverseTransformDirection(reflect(-eyeRay,normal),viewMatrix);
+ float facing=1.-clamp(abs(dot(normal,eyeRay)),0.,1.),f=facing*facing;
+ float mirror=clamp(.075+.93*f*f*facing,0.,1.);
+ vec3 gloss=(radiance*openRay+min(yardLights(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
+ vec3 crystals=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*cover;
+ float tint=mix(.2,.27,rearPane)+.05*(1.-ends);
+ gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*.4,vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
+   .replace('#include <fog_fragment>',`
+ #ifdef USE_FOG
+  float fogFactor=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*gl_FragColor.a,fogFactor);
+ #endif`)
+   .replace('#include <premultiplied_alpha_fragment>','')
+ }
+ return material
+}

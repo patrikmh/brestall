@@ -1,0 +1,198 @@
+import * as T from './three.module.js'
+import {mergeGeometries} from './geometry.js'
+import {panelMapping} from './lacquer.js'
+
+// Seats, door trim, dashboard and headlining. Clear glass shows all of it, so
+// every panel that would otherwise be bare painted metal gets an inner skin.
+// The parts end up in two draws: woven cloth and moulded vinyl.
+const clamp=t=>Math.max(0,Math.min(1,t)),mix=(a,b,t)=>a+(b-a)*t
+const swell=(v,p)=>Math.sign(v)*Math.abs(v)**p
+const smooth=(a,b,t)=>{t=clamp((t-a)/(b-a));return t*t*(3-2*t)}
+
+const fabrics={244:[0x5d4a38,0x8f7a5e],245:[0x2f3c52,0x5c6f8e],744:[0x44474e,0x73777f],745:[0x34363c,0x7a4a48]}
+
+function textile(material,woven){
+ material.customProgramCacheKey=()=>woven?'cloth':'vinyl'
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 localPos,localNor;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;localNor=normal;')
+  shader.fragmentShader='varying vec3 localPos,localNor;\n'+panelMapping+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+ #include <roughnessmap_fragment>
+ vec2 co=panelPlane(localPos,localNor);
+ float pixel=max(length(dFdx(localPos)),length(dFdy(localPos)));
+ ${woven?`
+ // Twill at the scale of the yarn, and a broken stripe that survives at a distance.
+ vec2 yarn=co*vec2(1480.,1480.);
+ float twill=.5+.25*(sin(yarn.x+yarn.y)+sin(yarn.x*.5-yarn.y));
+ float near=1.-smoothstep(.0008,.0042,pixel);
+ float stripe=smoothstep(.72,.94,cos(co.x*132.))*(.6+.4*cos(co.y*70.));
+ diffuseColor.rgb*=1.+near*(.46*twill-.23)+.24*stripe*(1.-smoothstep(.006,.022,pixel));
+ roughnessFactor=.94;`:`
+ vec3 cell=cellNoise(localPos*620.);
+ diffuseColor.rgb*=1.+(cell.x-.5)*.17*(1.-smoothstep(.001,.006,pixel));
+ roughnessFactor+=(cell.y-.5)*.16;`}
+`)
+ }
+ return material
+}
+
+export function cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shade,night,model,old,wagon,spec,top,steeringFace}){
+ const {roofEnd:back,sillEnd:base,screen:fw,header:front,bPost:b,cPost:c}=spec
+ const [tone,accent]=fabrics[model]
+ const cloth=std(tone,.94,0),inlay=std(accent,.94,0),felt=std(0x202228,.96,0)
+ const vinyl=std(0x1b1d21,.58,.02),soft=std(0x24262b,.7,.01),pale=std(old?0x8c877b:0x868a8e,.9,0),dark=std(0x0c0d10,.5,.05),metal=std(0xb4b9bd,.27,.8)
+ const woven=new Set([cloth,inlay,felt,pale]),inside=new T.Group()
+ const wall=h=>.839-.224*(h-.917)
+
+ // A closed, softly squared cushion. Each station gives the centre line, half
+ // width, half depth and how far the side bolsters come forward.
+ function cushion(x,stations,m,round=22,twin=0){
+  loft(inside,stations.map(([y,z,w,d,k])=>Array.from({length:round+1},(_,i)=>{
+   const a=Math.PI*(.5+2*i/round),u=swell(Math.cos(a),.52),v=swell(Math.sin(a),.78)
+   const lobe=twin?Math.abs(Math.cos(Math.PI*u*1.02))**1.4:smooth(.5,.95,Math.abs(u))
+   return [x+u*w,y,z+v*d-(v<0?k*lobe-.011*(1-lobe)*(k?1:0):0)]
+  })),m)
+ }
+ function headrest(x,y,z){
+  for(const i of [-1,1])cyl(inside,x+i*.072,y-.103,z,.0068,.14,metal,10)
+  const w=old?.146:.157
+  for(const k of [-1,1]){
+   rounded(inside,x+k*(w-.021),y,z,.044,.158,.094,soft,.02,3)
+   rounded(inside,x,y+.068*k,z,2*w-.022,.04,.096,soft,.019,3)
+  }
+  for(const j of [-1,0,1])rounded(inside,x,y+j*.033,z,2*w-.056,.0165,.084,soft,.008,2)
+ }
+ for(const s of [-1,1]){
+  const x=s*.387
+  cushion(x,[[.52,.17,.2,.03,.0],[.545,.172,.243,.058,.02],[.66,.196,.258,.066,.044],[.79,.232,.262,.067,.05],
+   [.91,.268,.258,.063,.04],[1.0,.296,.243,.057,.024],[1.058,.314,.218,.05,.01],[1.092,.324,.178,.038,0],[1.106,.328,.12,.018,0]].map(([y,z,w,d,k])=>[y,z-.03,w,d,k]),cloth)
+  // Contrast panel, set into the bolsters. It shows the stripe in the weave.
+  cushion(x,[[.6,.146,.146,.016,0],[.78,.2,.152,.017,0],[.95,.25,.15,.016,0],[1.032,.276,.135,.01,0],[1.05,.282,.1,.004,0]].map(([y,z,w,d,k])=>[y,z-.077,w,d,k]),inlay,18)
+  rounded(inside,x,.5,-.06,.52,.17,.53,cloth,.062,3)
+  rounded(inside,x,.3,.0,.42,.24,.42,dark,.02)
+  headrest(x,1.205,.31)
+ }
+ // Rear bench with two seating positions.
+ const bench=wagon?1.12:1.07,lip=wagon?.995:.962
+ cushion(0,[[.5,-.02,.6,.04,0],[.56,0,.632,.075,.03],[.74,.045,.642,.078,.042],[lip-.09,.098,.64,.07,.034],[lip-.028,.116,.622,.056,.016],[lip,.122,.585,.032,0],[lip+.008,.124,.53,.012,0]].map(([y,z,w,d,k])=>[y,z+bench,w,d,k]),cloth,40,1)
+ rounded(inside,0,.49,.86,1.27,.17,.5,cloth,.06,2)
+ for(const s of [-1,1])headrest(s*.387,lip+.11,bench+.135)
+
+ for(const s of [-1,1]){
+  // Door cards: padded top rail, recess, armrest and map pocket.
+  const card=[[.838,.918],[.807,.929],[.783,.921],[.773,.895],[.777,.8],[.772,.742],[.726,.727],[.717,.705],[.727,.681],[.772,.667],[.778,.56],[.784,.47]]
+  for(const [a,z] of [[fw+.055,b-.006],[b+.022,(wagon?c-.03:base-.17)]]){
+   loft(inside,[a,a+.006,a+.05,(a+z)*.5,z-.05,z-.006,z].map((q,i)=>card.map(([x,y])=>[s*(x+(i===0||i===6?.03:i===1||i===5?.009:0)),y,q])),vinyl)
+   loft(inside,[a+.045,a+.052,z-.052,z-.045].map((q,i)=>[[.7755,.885],[.7705,.88],[.7735,.77],[.7785,.764]].map(([x,y])=>[s*(x+(i===0||i===3?.004:0)),y,q])),inlay)
+   rounded(inside,s*.764,.838,z-.3,.018,.034,.105,dark,.008,2);rounded(inside,s*.757,.84,z-.29,.01,.016,.07,metal,.005,2)
+   cyl(inside,s*.763,.79,z-.5,.024,.016,dark,16).rotation.z=Math.PI/2
+   tube(inside,[[s*.753,.79,z-.5],[s*.745,.8,z-.455],[s*.74,.803,z-.425]],.0062,metal)
+  }
+  // Pillar trim follows the inside of the painted frames.
+  const post=(rows,m=pale)=>loft(inside,rows.map(([h,z0,z1])=>[[wall(h)-.005,z0-.01],[wall(h)-.034,z0],[wall(h)-.044,(z0+z1)*.5],[wall(h)-.034,z1],[wall(h)-.005,z1+.01]].map(([x,z])=>[s*x,h,z])),m)
+  const hs=[.93,1.05,1.2,1.33,top-.03],up=h=>(h-.914)/(top-.914)
+  post(hs.map(h=>[h,mix(fw,front,up(h))+.004,mix(fw,front,up(h))+.068]))
+  post(hs.map(h=>[h,b-.018+.05*up(h),b+.066+.05*up(h)]),old?dark:pale)
+  if(wagon){
+   post(hs.map(h=>[h,c-.052-.059*up(h),c+.045-.059*up(h)]))
+   post(hs.map(h=>[h,mix(base-.128,back-.12,up(h)),mix(base-.035,back-.035,up(h))]))
+   rounded(inside,s*.752,.897,(c+base)*.5+.02,.1,.055,base-c-.1,vinyl,.02,2)
+   // Gas struts for the tailgate.
+   const lo=[s*.726,.985,base-.135],hi=[s*.69,top-.062,back-.055],half=lo.map((v,i)=>mix(v,hi[i],.54))
+   tube(inside,[lo,half],.0088,dark);tube(inside,[half,hi],.0044,metal)
+  }else post(hs.map(h=>[h,mix(1.45,1.075,up(h)),mix(base-.05,back-.045,up(h))]))
+  // Cant rail and a folded sun visor.
+  tube(inside,[[s*.704,top-.036,front+.07],[s*.708,top-.031,b],[s*.706,top-.036,back-.06]],.024,pale)
+  const visor=rounded(inside,s*.345,top-.049,front+.092,.375,.015,.158,pale,.0072,2);visor.rotation.x=.17
+  // Webbing rests against the post, with the tongue at elbow height.
+  const strap=(z,hi)=>{
+   const x=h=>s*(wall(h)-.057)
+   loft(inside,[hi,hi-.12,1.06,.985,.93].map((h,i)=>[[x(h),h,z-.022+.004*i],[x(h)-s*.0018,h,z+.022+.004*i]]),dark)
+   rounded(inside,x(hi),hi+.012,z,.018,.034,.062,vinyl,.008,2)
+   rounded(inside,x(1.005)-s*.006,1.005,z+.012,.013,.05,.044,dark,.005,2)
+   box(inside,x(.973)-s*.006,.973,z+.012,.003,.026,.026,metal)
+  }
+  strap(b+.03,1.29);strap((wagon?c:1.27)+.012,wagon?1.25:1.17)
+ }
+
+ // Dashboard. The crown of the pad falls away at the ends and towards the glass.
+ const pad=[[.918,.012],[.944,.05],[.957,.12],[.959,.21],[.954,.288],[.94,.325],[.914,.341],[.872,.338],[.79,.317],[.7,.29],[.6,.27]]
+ loft(inside,[-.79,-.784,-.74,-.55,-.28,0,.28,.55,.74,.784,.79].map(x=>pad.map(([y,z],i)=>{
+  const e=smooth(.55,.79,Math.abs(x)),lip=Math.abs(x)>.785?.012:0
+  return [x,y-.013*e*(i>0)-lip*(i>1&&i<6),fw+z-.03*e*(i>2)-lip]
+ })),soft)
+ for(const s of [-1,1])for(let i=0;i<10;i++)box(inside,s*(.09+i*.056),.9535,fw+.076,.042,.004,.014,dark)
+ // Instrument binnacle with its own hood and a lit cluster.
+ loft(inside,[[-.605,.6],[-.596,.86],[-.56,1],[-.387,1.07],[-.215,1],[-.178,.86],[-.169,.6]].map(([x,k])=>[[.948,.1],[.988,.15],[1.012,.21],[1.021,.28],[1.018,.335],[1.007,.352],[.992,.349],[.99,.3]].map(([y,z],i)=>[x,.95+(y-.95)*k*(i?1:0),fw+z])),vinyl)
+ rounded(inside,-.387,.955,fw+.302,.37,.105,.03,dark,.012,2)
+ const dials=canvas(512,144,(g,w,h)=>{
+  g.fillStyle='#06070a';g.fillRect(0,0,w,h);g.lineCap='round'
+  for(const [x,r,from,n] of [[152,58,2.35,10],[352,58,2.35,8],[252,30,2.6,5],[462,30,2.6,5],[48,30,2.6,5]]){
+   g.lineWidth=2;g.strokeStyle='#5d6a62';g.beginPath();g.arc(x,74,r,0,7);g.stroke()
+   for(let i=0;i<=n;i++){
+    const a=from+i*(9.42-2*(from-1.571))/n*.72;g.lineWidth=r>40?3:2;g.strokeStyle=i>n*.8?'#ff5a36':'#d9f2dc'
+    g.beginPath();g.moveTo(x+Math.cos(a)*r*.93,74+Math.sin(a)*r*.93);g.lineTo(x+Math.cos(a)*r*.76,74+Math.sin(a)*r*.76);g.stroke()
+   }
+   g.lineWidth=r>40?4:3;g.strokeStyle='#ff7a3c';g.beginPath();g.moveTo(x,74);g.lineTo(x+Math.cos(from+.3)*r*.72,74+Math.sin(from+.3)*r*.72);g.stroke()
+   g.fillStyle='#15171b';g.beginPath();g.arc(x,74,r*.15,0,7);g.fill()
+  }
+ })
+ // Centre console: two vents, radio with an amber readout, heater slides.
+ rounded(inside,.05,.8,fw+.33,.31,.27,.06,vinyl,.018,2)
+ for(const s of [-1,1]){
+  rounded(inside,.05+s*.072,.895,fw+.362,.125,.055,.012,dark,.006)
+  for(let i=-1;i<=1;i++)box(inside,.05+s*.072,.895+i*.015,fw+.37,.112,.004,.007,soft)
+  rounded(inside,s*.7,.893,fw+.332,.1,.055,.014,dark,.006)
+ }
+ rounded(inside,.05,.828,fw+.363,.2,.052,.012,dark,.005);rounded(inside,.05,.767,fw+.361,.22,.035,.012,dark,.005)
+ for(const s of [-1,1])cyl(inside,.05+s*.083,.828,fw+.375,.0125,.017,metal,14).rotation.x=Math.PI/2
+ for(let i=-2;i<=2;i++)rounded(inside,.05+i*.036,.767,fw+.37,.012,.02,.01,metal,.003)
+
+ // Headlining, interior mirror and the shelf or load cover behind the seats.
+ loft(inside,[front+.018,front+.1,.35,back-.1,back-.012].map((z,i)=>[-.71,-.6,-.3,0,.3,.6,.71].map(x=>[x,top-.021+[-.006,.006,.014,.008,-.006][i]*(1-(x/.71)**2)-.012*Math.abs(x/.71)**8,z])),pale)
+ rounded(inside,0,1.302,front+.055,.236,.066,.03,dark,.022,3)
+ tube(inside,[[0,1.392,front+.03],[0,1.36,front+.042],[0,1.312,front+.044]],.0085,dark)
+ const mirror=mesh(body,new T.PlaneGeometry(.216,.048),std(0x93a1ad,.05,.95,{envMapIntensity:1.5}),0,1.301,front+.0712);mirror.userData.noBatch=true
+ if(wagon){
+  loft(inside,[bench+.16,bench+.19,1.6,2.0,2.2,2.235].map((z,i)=>[-.715,-.4,0,.4,.715].map(x=>[x,.9-(i>1&&i<5?.012*(1-(x/.715)**2):0)-(i===0||i===5?.012:0),z])),felt)
+  cyl(inside,0,.893,bench+.165,.026,1.44,vinyl,14).rotation.z=Math.PI/2
+  tube(inside,[[-.71,.897,2.238],[.71,.897,2.238]],.011,vinyl)
+ }else{
+  loft(inside,[1.075,1.1,1.25,1.42,1.548].map((z,i)=>[-.755,-.74,-.35,0,.35,.74,.755].map(x=>[x,(i===0?.872:.905)-(Math.abs(x)>.75?.02:0)-.004*i,z])),felt)
+  for(const s of [-1,1]){
+   rounded(inside,s*.5,.903,1.33,.235,.017,.165,vinyl,.008,2)
+   for(let j=-4;j<=4;j++)box(inside,s*.5+j*.022,.9125,1.33,.012,.003,.135,dark)
+  }
+ }
+
+ // Merge. Colour is kept per vertex, the weave comes from the material.
+ for(const kind of [true,false]){
+  const list=[]
+  for(const o of inside.children){
+   if(woven.has(o.material)!==kind)continue
+   o.updateMatrix()
+   const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone(),n=g.attributes.position.count,colour=new Float32Array(n*3)
+   for(let i=0;i<n;i++)o.material.color.toArray(colour,i*3)
+   g.applyMatrix4(o.matrix);g.deleteAttribute('uv');g.setAttribute('color',new T.BufferAttribute(colour,3));list.push(g)
+  }
+  const m=textile(std(0xffffff,kind?.94:.56,kind?0:.03,{side:T.DoubleSide,vertexColors:true,envMapIntensity:kind?.8:1.1}),kind)
+  shade.attach(m)
+  const part=mesh(body,mergeGeometries(list),m);part.userData.noBatch=true
+ }
+ const lit=std(0xffffff,.32,0,{map:dials,emissiveMap:dials,emissive:0xe8fff0,emissiveIntensity:.5})
+ const face=mesh(body,new T.PlaneGeometry(.335,.092),lit,-.387,.957,fw+.3185);face.userData.noBatch=true;face.rotation.x=-.12
+ const radio=mesh(body,new T.PlaneGeometry(.066,.014),new T.MeshBasicMaterial({color:0xff9a3a}),.05,.832,fw+.3702);radio.userData.noBatch=true
+
+ // The wheel turns on its own column, a cowl and two stalks stay still.
+ const mount=group(body,-.378,1.039,-.371);mount.rotation.x=-.56
+ const rs=group(mount);body.userData.rs=rs
+ const grip=std(0x111215,.64,.02),hub=std(0x17181c,.5,.08)
+ mesh(rs,new T.TorusGeometry(.175,.0168,14,64),grip)
+ rounded(rs,0,.004,.002,.176,.062,.036,hub,.017,3)
+ for(const s of [-1,1]){
+  tube(rs,[[s*.064,.01,0],[s*.121,.006,0],[s*.17,0,0]],.0145,hub)
+  tube(rs,[[s*.078,.012,0],[s*.021,-.054,0],[s*.01,-.166,0]],.0115,hub)
+ }
+ rounded(mount,0,-.004,-.082,.108,.092,.13,hub,.026,2)
+ for(const s of [-1,1])tube(mount,[[s*.05,.004,-.075],[s*.115,.012,-.066],[s*.182,.026,-.052]],.0066,hub)
+ return {rs,face}
+}

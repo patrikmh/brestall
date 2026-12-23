@@ -1,8 +1,9 @@
+// Name, pigment and the share of aluminium flake in the base coat.
 const palette=[
- ['Vinröd',0x961124],['Senapsgul',0xd19a22],['Isblå',0x83bada],['Silvergrå',0xb3bac0],
- ['Polarvit',0xf3eddd],['Mörkgrön',0x124b3e],['Midnattsblå',0x142447],['Svart',0x12161a],
- ['Signalröd',0xe43224],['Koppar',0xbb5421],['Champagne',0xb59b75],['Petrol',0x247988]]
-export function openGarage({cars,choice,onSky,onMotion,onCamera,jump,onPause}){
+ ['Vinröd',0x961124,.3],['Senapsgul',0xd19a22,0],['Isblå',0x83bada,.45],['Silvergrå',0xb3bac0,1],
+ ['Polarvit',0xf3eddd,0],['Mörkgrön',0x124b3e,.55],['Midnattsblå',0x142447,.6],['Svart',0x12161a,0],
+ ['Signalröd',0xe43224,0],['Koppar',0xbb5421,.9],['Champagne',0xb59b75,.95],['Petrol',0x247988,.8]]
+export function openGarage({cars,setPigment,choice,onSky,onMotion,onCamera,jump,onPause}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -43,7 +44,10 @@ export function openGarage({cars,choice,onSky,onMotion,onCamera,jump,onPause}){
   b.title=palette[i][0];b.setAttribute('aria-label',b.title);b.style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))
  })
  function sync(){
-  cars.forEach((v,i)=>v.paint.color.setHex(palette[colors[i]][1]))
+  cars.forEach((v,i)=>{
+   const [,tone,metallic]=palette[colors[i]]
+   v.paint.color.setHex(tone);setPigment(v.paint,metallic)
+  })
   const model=[745,244,245,744][choice()]
   $('driftModel').textContent='Volvo '+model+' · '+[
    'Den långa kombin behöver lite tid för att börja rotera. Styr emot tidigt när den väl släpper.',
