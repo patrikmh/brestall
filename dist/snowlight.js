@@ -42,7 +42,7 @@ export const grainsVertex=`
   vec4 mv=viewMatrix*vec4(position,1.);
   gl_Position=projectionMatrix*mv;
   float chunk=smoothstep(.932,1.,s);lump=step(.62,s);
-  float size=(.010+.026*s*s+chunk*.072)*focalPx/max(.1,-mv.z);
+  float size=(.010+.026*s*s+chunk*.054)*focalPx/max(.1,-mv.z);
   gl_PointSize=clamp(size,1.5,30.);
   strength=step(.001,position.y)*smoothstep(.72,1.54,-mv.z)*min(1.,size*size*.45+.06)*(lump>.5?1.:.35+.5*s);
   float phase=s*741.+seconds*(5.+s*5.)*(1.-still);
@@ -55,10 +55,12 @@ export const grainsFragment=`
  void main(){
   vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p);
   if(lump<.5){float a=1.-smoothstep(.05,1.,d);gl_FragColor=vec4(colorGrain*1.05,a*strength);return;}
-  // Broken blocks, a little longer than they are wide.
-  float turn=atan(p.y,p.x)+form.x,r=.76+.10*cos(turn*2.+form.y*1.7)+.06*sin(turn*3.+form.y)+.045*sin(turn*5.-form.y*2.3)+.025*sin(turn*8.+form.y*4.1);
+  // Broken blocks with five to seven sides, each with its own light.
+  float turn=atan(p.y,p.x)+form.x,sides=5.+floor(mod(form.y,3.)),part=6.283185/sides,face=floor(turn/part),q=turn-(face+.5)*part;
+  float r=.80*cos(part*.5)/cos(q)*(1.+.13*cos(turn*2.+form.y*1.7)+.05*sin(turn*3.+form.y));
   d/=r;if(d>1.||rest>.5&&p.y<-.42)discard;
-  vec3 n=normalize(vec3(p/r+.30*vec2(sin(p.y*7.+form.y*7.),sin(p.x*6.+form.y*3.)),sqrt(1.-d*d)+.12));
+  float edge=(face+.5)*part-form.x,flat_=smoothstep(.34,.52,d+.12*sin(face*2.7+form.y));
+  vec3 n=normalize(mix(vec3(.25*sin(form.y*5.),.3,1.),vec3(cos(edge),sin(edge),.42),flat_)+.22*vec3(sin(p.y*9.+form.y*7.),sin(p.x*8.+form.y*3.),0.));
   float light=clamp(.56+.44*n.y+.16*n.x*form.z,0.,1.);
   gl_FragColor=vec4(colorGrain*mix(vec3(.30,.38,.54),vec3(1.10,1.08,1.05),light),(1.-smoothstep(.80,1.,d))*strength);
  }

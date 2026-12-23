@@ -368,7 +368,8 @@ function build(model,color){
  if(vintage)body.userData.classic=vintage
  body.userData.rear={red,brakeChamber,backChamber,stops,backs}
  body.userData.residue={value:new T.Vector4(.043,.043,0,0)}
- let paint=weather(new T.MeshPhysicalMaterial({color,metalness:.12,roughness:.46,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.5,side:T.DoubleSide}),false,body,old,wagon)
+ // The colour lies under the lacquer, which takes nearly all of the shine.
+ let paint=weather(new T.MeshPhysicalMaterial({color,metalness:.12,roughness:.46,specularIntensity:.32,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.5,side:T.DoubleSide}),false,body,old,wagon)
  let glass=weather(std(0x10212e,.155,.33,{transparent:true,opacity:.512,side:T.DoubleSide,envMapIntensity:1,depthWrite:false}),true,body,old,wagon)
  paint.userData.carFinish=true
  glass.forceSinglePass=true
@@ -1913,7 +1914,7 @@ function powder(dt,sn,cs){
    let back=(reverse?-1:1)*((.12+rnd()*.41)*speed+spin*2.88)-wall*(front?2:0)
    mist.spawn(false,w.px+cs*side*.17,base+.04,w.pz-sn*side*.17,
     sn*back+cs*kick+vx*.38,.3+(.84+depth*3.1+spin*1.22+wall*1.44)*rnd(),cs*back-sn*kick+vz*.38,
-    1.01+depth*.57+rnd()*.46,.56+.42*force,1.21+depth*1.29+rnd()*.85)
+    1.01+depth*.57+rnd()*.46,min(.86,.14+.66*force),1.21+depth*1.29+rnd()*.85)
    if(!front&&rnd()<.28+spin*.12){
     // Fine mist stays suspended after larger chunks have hit the ground.
     mist.spawn(false,w.px+cs*side*.17,base,w.pz-sn*side*.17,
@@ -2115,7 +2116,11 @@ for(const l of lampSites){
 const eve=(1-.935*climate.day.value),under=cl(1-(hypot(max(0,abs(x-168)-6),max(0,abs(z-63.6)-11))/9),0,1)
 lamp.position.set(first[0],first[1]+.1,first[2]);fillLamp.position.set(runner[0],runner[1]+.1,runner[2])
 lamp.intensity=(first[1]>10?1032:300)*eve*(1-under);fillLamp.intensity=(runner[1]>10?927:270)*eve*cl(next/max(.001,best)*1.6-.25,0,1)
-lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)
+if(daylight){
+ // The same tint as on the snow, so that a car under a lamp belongs there.
+ const {x:r,y:g,z:b}=glare.lampTint.value
+ lamp.color.setRGB(1,g/r,b/r);fillLamp.color.copy(lamp.color);lamp.intensity*=.74;fillLamp.intensity*=.74
+}else{lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)}
 if(under>0){fillLamp.position.set(168,4.3,z<63.6?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
 glare.lampNear.value=cl(best*1.5-.12,0,1)
 updateBeams();if(playing)gauge()
