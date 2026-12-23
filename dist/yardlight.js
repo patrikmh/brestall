@@ -57,7 +57,7 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
  const W2=W*2,H2=H*2,sum=new T.WebGLRenderTarget(W,H,plain)
  // The sun gets a finer map of its own. Its sums only exist while it moves.
  let sunSum=null
- const finish={depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:coarse?4:8}
+ const finish={depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:2}
  const map=new T.WebGLRenderTarget(W,H,finish),sunMap=new T.WebGLRenderTarget(W2,H2,{...finish,format:T.RedFormat})
  const shade=new T.Color
  function wipe(target){

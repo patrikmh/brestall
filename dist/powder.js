@@ -18,22 +18,22 @@ function cloudSheet(R,size){
    return mix(mix(dice(i).x,dice(i+vec2(1.,0.)).x,f.x),mix(dice(i+vec2(0.,1.)).x,dice(i+1.).x,f.x),f.y);}
   float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.62,1.18,-1.18,1.62)*p+3.7;a*=.5;}return s;}
   float heap(vec2 p,float kind){
-   p+=.30*(vec2(fbm(p*2.6+kind*7.),fbm(p*2.6+kind*7.+31.))-.5)+.10*(vec2(fbm(p*8.+kind),fbm(p*8.+kind+17.))-.5);
+   p+=.42*(vec2(fbm(p*2.3+kind*7.),fbm(p*2.3+kind*7.+31.))-.5)+.13*(vec2(fbm(p*8.+kind),fbm(p*8.+kind+17.))-.5);
    float sum=1.;
    for(int i=0;i<30;i++){
     vec4 r=dice(vec2(float(i)+.5,kind*3.1+1.7));
     float size=.13+.30*r.z*r.z,turn=r.x*6.2832,far=sqrt(r.y)*(.74-size);
     vec2 q=p-vec2(cos(turn),sin(turn)*.86)*far;float k=1.-dot(q,q)/(size*size);
-    if(k>0.)sum+=exp(12.*(sqrt(k)*size+r.w*.10))-1.;
+    if(k>0.)sum+=exp(9.*(sqrt(k)*size+r.w*.12))-1.;
    }
-   return log(sum)/12.;
+   return log(sum)/9.;
   }
   void main(){
    vec2 cell=floor(at),p=fract(at)*2.-1.;float kind=cell.x+2.*cell.y,e=.012,h=heap(p,kind);
    vec2 g=vec2(heap(p+vec2(e,0.),kind)-h,heap(p+vec2(0.,e),kind)-h)/e;
    vec3 n=normalize(vec3(-g*1.15,1.));
    float rim=1.-smoothstep(.72,.97,length(p)),around=(heap(p+.11,kind)+heap(p-.11,kind)+heap(p+vec2(.11,-.11),kind)+heap(p-vec2(.11,-.11),kind))*.25;
-   float a=(1.-exp(-h*h*22.))*rim*(.55+.75*fbm(p*4.7+kind*3.));
+   float a=(1.-exp(-h*h*17.))*rim*(.42+1.05*fbm(p*4.1+kind*3.));
    gl_FragColor=vec4(n.xy*.5+.5,clamp(.62+(h-around)*3.4,0.,1.),clamp(a,0.,1.));
   }`})
  pass(R,m,out);m.dispose()
@@ -85,7 +85,7 @@ export function makeMist(scene,R,mobile,lightField){
      // Bright on top, blue in the folds, and thin parts let the light through.
      float above=dot(n.yz,turn.zw),lit=mix(.66+.40*above+.34*(t.b-.62)+.42*dot(n,sunward),.86,.62*vapour);
      vec3 c=tint.rgb*mix(vec3(.74,.83,1.),vec3(1.04,1.03,1.),clamp(lit,0.,1.))*(.54+.62*max(0.,lit));
-     float a=mix(smoothstep(worn,worn+.52,t.a),t.a*t.a*1.3,vapour)*tint.a*smoothstep(-.01,.19,high)*(1.-.62*past.z*(1.-smoothstep(.3,1.35,length(past.xy))));
+     float a=mix(smoothstep(worn+.03,worn+.78,t.a),t.a*t.a*1.3,vapour)*tint.a*smoothstep(-.01,.19,high)*(1.-.62*past.z*(1.-smoothstep(.3,1.35,length(past.xy))));
      gl_FragColor=vec4(c,a);
     }`}))
   batch.layers.set(1);batch.frustumCulled=false;batch.renderOrder=4;batch.visible=false
@@ -111,7 +111,7 @@ export function makeMist(scene,R,mobile,lightField){
    v.y=steam?lerp(v.y,.416+.19*t,1-drag):v.y*drag+(.41*sin(age*7+p.angle)-.4)*dt
    r.addScaledVector(v,dt);r.y=max(.077,r.y)
    p.angle+=dt*p.twist*(1.-.77*t)
-   p.radius=p.size*(steam?.087+1.29*t**.75:.15+1.0*sqrt(t))
+   p.radius=p.size*(steam?.075+.82*t**.7:.15+1.0*sqrt(t))
    p.alpha=p.base*(1-t)**(steam?1.82:1.4)*min(1,.32+age*18)
    if(!webgl){
     const fx=(r.x-x)*cs-(r.z-z)*sn,fz=(r.x-x)*sn+(r.z-z)*cs
@@ -122,7 +122,7 @@ export function makeMist(scene,R,mobile,lightField){
    }
    offsets.setXYZ(n,r.x,r.y,r.z)
    sizes.setXYZ(n,p.radius*1.24,p.radius*(steam?1.06:.96),p.angle)
-   colors.setXYZW(n,(steam?.96:1.08)*(.95+.07*cos(p.angle)),steam?-.01-t:t,p.kind,steam?p.alpha*.62:p.alpha)
+   colors.setXYZW(n,(steam?.96:1.08)*(.95+.07*cos(p.angle)),steam?-.01-t:t,p.kind,steam?p.alpha*.3:p.alpha)
    n++
   }
   if(webgl){

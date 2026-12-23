@@ -56,7 +56,7 @@ import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
 import * as T from './three.module.js'
-const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.05,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
+const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.16,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
 document.body.prepend(R.domElement)
 const isTouch=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches
 const rig=chase()

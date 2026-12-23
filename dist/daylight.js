@@ -26,17 +26,17 @@ float rank(float turn,float n,float salt,float low,float tall){
 vec3 skyline(vec3 c,vec3 n,float fine,out float hidden){
  float turn=fract(atan(n.x,-n.z)/6.283185),y=n.y,wave=turn*6.283185;
  vec3 wood=mix(mix(vec3(.082,.098,.150),vec3(.034,.044,.072),night),vec3(.30,.35,.385),day),far=c;
- float thick=.25*storm+.08*cloudCover;
+ float thick=.55*storm+.08*cloudCover;
  float open=.5+.5*sin(wave*5.+1.3)*sin(wave*2.+.4),swell=.5+.5*sin(wave*7.+2.1);
  // The further away, the more of the air's own colour.
  float back=smoothstep(-fine,fine,rank(turn,1180.,11.,.0085+.004*swell,.007)-y),mid=smoothstep(-fine,fine,rank(turn,640.,23.,.007+.006*swell,.013)*(1.-smoothstep(.72,.95,open)*.75)-y),near=smoothstep(-fine,fine,rank(turn,330.,31.,.006+.007*(1.-swell),.021)*smoothstep(.30,.52,open)-y);
  hidden=max(back,max(mid,near));
- c=mix(c,mix(wood,far,min(.95,.80+thick)),back);
+ c=mix(c,mix(wood,far,min(.99,.80+thick)),back);
  // A whitewashed church with a spire, lit from below after dark.
  float s=(turn-.8962)*6.283185,wall=step(abs(s),.0046)*step(y,.030),spire=step(abs(s),.0046*(1.-(y-.030)/.021))*step(.030,y)*step(y,.051),nave=step(abs(s-.0125),.0085)*step(y,.0125+.006*(1.-abs(s-.0125)/.0085));
  c=mix(c,mix(mix(vec3(.80,.66,.47)*(1.1-14.*max(0.,y-.004)),far,.30),vec3(.80,.82,.84),day),max(wall,nave)*(.9-thick));
  c=mix(c,mix(wood*.9,far,.4),spire*(.95-thick));
- c=mix(c,mix(wood,far,min(.92,.62+thick)),mid);
+ c=mix(c,mix(wood,far,min(.985,.62+thick)),mid);
  // Farms and street lamps, closest together towards the village in the north.
  float village=smoothstep(.62,1.,cos(wave)),dark=1.-day;
  if(dark>.02&&y<.03)for(int k=0;k<2;k++){
@@ -46,7 +46,7 @@ vec3 skyline(vec3 c,vec3 n,float fine,out float hidden){
   vec3 lamp=tone<.6?vec3(1.,.66,.32):tone<.9?vec3(.92,.95,1.):vec3(.45,.95,.72);
   c+=lamp*dark*(1.15*(1.-smoothstep(size*.5,size*1.5,d))*min(1.,.00065/size*1.6)+.17*exp(-d*d*56000.)+.05*exp(-d*260.));
  }
- return mix(c,mix(wood,far,min(.9,.42+thick)),near);
+ return mix(c,mix(wood,far,min(.97,.42+thick)),near);
 }
 // Stars, moon and sun are left out when the sky is measured as a light source.
 vec3 heaven(vec3 n,float discs){
@@ -216,7 +216,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   const kernel=[1,2/3,2/3,2/3,.25,.25,.25,.25,.25],norm=[.282095,.488603,.488603,.488603,1.092548,1.092548,.315392,1.092548,.546274]
   // The eye adapts to blue light, so snow in the shade of a clear day still
   // reads as white. When the sun has gone the blue is what makes it cold.
-  const {day,night}=climate,blue=1-day.value,rich=.7+.42*blue,tint=[1.05-.14*blue,1+.025*blue,.93+.14*blue]
+  const {day,night}=climate,blue=1-day.value,rich=.7+.3*blue,tint=[1.05-.14*blue,1+.025*blue,.93+.14*blue]
   const adapt=c=>{const grey=.24*c[0]+.69*c[1]+.07*c[2];return c.map((x,k)=>Math.max(0,grey+(x-grey)*rich)*tint[k])}
   // Low light from the side brings out every ripple, so what the first bands
   // cannot hold of the afterglow is given back to the terms that lean.

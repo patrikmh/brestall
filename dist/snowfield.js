@@ -11,7 +11,7 @@ import {trackGLSL} from './tracks.js'
 // last channel holds broken slabs from the plough, eight metres before they
 // repeat. A third texture joins old wheel tracks with the pattern of the ice.
 export function mixSurfaces(R,{snow,asphalt,ice,snowNormal,iceNormal},worn,lattice,coarse){
- const make=(w,h)=>new T.WebGLRenderTarget(w,h,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:coarse?4:8})
+ const make=(w,h)=>new T.WebGLRenderTarget(w,h,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:4})
  const W=snow.image.width,H=snow.image.height,mixed=make(W,H),dents=make(W,H),traffic=make(worn.image.width,worn.image.height)
  const m=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{a:{value:snow},b:{value:asphalt},c:{value:ice},kind:{value:0}},
   vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -19,10 +19,10 @@ export function mixSurfaces(R,{snow,asphalt,ice,snowNormal,iceNormal},worn,latti
   // Blocks of packed snow: rounded, in every size and never quite the same.
   float clods(vec2 u,int n,float fill){
    vec4 c=cells(u*float(n),ivec2(n),1.);float r=.24+.34*c.z;
-   return step(1.-fill,c.w)*sqrt(max(0.,r*r-c.x*c.x));
+   return step(1.-fill,c.w)*sqrt(max(0.,r*r-c.x*c.x))*(.55+.75*fract(c.z*7.31))*(.78+.44*noise(u*float(n)*2.,ivec2(n*2)));
   }
   float rubble(vec2 u){
-   u+=.016*vec2(noise(u*23.,ivec2(23))-.5,noise(u*23.+.4,ivec2(23))-.5)+.004*vec2(noise(u*97.,ivec2(97))-.5,noise(u*97.+.4,ivec2(97))-.5);
+   u+=.034*vec2(noise(u*23.,ivec2(23))-.5,noise(u*23.+.4,ivec2(23))-.5)+.008*vec2(noise(u*97.,ivec2(97))-.5,noise(u*97.+.4,ivec2(97))-.5);
    float big=clods(u,12,.5)*.88,mid=clods(u+.37,29,.6)*.52,small=clods(u+.71,67,.62)*.27;
    return clamp(.08+.34*fbm(u*8.,ivec2(8),5)+max(big,mid+big*.35)+small*(.6+.4*step(big,.05)),0.,1.);
   }
