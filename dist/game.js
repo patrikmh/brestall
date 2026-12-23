@@ -1398,6 +1398,8 @@ function skyChange(hour,weather){
  sun.intensity=(1.61+day*1.65-night*1.13)*(1-.48*cloudCover)
  if(daylight){
   daylight.change(hour)
+  // After sunset only the glow in the sky is left of the sun.
+  const gone=(1-day)*(1-night);sun.intensity*=1-.55*gone;sun.color.lerp(new T.Color(1,.5,.42),.6*gone)
   const eve=glare.eve.value=1-.935*day
   glare.lampTint.value.set(1,.76+.07*night,.49+.15*night).multiplyScalar((.76+.32*night)*eve)
   glare.shopTint.value.set(1,.73,.46).multiplyScalar(.78*eve+.03)

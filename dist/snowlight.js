@@ -30,7 +30,8 @@ export const snowRadiance=`
   vec3 facing=normalize(vec3(-forward.x,.35,-forward.y));
   light+=headlamps(p,facing,.55,day)*(.62+.5*power)+taillamps(p,vec3(0.,1.,0.),day)*1.5;
   if(flame.w>0.){vec3 d=p-flame.xyz;light+=vec3(2.6,.72,.16)*flame.w*exp(-dot(d,d)*2.59);}
-  return light*mix(1.04,.84,dust);
+  // Light that bounces about between the grains loses some of its colour.
+  return mix(light,vec3(dot(light,vec3(.24,.69,.07))),.22)*mix(1.04,.84,dust);
  }
 `
 // Dust, crumbs and lumps. The seed decides which: the largest are lumps that

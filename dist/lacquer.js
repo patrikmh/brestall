@@ -227,7 +227,11 @@ export function lacquer(material,options){
  // The fill light is several times brighter than the visible evening sky.
  // Keep reflections in the same proportion or dark paint looks like primer.
  radiance*=mix(1.6,1.3,noon)*(1.-.34*roofFilm*(1.-noon));irradiance*=1.-.14*noon;
+ // A flat roof seen along its length would otherwise turn the colour of the
+ // lamps from end to end.
+ float calmRoof=1.-.74*roofFilm*(1.-noon);reflectedLight.directSpecular*=calmRoof;
  #ifdef USE_CLEARCOAT
+  clearcoatSpecularDirect*=calmRoof;
   clearcoatRadiance*=mix(2.05,1.62,noon)*(1.-mix(.62,.35,noon)*roofFilm);
  #endif`)
    .replace('#include <opaque_fragment>',reflections+(body?spill:'')+'\n#include <opaque_fragment>')
