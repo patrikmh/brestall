@@ -75,6 +75,17 @@ poll()
 press(a,7);press(a,0);press(a,3);a.axes[0]=-1
 assert.deepEqual(poll(),{...idle,pad:a,active:true,brake:1,gas:1,hand:true,steer:-1,lights:true})
 a.connected=false
+b.axes[3]=-.08
+assert.equal(poll().gas,0)
+b.axes[3]=-.57
+assert.ok(Math.abs(poll().gas-.5)<1e-8)
+press(b,6,1)
+assert.equal(poll().gas,0)
+assert.equal(out.brake,1)
+press(b,6,0)
+b.axes[3]=1
+assert.equal(poll().brake,1)
+b.axes[3]=0
 assert.deepEqual(poll(),{...idle,pad:pads[2]})
 pads=[]
 assert.deepEqual(poll(),idle)

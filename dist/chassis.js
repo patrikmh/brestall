@@ -52,18 +52,41 @@ export class Chassis{
   for(const t of this.contacts){t.alpha=t.velocity=t.angle=t.bank=0;t.grip=.5;t.weight=.25}
  }
  rack(dt,input,rim,swipe,u){
-  // The actual rim has full travel at any speed. Filter digital keys and
-  // thumb swipes near centre, allowing faster unwind into opposite lock.
-  const opposing=input*this.steer<0,returning=!input
-  let target=input
+  // Match a short thumb stroke to the long lock-to-lock travel. At
+  // speed, soften the centre more than the stops. Let the driver use
+  // the available counterlock as the body starts to slide.
+  const fast=clip((abs(u)-3)/15)
+  const speed=fast*fast*(3-2*fast)
+  const drift=clip((abs(this.slip)-.04)*3.6)
+  const counter=input*this.slip<0?drift:0
+  let target=input,rate=55,slew=12
   if(!rim){
-   if(swipe)target=input*(.65+.35*input*input)
-   else target*=1-.49*clip((abs(u)-3)/12)*(1-.55*clip(abs(this.slip)*2.1))
+   if(swipe){
+    const centre=.60-.16*speed
+    target=input*(centre+(1-centre)*input*input)*(1-.30*speed*(1-.85*counter*counter))
+    rate=24
+    slew=5.5
+   }else{
+    target=input*(1-.54*clip((abs(u)-3)/12)*(1-.5*counter*counter))
+    rate=6.8
+    slew=2.6
+   }
+   // Unwind quickly when the stick springs back or crosses centre.
+   // The steering target remains the player's own request.
+   if(input*this.steer<0){
+    rate=swipe?34:14.5
+    slew=(swipe?9.5:6.3)+1.8*counter
+   }else if(abs(target)<abs(this.steer)){
+    rate=swipe?33:16
+    slew=(swipe?7.8:5.2)+1.6*speed
+   }else if(counter>0){
+    rate+=(swipe?6:1)*counter
+    slew+=(swipe?1.8:.34)*counter
+   }
   }
-  const rate=rim?55:swipe?22:returning?10+clip(abs(u)/10)*4:opposing?11:6.7
-  const step=dt*(rim?12:swipe?5.7:opposing?4.9:returning?3.8:2.55)
+  const step=dt*slew
   this.steer+=clip((target-this.steer)*(1-exp(-rate*dt)),-step,step)
-  if(abs(this.steer)<.0008&&returning)this.steer=0
+  if(abs(this.steer)<.0008&&!input)this.steer=0
   // Match ratio at centre and kerb-to-kerb turning circle at the stops.
   const near=travel/this.steeringRatio
   const angle=this.steer*(near+(this.lock-near)*this.steer**2)

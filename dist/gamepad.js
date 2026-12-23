@@ -49,7 +49,14 @@ export function createGamepadInput(nav=globalThis.navigator){
     slot=slots[i]={id:pad.id,held:0,blocked:0,steer:0,gas:0,brake:0}
    }
    const b=pad.buttons,steer=steering(pad.axes?.[0],b)
-   const gas=trigger(b[7]),brake=trigger(b[6])
+   // Either trigger takes priority over the shared acceleration axis.
+   let gas=trigger(b[7]),brake=trigger(b[6])
+   const y=pad.axes?.[3]
+   if(!gas&&!brake&&Number.isFinite(y)&&Math.abs(y)>.14){
+    const amount=(Math.min(1,Math.abs(y))-.14)/.86
+    if(y<0)gas=amount
+    else brake=amount
+   }
    const held=(gas?GAS:0)|(brake?BRAKE:0)|(steer?STEER:0)|
     (button(b[0])>.5?HAND:0)|(button(b[3])>.5?LIGHTS:0)|
     (button(b[1])>.5?RESET:0)|(button(b[9])>.5?START:0)

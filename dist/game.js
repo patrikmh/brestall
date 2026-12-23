@@ -24,6 +24,7 @@ import {snowRadiance,grainsVertex,grainsFragment} from './snowlight.js'
 import {chase,opticsGLSL} from './optics.js'
 import {parked} from './fleet.js'
 import {openGarage} from './garage.js'
+import {thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
 import {DriveFeedback} from './haptics.js'
 import {roadField,roadside} from './road.js'
@@ -2068,7 +2069,7 @@ R.domElement.onwheel=e=>{
  inspect.zoom=cl(inspect.zoom*Math.exp(-e.deltaY*(e.deltaMode===1?.051:.00154)),.79,2.38)
 }
 R.domElement.ondblclick=()=>{if(!playing&&!overlay)homeView()}
-let playing=false,keys={},finger=null,axis=0,muted=false,motor=null,impact=0
+let playing=false,keys={},axis=0,muted=false,motor=null,impact=0
 const tunes=models.map(()=>0)
 function tune(){trim=tunes[choice];$('trimName').textContent=['Original','Turbo','Busbygge'][trim]}
 $('tune').onclick=()=>{tunes[choice]=(trim+1)%3;tune()}
@@ -2094,7 +2095,7 @@ function readControls(){
  if(controls.lights)toggleLights()
  if(playing&&controls.reset)reset()
 }
-const handbrake=()=>!!(keys.Space||controls?.hand)
+const handbrake=()=>!!(keys.Space||controls?.hand||sticks.hand)
 function audioState(state){
  const problem=state==='blocked'&&playing&&!muted
  if(problem===blocked&&state!=='off')return
@@ -2129,7 +2130,10 @@ function updateMotor(ignition=false,now){
  })
  impact=0
 }
-function clear(){controller.reset();feedback.stop();keys={};gasTouch=null;for(const drop of pedalReset)drop();driveUnit.cancel();exhaustFlash.clear();releaseWheel();document.querySelectorAll('.down').forEach(a=>a.classList.remove('down'))}
+function clear(){
+ controller.reset();feedback.stop();keys={};axis=0
+ sticks.clear();driveUnit.cancel();exhaustFlash.clear()
+}
 function show(on){
  homeView();playing=on
  for(const c of cars)if(c?.body.userData.driver)c.body.userData.driver.visible=on
@@ -2167,37 +2171,12 @@ if(typeof window!=='undefined'){
  document.addEventListener?.('visibilitychange',()=>{if(document.hidden){clear();motor?.pause()}else resume()})
 }
 oncontextmenu=e=>e.preventDefault()
-// Press anywhere on the accelerator for full throttle. Slide down to trim
-// it during a slide. A lift is always a physical release of the pointer.
-let gasTouch=null
-const pedalReset=[]
-for(let [id,k] of [['gas','pedal'],['stop','KeyS'],['hand','Space']]){
- const el=$(id)
- let owner=null
- function setGas(value){
-  gasTouch.amount=value
-  el.style?.setProperty?.('--load',Math.round(value*100)+'%')
- }
- el.onpointerdown=e=>{
-  if(!playing||overlay||owner!==null||e.button>0)return
-  preferPhone=true;owner=e.pointerId;el.setPointerCapture(owner);keys[k]=true;el.classList.add('down')
-  if(id==='gas'){gasTouch={y:e.clientY};setGas(1)}
- }
- el.onpointermove=e=>{
-  if(id==='gas'&&owner===e.pointerId&&gasTouch)setGas(cl(1-(e.clientY-gasTouch.y-5)/71,.06,1))
- }
- pedalReset.push(()=>{owner=null})
- el.onpointercancel=el.onlostpointercapture=el.onpointerup=e=>{
-  if(owner===null||e.pointerId!=null&&e.pointerId!==owner)return
-  owner=null;keys[k]=false;el.classList.remove('down')
-  if(id==='gas'){
-   if(e.type==='pointercancel')driveUnit.cancel()
-   gasTouch=null
-  }
- }
-}
-const pad=$('pad'),boss=$('boss'),rsport=$('rsport'),lights=$('lights')
-// 1.75 revolutions to either lock. A horizontal drag remains a quick way to countersteer.
+const lights=$('lights')
+const sticks=thumbsticks({
+ get:$,enabled:()=>playing&&!testing&&!overlay&&!unfocused&&!document.hidden,
+ begin:()=>{preferPhone=true},cancel:()=>driveUnit.cancel()
+})
+if(typeof window!=='undefined')window.addEventListener('orientationchange',clear)
 const chassisSet=models.map(m=>new Chassis(m,classicSpecs[m]||variants[m]))
 let chassis
 let high=false,beam=0,signal=0,signalStart=0,flash=0
@@ -2229,33 +2208,8 @@ function toggleLights(){
  lights.title=(high?'Slå av':'Slå på')+' helljuset (H)'
 }
 lights.onclick=toggleLights
-function releaseWheel(e){
- if(e&&e.pointerId!==finger?.id)return
- finger=null;axis=0
-}
-pad.onpointerdown=e=>{
- if(finger||!playing||overlay||e.button>0)return
- preferPhone=true
- const b=boss.getBoundingClientRect?.(),r=(b?.width||0)*.5
- const cx=(b?.left||0)+r,cy=(b?.top||0)+r,dx=e.clientX-cx,dy=e.clientY-cy
- const d=hypot(dx,dy),circular=r>0&&d>r*.49&&d<r*1.14
- finger={id:e.pointerId,x:e.clientX,cx,cy,r,circular,angle:atan2(dy,dx),initial:circular?steer:0}
- axis=finger.initial;pad.setPointerCapture(e.pointerId)
-}
-pad.onpointermove=e=>{
- const f=finger
- if(!f||e.pointerId!==f.id)return
- if(f.circular){
-  const u=e.clientX-f.cx,v=e.clientY-f.cy
-  if(hypot(u,v)<f.r*.29){f.angle=null;return}
-  const a=atan2(v,u)
-  if(f.angle!=null)axis=cl(axis-angle(a-f.angle)/travel,-1,1)
-  f.angle=a
- }else axis=cl(f.initial+(f.x-e.clientX)/cl(f.r*.81,54,78),-1,1)
-}
-pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=releaseWheel
 let x,z,vx,vz,yaw,omega,steer,throttle,view,speed,slip,rpm,gear,grip,reverse,roll,pitch
-let delayR=0,heavy=0
+let delayR=0,heavy=0,pedalDisplay=0,analogSteer=false
 function rearLights(braking,reverseGear){
  const coating=body.userData.residue.value
  coating.z=+braking;coating.w=+reverseGear
@@ -2335,24 +2289,30 @@ function jumpTo(where){
  yaw=view=where===1?pi:-2.16
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=0;releaseWheel();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;x=15;z=4;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;yaw=view=.16;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){feedback.stop();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;x=15;z=4;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;yaw=view=.16;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;mark=marks.count=0;grainPos.fill(0);mist.clear();sprayCloud.visible=false;breath=0}
 let approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k)),angle=a=>atan2(sin(a),cos(a))
 function drive(dt){
-const pedal=keys.KeyW||keys.ArrowUp?1:max(keys.pedal?gasTouch?.amount??0:0,controls?.gas||0)
-const pressure=keys.KeyS||keys.ArrowDown?1:controls?.brake||0
+const pedal=keys.KeyW||keys.ArrowUp?1:max(sticks.pedal,controls?.gas||0)
+const pressure=keys.KeyS||keys.ArrowDown?1:max(-sticks.pedal,controls?.brake||0)
+pedalDisplay=pressure>0?-pressure:pedal
 const gas=pedal>.01,stop=pressure>.01,hand=handbrake()
 // Standard axes are positive right. Our steering rack is positive left.
 const stick=controls?.steer||0
-let input=cl(axis-stick+Number(!!(keys.KeyA||keys.ArrowLeft))-Number(!!(keys.KeyD||keys.ArrowRight)),-1,1)
+const digital=Number(!!(keys.KeyA||keys.ArrowLeft))-Number(!!(keys.KeyD||keys.ArrowRight))
+const input=cl(axis+sticks.steer-stick+digital,-1,1)
 beam=approach(beam,high?1:0,26,dt)
 let fx=-sin(yaw),fz=-cos(yaw),rx=-fz,rz=fx,u=vx*fx+vz*fz,l=vx*rx+vz*rz
-chassis.rack(dt,input,!!finger?.circular,!!stick||!!finger&&!finger.circular,u)
+// Preserve each control's return rate when the driver lets go.
+if(testing||digital)analogSteer=false
+else if(sticks.steering||stick)analogSteer=true
+chassis.rack(dt,input,false,analogSteer,u)
 steer=chassis.steer
 speed=hypot(u,l);kilometres[choice]+=speed*dt*.001;slip=atan2(l,max(1.6,abs(u)))
 if(!stop||gas||hand){delayR=0;reverse=false}
 else if(!reverse){
- delayR=u<.22?delayR+dt:0
+ // A broadside slide can have next to no forward velocity.
+ delayR=u<.22&&abs(l)<.65?delayR+dt:0
  reverse=delayR>=.4
 }
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
@@ -2360,8 +2320,7 @@ footBrake=!!brake
 const open=(gas||reverse)&&!brake
 throttle=approach(throttle,open?(reverse?pressure:pedal):0,open?22:33,dt)
 const partial=pedal>0&&pedal<.87
-const trigger=partial&&pedal===controls?.gas
-const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake||partial&&!trigger,rpm,throttle,trim,trigger)
+const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
 chassis.step(dt,u,l,x,z,-fx,rx,snow,throttle,torque,trim,brake,hand,reverse,plough)
 grip=chassis.grip
@@ -2410,11 +2369,17 @@ for(let j=0;j<4;j++){
 }
 rearLights(footBrake||hand,reverse)
 if(body.userData.rs)body.userData.rs.rotation.z=steer*travel
-view+=angle(yaw-cl(slip,-1.25,1.25)*.83*cl(u/4,0,1)-view)*(1-Math.exp(-dt*5.2))
+// Follow the path through a drift. Anticipate a turn while the tyres
+// grip, then release the lead so countersteering doesn't jerk the camera.
+const forward=cl(u/4,0,1),sliding=cl((abs(slip)-.04)*2.4,0,1)
+const path=yaw-cl(slip,-1.24,1.24)*(.78+.09*sliding)*forward
+const lead=cl(omega*.075,-.079,.079)*(1-sliding)*forward
+const swing=angle(path+lead-view)*(1-Math.exp(-dt*(7.6-2.2*sliding)))
+view+=cl(swing,-2.58*dt,2.58*dt)
 }
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
 function gauge(){
- if(rsport.style&&gauge.lastSteer!==steer){rsport.style.transform='rotate('+(-steer*travel)+'rad)';gauge.lastSteer=steer}
+ if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake())
  if($('hud').dataset?.size==='2')return
  instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':'D'+gear,handbrake(),high,kilometres[choice],flash,trim?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm')
 }
@@ -2780,7 +2745,7 @@ updateMotor(false,now)}
 if(!playing&&showFront)orbit+=angle(2.23-orbit)*(1-Math.exp(-7*dt))
 wave(time*(1+.9*climate.storm.value))
 let a=playing?view:yaw+orbit+.59+(inspect.active?0:.064*sin(time*.27))
-rig.pose(cam,dt,playing,x,z,a,speed,omega,slip,heave,roll,plough,time,isTouch||innerWidth<=650)
+rig.pose(cam,dt,playing,x,z,a,speed,omega,slip,heave,roll,plough,time,isTouch||innerWidth<=950||innerHeight<=550,yaw-a)
 if(!playing&&(inspect.lift!==0||inspect.zoom!==1)){
  cam.position.y+=inspect.lift
  cam.lookAt(x,.786+inspect.lift*.078,z)

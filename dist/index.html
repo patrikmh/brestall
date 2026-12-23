@@ -40,7 +40,7 @@ h1:after{content:"";display:block;width:1.55em;height:.063em;margin:.115em 0 0 .
 #go span{display:block;transform:skew(10deg)}
 #help{position:absolute;left:var(--edge);right:var(--edge);bottom:max(15px,2.5vh);color:#e4ecfc;font-size:14px;display:flex;flex-wrap:wrap;gap:clamp(7px,1.35vw,20px);align-items:center}
 kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px;border:1px solid #ffffff75;margin-right:5px}
-#hud{position:fixed;inset:0;pointer-events:none}#hud button,#pad{pointer-events:auto}
+#hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
 #frameStats{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));padding:6px 9px;border-radius:4px;background:#07101bd9;color:#eef6ff;font:600 13px/1.35 ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:pre;pointer-events:none}
 @media(max-width:440px){#frameStats{top:max(68px,calc(env(safe-area-inset-top) + 52px))}}
 #tools{position:absolute;top:max(env(safe-area-inset-top),15px);right:max(18px,env(safe-area-inset-right));display:flex;gap:6px}
@@ -48,11 +48,6 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
 #tools button svg{width:20px;height:20px}
 #mute:not(.off) .silent,#mute.off .loud{display:none}
 
-#hud{--diam:clamp(132px,22vh,213px);--edgeL:max(3.1vw,env(safe-area-inset-left),16px);--edgeR:max(3.1vw,env(safe-area-inset-right),16px);--floor:max(3.7vh,env(safe-area-inset-bottom),13px)}
-#dial{position:absolute;z-index:1;pointer-events:auto;cursor:pointer;display:block;bottom:var(--floor);right:var(--edgeR);width:min(42vw,calc(var(--ratio,3)*clamp(114px,16.9vh,172px)));height:auto;filter:drop-shadow(0 4px 8px #03091378)}
-#pad{position:absolute;inset:20% 54% 0 0;touch-action:none;cursor:grab}#pad:active{cursor:grabbing}
-#boss{position:absolute;bottom:var(--floor);left:var(--edgeL);width:var(--diam);height:var(--diam);pointer-events:none;filter:drop-shadow(0 5px 5px #05091080)}
-#rsport{display:block;width:100%;height:100%;will-change:transform}
 #lights{position:fixed;z-index:2;right:max(18px,env(safe-area-inset-right));top:max(env(safe-area-inset-top),15px);border:1px solid #fff4;background:#0b142577;display:grid;place-items:center;width:42px;height:42px;border-radius:50%}
 #lights svg{width:21px;height:21px}
 #menu[hidden]+#lights{right:calc(max(18px,env(safe-area-inset-right)) + 144px)}
@@ -62,42 +57,12 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
 }
 #lights[aria-pressed=true]{color:#a7e4ff;border-color:#94deff;background:#13497cdb;box-shadow:0 0 12px #42adff7a}
 #lights[aria-pressed=false] .upper,#lights[aria-pressed=true] .lower{display:none}
-#touch{display:none}
-#pedals{position:absolute;bottom:max(5%,env(safe-area-inset-bottom));right:max(3%,env(safe-area-inset-right));display:flex;align-items:end;gap:10px}
-#pedals button{height:78px;background:linear-gradient(#1b293c99,#0a1422b3);border:1px solid #fffa;min-width:62px;padding:8px;border-radius:12px;font-size:14px}
-#pedals #hand{height:63px}#pedals #gas{height:112px;border-bottom:3px solid var(--accent)}
-#pedals .down{background:#ffba39d4;color:#101521}
-#pedals #gas.down{background:linear-gradient(to top,#f6ae33ed var(--load,100%),#0a1422c7 var(--load,100%));color:white;text-shadow:0 1px 3px #241400}
 @media (pointer:fine) and (min-width:900px) and (min-height:550px){#select{bottom:8vh}}
 @media (pointer:coarse),(max-width:899px),(max-height:549px){#help{display:none}}
-@media (pointer:coarse),(max-width:650px){
- #touch{display:block}
- #pad{inset:17% 50% 0 0}
- #hud{--diam:clamp(112px,min(40vh,23vw),210px);--floor:max(3.7vh,env(safe-area-inset-bottom),12px)}
- #dial{left:50%;right:auto;transform:translateX(-50%);bottom:var(--floor);width:min(calc(var(--ratio,3)*22.5vh),calc(100vw - 463px),385px)}
- #pedals{right:var(--edgeR);bottom:var(--floor);gap:7px}
- #pedals button{min-width:clamp(52px,7vw,72px);padding:7px}
-}
-@media (pointer:coarse) and (max-width:730px),(max-width:650px){
- #hud{--edgeR:max(13px,env(safe-area-inset-right));--edgeL:max(13px,env(safe-area-inset-left))}
- #pedals button{min-width:50px;padding:4px;font-size:13px}
- #dial{width:min(calc(100vw - 407px - env(safe-area-inset-left) - env(safe-area-inset-right)),calc(var(--ratio,3)*22vh));left:47%}
-}
-@media(max-width:665px) and (orientation:landscape){
- #hud{--diam:min(35vh,21vw);--floor:max(2.9vh,env(safe-area-inset-bottom),9px)}
- #pedals button{min-width:46px;font-size:12px}
- #dial{left:45%;width:min(35vw,calc(var(--ratio,3)*21.6vh))}
-}
-@media (max-aspect-ratio:11/10) and (pointer:coarse),(max-width:579px){
- #hud{--diam:min(40vw,25vh,192px)}
- #dial{width:min(85vw,calc(var(--ratio,3)*14.4vh),440px);top:calc(max(env(safe-area-inset-top),15px) + 52px);left:50%;right:auto;bottom:auto;transform:translateX(-50%)}
- #pad{inset:33% 50% 0 0}
- #pedals{gap:4px}
-}
-@media(max-height:500px){#select{bottom:max(14px,env(safe-area-inset-bottom))}#go{padding:.32em 1.65em .39em}header{top:4.7vh}#tools button{height:38px;width:38px}#pedals{gap:7px}}
+@media(max-height:500px){#select{bottom:max(14px,env(safe-area-inset-bottom))}#go{padding:.32em 1.65em .39em}header{top:4.7vh}#tools button{height:38px;width:38px}}
 @media(max-width:670px){:root{--edge:17px}#select{gap:10px}#go{padding:.4em 1.5em}#cars{gap:4px}#tune{padding:7px 12px}}
-@media(max-width:550px){#select{display:grid;grid-template-columns:1fr auto;gap:19px 6px;bottom:max(6vh,env(safe-area-inset-bottom))}#go{grid-column:span 2;width:98%;margin:auto}#tune{gap:6px;font-size:15px}#prev,#next{width:32px}#model{font-size:21px}#pedals{gap:4px}#pedals button{min-width:min(14.5vw,52px);font-size:12px}h1{font-size:15vw}header{top:9vh}}
-@media(max-width:350px){#tune svg{display:none}#pedals button{font-size:11px;padding:3px}#hud{--diam:35vw}}
+@media(max-width:550px){#select{display:grid;grid-template-columns:1fr auto;gap:19px 6px;bottom:max(6vh,env(safe-area-inset-bottom))}#go{grid-column:span 2;width:98%;margin:auto}#tune{gap:6px;font-size:15px}#prev,#next{width:32px}#model{font-size:21px}h1{font-size:15vw}header{top:9vh}}
+@media(max-width:350px){#tune svg{display:none}}
 h1{text-transform:none}
 [hidden]{display:none!important}
 #finish{display:flex;align-items:center;gap:10px;padding:8px 14px;min-height:44px;background:#0b152a99;border:1px solid #fff4;border-radius:4px;font-size:clamp(16px,1.3vw,24px)}
@@ -121,22 +86,17 @@ h1{text-transform:none}
 #paintList button{width:clamp(36px,6vh,52px);height:auto;aspect-ratio:1}
 #paintList button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:4px}
 #tone{text-align:center;margin:0;color:#ffcf80;font-size:18px}
-#hud[data-size="2"] #dial{display:none}
-#hud[data-size="1"] #dial{width:min(33vw,325px)}
+
 @media(max-height:500px){
  #weather{width:38px;height:38px;right:calc(max(18px,env(safe-area-inset-right)) + 44px)}
  #menu[hidden]~#weather{right:calc(max(18px,env(safe-area-inset-right)) + 176px)}
  #panel{padding:10px 14px}#panel b{margin:8px 0 4px;font-size:11px}#hour{padding:0;font-size:16px}
  #timeOfDay{margin:0;height:22px}.switch button{padding:7px 0;font-size:14px}#accept{padding:6px 12px}
 }
-@media (orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:650px){
- #hud[data-size="0"] #dial{width:min(calc(100vw - var(--diam) - var(--edgeR) - var(--edgeL) - clamp(180px,26vw,248px)),calc(var(--ratio,3)*27vh),485px);left:47%}
- #hud[data-size="1"] #dial{width:min(32vw,calc(var(--ratio,3)*19vh),306px);left:47%}
-}
 @media(max-width:860px){#select{gap:10px}#finish{padding:7px 10px;gap:6px}#tune{padding:7px 10px}#go{padding-inline:1.15em}}
 @media(max-width:700px){#finish span{display:none}#tune{gap:5px}}
 @media(max-width:550px){#select{grid-template-columns:1fr auto auto;gap:14px 6px}#go{grid-column:span 3}#tune svg{display:none}#finish{padding:7px}#tune{padding:7px 6px}#model{font-size:clamp(17px,5vw,25px)}header{top:max(10vh,70px)}}
-@media(orientation:portrait){#glass{align-items:flex-end;justify-content:center;padding-bottom:max(15px,env(safe-area-inset-bottom))}#colours #paintList{grid-template-columns:repeat(6,1fr);gap:10px}#panel{width:min(95vw,400px)}#hud[data-size="1"] #dial{width:59vw}}
+@media(orientation:portrait){#glass{align-items:flex-end;justify-content:center;padding-bottom:max(15px,env(safe-area-inset-bottom))}#colours #paintList{grid-template-columns:repeat(6,1fr);gap:10px}#panel{width:min(95vw,400px)}}
 @media(max-width:360px){#retrySound{top:68px}#cars{gap:1px}#prev,#next{width:29px;padding:0}}
 
 #glass,#glass *{touch-action:pan-y}#timeOfDay{touch-action:none}
@@ -146,7 +106,7 @@ h1{text-transform:none}
 }
 
 #tag{display:inline-flex;align-items:center;gap:inherit}
-.testing :is(#weather,#lights,#touch,#reset,#finish,#pad){display:none!important}
+.testing :is(#weather,#lights,#sticks,#reset,#finish){display:none!important}
 .testing #dial{pointer-events:none}
 .testing #go{white-space:nowrap;padding-inline:1.1em}
 .testing #select{grid-template-columns:1fr auto}
@@ -171,16 +131,6 @@ h1{text-transform:none}
 .again a{margin-left:auto;color:white}
 @media (max-height:375px){.readings p{margin:10px 0}.readings h2{margin-block:8px}}
 @media(max-width:550px){#lastTest:not([hidden]) + header{top:max(10vh,70px)}}
-#hud[data-mode="rpm"][data-size="0"] #dial{width:min(35vw,calc(var(--ratio,2)*clamp(89px,20vh,188px)))}
-#hud[data-mode="rpm"][data-size="1"] #dial{width:min(29vw,calc(var(--ratio,2)*clamp(64px,14vh,130px)))}
-@media (pointer:coarse) and (orientation:landscape){
- #hud[data-mode="rpm"][data-size="0"] #dial{width:min(34vw,calc(var(--ratio,2)*27vh))}
- #hud[data-mode="rpm"][data-size="1"] #dial{width:min(29vw,calc(var(--ratio,2)*19vh))}
-}
-@media (orientation:portrait){
- #hud[data-mode="rpm"][data-size="0"] #dial{width:min(73vw,calc(var(--ratio,2)*14.4vh))}
- #hud[data-mode="rpm"][data-size="1"] #dial{width:min(50vw,calc(var(--ratio,2)*10.4vh))}
-}
 #vibrationCheck{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 0;color:#c7d7e9;font-size:14px}
 #tryVibration{font-size:15px;min-width:76px;padding:8px 12px;border:1px solid #ffbf4a82;color:#ffcc72;border-radius:4px}
 #tryVibration:disabled{opacity:.42;cursor:default;border-color:#94a9c2;color:#c7d7e9}
@@ -194,7 +144,9 @@ h1{text-transform:none}
 #driftTips p:last-child{margin-bottom:0}
 #panel .line:first-child{position:sticky;top:0;z-index:2;background:#091320}
 #conditions .line:first-child{position:static;background:none}
-</style></head>
+</style>
+<link rel="stylesheet" href="thumbsticks.css">
+</head>
 <body>
 <audio id="backupEngine" preload="auto" playsinline loop src="art/motor.wav"></audio>
 <div id="menu">
@@ -224,11 +176,13 @@ h1{text-transform:none}
 <b>Storlek</b><div class="switch" id="scales"></div>
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
-<summary>Handkontroll och körtips</summary>
-<p>Styr med vänsterspaken. Höger avtryckare ger gas och vänster bromsar eller backar. Använd A för handbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den.</p>
+<summary>Spakar, handkontroll och körtips</summary>
+<p>Styr åt sidorna med vänster spak. För höger spak uppåt för gas, nedåt för broms. Håll kvar nedåt när bilen stannat för att backa.</p>
+<p>Tryck på HAND eller dra höger tumme direkt till knappen. Släpp när bakänden går ut. Båda spakarna fjädrar tillbaka när du lyfter tummarna.</p>
+<p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den.</p>
 <p id="driftModel"></p>
 <p>Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
-<p>Tryck på C för att byta kamera. På mobilen kan du vrida rattkransen eller dra i sidled för snabb motstyrning. Tryck på Gas för fullgas och dra nedåt för delgas.</p>
+<p>Tryck på C för att byta kamera.</p>
 <p>Håll fullgas över 3 800 varv/min i minst 0,35 s. Släpp helt och ge fullgas igen efter 0,12–0,32 s för en avgassmäll. Det lilla gula strecket på varvräknaren visar gränsen.</p>
 <p>Tryck mitt på instrumentet eller använd M för att byta mätarvy. Ytterkanterna styr blinkers.</p>
 </details>
@@ -244,8 +198,23 @@ h1{text-transform:none}
 <button id="back" title="Bilval" aria-label="Bilval"><svg viewBox="0 0 24 24"><path d="M3 10l3-6h12l3 6v8H3zM4 10h16M6 14h2m8 0h2M6 18v2m12-2v2"/></svg></button>
 </div>
 <canvas title="Blinkers på sidorna (Q/E) · byt instrument i mitten (M)" id="dial" role="img" aria-label="Hastighet"></canvas>
-<div id="pad" aria-label="Styr genom att vrida ratten eller dra i sidled" title="Vrid ratten eller dra i sidled"><div id="boss"><img id="rsport" draggable="false" src="art/r-sport.webp" alt="R-Sport"></div></div>
-<div id="touch"><div id="pedals"><button id="hand">Hand-<br>broms</button><button id="stop">Broms<br>Back</button><button id="gas" title="Tryck för fullgas. Dra nedåt för delgas.">Gas</button></div></div></div>
+<div id="sticks">
+ <div class="stick-zone" id="steerZone" role="slider" tabindex="0" aria-label="Styrning" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-orientation="horizontal">
+  <div class="stick-base" id="steerBase">
+   <span class="mark plus"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span>
+   <span class="mark minus"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></span>
+   <div class="stick-cap" id="steerCap"><svg id="steerIcon" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11.5"/><path d="M2.6 12.5Q14 9.5 25.4 12.5M3 14q9 .5 9.3 11.2M25 14q-9 .5-9.3 11.2"/><circle cx="14" cy="14" r="1" fill="currentColor"/></svg></div>
+  </div>
+ </div>
+ <div class="stick-zone" id="driveZone" role="slider" tabindex="0" aria-label="Gas uppåt, broms och back nedåt" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-orientation="vertical">
+  <div class="stick-base" id="driveBase">
+   <span class="mark plus"><svg viewBox="0 0 20 12"><path d="M2 10l8-7 8 7"/></svg>GAS</span>
+   <span class="mark minus"><span id="lowLabel">BROMS</span><svg viewBox="0 0 20 12"><path d="M2 2l8 7 8-7"/></svg></span>
+   <div class="stick-cap" id="driveCap"><svg viewBox="0 0 28 28"><path d="M7 10h14M5 14h18M7 18h14" stroke-width="2.1"/></svg></div>
+  </div>
+ </div>
+ <button id="hand" aria-label="Handbroms" aria-pressed="false" title="Handbroms (Mellanslag)"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="8.3"/><path d="M5 6a12 12 0 0 0 0 16M23 6a12 12 0 0 1 0 16M14 9.5v5.5M14 18.3v.2" stroke-width="2"/></svg>HAND</button>
+</div></div>
 <section id="testResult" role="dialog" aria-modal="true" aria-labelledby="steady" hidden>
 <div class="readings">
  <small id="testDetail"></small>
