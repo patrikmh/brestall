@@ -1,4 +1,4 @@
-import {paint,paints as P} from './yardkit.js'
+import {paint,paints as P,lettering} from './yardkit.js'
 import {halls,limit,lines,heaps,polygon,follow} from './site.js'
 
 // The roads and what lies along them: marker sticks, signs, rails, the bank
@@ -23,11 +23,13 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  }
  kit.repeat(stick,sticks)
  // ── Signs. Heading 0 faces south. ──
+ const metal=shape=>(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#8f979c';c.beginPath();shape(c,W,H);c.fill()}
+ const backs={plain:metal((c,W,H)=>c.rect(0,0,W,H)),round:metal((c,W,H)=>c.arc(W/2,H/2,W/2-1,0,7)),yield:metal((c,W,H)=>{c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W/2,H)})}
  function sign(x,z,ry,plates){
   const g=kit.at(x,at(x,z)*.35,z,ry),f=g.at(0,0,0).fine();g.cyl(0,1.55,0,.032,3.2,P.zinc,{n:8});f.cap(0,3.15,0,.08,.08,.05,{nx:2,nz:2,over:.01})
   for(const {y,w,h,px=256,draw,shape,glow=.1} of plates){
    if(!shape){g.box(0,y,.045,w+.02,h+.02,.02,P.dull,{r:.004});f.cap(0,y+h/2+.01,.045,w,.06,.07,{nz:2,nx:max(3,Math.round(w*5)),over:.015})}
-   g.print(0,y,.058,w,h,px,draw,{glow,rough:.3});g.print(0,y,.03,w,h,64,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#8f979c';if(shape==='round'){c.beginPath();c.arc(W/2,H/2,W/2-1,0,7);c.fill()}else if(shape==='yield'){c.beginPath();c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W/2,H);c.fill()}else c.fillRect(0,0,W,H)},{ry:PI})
+   g.print(0,y,.058,w,h,px,draw,{glow,rough:.3});g.print(0,y,.03,w,h,64,backs[shape??'plain'],{ry:PI})
    for(const s of [-.3,.3])f.box(0,y+h*s,.022,w*.5,.03,.03,P.zinc)
   }
  }
@@ -65,10 +67,10 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  }
  // ── Clods along everything the plough has touched ──
  const clod=v=>kit.prototype(p=>{
-  const rows=[],m=coarse?4:5,n=coarse?6:8;for(let j=0;j<=m;j++){const t=j/m*PI;rows.push(Array.from({length:n+1},(_,i)=>{const a=(i%n)/n*2*PI,r=(.42+.17*sin(a*2+v+j)+.13*cos(a*3-j*1.7+v*2))*(.7+.3*abs(cos(a+v)));return [cos(a)*sin(t)*r*1.15,cos(t)*r*.72,sin(a)*sin(t)*r]}))}p.sheet(rows,P.snow,{flat:v%2===0,flip:true})
+  const rows=[],m=coarse?5:7,n=coarse?7:10;for(let j=0;j<=m;j++){const t=j/m*PI;rows.push(Array.from({length:n+1},(_,i)=>{const a=(i%n)/n*2*PI,r=.42+.07*sin(a*2+v+j*.9)+.055*cos(a*3-j*1.3+v*2)+.03*sin(a*5+v*3+j*2.1);return [cos(a)*sin(t)**.8*r*1.12,Math.sign(cos(t))*abs(cos(t))**.8*r*.74,sin(a)*sin(t)**.8*r]}))}p.sheet(rows,P.snow,{flip:true})
  }),shapes=[clod(0),clod(1),clod(3)],piles=[[],[],[]]
- const drop=(x,z,s)=>piles[floor(rand()*3)].push([x,at(x,z)+s*.02,z,rand()*7,s,rand()*3,rand()*3])
- for(const [x,z,w,h] of heaps)for(let i=0;i<(coarse?16:34);i++){const a=rand()*2*PI,r=.78+.36*rand();drop(x+cos(a)*w*r,z+sin(a)*h*r,.12+.62*rand()**2.6)}
+ const drop=(x,z,s)=>piles[floor(rand()*3)].push([x,at(x,z)+s*.16,z,rand()*7,s,.9*(rand()-.5),.9*(rand()-.5)])
+ for(const [x,z,w,h] of heaps)for(let i=0;i<(coarse?16:34);i++){const a=rand()*2*PI,r=.98+.3*rand();drop(x+cos(a)*w*r,z+sin(a)*h*r,.10+.52*rand()**2.6)}
  for(let i=0;i<limit.length;i++){
   const [ax,az]=limit[i],[bx,bz]=limit[(i+1)%limit.length],l=hypot(bx-ax,bz-az)
   for(let j=0;j<l/(coarse?5:2.4);j++){const t=rand(),x=ax+(bx-ax)*t,z=az+(bz-az)*t,o=.3+1.9*rand(),nx=(bz-az)/l,nz=-(bx-ax)/l,s=polygon(limit,x+nx,z+nz)>0?1:-1;if(plan.paved(x,z)<4||rand()<.2)drop(x+nx*s*o,z+nz*s*o,.1+.5*rand()**2.4)}
@@ -99,7 +101,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  for(const [n,b] of [halls.furniture,halls.furnitureSouth].entries()){
   const [x,z,w,d,h]=b,g=gabled(b,render,tile,4.6)
   // Show windows towards Runvägen.
-  for(const u of [-6.6,-2.2,2.2,6.6])if(abs(u)<d-1.6){rooms.pane(x+w+.03,1.75,z+u,3.6,2.7,PI/2,3,{seed:u+n*9,deep:9,level:1.35});const q=g.at(w+.04,1.75,u,PI/2);for(const s of [-1.8,0,1.8])q.box(s,0,.03,.1,2.8,.1,dark);for(const s of [-1,1])q.box(0,s*1.38,.03,3.7,.1,.1,dark)}
+  for(const u of [-6.6,-2.2,2.2,6.6])if(abs(u)<d-1.6){rooms.pane(x+w+.03,1.75,z+u,3.6,2.7,PI/2,4,{seed:u+n*9,deep:9,level:1.3});const q=g.at(w+.04,1.75,u,PI/2);for(const s of [-1.8,0,1.8])q.box(s,0,.03,.1,2.8,.1,dark);for(const s of [-1,1])q.box(0,s*1.38,.03,3.7,.1,.1,dark)}
   g.box(w+.8,3.34,0,1.6,.14,d*1.7,dark);g.cap(w+.8,3.41,0,1.6,d*1.7,.22,{cell:.7});g.print(w+.06,4.9,0,7.4,1.3,768,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#2b2f35';c.font='900 '+H*.86+'px Arial';c.textAlign='center';c.fillText(n?'SOFFOR & BORD':'MÖBLER',W/2,H*.82,W-20)},{ry:PI/2,glow:.5})
   for(const u of [-5,5]){g.box(w+1.4,3.24,u*.7,.3,.04,.5,P.lamp);kit.light(x+w+1.5,3.2,z+u*.7,.5,1)}
   for(const s of [-1,1])for(let u=-24;u<26;u+=6)window_(g,u,3.4,s*d,1.5,1.3,s>0?0:PI,x+u,z+s*(d+.03),3,{seed:u+n,level:(u+n*3)%4?.1:.9})

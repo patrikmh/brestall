@@ -79,9 +79,8 @@ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=isTouch?4:key==='sky'?2:8;return t
 let clouds=surface('dusk','sky'),snowMap=surface('snow_01_Diffuse','snow'),roadMap=surface('asphalt_02_Diffuse','road'),iceMap=surface('Ice003_1K-JPG_Color','ice')
 const firn=R.isWebGLRenderer?loader.load('./art/firn.png'):null
 if(firn){firn.wrapS=firn.wrapT=T.RepeatWrapping;firn.anisotropy=isTouch?2:4}
-let farCity=R.isWebGLRenderer?surface('horizon'):null,park=farCity
 const climate={day:{value:0},night:{value:0},storm:{value:0},horizon:{value:new V(.34,.45,.61)},raySun:{value:new V(-1,.03,-.39)},cloudCover:{value:.56}}
-const daylight=R.isWebGLRenderer?createDaylight({R,scene,climate,clouds,city:farCity,coarse:isTouch}):null
+const daylight=R.isWebGLRenderer?createDaylight({R,scene,climate,clouds,coarse:isTouch}):null
 const sky=daylight?.sky??group(scene)
 let lastReflection=-1,previousEye=new V(),previousView=new T.Quaternion()
 let mirrored=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(640,384,{...R.isWebGLRenderer?deepColour(R,isTouch):{},generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorView=new T.Matrix4(),reflectAim=new V
@@ -1113,7 +1112,7 @@ let probe=new T.CubeCamera(.15,270,env)
 
 let captured=false,settled=false
 const photos={snow:snowMap,asphalt:roadMap,ice:iceMap,snowNormal:surface('snow_01_nor_gl'),iceNormal:surface('Ice003_1K-JPG_NormalGL')}
-const loaded=()=>[clouds,farCity,firn,scene.userData.atlas,...Object.values(photos)].every(t=>t.image)
+const loaded=()=>[clouds,firn,scene.userData.atlas,...Object.values(photos)].every(t=>t.image)
 // Measure the sky, aim the sun and take the picture that everything mirrors.
 // It is taken once more when the shadows of all the lamps are in place.
 function bake(){
@@ -1198,7 +1197,7 @@ function skyChange(hour,weather){
  Object.assign(climate.day,{value:day});climate.night.value=night;climate.storm.value=storm;climate.cloudCover.value=cloudCover
  climate.raySun.value.set(cos(a),max(.026,.38*sin(a)),-.56).normalize()
  climate.horizon.value.set(.34+.458*day-.259*night,.45+.413*day-.33*night,.61+.291*day-.396*night)
- scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=.00397+storm*.0099+cloudCover*.00137
+ scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?.0021:.00397)+storm*.0099+cloudCover*(daylight?.0005:.00137)
  scene.background.copy(scene.fog.color)
  scene.userData.depotSign?.color.setHex(0xffe9bd).multiplyScalar(2.1).lerp(new T.Color(0x273342),T.MathUtils.smoothstep(day,.046,.928))
  hemi.color.set(0xc0d8ff).lerp(new T.Color(0xe4f0ff),day)
@@ -1209,7 +1208,7 @@ function skyChange(hour,weather){
  if(daylight){
   daylight.change(hour)
   const eve=glare.eve.value=1-.935*day
-  glare.lampTint.value.set(1,.565,.25).multiplyScalar(1.02*eve)
+  glare.lampTint.value.set(1,.71,.41).multiplyScalar((.74+.36*night)*eve)
   glare.shopTint.value.set(1,.65,.35).multiplyScalar(.78*eve+.03)
   glare.coldTint.value.set(.64,.87,1).multiplyScalar(1.35*eve+.02)
   glare.fogDensity.value=scene.fog.density

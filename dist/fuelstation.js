@@ -1,4 +1,4 @@
-import {paint,paints as P} from './yardkit.js'
+import {paint,paints as P,lettering} from './yardkit.js'
 import {station,halls} from './site.js'
 import {stationPanels,truckPanels} from './yardlight.js'
 
@@ -11,7 +11,8 @@ export function fuelstation({kit,rooms,coarse,at}){
   const k=H/220;c.fillStyle='#06283a';c.fillRect(0,0,W,H);c.save();c.scale(k,k);const w=W/k;c.translate(w/2-256,0);c.transform(1,0,-.093,1,7,0);c.fillStyle='#ffae35';for(let n=0;n<3;n++)c.fillRect(38+n*24,47,18,123)
   c.fillStyle='#fcfffa';c.font='900 134px Arial';c.fillText('NORD',121,158,270);c.fillStyle='#56efd6';c.fillText('24',398,158,108);c.restore()
  }
- const text=(word,ink,bg,size=.8)=>(c,W,H)=>{if(bg){c.fillStyle=bg;c.fillRect(0,0,W,H)}else c.clearRect(0,0,W,H);c.fillStyle=ink;c.textAlign='center';c.font='900 '+H*size+'px Arial';c.fillText(word,W/2,H*(.5+size*.36),W-12)}
+ const text=(word,ink,back,size=.8)=>lettering(word,ink,back,{size})
+ const display=(c,W,H)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0c1f1b');g.addColorStop(1,'#123a30');c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle='#9cf0c8';c.font='bold 74px monospace';c.textAlign='right';c.fillText('0,00',W-86,96);c.fillText('0,00',W-86,190);c.font='bold 30px Arial';c.textAlign='left';c.fillText('kr',W-74,96);c.fillText('liter',W-74,190);c.fillStyle='#5fae93';c.fillRect(18,216,W-36,3);c.font='24px Arial';c.fillText('Sätt in kort',22,252)}
  // ── Canopy. Local x is the long side, which runs along z on the map. ──
  const s=kit.at(station.x,0,station.z,PI/2),f=s.at(0,0,0).fine()
  const L=21.8,W=11,y0=4.55,H=.86
@@ -38,7 +39,7 @@ export function fuelstation({kit,rooms,coarse,at}){
   g.box(0,.86,0,.98,1.72,.52,navy,{r:.05});g.box(0,.42,0,1.0,.72,.54,grey,{r:.04});g.box(0,1.86,0,1.12,.3,.62,navy,{r:.06});g.box(0,1.735,0,1.14,.035,.64,mint);g.cap(0,2.01,0,1.08,.58,.14,{cell:.2,over:.02})
   for(const k of [-1,1]){
    const a=g.at(0,0,0,k>0?0:PI),b=a.at(0,0,0).fine()
-   a.box(0,1.27,.262,.84,.6,.03,P.black,{r:.012});a.print(-.1,1.32,.284,.56,.4,384,(c,W,H)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0c1f1b');g.addColorStop(1,'#123a30');c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle='#9cf0c8';c.font='bold 74px monospace';c.textAlign='right';c.fillText('0,00',W-86,96);c.fillText('0,00',W-86,190);c.font='bold 30px Arial';c.textAlign='left';c.fillText('kr',W-74,96);c.fillText('liter',W-74,190);c.fillStyle='#5fae93';c.fillRect(18,216,W-36,3);c.font='24px Arial';c.fillText('Sätt in kort',22,252)},{glow:1.5})
+   a.box(0,1.27,.262,.84,.6,.03,P.black,{r:.012});a.print(-.1,1.32,.284,.56,.4,384,display,{glow:1.5})
    a.box(.31,1.4,.282,.15,.11,.02,amber);b.box(.31,1.4,.295,.11,.012,.004,P.black,{r:0});for(let i=0;i<12;i++)b.box(.262+i%3*.048,1.29-Math.floor(i/3)*.042,.286,.036,.03,.012,i===11?mintLit:grey,{r:.004})
    a.print(0,1.87,.313,.24,.22,96,text(String(no+(k>0?0:2)),'#ffffff',null,1.05),{glow:1.2})
    fuels.forEach(([label,hex],i)=>{
@@ -86,7 +87,7 @@ export function fuelstation({kit,rooms,coarse,at}){
  {
   const [x,z]=station.totem,g=kit.at(x,0,z,-.62);g.box(0,.15,0,2.6,.3,1,P.kerb,{r:.05});g.box(0,3.1,0,2.1,5.9,.5,navy,{r:.05});g.cap(0,6.05,0,2.06,.48,.18,{cell:.3})
   for(const k of [-1,1]){
-   g.box(k*1.06,3.4,0,.05,4.9,.52,mint);const a=g.at(0,0,0,k>0?0:PI)
+   for(const e of [-1,1])g.box(k*1.055,3.4,e*.225,.03,5.1,.045,mint);g.box(k*1.056,3.4,0,.02,5.1,.3,grey);const a=g.at(0,0,0,k>0?0:PI)
    a.print(0,5.48,.262,1.94,.8,768,logo,{glow:1.6})
    for(const [i,name,price] of [[0,'95','17,49'],[1,'D','18,29'],[2,'E85','14,79'],[3,'EL','4,95']])a.print(0,4.6-i*.72,.262,1.84,.62,512,(c,W,H)=>{c.fillStyle='#0a161d';c.fillRect(0,0,W,H);c.fillStyle=i?'#eef4f4':'#a2f0a4';c.font='bold 62px Arial';c.fillText(name,16,112,104);c.fillStyle='#ffb642';c.font='bold 124px monospace';c.textAlign='right';c.fillText(price,W-14,130,340)},{glow:2.2})
    a.print(0,1.55,.262,1.6,.3,384,text('ÖPPET 24 h','#f4f6da',null,.95),{glow:1.3})

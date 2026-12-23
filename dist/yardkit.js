@@ -8,7 +8,7 @@ import {siteGLSL,lampSites} from './site.js'
 // vertex carries its own colour, gloss, metal and kind of surface, so a zinc
 // post, a brick wall and a cushion of snow can be drawn in the same call.
 const {max,min,abs,hypot,sin,cos,PI,floor,sqrt}=Math
-export const kinds={paint:0,zinc:1,concrete:2,plastic:3,cladding:4,wood:5,brick:6,steel:7,light:8,pane:9,snow:10,reflex:11,ice:12,cloth:13,tiles:14,print:15,render:16,bark:17}
+export const kinds={paint:0,zinc:1,concrete:2,plastic:3,cladding:4,wood:5,brick:6,steel:7,light:8,pane:9,snow:10,reflex:11,ice:12,cloth:13,tiles:14,print:15,render:16,bark:17,leaf:18}
 const colour=new T.Color
 // night: a lamp that is only lit after dark. glow: 1 is as bright as paper.
 export function paint(hex,rough=.5,metal=0,kind='paint',{glow=0,night=0,wear=.5}={}){
@@ -22,6 +22,22 @@ export const paints={
  white:paint(0xe6e7e4,.45,0),yellow:paint(0xf0b323,.45,0),red:paint(0xa92318,.45,0),blue:paint(0x174a94,.42,0),orange:paint(0xd2541c,.5,0),
  snow:paint(0xe9eef4,.9,0,'snow'),ice:paint(0xcfe2ee,.08,0,'ice'),wood:paint(0x8a6a48,.75,0,'wood'),reflex:paint(0xf4f0e4,.3,0,'reflex'),
  lamp:paint(0xffe3b8,.4,0,'light',{night:9}),tube:paint(0xeaf4ff,.4,0,'light',{glow:5}),warm:paint(0xffd9a0,.4,0,'light',{night:6})
+}
+
+// Words on a plate. Equal words give the same function back, so that a sign
+// that is used many times only takes one place on the printed sheet.
+const words=new Map
+export function lettering(text,ink,back=null,{size=.8,font='900',face='Arial',rim=0,wide=false}={}){
+ const key=[text,ink,back,size,font,face,rim,wide].join('|')
+ if(!words.has(key))words.set(key,(c,W,H)=>{
+  c.clearRect(0,0,W,H)
+  if(back){c.fillStyle=back;c.fillRect(0,0,W,H)}
+  if(rim){c.strokeStyle=ink;c.lineWidth=H*rim;c.strokeRect(H*rim*1.2,H*rim*1.2,W-H*rim*2.4,H-H*rim*2.4)}
+  c.fillStyle=ink;c.textAlign='center';c.font=font+' '+H*size+'px '+face
+  const room=W-H*(rim?.5:.12),long=c.measureText(text).width
+  c.translate(W/2,H*(.5+size*.36));if(long>room||wide)c.scale(room/long,1);c.fillText(text,0,0)
+ })
+ return words.get(key)
 }
 
 const surface=`
@@ -81,6 +97,11 @@ const surface=`
   base=ink.rgb*base;dent*=.02;
  }else if(kitKind==16){base*=.9+.15*stain.a;dent*=.25;}
  else if(kitKind==17){base*=.4+1.1*texture2D(wearMap,vec2(kitUV.x*3.1,kitUV.y*.35)).a;dent*=1.2;}
+ else if(kitKind==18){
+  // Clipped branches: dark gaps, dull green tips and frost on the outermost.
+  float tuft=texture2D(driftMap,kitUV*1.9).b,tip=texture2D(wearMap,kitUV*2.7).b*texture2D(wearMap,kitUV*1.3+.4).a;
+  base*=.35+3.4*tuft*tip;base=mix(base,vec3(.62,.67,.72),smoothstep(.40,.72,tuft*.8+tip*.4+.26*kitBase.y+.12*stain.a)*.8);dent*=1.6;
+ }
  if(kitKind!=10)kitN=normalize(kitN-(kitX*dent.x+kitY*dent.y)*.5*(1.-smoothstep(.01,.06,kitPix)));
  // Road film and salt at the bottom, rust where water runs from bolts.
  if(kitKind<8||kitKind==16){
@@ -118,7 +139,10 @@ export function kitMaterial({uniforms,textures,coarse,pane=false}){
   `+shader.fragmentShader
    .replace('#include <color_fragment>','diffuseColor.rgb*=kitTint.rgb;')
    .replace('#include <metalnessmap_fragment>',`float metalnessFactor=kitTrait.x;roughnessFactor=kitTint.a;
-   vec4 kitYard=texture2D(yardMap,siteUV(kitAt.xz));kitYard.rgb*=kitYard.rgb*2.;`)
+   vec4 kitYard=texture2D(yardMap,siteUV(kitAt.xz)),kitWide=textureLod(yardMap,siteUV(kitAt.xz),clamp(log2(1.+kitAt.y*4.),0.,5.));kitYard.rgb*=kitYard.rgb*2.;kitWide.rgb*=kitWide.rgb*2.;
+   // The map holds the light on the ground. Higher up a thing sees over what
+   // stands next to it, and gets the light from a wider patch below.
+   kitYard.a=mix(kitYard.a,max(kitYard.a,textureLod(yardMap,siteUV(kitAt.xz),3.4).a),smoothstep(.12,.7,kitAt.y));`)
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    // How closed in a place is. Ledges high above the ground are always open.
    float kitShelter=(1.-smoothstep(.2,.55,kitYard.a))*(1.-smoothstep(2.4,5.2,kitAt.y));
@@ -128,7 +152,7 @@ export function kitMaterial({uniforms,textures,coarse,pane=false}){
    vec3 geometryPosition=-vViewPosition,geometryNormal=normal,geometryViewDir=normalize(vViewPosition),geometryClearcoatNormal=vec3(0.);
    float kitOpen=mix(kitYard.a,1.,smoothstep(1.,6.,kitAt.y)*smoothstep(-.4,.4,kitBase.y))*kitLamp.a;
    float kitSun=yardShade(kitAt,kitBase),kitFace=max(0.,dot(kitN,keyDir));
-   vec3 kitGround=lampTint*kitYard.r+shopTint*kitYard.g+coldTint*kitYard.b;
+   vec3 kitGround=lampTint*kitWide.r+shopTint*kitWide.g+coldTint*kitWide.b;
    vec3 kitLamps=lampTint*kitLamp.r*kitLamp.r*2.5+shopTint*kitLamp.g*kitLamp.g*2.5+coldTint*kitLamp.b*kitLamp.b*2.5;
    vec3 kitBeams=headlamps(kitAt,kitN,.02,day)+taillamps(kitAt,kitN,day);
    // Light from the sky, from the lamps and what the snow throws back up.
@@ -157,15 +181,15 @@ export function kitMaterial({uniforms,textures,coarse,pane=false}){
     if(kitFar<30.)c+=keyTint*kitSun*glint(kitUV,normalize(vec3(dot(h,kitX),dot(h,kitBase),dot(h,kitY))),kitPix)*4.*(1.-smoothstep(16.,30.,kitFar));
     if(kitKind==12){
      float rim=pow(1.-abs(dot(kitN,kitV)),2.);
-     c=mix(c*.5,totalSpecular*1.6+light_*vec3(.42,.56,.66),.55+.3*rim);
+     c=mix(c*.4,totalSpecular*1.6+light_*vec3(.36,.48,.56),.5+.3*rim)+skyLight(-kitV)*skyGain*vec3(.40,.46,.50)*(1.-.6*rim)*(.3+.7*kitOpen);
     }
     outgoingLight=c;
    }
    if(kitKind==11){
     // Reflective tape sends the headlights straight back to the car.
-    vec3 toCar=normalize(vec3(pos.x-dir.x*0.,.75,pos.y)-kitAt);
-    float back=smoothstep(.80,.995,dot(toCar,kitV))*smoothstep(.0,.35,dot(kitBase,toCar)),ahead=smoothstep(.55,.9,dot(normalize(kitAt.xz-pos),dir));
-    outgoingLight+=kitTint.rgb*back*ahead*(2.2+5.*mainBeam)*(1.-.85*day);
+    vec3 toCar=normalize(vec3(pos.x,.75,pos.y)-kitAt);
+    float back=smoothstep(.80,.995,dot(toCar,kitV))*smoothstep(.0,.35,dot(kitBase,toCar)),ahead=smoothstep(.55,.9,dot(normalize(kitAt.xz-pos),dir)),away=length(kitAt.xz-pos);
+    outgoingLight+=kitTint.rgb*back*ahead*(.95+3.*mainBeam)*(1.-.85*day)/(1.+away*away*.0011);
    }
    // Lit surfaces: lamps that follow the hour, and signs that never sleep.
    float kitLevel=kitTrait.z*255.;bool kitNight=kitLevel>127.5;kitLevel=(kitNight?kitLevel-128.:kitLevel)/127.;
@@ -245,17 +269,26 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
  const page=document.createElement('canvas');page.width=page.height=atlasSize
  const pen=page.getContext('2d'),print=new T.CanvasTexture(page)
  Object.assign(print,{colorSpace:T.SRGBColorSpace,anisotropy,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,flipY:false})
- let shelfX=2,shelfY=2,shelfH=0
+ const shelves=[],inked=new Map
  const shared={...uniforms,printMap:{value:print}}
  const solid=kitMaterial({uniforms:shared,textures,coarse}),glass=kitMaterial({uniforms:shared,textures,coarse,pane:true})
- // Reserve room on the printed sheet. draw gets a context in pixels of w × h.
+ // Reserve room on the printed sheet. draw gets a context in pixels of w × h,
+ // and the same drawing in the same size is only kept once.
  function ink(w,h,draw){
-  const k=coarse?.5:1,W=Math.ceil(w*k),H=Math.ceil(h*k)
-  if(shelfX+W+4>atlasSize){shelfX=2;shelfY+=shelfH+4;shelfH=0}
-  if(shelfY+H+4>atlasSize)return [0,0,.001,.001]
-  const x=shelfX,y=shelfY;shelfX+=W+4;shelfH=max(shelfH,H)
+  const k=coarse?.5:1,W=Math.ceil(w*k),H=Math.ceil(h*k),seen=inked.get(draw)?.find(r=>r.W===W&&r.H===H)
+  if(seen)return seen.uv
+  const fits=l=>l.h>=H&&l.x+W+4<=atlasSize,close=shelves.filter(l=>fits(l)&&l.h<=H*1.25+6).sort((a,b)=>a.h-b.h)[0]
+  let row=close
+  if(!row){
+   const y=shelves.length?shelves.at(-1).y+shelves.at(-1).h+4:2,tall=Math.ceil(H/12)*12
+   if(y+tall+2<=atlasSize)shelves.push(row={x:2,y,h:tall})
+   else row=shelves.filter(fits).sort((a,b)=>a.h-b.h)[0]
+  }
+  if(!row){console.warn('No room left on the sheet of signs');return [0,0,0,0]}
+  const {x,y}=row;row.x+=W+4
   pen.save();pen.beginPath();pen.rect(x-1,y-1,W+2,H+2);pen.clip();pen.translate(x,y);pen.scale(k,k);draw(pen,w,h);pen.restore()
-  return [(x+.5)/atlasSize,(y+.5)/atlasSize,(x+W-.5)/atlasSize,(y+H-.5)/atlasSize]
+  const uv=[(x+.5)/atlasSize,(y+.5)/atlasSize,(x+W-.5)/atlasSize,(y+H-.5)/atlasSize]
+  inked.set(draw,[...inked.get(draw)??[],{W,H,uv}]);return uv
  }
  let target=null
  function batch(x,z,fine,pane){
@@ -367,7 +400,7 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    if(l>48)continue
    const down=dy/l,face=(nx*dx+ny*dy+nz*dz)/l
    if(down<.06||face<=0)continue
-   const t=min(1,Math.acos(min(1,down))/1.1),spread=flood?(1+.95*t*t*(3-2*t))*min(1,(down-.06)*7):down
+   const t=min(1,Math.acos(min(1,down))/1.1),spread=flood?(1+.45*t*t*(3-2*t))*min(1,(down-.06)*7):down
    out[channel]+=power*spread*face*min(3,b*b/d2)
   }
  }
@@ -434,5 +467,5 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    if(!all)d.m.visible=d.seen
   }
  }
- return {...place(new T.Matrix4),light,flush,repeat,update,show,solid,glass,sheetMap:print}
+ return {...place(new T.Matrix4),light,flush,repeat,update,show,solid,glass,sheetMap:print,shelves}
 }

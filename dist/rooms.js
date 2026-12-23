@@ -5,7 +5,7 @@ import {snowGLSL,carLightGLSL} from './snowfield.js'
 // Windows with a room behind them. The pixel follows its line of sight in
 // through the glass and finds shelves, tills, ceiling lamps or parked cars,
 // so everything shifts as you drive past although there is only a flat pane.
-// kinds: 0 supermarket, 1 grill kitchen, 2 car showroom, 3 office, 4 porch
+// kinds: 0 supermarket, 1 grill kitchen, 2 car showroom, 3 office, 4 furniture
 export function createRooms({scene,uniforms,textures,coarse}){
  const p=[],n=[],a=[],f=[]
  const material=new T.ShaderMaterial({uniforms:{...uniforms,driftMap:{value:textures.drift},wearMap:{value:textures.wear}},defines:coarse?{COARSE:1}:{},
@@ -15,15 +15,36 @@ export function createRooms({scene,uniforms,textures,coarse}){
   uniform sampler2D driftMap,wearMap;uniform float day,skyGain,eve,fogDensity;uniform vec3 keyTint,shopTint;
   ${hazeGLSL}${skyLightGLSL}${snowGLSL}${carLightGLSL}
   float chance(float a,float b){return dice(ivec2(floor(vec2(a,b))),77u).x;}
+  const vec3 packs[10]=vec3[10](vec3(.60,.045,.035),vec3(.80,.52,.05),vec3(.045,.13,.42),vec3(.80,.79,.74),vec3(.07,.27,.09),vec3(.27,.14,.065),vec3(.74,.25,.035),vec3(.10,.10,.115),vec3(.34,.55,.62),vec3(.46,.07,.17));
+  const vec3 coats[6]=vec3[6](vec3(.035,.045,.08),vec3(.055,.05,.05),vec3(.20,.03,.035),vec3(.10,.11,.065),vec3(.33,.27,.20),vec3(.05,.12,.16));
+  // Somebody in winter clothes. b is metres from the middle of the feet.
+  // Alpha is zero beside the figure.
+  vec4 person(vec2 b,float who){
+   float x=abs(b.x),y=b.y,tall=.93+.12*fract(who*9.7);y/=tall;
+   if(x>.36||y>1.80||y<0.)return vec4(0.);
+   vec2 h=vec2(b.x,y-1.605)/vec2(.088,.118);
+   float head=step(length(h),1.),cap=step(length((vec2(b.x,y)-vec2(0.,1.65))/vec2(.107,.118)),1.)*step(1.63+.02*sin(who*40.),y);
+   float w=mix(.215,.175,smoothstep(.82,1.12,y))+.028*smoothstep(1.12,1.34,y);w*=sqrt(max(0.,1.-pow(max(0.,y-1.33)/.135,2.)));
+   float coat=step(x,w)*step(.80,y)*step(y,1.465),neck=step(x,.05)*step(1.42,y)*step(y,1.53);
+   float reach=.232+.045*(1.36-y),arm=step(abs(x-reach),.05-.012*(1.36-y))*step(.84,y)*step(y,1.37),leg=step(abs(x-.088-.02*(.8-y)),.072-.018*(.8-y))*step(y,.81);
+   vec3 cloth=coats[int(fract(who*17.3)*5.99)],skin=mix(vec3(.46,.29,.21),vec3(.62,.43,.33),fract(who*5.3)),c=vec3(0.);float a=0.;
+   if(leg>0.){c=mix(vec3(.03,.034,.05),vec3(.07,.075,.10),fract(who*3.1))*(1.1-.5*step(y,.09));a=1.;}
+   if(arm>0.){c=y<.90?skin:cloth*.75;a=1.;}
+   if(coat>0.){c=cloth*(1.15-.5*x/w)*(1.-.35*step(x,.012));a=1.;}
+   if(neck>0.){c=mix(cloth*1.6,vec3(.45,.09,.07),step(.5,fract(who*23.)));a=1.;}
+   if(head>0.){c=skin*(1.-.25*abs(h.x))*(y<1.50?.8:1.);a=1.;}
+   if(cap>0.){c=fract(who*11.9)<.55?mix(vec3(.05,.03,.02),vec3(.30,.19,.09),fract(who*31.)):cloth*1.9;a=1.;}
+   return vec4(c,a);
+  }
   vec3 goods(vec2 u,float seed){
    // Packets, bottles and tins in rows of their own height.
    float row=floor(u.y/.36),y=fract(u.y/.36),w=.07+.10*chance(row,seed),slot=floor(u.x/w),x=fract(u.x/w);
    float kindOf=floor(slot/(3.+floor(5.*chance(row+9.,seed)))),k=chance(kindOf+row*31.,seed),tall=.5+.36*chance(kindOf+row*17.,seed+3.);
-   vec3 c=.55+.45*cos(6.2832*(k+vec3(.02,.36,.63)));c=mix(c,vec3(dot(c,vec3(.33))),.28);
-   c=mix(c,vec3(.9,.88,.8),step(.78,chance(kindOf+row*5.,seed+8.)));
+   vec3 c=packs[int(k*9.99)]*(.8+.4*chance(kindOf,row+seed));
+   c=mix(c,vec3(.82,.80,.74),step(.74,chance(kindOf+row*5.,seed+8.)));
    float body=smoothstep(.02,.1,x)*(1.-smoothstep(.88,.98,x))*step(y,tall)*step(.06,y);
    float label=step(tall*.35,y)*step(y,tall*.7);
-   c=mix(c,vec3(.94,.92,.86),label*step(.45,k)*.75);
+   c=mix(c,mix(vec3(.86,.84,.78),packs[int(fract(k*7.3)*9.99)],step(.5,fract(k*13.7))),label*step(.35,fract(k*5.1))*.8);
    vec3 shelf=mix(vec3(.05,.045,.04),vec3(.62,.6,.55),step(y,.06));
    shelf=mix(shelf,vec3(.95,.8,.2),step(y,.055)*step(.72,chance(floor(u.x/.31),row+seed)));
    return mix(shelf,c*(.65+.5*x),body);
@@ -31,7 +52,7 @@ export function createRooms({scene,uniforms,textures,coarse}){
   // p on the glass, q pointing inwards along z. Returns linear light.
   vec3 inside(vec3 p,vec3 q,float kind,float seed,float deep,float roof){
    float t=deep/q.z;vec3 c=vec3(.0),hit=p+q*t;float lamp=1.;
-   vec3 wall=kind<.5?vec3(.62,.58,.5):kind<1.5?vec3(.7,.7,.68):kind<2.5?vec3(.72,.74,.76):vec3(.5,.48,.44);
+   vec3 wall=kind<.5?vec3(.62,.58,.5):kind<1.5?vec3(.7,.7,.68):kind<2.5?vec3(.72,.74,.76):kind<3.5?vec3(.5,.48,.44):vec3(.66,.60,.52);
    c=wall*(.4+.4*hit.y/roof);
    if(kind<.5){
     c=mix(c,goods(vec2(hit.x,hit.y),seed+40.)*.8,step(hit.y,2.3));
@@ -71,28 +92,48 @@ export function createRooms({scene,uniforms,textures,coarse}){
      if(k==1&&abs(x-.4)<.62&&h.y<1.02){t=s;hit=h;c=mix(vec3(.12,.17,.3),vec3(.6,.6,.58),step(.86,h.y));lamp=1.;}
      if(k==1&&abs(x-.75)<.09&&h.y<2.3&&h.y>1.02){t=s;hit=h;c=h.y>2.02?vec3(1.6,1.5,1.1):vec3(.2);lamp=h.y>2.02?0.:1.;}
      // Somebody waits here and there.
-     float who=chance(id,seed+20.+float(k));vec2 b=vec2(x+.55-.2*who,h.y);
-     float man=step(length((b-vec2(0.,1.62))*vec2(1.,.8)),.115)+step(abs(b.x),.23-.05*abs(b.y-1.1))*step(b.y,1.48)*step(.05,b.y);
-     if(k==1&&who>.52&&man>0.){t=s;hit=h;c=b.y>1.5?vec3(.42,.27,.2):b.y>.82?.12+.4*vec3(chance(id,3.),chance(id,4.),chance(id,5.)):vec3(.05,.055,.075);lamp=1.;}
+     float who=chance(id,seed+20.+float(k));vec4 man=person(vec2(x+.62-.3*who,h.y),who);
+     if(who>(k==1?.46:.7)&&man.a>0.){t=s;hit=h;c=man.rgb;lamp=1.;}
     }
    }else if(kind<1.5){
     float s=1.6/q.z;vec3 h=p+q*s;
     if(s<t){
      if(h.y<1.12){t=s;c=vec3(.42,.43,.44)*(.7+.3*step(1.05,h.y));}
      else if(h.y>2.05&&h.y<2.62){t=s;float m=fract(h.x/.92);c=mix(vec3(.06),vec3(2.1,1.75,1.1)*(.5+.6*goods(vec2(h.x*1.4,h.y*1.2),seed)),step(.04,m)*step(m,.96));lamp=0.;}
-     vec2 b=vec2(mod(h.x+seed,3.1)-1.2,h.y);
-     float cook=step(length(b-vec2(0.,1.62)),.115)+step(abs(b.x),.22)*step(b.y,1.48);
-     if(cook>0.&&h.y>1.12){t=s;c=b.y>1.5?vec3(.45,.3,.22):vec3(.75,.74,.72);lamp=1.;}
+     float who=chance(floor((h.x+seed)/3.1),seed);vec4 cook=person(vec2(mod(h.x+seed,3.1)-1.2,h.y),who);
+     if(cook.a>0.&&h.y>1.12){t=s;c=h.y<1.44?vec3(.72,.71,.68)*(.8+.4*cook.r):cook.rgb;lamp=1.;}
     }
    }else if(kind<2.5){
     // Cars under spotlights on a polished floor.
     float zAt=2.7,s=zAt/q.z;vec3 h=p+q*s;float x=mod(h.x+seed,5.4)-2.7,id=floor((h.x+seed)/5.4);
-    float roofLine=x<-1.1?mix(.86,.72,(-1.1-x)/.95):x<-.35?mix(1.42,.9,(-.35-x)/.75):x<.8?1.44:mix(1.4,.95,(x-.8)/1.15);
+    float hood=.93-.16*(1.-smoothstep(-2.05,-1.,x))-.05*smoothstep(1.4,2.05,x),roofLine=max(hood,.92+.54*sqrt(max(0.,1.-pow(abs(x-.28)/(x<.28?1.22:1.42),2.6))));
     float body=step(abs(x),2.05)*step(.22,h.y)*step(h.y,roofLine);
     vec2 w1=vec2(abs(x)-1.3,h.y-.32);float wheel=step(length(w1),.32);
     if(s<t&&max(body,wheel)>0.){
-     t=s;vec3 k=.25+.6*vec3(chance(id,1.),chance(id,2.),chance(id,6.));k=mix(k,vec3(dot(k,vec3(.33))),.55);
-     c=wheel>0.?vec3(.05)+.3*step(length(w1),.19):h.y>.92?vec3(.05,.06,.075):k*(.5+.9*smoothstep(.25,.9,h.y));lamp=1.;
+     t=s;vec3 k=packs[int(chance(id,6.)*9.99)];k=mix(k,vec3(dot(k,vec3(.4))),.5)*.8;
+     float glassy=step(.93,h.y)*step(h.y,roofLine-.05)*step(.035,abs(x+.18))*step(abs(x-.18),1.32),shine=exp(-pow((h.y-.80)/.05,2.))*.5+exp(-pow((h.y-roofLine+.03)/.03,2.))*.7;
+     c=wheel>0.?vec3(.035)+vec3(.34)*step(length(w1),.20)*(.6+.4*step(.5,fract(atan(w1.y,w1.x)*.8))):glassy>0.?vec3(.05,.06,.075)+.10*smoothstep(.9,1.4,h.y):k*(.35+.75*smoothstep(.25,.9,h.y))*(1.-.8*step(h.y,.30))+shine;
+     c*=1.-.6*step(abs(abs(x)-.62),.006)*step(.3,h.y);lamp=1.;
+    }
+   }
+   else if(kind>3.5){
+    // Sofas and tables on the floor, shaded lamps above them.
+    for(int k=0;k<3;k++){
+     float s=(1.5+float(k)*2.4)/q.z;if(s>t)break;
+     vec3 h=p+q*s;float at_=h.x+seed+float(k)*1.37,id=floor(at_/3.1),x=mod(at_,3.1)-1.55,pick=chance(id,seed+float(k)*7.),e=abs(x);
+     vec3 cloth=mix(packs[int(fract(pick*9.1)*9.99)],vec3(.42,.38,.33),.45);
+     float thing=0.;vec3 col=cloth;
+     if(pick<.62){
+      // A sofa: arms, back with cushions and short legs.
+      float back_=step(e,1.02)*step(.12,h.y)*step(h.y,.86-.05*pow(e/1.02,6.)),seat=step(e,.98)*step(h.y,.45);
+      thing=back_;col=cloth*(seat>0.?1.05:.72+.35*smoothstep(.45,.85,h.y))*(1.-.45*step(abs(e-.49),.008)*step(e,.86));if(e>.84)col=cloth*(h.y<.62?1.15:0.);if(e>.84&&h.y>.62)thing=0.;
+      if(h.y<.12){thing=step(abs(e-.86),.03);col=vec3(.12,.08,.05);}
+     }else{
+      thing=step(e,.82)*step(abs(h.y-.72),.03)+step(abs(e-.7),.03)*step(h.y,.72)+step(abs(e-.02),.2)*step(h.y,.9-.0)*step(.74,h.y)*step(abs(h.y-.8),.09);col=vec3(.34,.21,.11);
+     }
+     vec2 shade=vec2(x-.1,h.y-2.12);float lamp_=step(abs(shade.y),.14)*step(abs(shade.x),.17+shade.y*-.35),cord=step(abs(shade.x),.008)*step(.14,shade.y);
+     if(lamp_>0.&&fract(pick*5.7)<.8){t=s;hit=h;c=vec3(3.,2.1,1.15)*(.8+.4*step(shade.y,-.09));lamp=0.;break;}
+     if(max(thing,cord)>0.){t=s;hit=h;c=thing>0.?col:vec3(.05);lamp=1.;break;}
     }
    }
    float fall=1./(1.+.0065*t*t);

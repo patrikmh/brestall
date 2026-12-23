@@ -8,14 +8,16 @@ import {site,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges} from './site.
 // the walls. It is drawn once into a height map of the whole site.
 const list=(rows,n)=>`vec${n}[${rows.length}](${rows.map(r=>`vec${n}(${r.map(v=>v.toFixed(2)).join()})`).join()})`
 const shape=`${noiseGLSL}${siteGLSL}uniform sampler2D plan;
+// Only broad shapes are drawn here, since a texel is a foot wide. The blocks in
+// the snow are added by the ground itself, close to the camera.
 float heap(vec2 p,vec2 c,vec2 r,float h){
- vec2 q=(p-c)/r;float d=length(q)+.22*(noise(p*1.3)-.5)+.1*(noise(p*3.7)-.5);
- return h*pow(max(0.,1.-d*d),.8);
+ vec2 q=(p-c)/r;float d=length(q)+.34*(noise(p*.42+c)-.5)+.17*(noise(p*1.05+c.yx)-.5);
+ return h*pow(max(0.,1.-d*d),.74);
 }
 vec2 surface(vec2 p){
  vec4 map=texture2D(plan,planUV(p));
  float e=map.y,h=0.,dirt=0.;
- float slow=noise(p*.031),mid=noise(p*.17),edge=fbm(p*.8,ivec2(0),3)-.5;
+ float slow=noise(p*.031),mid=noise(p*.17),edge=fbm(p*.7,ivec2(0),2)-.5;
  // The bank at the end of the track. It is lower across the fields.
  float road=1.-smoothstep(-1.,7.,map.x),d=-e+1.5*(mid-.5)+1.1*edge;
  float tall=mix(.55+.75*slow+.3*mid,1.25+.9*slow+.35*mid,road);
@@ -31,7 +33,7 @@ vec2 surface(vec2 p){
   if(dot(q,q)>200.)continue;
   float s=heap(p,H[i].xy,H[i].zw*1.06,top[i]);
   s=max(s,heap(p,H[i].xy+H[i].zw*vec2(.5,-.4),H[i].zw*.62,top[i]*.74));
-  h=max(h,s*(.93+.22*edge));dirt=max(dirt,smoothstep(.05,.5,s)*(.32+.4*mid)*(1.-smoothstep(.35,.95,s/top[i])*.6));
+  h=max(h,s*(.95+.2*edge));dirt=max(dirt,smoothstep(.03,.3,s)*(.72+.4*mid)*(1.-smoothstep(.45,1.,s/top[i]+.5*edge)*.62));
  }
  vec2 M[${masts.length}]=${list(masts,2)};
  for(int i=0;i<${masts.length};i++){

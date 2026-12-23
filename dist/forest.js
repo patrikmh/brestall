@@ -8,33 +8,57 @@ import {site,lampSites} from './site.js'
 // they are built from branches. Further off every tree is a flat picture of
 // the same model, photographed once when the game starts.
 const {sin,cos,PI,max,min,hypot,sqrt,floor}=Math
-export function forest({R,scene,uniforms,trees,at,coarse}){
- let k=4177;const rand=()=>((k=(k*9301+49297)%233280)/233280)
- // Two pictures on one sheet: a spruce bough and a spray of bare twigs.
- const art=document.createElement('canvas');art.width=1024;art.height=512
- const c=art.getContext('2d');c.lineCap='round'
- function bough(x,y,a,l,w,depth){
-  // Twigs sit in pairs and get shorter towards the tip.
-  const n=depth?11:17
-  c.strokeStyle='rgb('+[0,0,0].map(()=>60).join()+')';c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(x+cos(a)*l,y+sin(a)*l);c.stroke()
-  for(let i=1;i<=n;i++){
-   const t=i/n,px=x+cos(a)*l*t,py=y+sin(a)*l*t
-   for(const s of [-1,1]){
-    const len=(depth?15:l*.46*(1-t*.78)*(t<.16?t*6:1))*(.8+.4*rand())
-    if(depth){const g=floor(70+110*rand());c.strokeStyle='rgb('+g+','+g+','+g+')';c.lineWidth=3.6;c.beginPath();c.moveTo(px,py);c.lineTo(px+cos(a+s*.75)*len,py+sin(a+s*.75)*len);c.stroke()}
-    else bough(px,py,a+s*(.95-.25*t),len,3,1)
-   }
+let k=4177;const rand=()=>((k=(k*9301+49297)%233280)/233280)
+// Two pictures on one sheet: a spruce bough under snow and a spray of twigs.
+// Red is how pale a spot is, green the snow that lies on top and blue the
+// needles below it, so that a bough can be seen from both sides.
+export function treeArt(big){
+ const art=document.createElement('canvas');art.width=1024*big;art.height=512*big
+ const c=art.getContext('2d');c.scale(big,big);c.lineCap='round'
+ const line=(x,y,a,l,w,g)=>{c.strokeStyle='rgb('+g+',0,255)';c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(x+cos(a)*l,y+sin(a)*l);c.stroke()}
+ // A twig bends towards the tip of the bough and is set with needles.
+ function twig(x,y,a,l,bend,long){
+  const path=[];let d=0
+  for(;d<l;d+=2.1){
+   const t=d/l;path.push([x,y,a,t]);x+=cos(a)*2.1;y+=sin(a)*2.1;a+=bend*2.1/l
+   for(const s of [-1,1])if(rand()<.86)line(x,y,a+s*(.42+.6*rand()),long*(.6+.6*rand())*(1-.4*t),1.1+.7*rand(),floor(14+96*rand()**2))
   }
+  for(let i=1;i<path.length;i++)line(path[i-1][0],path[i-1][1],path[i-1][2],2.4,2.1,22)
+  return path
  }
- bough(256,506,-PI/2,486,8,0)
+ const paths=[],n=25;paths.push(twig(256,508,-PI/2-.03,486,.06,10))
+ for(let i=0;i<n;i++)for(const s of [-1,1]){
+  const t=(i+rand())/n,l=232*min(1,.3+t*3.1)*(1-t)**.7*(.5+.62*rand())+9,a=-PI/2+s*(1.12-.35*t+.3*(rand()-.5)),main=twig(256,508-486*t,a,l,-s*(.32+.3*rand()),9)
+  paths.push(main)
+  for(let j=7+floor(rand()*5);j<main.length-6;j+=8+floor(rand()*6))for(const q of [-1,1])if(rand()<.8){const [x,y,b,u]=main[j];paths.push(twig(x,y,b+q*(.62+.3*rand()),(1-u)*l*.42*(.6+.6*rand())+7,-q*.3,8))}
+ }
+ // Snow gathers in cushions. They are added, so needles still show in them.
+ c.globalCompositeOperation='lighter'
+ const cushion=(x,y,r)=>{for(let i=0;i<6;i++){const a=rand()*7,d=r*.7*sqrt(rand()),q=r*(.3+.45*rand());c.fillStyle='rgba('+floor(35+85*rand())+',235,0,.2)';c.beginPath();c.ellipse(x+cos(a)*d,y+sin(a)*d,q,q*(.6+.4*rand()),a,0,7);c.fill()}}
+ for(const [i,path] of paths.entries()){
+  if(i&&rand()<.3)continue
+  const from=i?.02+.35*rand():.03,to=i?.5+.4*rand():.9,wide=i?6+5*rand():12
+  for(let j=floor(path.length*from);j<path.length*to;j+=4){const [x,y,,t]=path[j];if(rand()<.9)cushion(x+4*(rand()-.5),y+4*(rand()-.5),wide*(1-.6*t)*(.55+.7*rand()))}
+ }
+ c.globalCompositeOperation='source-over'
+ // The twigs get a sheet of their own first, so that they can fade out
+ // before they reach the edge.
+ const own=document.createElement('canvas');own.width=own.height=512*big;const d=own.getContext('2d');d.scale(big,big);d.lineCap='round'
  function spray(x,y,a,l,w){
-  if(l<11)return
+  if(l<10)return
   const x1=x+cos(a)*l,y1=y+sin(a)*l,g=floor(80+120*rand())
-  c.strokeStyle='rgb('+g+','+g+','+g+')';c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+x1)/2+l*.09*(rand()-.5),(y+y1)/2,x1,y1);c.stroke()
-  const n=l>60?3:2;for(let i=0;i<n;i++)spray(x+(x1-x)*(.45+.55*(i+1)/n),y+(y1-y)*(.45+.55*(i+1)/n),a+(rand()-.5)*1.15+(i%2?.22:-.22),l*(.56+.2*rand()),max(1.5,w*.68))
+  d.strokeStyle='rgb('+g+','+g+','+g+')';d.lineWidth=w;d.beginPath();d.moveTo(x,y);d.quadraticCurveTo((x+x1)/2+l*.09*(rand()-.5),(y+y1)/2,x1,y1);d.stroke()
+  const n=l>50?3:2;for(let i=0;i<n;i++)spray(x+(x1-x)*(.45+.55*(i+1)/n),y+(y1-y)*(.45+.55*(i+1)/n),a+(rand()-.5)*1.15+(i%2?.22:-.22),l*(.57+.2*rand()),max(1.2,w*.66))
  }
- c.save();c.beginPath();c.rect(514,0,508,512);c.clip();for(let i=0;i<5;i++)spray(768+(i-2)*9,508,-PI/2+(i-2)*.2+(rand()-.5)*.12,150+30*rand(),5);c.restore()
- const sheet=new T.CanvasTexture(art);Object.assign(sheet,{colorSpace:T.NoColorSpace,anisotropy:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ for(let i=0;i<8;i++)spray(256+(i-3.5)*7,508,-PI/2+(i-3.5)*.13+(rand()-.5)*.12,128+30*rand(),4.2)
+ const edge=d.createRadialGradient(256,292,150,256,292,236);edge.addColorStop(0,'#fff');edge.addColorStop(1,'#fff0');d.globalCompositeOperation='destination-in';d.fillStyle=edge;d.beginPath();d.rect(0,0,512,300);d.fill()
+ // Below the middle only the sides need it.
+ c.drawImage(own,512,0,512,512)
+ return art
+}
+
+export function forest({R,scene,uniforms,trees,at,coarse}){
+ const sheet=new T.CanvasTexture(treeArt(coarse?1:2));Object.assign(sheet,{colorSpace:T.NoColorSpace,premultiplyAlpha:true,anisotropy:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  // part: 0 bark, 1 needles, 2 twigs, 3 birch bark, 4 lying snow
  function model(build){
   const p=[],n=[],u=[],q=[],f=[]
@@ -45,19 +69,21 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   }
   // A card that grows from a and bends down on its way to b.
   const card=(a,b,w,sag,part,rows=2,roll=0)=>{
-   const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),s=new T.Vector3(-d.z,0,d.x).normalize(),up=s.clone().cross(d).normalize().negate();s.applyAxisAngle(d.clone().normalize(),roll);up.applyAxisAngle(d.clone().normalize(),roll)
+   const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),s=new T.Vector3(-d.z,0,d.x).normalize(),up=s.clone().cross(d).normalize();s.applyAxisAngle(d.clone().normalize(),roll);up.applyAxisAngle(d.clone().normalize(),roll)
    const start=p.length/3,o=part===1?0:.5
    for(let j=0;j<=rows;j++){const t=j/rows,m=A.clone().addScaledVector(d,t);m.y-=sag*t*t;for(const k of [-1,1]){const e=m.clone().addScaledVector(s,k*w/2);vert(e.x,e.y-(part===1?.12*w:0),e.z,up.x+d.x*.25,up.y,up.z+d.z*.25,o+.25+k*.243,.985-.97*t,part)}if(j){const i=start+j*2;f.push(i-2,i-1,i,i-1,i+1,i)}}
   }
   build({stem,card,vert,f})
   const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('part',new T.Float32BufferAttribute(q,1));g.setIndex(f);return g
  }
+ // Boughs wind up the stem. The low ones hang under their load, the young
+ // ones at the top still point at the sky.
  const spruce=v=>model(({stem,card})=>{
-  stem([0,-.03,0],[0,.95,0],.017,.003,0,6)
-  const layers=coarse?12:17
-  for(let i=0;i<layers;i++){
-   const t=i/(layers-1),y=.09+.86*t**.92,r=(.235*(1-t)**.86+.012)*(.9+.22*rand()),m=Math.round(8-3.4*t),turn=rand()*7+v
-   for(let j=0;j<m;j++){const a=turn+j/m*2*PI+.24*(rand()-.5),l=r*(.82+.34*rand());card([0,y,0],[cos(a)*l,y-l*.12+.02*(1-t),sin(a)*l],l*(.78+.25*t),l*(.4+.18*rand()),1,2,.2*(rand()-.5))}
+  stem([0,-.03,0],[0,.97,0],.016,.002,0,6)
+  const n=coarse?84:148
+  for(let i=0;i<n;i++){
+   const t=i/(n-1),y=.05+.9*t**.95,a=i*2.39996+v+.6*(rand()-.5),r=(.225*(1-t)**.78+.014)*(.62+.56*rand()),lift=-.42+1.2*t**1.6+.22*(rand()-.5)
+   card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.56+.2*rand())+.012,r*(.26+.2*rand())*(1-t*.7),1,2,.5*(rand()-.5))
   }
   for(let j=0;j<4;j++){const a=j*PI/2+.4;card([0,.93,0],[cos(a)*.012,1.03,sin(a)*.012],.045,0,1,1,j)}
  })
@@ -87,14 +113,20 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  vec4 bark(float part,vec2 uv,vec3 n,vec3 w,bool top,float seed){
   float a=1.;vec3 c;
   if(part<.5){c=vec3(.052,.036,.026)*(.6+.8*fract(sin(dot(floor(vec2(uv.x*9.,uv.y*160.)),vec2(12.9,78.2)))*437.5));}
-  else if(part<1.5){vec4 t=texture2D(sheet,uv);a=t.a;float g=t.r;c=mix(vec3(.012,.026,.016),vec3(.045,.085,.045),g);
-   float load=smoothstep(.12,.62,fract(sin(dot(floor(w.xz*3.+w.y*2.),vec2(9.1,17.3)))*213.7)*.35+.52-.22*abs(uv.x-.25)*4.);if(top)c=mix(c,vec3(.74,.79,.85),load*.96);else c*=.75;}
-  else if(part<2.5){vec4 t=texture2D(sheet,uv);a=t.a;c=mix(vec3(.10,.072,.066),vec3(.56,.60,.66),t.r*.92);}
+  else if(part<1.5){
+   // Green needles with paler tips. From below the snow only shines through.
+   vec4 t=texture2D(sheet,uv);float full=max(.05,t.a),pale=t.r/full,white=t.g/full;
+   vec3 green=mix(vec3(.007,.018,.012),vec3(.050,.092,.046),min(1.,pale*2.2));
+   float load=smoothstep(.16,.66,white+.16*sin(w.x*2.3+w.y*1.7)*sin(w.z*2.1-w.y*1.1));
+   if(top){a=t.a;c=mix(green,vec3(.75,.80,.86)*(.50+.62*pale),load);}
+   else{a=t.b;c=mix(green*.9,vec3(.15,.18,.22),white*.22);}
+  }
+  else if(part<2.5){vec4 t=texture2D(sheet,uv);a=t.a;c=mix(vec3(.10,.072,.066),vec3(.56,.60,.66),t.r/max(.05,t.a)*.92);}
   else{float ring=fract(sin(floor(uv.y*130.+seed)*91.7)*431.3),low=1.-smoothstep(.02,.2,uv.y);c=mix(vec3(.60,.59,.56),vec3(.05,.045,.045),clamp(step(.72,ring)*step(.35,fract(uv.x*2.+ring*7.))+low*.75,0.,1.));c=mix(c,vec3(.75,.79,.84),smoothstep(.2,.8,-n.x*.8-n.z*.3)*.5);}
   return vec4(c,a);
  }`
  const shared={...uniforms,sheet:{value:sheet}}
- const near=new T.ShaderMaterial({uniforms:{...shared,plain:{value:false}},side:T.DoubleSide,alphaToCoverage:true,
+ const near=new T.ShaderMaterial({uniforms:shared,side:T.DoubleSide,alphaToCoverage:true,
   vertexShader:`attribute float part;attribute vec4 instInfo;varying vec3 w,n;varying vec2 uv_;varying float part_,lamp,seed,hollow;uniform float seconds,storm;
   void main(){
    vec3 p=position;
@@ -108,25 +140,35 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    w=q.xyz;n=normalize(mat3(m)*normal);uv_=uv;part_=part;hollow=clamp(length(p.xz)*4.+.25,0.,1.);
    gl_Position=projectionMatrix*viewMatrix*q;
   }`,
-  fragmentShader:`varying vec3 w,n;varying vec2 uv_;varying float part_,lamp,seed,hollow;uniform bool plain;${lit}${skin}
+  fragmentShader:`varying vec3 w,n;varying vec2 uv_;varying float part_,lamp,seed,hollow;
+  #ifdef PLAIN
+  uniform sampler2D sheet;
+  #else
+  ${lit}
+  #endif
+  ${skin}
   void main(){
    vec3 m=normalize(n)*(gl_FrontFacing?1.:-1.);bool top=m.y>0.;
    vec4 c=bark(floor(part_+.5),uv_,m,w,top,seed);
    if(part_>.5&&part_<2.5)c.a=clamp((c.a-.36)/max(fwidth(c.a),.06)+.5,0.,1.);
    if(c.a<.08)discard;
-   if(plain){gl_FragColor=vec4(sqrt(c.rgb),1.);return;}
+   #ifdef PLAIN
+   gl_FragColor=vec4(sqrt(c.rgb),1.);
+   #else
    m=normalize(m+vec3(0.,.35,0.));
    gl_FragColor=vec4(misted(shine(c.rgb,m,w,.35+.65*hollow,lamp,part_>.5&&part_<2.5?1.:0.),w),c.a);
+   #endif
   }`})
- // Photograph every model from the side.
+ // Photograph every model from the side, without light.
  const cell=coarse?[192,384]:[256,512],shots=new T.WebGLRenderTarget(cell[0]*kinds.length,cell[1],{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:4,samples:4})
  {
   const cam=new T.OrthographicCamera(-.275,.275,1.06,-.04,.1,10),studio=new T.Scene;cam.position.z=5
-  const old=R.getClearColor(new T.Color),alpha=R.getClearAlpha();R.setClearColor(0x101010,0);near.uniforms.plain.value=true
+  const old=R.getClearColor(new T.Color),alpha=R.getClearAlpha();R.setClearColor(0x101010,0)
+  const plain=near.clone();plain.defines={PLAIN:1};plain.uniforms={sheet:shared.sheet,seconds:{value:0},storm:{value:0}}
   R.setRenderTarget(shots);R.clear();const auto=R.autoClear;R.autoClear=false
-  kinds.forEach((g,i)=>{const m=new T.Mesh(g,near);if(i>3)m.scale.setScalar(.62);studio.clear();studio.add(m);shots.viewport.set(i*cell[0],0,...cell);shots.scissor.set(i*cell[0],0,...cell);shots.scissorTest=true;R.setRenderTarget(shots);R.render(studio,cam)})
+  kinds.forEach((g,i)=>{const m=new T.Mesh(g,plain);if(i>3)m.scale.setScalar(.62);studio.clear();studio.add(m);shots.viewport.set(i*cell[0],0,...cell);shots.scissor.set(i*cell[0],0,...cell);shots.scissorTest=true;R.setRenderTarget(shots);R.render(studio,cam)})
   shots.scissorTest=false;shots.viewport.set(0,0,shots.width,shots.height)
-  R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);near.uniforms.plain.value=false
+  R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);plain.dispose()
  }
  // Trees beyond the site fill the skyline.
  const all=trees.map(([x,z,h,type],i)=>({x,z,y:at(x,z)*.6-.05,h,kind:type*2+i%2}))
@@ -154,7 +196,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   }`,
   fragmentShader:`varying vec3 w,side;varying vec2 uv_;varying float lamp,across;uniform sampler2D shots;${lit}
   void main(){
-   vec4 t=texture2D(shots,uv_);t.a=clamp((t.a-.34)/max(fwidth(t.a),.05)+.5,0.,1.);if(t.a<.08)discard;
+   vec4 t=texture2D(shots,uv_);t.rgb/=max(t.a,.12);t.a=clamp((t.a-.34)/max(fwidth(t.a),.05)+.5,0.,1.);if(t.a<.08)discard;
    vec3 v=normalize(cameraPosition-w),n=normalize(side*across*.8+v*.55+vec3(0.,.45,0.));
    gl_FragColor=vec4(misted(shine(t.rgb*t.rgb,n,w,.72,lamp,.6),w),t.a);
   }`}))

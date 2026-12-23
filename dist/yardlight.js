@@ -36,7 +36,7 @@ float spread(vec3 site,float kind,vec3 p){
  float c=d.y/length(d);
  if(kind>.5)return c*c*c*c;
  float t=acos(min(c,1.));
- return (1.+.95*smoothstep(0.,1.1,t))*c*c*c*(1.-smoothstep(1.1,1.33,t));
+ return (1.+.45*smoothstep(0.,1.1,t))*c*c*c*(1.-smoothstep(1.06,1.33,t));
 }
 // The whole glazed front is a tall, dim area light.
 float frontage(vec3 p){

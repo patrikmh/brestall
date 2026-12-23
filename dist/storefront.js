@@ -1,4 +1,4 @@
-import {paint,paints as P} from './yardkit.js'
+import {paint,paints as P,lettering} from './yardkit.js'
 import {halls,doorways} from './site.js'
 import {canopyBars,dockLamps,wallLamps} from './yardlight.js'
 
@@ -17,7 +17,6 @@ export function storefront({kit,rooms,coarse}){
   kit.sheet(rows,mat,{flip})
  }
  // ── Shell ──
- wall(left,right,top-.1,top-.1,front,sheet)
  wall(5,54,3.95,top,front+.02,sheet);wall(left,-6.5,0,top,front,sheet);wall(65.4,right,3.95,top,front+.02,sheet)
  wall(back,front,0,top,0,sheet,{side:right,step:3,flip:true});wall(back,front,0,top,0,sheet,{side:left,step:3})
  wall(left,right,0,top,back,slate,{step:3,flip:true})
@@ -89,7 +88,8 @@ export function storefront({kit,rooms,coarse}){
  // ── Portals ──
  for(const [i,x] of doorways.entries()){
   const z=front+1.5,w=i?10.4:11,h=i?10.6:11.4,open=6.4,high=4.7
-  kit.box(x,h/2,front-1.4,w,h,5.6,rust,{r:.02});kit.cap(x,h,front-1.2,w,5.8,.36,{cell:.9})
+  for(const s of [-1,1])kit.box(x+s*(open+w)/4,h/2,front-1.4,(w-open)/2,h,5.6,rust,{r:.02})
+  kit.box(x,(high+h)/2,front-1.4,open+.02,h-high,5.6,rust,{r:0});kit.cap(x,h,front-1.2,w,5.8,.36,{cell:.9})
   kit.box(x,h+.04,z-.05,w+.1,.16,.2,frame)
   // Cassettes of folded sheet with open joints.
   const cols=5,rows=Math.round((h-high-.5)/1.45)
@@ -104,7 +104,10 @@ export function storefront({kit,rooms,coarse}){
   }
   // A dark reveal, glass porch and lit ceiling.
   kit.box(x,high+.24,z-.02,open+.5,.5,.3,frame)
-  kit.print(x,high+1.35,z+.04,i?4.7:4.4,1.06,768,(c,W,H)=>{c.clearRect(0,0,W,H);c.font='900 '+H*.96+'px Arial';c.fillStyle='#fff6df';c.textAlign='center';c.translate(W/2,0);c.scale((W-20)/c.measureText(i?'UTGÅNG':'ENTRÉ').width,1);c.fillText(i?'UTGÅNG':'ENTRÉ',0,H*.86)},{glow:3.4})
+  // The word stands on the edge of the roof over the doors.
+  const word=i?'UTGÅNG':'ENTRÉ',long=i?4.9:4.1
+  kit.print(x,high+1.42,z+2.02,long,1.02,768,lettering(word,'#fff6df',null,{size:.98}),{glow:3.2});kit.print(x,high+1.42,z+1.99,long,1.02,768,lettering(word,'#3a3f45',null,{size:.98}))
+  for(const y of [.98,1.72])kit.box(x,high+y,z+1.95,long+.3,.045,.04,frame);for(let k=-2;k<3;k++)fine.box(x+k*long/4,high+1.2,z+1.93,.035,1.1,.035,frame)
   for(const s of [-1,1])kit.box(x+s*(open/2+.12),high/2,z-1.1,.24,high,2.3,frame)
   kit.box(x,high-.06,z-1.2,open,.1,2.3,cream)
   for(const k of [-1.6,1.6]){kit.box(x+k,high-.13,z-1.1,1.3,.04,.3,P.tube);kit.light(x+k,high-.2,z-1.1,.7,1)}
@@ -157,7 +160,7 @@ export function storefront({kit,rooms,coarse}){
  {
   const s=kit.at(49.5,.15,front+1.5);let k=5;const rand=()=>((k=(k*9301+49297)%233280)/233280)
   s.box(0,1.05,-.4,3.4,.07,.07,P.wood);for(const x of [-1.6,1.6])s.box(x,.55,-.4,.08,1.1,.08,P.wood)
-  const needle=paint(0x24422c,.95,0,'cloth')
+  const needle=paint(0x3f6a42,.95,0,'leaf')
   for(let i=0;i<9;i++){const x=-1.5+i*.37,h=1.5+rand()*.7;s.cyl(x,h/2+.1,.02+rand()*.1,.17+rand()*.04,h,needle,{r2:.03,n:8,rx:-.22-rand()*.05,rz:.05*(rand()-.5)});s.cyl(x,.08,.18,.03,.2,P.wood,{n:6})}
   s.print(0,1.45,-.33,1.5,.46,384,(c,w,h)=>{c.fillStyle='#1c4a2c';c.fillRect(0,0,w,h);c.strokeStyle='#e9dfc2';c.lineWidth=5;c.strokeRect(6,6,w-12,h-12);c.fillStyle='#f6eed6';c.font='900 62px Arial';c.textAlign='center';c.fillText('JULGRANAR',w/2,78,w-40)},{glow:.3})
  }

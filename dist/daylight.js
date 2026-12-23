@@ -7,20 +7,53 @@ const {sin,cos,PI,max,min,hypot}=Math
 const cl=(x,a,b)=>max(a,min(b,x)),smooth=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)}
 
 const heavens=`
-uniform sampler2D clouds,city;uniform float day,night,storm,cloudCover;uniform vec3 horizon,raySun;
+uniform sampler2D clouds;uniform float day,night,storm,cloudCover;uniform vec3 horizon,raySun;
+uint scatter(uint n){n^=n>>16;n*=2654435769u;n^=n>>15;n*=2246822519u;return n^(n>>13);}
+float roll(float i,float salt){return float(scatter(uint(int(i))+uint(int(salt))*7919u)&65535u)/65535.;}
+// The height of a rank of trees along the horizon: pointed spruces with round
+// crowns between them. Every tree is worked out where it is seen, so the
+// skyline is as sharp in a zoomed picture as in a wide one.
+float rank(float turn,float n,float salt,float low,float tall){
+ float top=0.;
+ for(int k=0;k<2;k++){
+  float x=turn*n+float(k)*.5,i=mod(floor(x),n)+float(k)*n,f=fract(x)-.5+(roll(i,salt+5.)-.5)*.3,a=abs(f),r=roll(i,salt);
+  float jag=.055*abs(fract(a*17.+r*3.)-.5);
+  float shape=roll(i,salt+3.)<.64?1.-a*1.65-jag:sqrt(max(0.,1.-f*f*4.2))*(.86-jag);
+  top=max(top,(low+tall*r*r)*shape);
+ }
+ return top;
+}
+vec3 skyline(vec3 c,vec3 n,float fine,out float hidden){
+ float turn=fract(atan(n.x,-n.z)/6.283185),y=n.y,wave=turn*6.283185;
+ vec3 wood=mix(mix(vec3(.082,.098,.150),vec3(.034,.044,.072),night),vec3(.30,.35,.385),day),far=c;
+ float thick=.25*storm+.08*cloudCover;
+ float open=.5+.5*sin(wave*5.+1.3)*sin(wave*2.+.4),swell=.5+.5*sin(wave*7.+2.1);
+ // The further away, the more of the air's own colour.
+ float back=smoothstep(-fine,fine,rank(turn,1180.,11.,.0085+.004*swell,.007)-y),mid=smoothstep(-fine,fine,rank(turn,640.,23.,.007+.006*swell,.013)*(1.-smoothstep(.72,.95,open)*.75)-y),near=smoothstep(-fine,fine,rank(turn,330.,31.,.006+.007*(1.-swell),.021)*smoothstep(.30,.52,open)-y);
+ hidden=max(back,max(mid,near));
+ c=mix(c,mix(wood,far,min(.95,.80+thick)),back);
+ // A whitewashed church with a spire, lit from below after dark.
+ float s=(turn-.8962)*6.283185,wall=step(abs(s),.0046)*step(y,.030),spire=step(abs(s),.0046*(1.-(y-.030)/.021))*step(.030,y)*step(y,.051),nave=step(abs(s-.0125),.0085)*step(y,.0125+.006*(1.-abs(s-.0125)/.0085));
+ c=mix(c,mix(mix(vec3(.80,.66,.47)*(1.1-14.*max(0.,y-.004)),far,.30),vec3(.80,.82,.84),day),max(wall,nave)*(.9-thick));
+ c=mix(c,mix(wood*.9,far,.4),spire*(.95-thick));
+ c=mix(c,mix(wood,far,min(.92,.62+thick)),mid);
+ // Farms and street lamps, closest together towards the village in the north.
+ float village=smoothstep(.62,1.,cos(wave)),dark=1.-day;
+ if(dark>.02&&y<.03)for(int k=0;k<2;k++){
+  float m=k==0?310.:760.,x=turn*m,i=floor(x),f=(fract(x)-.5+(roll(i,41.)-.5)*.6)/m*6.283185,share=k==0?.055+.16*village:.30*village;
+  if(roll(i,37.+float(k))>share)continue;
+  float h=.0022+.0056*roll(i,43.)*(1.+village),d=length(vec2(f,y-h)),size=max(.00065,fine*1.1),tone=roll(i,47.);
+  vec3 lamp=tone<.6?vec3(1.,.66,.32):tone<.9?vec3(.92,.95,1.):vec3(.45,.95,.72);
+  c+=lamp*dark*(1.15*(1.-smoothstep(size*.5,size*1.5,d))*min(1.,.00065/size*1.6)+.17*exp(-d*d*56000.)+.05*exp(-d*260.));
+ }
+ return mix(c,mix(wood,far,min(.9,.42+thick)),near);
+}
 // Stars, moon and sun are left out when the sky is measured as a light source.
 vec3 heaven(vec3 n,float discs){
- float h=max(0.,n.y);
+ float h=max(0.,n.y),fine=max(.00012,fwidth(n.y)*.75);
  vec3 skyCol=texture2D(clouds,vec2(.5+atan(n.x,-n.z)/6.283185,.5+asin(h)/3.141593)).rgb;
  vec3 tint=mix(vec3(.43,.56,.77),vec3(.11,.18,.34),smoothstep(.0,.54,h));
  vec3 c=mix(vec3(.34,.45,.61),tint*skyCol*1.08+vec3(.02,.04,.076),smoothstep(-.05,.05,n.y));
- float lat=asin(clamp(n.y,-.999,.999))/3.141593;
- vec2 coord=vec2(.123+atan(n.x,-n.z)/6.283185,.167+lat*6.86);
- vec3 town=texture2D(city,vec2(coord.x,clamp(coord.y,.125,.99))).rgb;
- vec3 back=town*vec3(.602,.775,1.052)+vec3(.052,.109,.213);
- float lit=smoothstep(.64,.99,town.r);
- back+=lit*vec3(.66,.34,.058);
- c=mix(c,back,(1.-smoothstep(.021,.071,n.y))*.7);
  // Thin winter air. Deep blue overhead, milky towards the horizon.
  vec3 skyDay=mix(vec3(.79,.871,.93),vec3(.196,.455,.77),pow(smoothstep(.0,.72,h),.82));
  float over=smoothstep(.35,.91,skyCol.g)*cloudCover;
@@ -32,8 +65,9 @@ vec3 heaven(vec3 n,float discs){
  float disc=max(0.,dot(n,raySun));
  float halo=pow(disc,8.)*(1.-cloudCover*.76);
  float above=smoothstep(.015,.07,n.y);
- c=mix(c,mix(town*vec3(.711,.78,.86)+vec3(.177,.224,.267),skyDay,above),day);
- c=mix(c,mix(back*.39+lit*vec3(.95,.44,.12),skyNight,above),night);
+ // Below the horizon lie white fields.
+ c=mix(c,mix(vec3(.70,.755,.80),skyDay,above),day);
+ c=mix(c,mix(vec3(.085,.125,.195),skyNight,above),night);
  c+=halo*above*mix(vec3(.53,.225,.058),vec3(.24,.194,.113),day)*(1.-night);
  // City glow catches the underside of low stratus. Stars fade with cloud and light.
  float scatter=exp(-abs(h-.087)*8.7)*above;
@@ -49,15 +83,18 @@ vec3 heaven(vec3 n,float discs){
  c+=vec3(.093,.037,.008)*night*cloudCover*scatter*(.54+.46*amber);
  c*=1.-duskSky*vec3(.136,.071,.003)*smoothstep(.028,.39,h);
  c=mix(c,horizon*(.88+.12*skyCol),storm*.58);
+ float hidden=0.;if(n.y<.06&&discs>0.)c=skyline(c,n,fine,hidden);
  vec3 light=sRGBTransferEOTF(vec4(max(c,vec3(0.)),1.)).rgb;
  // Brightness that a photograph cannot hold.
  light*=1.+duskSky*warm*gap*.75;
  if(discs>0.){
   float clear=1.-cloudCover;
-  light+=above*(1.-night)*clear*(1.-storm)*(vec3(26.,17.5,10.2)*smoothstep(.99985,.99994,disc)+vec3(1.02,.74,.45)*pow(disc,900.)+vec3(.23,.15,.077)*pow(disc,90.));
+  // The sun turns red and dim on its way down through the haze.
+  float height=smoothstep(.03,.26,raySun.y);
+  light+=(1.-hidden)*(1.-night)*clear*(1.-storm)*mix(vec3(1.,.36,.12),vec3(1.),height)*(vec3(26.,17.5,10.2)*(.16+.84*height)*smoothstep(.99985,.99994,disc)+vec3(1.02,.74,.45)*pow(disc,900.)+vec3(.23,.15,.077)*pow(disc,90.));
   float moon=max(0.,dot(n,normalize(vec3(-.32,.37,-.69))));
   light+=night*clear*(vec3(2.1,2.5,2.9)*smoothstep(.99989,.99995,moon)+vec3(.021,.027,.037)*pow(moon,87.)+vec3(.05,.062,.08)*pow(moon,1500.));
-  vec2 stars=vec2(coord.x*567.,lat*281.);
+  vec2 stars=vec2((.123+atan(n.x,-n.z)/6.283185)*567.,asin(clamp(n.y,-.999,.999))/3.141593*281.);
   vec2 seed=fract(floor(stars)*vec2(.3287,.27655));
   float weight=fract((seed.x+seed.y*9.5)*(seed.y+seed.x*29.84));
   float pin=1.-smoothstep(.0,.106+min(.082,fwidth(stars.y)*.36),length(fract(stars)-.5));
@@ -125,9 +162,9 @@ function patchFog(){
  for(const lib of Object.values(T.ShaderLib))if(lib.uniforms?.fogDensity)lib.uniforms.hazeRing={value:ring}
 }
 
-export function createDaylight({R,scene,climate,clouds,city,coarse}){
+export function createDaylight({R,scene,climate,clouds,coarse}){
  patchFog()
- const look={...climate,clouds:{value:clouds},city:{value:city}}
+ const look={...climate,clouds:{value:clouds}}
  const sky=new T.Mesh(new T.SphereGeometry(260,40,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:look,
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);}',
   fragmentShader:`varying vec3 v;${heavens}
@@ -175,7 +212,10 @@ export function createDaylight({R,scene,climate,clouds,city,coarse}){
   const kernel=[1,2/3,2/3,2/3,.25,.25,.25,.25,.25],norm=[.282095,.488603,.488603,.488603,1.092548,1.092548,.315392,1.092548,.546274]
   // The eye adapts to blue light. Snow in the shade still reads as white.
   const adapt=c=>{const grey=.24*c[0]+.69*c[1]+.07*c[2];return c.map((x,k)=>(grey+(x-grey)*.7)*[1.05,1,.93][k])}
-  raw.forEach((c,b)=>sh[b].set(...adapt(c)).multiplyScalar(kernel[b]*norm[b]))
+  // Low light from the side brings out every ripple, so what the first bands
+  // cannot hold of the afterglow is given back to the terms that lean.
+  const {day,night}=climate,low=1+.95*(1-day.value)*(1-night.value)*(1-.6*climate.storm.value)+.25*night.value
+  raw.forEach((c,b)=>sh[b].set(...adapt(c)).multiplyScalar(kernel[b]*norm[b]*(b>1&&b<6?low:1)))
   mean.set(...adapt(up))
   const fit=Array.from({length:5},()=>[0,0,0]),n=N*6
   for(let i=0;i<n;i++){

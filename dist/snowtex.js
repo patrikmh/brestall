@@ -75,10 +75,11 @@ export function snowTextures(R,coarse){
   grain:bake(R,size,`vec4 surface(vec2 u){
    vec4 a=cells(u*52.,ivec2(52),1.),b=cells(u*137.,ivec2(137),1.);
    float clump=fbm(u*17.,ivec2(17),3),fine=noise(u*233.,ivec2(233));
-   float h=.0046*(1.-smoothstep(.0,.75,a.x))*(.35+a.z)+.0021*(1.-smoothstep(.05,.72,b.x))*(.3+b.z)+.0066*clump+.0011*fine;
+   // Powder with a few crumbs on it. Too many would look like plaster.
+   float h=.0030*sqrt(max(0.,1.-a.x*a.x/(.05+.16*a.w)))*step(.72,a.z)+.0012*sqrt(max(0.,1.-b.x*b.x/(.06+.14*b.w)))*step(.5,b.z)+.0088*clump+.0021*fine;
    vec4 g=cells(u*23.+.3,ivec2(23),1.);
    float stone=step(.83,g.z)*(1.-smoothstep(.04+.10*g.w*g.w,.07+.12*g.w*g.w,g.x*(1.+.35*sin(5.*atan(u.y-.5,u.x-.5)+g.w*9.))));
-   return vec4(h+.0035*stone,clamp(h*68.,0.,1.),stone,1.);
+   return vec4(h+.0035*stone,clamp(h*62.+.04,0.,1.),stone,1.);
   }`,.8,.92,coarse),
   // Two metres of worked metal and stone: zinc flakes, run marks, stains.
   wear:bake(R,size,`vec4 surface(vec2 u){
