@@ -36,7 +36,7 @@ const b18={peak:137,at:3000,fall:1650,idle:770,stall:1840,shift:4650}
 // push from snow thrown backwards, side the hold of the snow that piles up
 // against the tyres of a sliding car, and hold what keeps a slide from growing on
 // its own past from (radians). Swap helps a flick from one side to the other.
-const rear={studs:.56,kick:4.6,scrub:.45,dig:.23,side:1.6,from:.47,hold:1.75,swap:3,calm:2.2}
+const rear={studs:.56,kick:4.6,scrub:.45,dig:.23,side:1.6,from:.47,hold:1.75,swap:3,calm:2.2,settle:5,line:4,aim:8}
 // How fast the throttle follows the thumb, down and up.
 export const pedalRate=gas=>gas?42:33
 export const travel=PI*3.5
@@ -66,7 +66,7 @@ export class Chassis{
   this.reset()
  }
  reset(){
-  this.powerSlip=this.driveUtil=this.settled=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
+  this.powerSlip=this.driveUtil=this.settled=this.straight=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
   this.gear=1;this.rpm=this.engine===b230?850:this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
@@ -193,11 +193,16 @@ export class Chassis{
   // fades as the car comes round, so a long slide is still up to the driver.
   const free=reverse||hand||brake?0:1
   this.settled=approach(this.settled,breakaway,breakaway>this.settled?4.2:9,dt)
-  const side=clip(this.slip*6+(this.steer*3.2+this.omega*1.3)*clip(1-5*abs(this.slip)),-1,1)
+  // Hold the wheel straight for a moment and the car goes straight, also with
+  // full throttle over patches of ice. A slide takes a movement of the wheel.
+  const centred=free*gas*clip(1-8*abs(this.steer))*clip(1.7-7*abs(this.slip))
+  this.straight=approach(this.straight,centred,centred>this.straight?rear.settle:24,dt)
+  const loosened=1-this.straight
+  const side=loosened*clip(this.slip*6+(this.steer*3.2+this.omega*1.3)*clip(1-5*abs(this.slip)),-1,1)
   const thrown=free*rear.kick*max(0,breakaway-this.settled)*clip((V-1)/4)*clip(1.35-2.7*abs(this.slip))*side
   // With the wheel straight and the tail in line, the tyres keep their hold
-  // sideways. Full throttle on a straight should not need any steering.
-  const asked=free*clip(abs(this.steer)*5+abs(this.slip)*4)
+  // sideways.
+  const asked=loosened*free*clip(abs(this.steer)*5+abs(this.slip)*4)
   // Full lock and spinning wheels at walking pace: the tail walks round the nose.
   const ring=free*clip((this.spin-2)/4)*clip(abs(this.steer)*1.8-.5)*clip(1.5-V/5.5)
   // On glassy ice a small amount of slip pulls harder than spinning
@@ -277,7 +282,7 @@ export class Chassis{
   // yaw rate. It gives the driver time to place the car. Lifting lets go.
   const swing=yaw+(ay*u-ax*v)/max(speed*speed,9)
   const calm=hand?0:rear.calm*clip((abs(slip)-.32)*3.4)*gas*(1-flick)*(1-ring)*(1-greedy)*dynamic*swing
-  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm)
+  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature
   const correction=(1-dynamic)*(1-exp(-dt*29))

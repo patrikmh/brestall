@@ -195,6 +195,16 @@ console.log('PASS distinct starts, coast, braking, roll, lift-off, wheelspin and
  }
  console.log('PASS throttle answers after',Math.round(1000*waits.reduce((a,b)=>a+b,0)/waits.length),'ms, slides hold and doughnuts turn')
 }
+// A slide takes a movement of the wheel. Left alone at full throttle the car
+// keeps its course over patches of ice, and for a while with one side on ice.
+{
+ let widest=0
+ for(const m of models)for(const tr of [0,1,2])for(const start of [0,35/3.6])for(const [ground,most,time] of [[(x,z)=>.5+.5*sin(x*1.7+z*.9)*sin(z*.6+1),8,6],[x=>x<0?0:.9,25,2.5]]){
+  let way=0,worst=0;const run=simulate(m,tr,ground,(t,engine,car)=>{way+=car.omega/120;worst=max(worst,abs(way));return [0,1]},start,time,120,true)
+  worst*=180/Math.PI;widest=max(widest,worst);assert(worst<most&&run.peak<.09,'straight '+[m,tr,start,most,worst,run.peak])
+ }
+ console.log('PASS full throttle with the wheel straight, at most',Math.round(widest),'degrees off course')
+}
 
 function release(ticks,hot=60,rpm=4500,block=false){
  const u=new Driveline()
