@@ -135,3 +135,32 @@ for(const [w,h] of [[844,390],[344,882]])for(const level of [0,1.54]){
  assert.equal(view.U.shutter.value,0)
 }
 console.log('PASS speed response, foreground motion, exposure and steering transitions')
+
+// With its back to a wall the camera stays out of the building and still looks
+// ahead. When a heap of snow lies in the way it climbs over it.
+{
+ const {halls,trucks}=await import('../dist/site.js')
+ const boxes=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w,h]),...trucks.map(([x,z,l,turn])=>turn?[x,z,l,1.3]:[x,z,1.3,l])]
+ let tight=0
+ for(const [w,h] of [[844,390],[390,844]])for(const [bx,bz,bw,bh] of boxes)for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const view=chase(),cam=new T.PerspectiveCamera(54,w/h,.05,320),a=Math.atan2(-nx,-nz),x=bx+nx*(bw+3),z=bz+nz*(bh+3)
+  view.ground=()=>0
+  // Another building may stand close to this one.
+  if(boxes.some(([p,q,u,v])=>Math.abs(p-x)<u+2.6&&Math.abs(q-z)<v+2.6))continue
+  for(let i=0;i<90;i++)view.pose(cam,1/60,true,x,z,a,0,0,0,0,0,0,i/60,true)
+  cam.updateMatrixWorld()
+  const {x:cx,y,z:cz}=cam.position
+  assert(!boxes.some(([p,q,u,v])=>Math.abs(p-cx)<u+.1&&Math.abs(q-cz)<v+.1),`Camera inside a building at ${bx} ${bz}`)
+  assert(y>1.5&&y<3.4)
+  point.set(x+nx*2,.9,z+nz*2).project(cam);assert(Math.abs(point.x)<.9&&Math.abs(point.y)<1&&point.z<1,`Bonnet out of view at ${bx} ${bz}`)
+  point.set(x+nx*60,1,z+nz*60).project(cam);assert(Math.abs(point.y)<.98,`Horizon out of view at ${bx} ${bz}`)
+  tight++
+ }
+ assert(tight>50)
+ const view=chase(),cam=new T.PerspectiveCamera(54,844/390,.05,320)
+ const heap=view.ground=(x,z)=>2.4*Math.exp(-((z-6.5)**2+x*x)/5)
+ for(let i=0;i<120;i++)view.pose(cam,1/60,true,0,0,0,0,0,0,0,0,0,i/60,true)
+ const {x,y,z}=cam.position
+ for(let t=.3;t<=1;t+=.05)assert(1+(y-1)*t>heap(x*t,z*t)+.02,'Snow hides the car at '+t.toFixed(2))
+ console.log(`Camera clear of walls in ${tight} tight places, and over a heap at ${y.toFixed(1)} m`)
+}

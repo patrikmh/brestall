@@ -1330,6 +1330,7 @@ const air=film&&createAir({R,coarse:isTouch,film,rig,light:lightField,ground:sno
 if(film)windSheets(air,lightField,firn,pack.texture,isTouch)
 if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
 const swayPoles=world?springPoles(world.course):null
+if(world)rig.ground=above
 // The snowfall. On the graphics card the flakes move by themselves. The
 // processor has its own, simpler set.
 const snowfall=film?makeSnowfall({above:foreground,light:lightField,coarse:isTouch}):null
