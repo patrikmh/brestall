@@ -1,5 +1,6 @@
 import * as T from './three.module.js'
 import {lampSites} from './site.js'
+import {free,above} from './sightline.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 function step(a,b,t){const p=clamp((t-a)/(b-a),0,1);return p*p*(3-2*p)}
 const smooth=(a,b,k,dt)=>a+(b-a)*-Math.expm1(-k*dt)
@@ -21,9 +22,9 @@ export function chase(){
   // Where the wheels are and how far they turn while the shutter is open.
   viewAll:{value:vp},wheelAt:{value:Array.from({length:4},()=>new T.Vector4())},wheelTurn:{value:Array.from({length:4},()=>new T.Vector4())},turning:{value:0}
  }
- let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null
+ let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null,room=1,climb=0,ground=null
  const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
- const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=0;previousSpeed=null;U.shutter.value=U.softness.value=0}
+ const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=climb=0;room=1;previousSpeed=null;U.shutter.value=U.softness.value=0}
  function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip){
   const k=live?level:0
   // Slides happen at 30–40 km/h, so most of the travel is used up by then.
@@ -73,23 +74,30 @@ export function chase(){
   // The lens opens as the camera falls back. Both make the ground at the
   // edges rush past sooner, and the car gets smaller the faster it goes.
   const fov=(portrait?62:44.6-3.4*panoramic)+stretch*(portrait?follow.tall:follow.flat)+kick*follow.open
-            +wide*3.9-near*1.7+sweep*(portrait?4.5:1.3)
+            +wide*3.9-near*1.7+sweep*(portrait?4.5:1.3)+11*(1-room)
   if(Math.abs(cam.fov-fov)>.002){cam.fov=fov;cam.updateProjectionMatrix()}
   const r0=follow.rest-.41*panoramic+2.18*wide-.4*near
   const radius=r0+dolly*(follow.back-.35*near-.2*wide)
            +sweep*(portrait?2.45:.61)+kick*follow.pull
-  const r=portrait?Math.max(radius,(radius-2.44)*.67/cam.aspect+2.44):radius
+  const far=portrait?Math.max(radius,(radius-2.44)*.67/cam.aspect+2.44):radius,side=shoulder*(portrait?.42:.84)
+  // With a wall behind the car the camera moves in, climbs and looks ahead
+  // over the roof. It feels its way on both sides, so that it has begun to
+  // give way before it gets there, and takes its time to go back.
+  const feel=w=>free(x,z,x+sa*far+ca*(side+w),z+ca*far-sa*(side+w))
+  const open=ground?Math.min(feel(0),.45+.55*Math.min(feel(-1.5),feel(1.5))):1
+  room=smooth(room,open,open<room?15:2.4,dt)
+  const r=Math.max(.5,far*room),pan=side*room
   const eyeHeight=(handset?1.56:1.64)+wide*1.24-.24*near
            +dolly*(follow.rise-.25*near-.5*wide)+sweep*.25
-  const height=eyeHeight+bounce-kick*.016
-  const pan=shoulder*(portrait?.42:.84)
+  const over=1-step(.34,.88,room),height=eyeHeight+1.12*over+climb+bounce-kick*.016
+  if(ground){const need=Math.max(0,above(ground,x,z,x+sa*r+ca*pan,z+ca*r-sa*pan)-height+climb);climb=smooth(climb,need,need>climb?14:2.4,dt)}
   cam.position.set(x+sa*r+ca*pan,height,z+ca*r-sa*pan)
   const bottom=(handset?.637:portrait?.659:.755)-.004*dolly
   const tangent=Math.tan(fov*Math.PI/360)
   // Compensate for acceleration pitch at the bumper so braking into a
   // bank cannot drop the car behind the controls.
   const depression=Math.atan2(height-.06-bounce*.24,r-2.24)-Math.atan((bottom-.5)*2*tangent)
-  const pitch=clamp(depression,.06,.34)
+  const pitch=clamp(depression,.06,.34-.13*over)
   const aim=4.2+dolly*3.86
   cam.lookAt(x-sa*aim,height-(r+aim)*Math.tan(pitch),z-ca*aim)
   cam.rotateX(ripple*.0021*Math.sin(gone*5.9))
@@ -136,7 +144,7 @@ export function chase(){
   })
   U.turning.value=most
  }
- return {pose,update,turn,U,reset,set view(i){mode=i},get view(){return mode},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
+ return {pose,update,turn,U,reset,set view(i){mode=i},get view(){return mode},set ground(f){ground=f},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
 }
 export const opticsGLSL=`
 uniform highp sampler2D distZ;

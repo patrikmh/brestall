@@ -30,6 +30,7 @@ export const feats=[
  {id:'granen',group:2,name:'Sista granen',how:'Macken saknar gran. Hämta en framför affären och kör dit den utan att krocka.'},
  {id:'tovader',group:2,name:'Töväder',how:'Hitta de fem snögubbarna och kör på dem.'},
  {id:'busvader',group:2,name:'Busväder',how:'Sladda ett helt varv på natten i snöyra.'},
+ {id:'norrsken',group:2,name:'Norrsken',how:'Sladda ett helt varv under norrskenet. Det syns på natten när vädret är klart.'},
  {id:'familjen',group:3,name:'Hela familjen',how:'Sladda ett helt varv med var och en av de sju bilarna.'},
  {id:'guldet',group:3,name:'Fyra guld',how:'Ta guld i alla fyra utmaningarna.'},
  {id:'stolpskott',group:4,name:'Stolpskott',how:'Du körde på en lyktstolpe i minst 30 km/h.',secret:'Den här brukar lösa sig av misstag.'},
@@ -100,7 +101,7 @@ export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=
   if(chain.time>=3)win('sladden')
   const n=laps(l)
   if(n>=1){
-   win('cirkeln');if(car.night&&car.storm)win('busvader')
+   win('cirkeln');if(car.night&&car.storm)win('busvader');if(car.night&&car.clear)win('norrsken')
    if(!saved.cars.includes(car.model)&&car.model<CARS){
     saved.cars.push(car.model);keep(saved)
     if(saved.cars.length>=CARS)win('familjen');else if(saved.cars.length>1)tell('familjen',saved.cars.length+' av '+CARS+' bilar',saved.cars.length/CARS)

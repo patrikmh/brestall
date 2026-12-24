@@ -5,7 +5,7 @@ import {sticker} from './stickers.js'
 // Every badge that has been won sits as a sticker on the rear window, in the
 // order they were won: from the lower corners in towards the middle.
 const {abs,cos,floor,hypot,max,min,sin}=Math
-const SIDE=5,R=.046,STEP=.099
+const SIDE=Math.ceil(Math.sqrt(feats.length)),R=.046,STEP=.099
 export function rearStickers({scene,material,coarse}){
  const cell=coarse?112:176,page=document.createElement('canvas');page.width=page.height=cell*SIDE
  const pen=page.getContext('2d'),map=new T.CanvasTexture(page),inked=new Set,sheets=new Map

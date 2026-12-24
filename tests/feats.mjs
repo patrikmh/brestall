@@ -124,6 +124,8 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
  assert(move(fresh(),straight(),{seconds:.1,more:()=>({golds:4})}).won.guldet!==undefined);assert(!('guldet' in move(fresh(),straight(),{seconds:1,more:()=>({golds:3})}).won))
  const night=more=>move(fresh(),round(6),{speed:6,slide:()=>.5,seconds:7,more:()=>more}).won.busvader
  assert(night({night:true,storm:true}));assert(!night({night:true}));assert(!night({storm:true}))
+ const green=more=>move(fresh(),round(6),{speed:6,slide:()=>.5,seconds:7,more:()=>more}).won.norrsken
+ assert(green({night:true,clear:true}));assert(!green({night:true}));assert(!green({clear:true}))
 }
 {
  // Whatever lies in the browser: only what is known is let in.

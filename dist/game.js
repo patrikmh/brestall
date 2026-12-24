@@ -1339,6 +1339,7 @@ const swayPoles=world?springPoles(world.course):null
 const snowmen=createSnowmen({kit:world?.kit,at:world?above:(x,z)=>pack.sample(x,z),scene,uniforms:shared,burst:burstSnow,simple(m,balls){
  const g=group(scene);g.position.set(m.x,m.y,m.z);for(const [y,r] of balls)mesh(g,new T.SphereGeometry(r,12,9),std(0xe9eef4,.9),0,y,0);return g
 }})
+if(world)rig.ground=above
 // The snowfall. On the graphics card the flakes move by themselves. The
 // processor has its own, simpler set.
 const snowfall=film?makeSnowfall({above:foreground,light:lightField,coarse:isTouch}):null
@@ -1687,7 +1688,7 @@ function judge(dt){
  // Untouched snow in front of the car, off the roads and the yards.
  const ahead=reverse?-3:3,ax=x-sin(yaw)*ahead,az=z-cos(yaw)*ahead
  Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
-  night:climate.night.value>.9,storm:mode===3,golds:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
+  night:climate.night.value>.9,storm:mode===3,clear:mode===0,golds:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
  for(const e of badges.update(dt,me)){
   if(e.kind==='won'){album.won(e.id);chime=7;pat=.8;decorate();if(e.id==='granen'){spruce?.clear();spruce?.stand()}}
   else if(e.kind==='tree'){chime||=2;badges.carrying?spruce?.load(body):spruce?.drop({...me,vx0:before[0],vz0:before[1]},body)}
@@ -2150,7 +2151,7 @@ if(!playing)beam=approach(beam,high?1:0,26,dt)
 pack.flush(R)
 if(!film)R.launchFloor(cam)
 uni.pos.value.set(x,z);uni.dir.value.set(-sin(yaw),-cos(yaw));seconds.value=time
-if(daylight)daylight.look.cloudTurn.value=(daylight.look.cloudTurn.value+dt*(.00006+.0007*climate.storm.value))%1
+if(daylight){daylight.look.cloudTurn.value=(daylight.look.cloudTurn.value+dt*(.00006+.0007*climate.storm.value))%1;daylight.shimmer(time)}
 // The two lamps that give most light here become real ones for the car.
 let best=0,next=0,first=lampSites[0],runner=first
 for(const l of lampSites){

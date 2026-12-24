@@ -83,13 +83,20 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('part',new T.Float32BufferAttribute(q,1));g.setIndex(f);return g
  }
  // Boughs wind up the stem. The low ones hang under their load, the young
- // ones at the top still point at the sky.
+ // ones at the top still point at the sky. Shoots hang down from each bough
+ // like a curtain, so that the tree is closed from the side as well.
  const spruce=v=>model(({stem,card})=>{
   stem([0,-.03,0],[0,.97,0],.016,.002,0,6)
   const n=coarse?84:148
   for(let i=0;i<n;i++){
-   const t=i/(n-1),y=.045+.915*t**.95,a=i*2.39996+v+.6*(rand()-.5),r=(.205*(1-t)**.82+.016)*(.66+.5*rand()),lift=-.46+1.25*t**1.6+.2*(rand()-.5)
-   card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.62+.2*rand())+.012,r*(.2+.18*rand())*(1-t*.8),1,2,(i%2?1:-1)*(.1+.35*rand()),.34-.16*t)
+   const t=i/(n-1),y=.045+.915*t**.95,a=i*2.39996+v+.6*(rand()-.5),r=(.205*(1-t)**.82+.016)*(.62+.56*rand()),lift=-.46+1.25*t**1.6+.26*(rand()-.5),sag=r*(.2+.18*rand())*(1-t*.8)
+   card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.62+.2*rand())+.012,sag,1,2,(i%2?1:-1)*(.1+.35*rand()),.34-.16*t)
+   if(t>.86)continue
+   const many=coarse?2:4,young=min(1,max(0,(t-.3)/.5))
+   for(let j=0;j<many;j++){
+    const q=.30+.62*(j+rand())/many,b=a+.42*(rand()-.5),from=[cos(b)*r*q,y+r*lift*.62*q-sag*q*q,sin(b)*r*q],long=(r*(.40+.30*rand())*(1-.35*q)+.008)*(1-.62*young),out=.12+.35*rand()
+    card(from,[from[0]+cos(b)*long*out,from[1]-long,from[2]+sin(b)*long*out],long*(.62+.3*rand()),0,1,1,rand()*PI)
+   }
   }
   for(let j=0;j<3;j++){const a=j*PI/3+.4;card([0,.945,0],[cos(a)*.004,1.03,sin(a)*.004],.026,0,1,1,j)}
  })
@@ -143,7 +150,8 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    // Green needles with paler tips. From below the snow only shines through.
    vec4 t=texture2D(sheet,uv);float full=max(.05,t.a),pale=t.r/full,white=t.g/full;
    vec3 green=mix(vec3(.007,.018,.012),vec3(.050,.092,.046),min(1.,pale*2.2));
-   float load=smoothstep(.16,.66,white+.16*sin(w.x*2.3+w.y*1.7)*sin(w.z*2.1-w.y*1.1));
+   // It stays on the boughs and slides off the shoots that hang from them.
+   float load=smoothstep(.16,.62,white*(.75+.6*n.y)+.42*n.y-.21+.16*sin(w.x*2.3+w.y*1.7)*sin(w.z*2.1-w.y*1.1));
    if(top){a=t.a;c=mix(green,vec3(.75,.80,.86)*(.50+.62*pale),load);}
    else{a=t.b;c=mix(green*.9,vec3(.15,.18,.22),white*.22);}
   }
