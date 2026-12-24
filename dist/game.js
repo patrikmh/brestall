@@ -1108,7 +1108,7 @@ function build(model,color){
  // Keep the solid shell for shadow and occlusion passes. It follows the same
  // calibration as the visible panels and is then stored away from the scene.
  // The shadow maps are redrawn while driving and leave out the seats.
- if(R.isWebGLRenderer)finishSkin({body,paint})
+ if(R.isWebGLRenderer)for(const surface of [paint,glass])finishSkin({body,paint:surface})
  const hidden=R.isWebGLRenderer?{caster:casterMesh(body),silhouette:casterMesh(body,body.children.filter(o=>o.userData.cabin))}:{}
  for(const m of Object.values(hidden))body.add(m)
  if(R.isWebGLRenderer){gap.userData.joints=null;pressSeams({body,paint,joints,mesh,cord:pts=>tube(body,pts,.003,gap)})}

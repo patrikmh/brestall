@@ -210,7 +210,7 @@ export function lacquer(material,options){
  #ifdef USE_CLEARCOAT
   material.clearcoat*=(1.-.95*covered)*(1.-.34*roofFilm);
   material.clearcoatF0=vec3(.055);
-  material.clearcoatRoughness=min(1.,material.clearcoatRoughness+.52*covered+roofFilm*(.064+.043*broad)+.05*smoothstep(.36,.6,grain)*(1.-smoothstep(.0,.9,h)));
+  material.clearcoatRoughness=min(1.,material.clearcoatRoughness+.52*covered+roofFilm*(.064+.043*broad)*(1.-.7*noon)+.05*smoothstep(.36,.6,grain)*(1.-smoothstep(.0,.9,h)));
  #endif`)
    .replace('#include <lights_fragment_maps>',`geometryNormal=calmNormal;
  #include <lights_fragment_maps>
@@ -219,7 +219,11 @@ export function lacquer(material,options){
  radiance*=mix(1.6,1.3,noon)*(1.-.34*roofFilm*(1.-noon));irradiance*=1.-.14*noon;
  // A flat roof seen along its length would otherwise turn the colour of the
  // lamps from end to end.
- float calmRoof=1.-.74*roofFilm*(1.-noon);reflectedLight.directSpecular*=calmRoof;
+ float calmRoof=1.-.74*roofFilm*(1.-noon);
+ // The pigment lies under the lacquer, where light never runs along the
+ // surface. Without this a low sun would lay a wide veil over the roof.
+ float slant=saturate(dot(geometryNormal,geometryViewDir)),under=sqrt(1.-(1.-slant*slant)/2.2);
+ reflectedLight.directSpecular*=calmRoof*mix(mix(.16,.62,pigment.x)*(.25+.75*smoothstep(.74,.95,under)),1.,covered);
  #ifdef USE_CLEARCOAT
   clearcoatSpecularDirect*=calmRoof;
   // A clean panel is a mirror. Lamps, lit windows and the bright edge of the
@@ -339,7 +343,7 @@ export function glazing(material,options){
  // through the heated pane.
  float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
  float tint=mix(.2,.27,rearPane)+.05*(1.-ends)+cargo*(.122+.085*smoothstep(.86,1.28,h));
- gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*.4,vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
+ gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*mix(.13,.4,noon),vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
    .replace('#include <fog_fragment>',`
  #ifdef USE_FOG
   float hazeWay=length(vHazeRay)*fogDensity,fogFactor=1.-exp(-hazeWay*hazeWay);

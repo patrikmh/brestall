@@ -38,6 +38,8 @@ export function pv544(ctx){
   const a=rows[i-1],n=Math.ceil((b[0]-a[0])/gap-.2)
   return [...Array.from({length:max(0,n-1)},(_,k)=>sample(rows,a[0]+(b[0]-a[0])*(k+1)/n)),b]
  }):rows
+ // A soft curve through flat points, with n steps between each pair.
+ const flow=(pts,n)=>gpu?new T.CatmullRomCurve3(pts.map(([a,b])=>new T.Vector3(a,b)),false,'centripetal').getPoints(n*(pts.length-1)).map(p=>[p.x,p.y]):pts
  const shell=[]
  let joining=true
  const draw=(rows,mat=paint,flip=false)=>{
@@ -395,7 +397,7 @@ export function pv544(ctx){
   const profile=[[-.099,.003],[-.096,.018],[-.087,.031],[-.067,.041],[-.043,.044],
     [-.026,.045],[-.004,.045],[.042,.042],[.066,.036],[.084,.03],[.096,.022],[.101,.012],[.102,.003]]
   // A round outline through the measured points.
-  const fine=gpu?4:1,outline=gpu?new T.CatmullRomCurve3(profile.map(([v,w])=>new T.Vector3(w,v)),false,'centripetal').getPoints(fine*(profile.length-1)).map(p=>[p.y,p.x]):profile
+  const fine=gpu?4:1,outline=flow(profile,fine)
   const local=(x,y,d)=>[tx+s*x,.566+y,2.268-.074*y+d]
   const arc=(a,b,m)=>lensPlaces(draw(outline.slice(a*fine,(b-1)*fine+1).map(([v,w])=>seq(12,t=>{
    const k=2*t-1
@@ -431,11 +433,11 @@ export function pv544(ctx){
  // surround the number plate and carry a thin rubber isolator at their base.
  for(const sign of [-1,1]){
   const y=sign>0?.359:.368,tip=sign>0?2.36:-1.987
-  const path=[[0,0],[.205,.005],[.327,.011],[.489,.022],[.602,.036],[.691,.058],[.741,.089],[.764,.123],[.773,.164],[.764,.239],[.751,.282]]
+  const path=flow([[0,0],[.205,.005],[.327,.011],[.489,.022],[.602,.036],[.691,.058],[.741,.089],[.764,.123],[.773,.164],[.764,.239],[.751,.282]],3)
   const bumper=[...path.slice(1).reverse().map(([x,z])=>[-x,z]),...path].map(([x,d],i,A)=>{
    const a=A[max(0,i-1)],b=A[min(i+1,A.length-1)]
    const ang=Math.atan2(b[1]-a[1],b[0]-a[0])
-   return [[-.052,-.057],[-.058,-.023],[-.052,.002],[-.035,.013],[.003,.017],[.038,.009],[.053,-.007],[.055,-.04],[.043,-.063]]
+   return flow([[-.052,-.057],[-.058,-.023],[-.052,.002],[-.035,.013],[.003,.017],[.038,.009],[.053,-.007],[.055,-.04],[.043,-.063]],2)
     .map(([h,e])=>[x+sin(ang)*e,y+h,tip+sign*(e*cos(ang)-d)])
   })
   draw(bumper,nickel)
