@@ -41,7 +41,9 @@ const word=(text)=>(c,W,H)=>{
 export function courses({kit,at}){
  const names={}
  for(const t of trials)for(const [x,z,turn] of t.signs){
-  const g=kit.at(x,at(x,z)*.3,z,turn),black=paint(0x15181c,.5),size=1.12
+  const place=kit.at(x,at(x,z)*.3,z,turn),black=paint(0x15181c,.5),size=1.12
+  place.at(0,0,0).fine().cap(0,.02,0,.4,.36,.11,{nx:4,nz:4})
+  place.loose({kind:'sign',mass:18,hold:2.4,metal:1,boxes:[[0,1.5,-.04,.036,1.55,.036],[0,2.5,0,size/2,size/2,.018],[0,1.76,0,size/2,.145,.018]]},g=>{
   g.cyl(0,1.5,-.04,.036,3.1,P.zinc,{n:8})
   g.box(0,2.5,0,size,size,.03,black,{r:.01}).box(0,1.76,0,size,.29,.03,black,{r:.01})
   g.cap(0,3.05,0,size*.94,.06,.07,{nx:6,nz:2,over:.02})
@@ -49,7 +51,8 @@ export function courses({kit,at}){
    g.print(0,2.5,z0,size-.02,size-.02,256,pictures[t.id],{ry,glow:.07,night:.3})
    g.print(0,1.76,z0,size-.02,.27,320,names[t.id]??=word(t.name.toUpperCase()),{ry,glow:.05,night:.25})
   }
-  g.at(0,0,0).fine().cyl(0,.9,-.04,.039,.14,P.reflex,{n:8}).cap(0,.02,0,.4,.36,.11,{nx:4,nz:4})
+  g.at(0,0,0).fine().cyl(0,.9,-.04,.039,.14,P.reflex,{n:8})
+  })
  }
  // Slalom poles: a plastic pipe with a flag, on a spring in the snow.
  const pole=kit.prototype(p=>{

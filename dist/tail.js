@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {dentShift,shatterGLSL} from './occlusion.js'
 import {mergeGeometries} from './geometry.js'
 import {corner,insert,flankWidth,softwarePane} from './corners.js'
 
@@ -16,12 +17,12 @@ export const rearLayouts={
 // One draw for the two complete assemblies, with independent circuits.
 // The same physical glass carries both the reflection and the light
 // transmitted from the recessed bulb. Only the filament switches on/off.
-const vertexShader=`
+const vertexShader=`${dentShift}
  attribute vec2 circuit;
- varying vec2 coord,mode;
+ varying float broken;varying vec2 coord,mode;
  varying vec3 eye,face;
  void main(){
-  coord=uv;mode=circuit;
+  coord=uv;mode=circuit;broken=1.-shift.w;
   vec4 v=modelViewMatrix*vec4(position,1.);
   eye=-v.xyz;face=normalMatrix*normal;
   gl_Position=projectionMatrix*v;
@@ -29,7 +30,8 @@ const vertexShader=`
 `
 const fragmentShader=`
  uniform float day,stopLamp,reverseLamp,signalSide,estate,early;
- varying vec2 coord,mode;
+ varying float broken;varying vec2 coord,mode;
+ ${shatterGLSL}
  varying vec3 eye,face;
  float line(float x,float w){
    float k=.0006+fwidth(x)*.63;
@@ -94,6 +96,7 @@ const fragmentShader=`
   // Daylight washes out the running filament. Keep the extra stop,
   // reverse and indicator currents independent of that bias.
   if(tail)watts-=.42*day*estate;
+  if(broken>.5)watts=0.;
   vec3 tint=clear?vec3(1.,.823,.543):amber?vec3(1.,.233,.0022):vec3(1.,.005,.0013);
   float filament=exp(-31.*dot(q,q));
   float cluster=exp(-4.2*dot(q,q))*(.48+.38*prism+.34*emboss)+.37*exp(-abs(q.y)*4.3-abs(q.x)*1.6);
@@ -137,6 +140,7 @@ const fragmentShader=`
   color+=vec3(.039,.045,.054)*window*flute*rim;
   color+=dye*(.059+.091*day)*(.54+prism)*rim;
   color*=.76+.24*smoothstep(.0,.024,edge);
+  if(broken>.5)color=shatter(color,coord*vec2(4.6,2.8)+code*3.3);
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

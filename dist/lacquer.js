@@ -7,6 +7,7 @@
 // the car moves and no unwrapped texture is needed.
 import {waistDrop} from './coachwork.js'
 import {masts,doorways,station} from './site.js'
+import {dentShift} from './occlusion.js'
 
 // Texture coordinates in metres on the panel that is actually being shaded.
 // Horizontal pressings use the plan view, the ends use the front view.
@@ -61,8 +62,14 @@ uniform vec4 residue;
 uniform vec2 pigment,opening,glassFeatures;
 uniform vec4 rearOptics;
 uniform vec2 plateDatum;
-varying vec3 localPos,localNor;
+varying vec3 localPos,localNor;varying float scarred;
 ${panelMapping}${localLights}
+// Sheet metal that has been crushed: flat facets with sharp creases between.
+float crease(vec2 p){
+ vec2 q=p+.05*vec2(sin(p.y*13.+p.x*5.),sin(p.x*11.+2.));
+ float a=abs(sin(q.x*7.3+2.1*sin(q.y*4.7))),b=abs(sin(q.y*8.1+1.7*sin(q.x*5.3+1.))),c=abs(sin(q.x*15.+q.y*17.+2.*sin(q.y*9.-q.x*7.)));
+ return min(a,b)*.105+c*.018;
+}
 `
 // How much slush, dried salt and frost sits on this point of the body.
 const weathering=`
@@ -100,9 +107,20 @@ const layers=`
   +exp(-abs(along-mix(1.63,2.33,stationWagon))*20.)*smoothstep(.858,.938,h)*(1.-smoothstep(.96,1.036,h));
  float frost=smoothstep(.43,.71,fineCrust.b*.62+crust.b*.45-.05*grain)*clamp(seat,0.,1.);
  float covered=max(film,frost);
+ // Where something has scraped along, the lacquer is gone first, then the
+ // colour, and in the worst places the steel shows.
+ float scrape=0.,bare=0.,scar=clamp(scarred,0.,1.);
+ if(scar>.002){
+  vec2 along_=lid?co*vec2(3.1,1.3):co*vec2(1.1,6.3);
+  float lines_=texture2D(flecks,along_*1.7).r*.55+texture2D(spray,along_*2.9+.3).g*.6,patch_=texture2D(spray,co*2.3+.17).r;
+  scrape=smoothstep(.72,.98,scar*.74+1.15*(lines_-.40)+.80*(patch_-.36));
+  bare=smoothstep(.94,1.10,scar*.74+1.30*(lines_-.40)+1.10*(patch_-.36));
+  film*=1.-.55*scar;frost*=1.-scar;covered=max(film,frost);
+ }
  diffuseColor.rgb=mix(diffuseColor.rgb,slushTone,film);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.69,.79),frost);
- roughnessFactor=clamp(mix(roughnessFactor,.88,covered)+.05*(grain-.4)+.04*roofFilm,.08,.96);
+ diffuseColor.rgb=mix(mix(diffuseColor.rgb,diffuseColor.rgb*.55+vec3(.085,.088,.092),scrape),vec3(.36,.365,.375),bare);
+ roughnessFactor=clamp(mix(mix(roughnessFactor,.88,covered),.46,max(scrape*.6,bare))+.05*(grain-.4)+.04*roofFilm,.08,.96);
 `
 const reflections=`
  vec3 eyeRay=normalize(vViewPosition);
@@ -174,7 +192,10 @@ const surroundings=({climate,spray,flecks,crust,body,old,wagon,sill=.905,header=
  noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:1},axle:{value:body?.userData.classic?body.userData.classic.base*.5:1.33+.055*!old},
  residue:body?.userData.residue,pigment:{value:[0,0]}})
 const varyings=shader=>{
- shader.vertexShader='varying vec3 localPos,localNor;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;localNor=normal;')
+ // A dented corner remembers how far it has been pushed, so that dirt and flake
+ // stay where they were. The last number is one where the finish is whole, which
+ // is also what a car without a dent gets.
+ shader.vertexShader=dentShift+'varying float scarred;varying vec3 localPos,localNor;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position-shift.xyz;localNor=normal;scarred=1.-shift.w;')
 }
 
 export function lacquer(material,options){
@@ -188,14 +209,21 @@ export function lacquer(material,options){
   own.plateDatum={value:lamps?[body.userData.plateY,lamps.rear[2]-.064]:[0,2.305]}
   own.rearOptics={value:lamps?[...lamps.rear.slice(0,2),...lamps.reverse.slice(0,2)]:[0,0,0,0]}
   Object.assign(shader.uniforms,own);varyings(shader)
-  shader.fragmentShader=declare+shader.fragmentShader
+  shader.fragmentShader='uniform mat3 normalMatrix;\n'+declare+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',layers)
-   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,0.,covered);')
+   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(mix(metalnessFactor,0.,covered),.35,bare);')
    .replace('#include <normal_fragment_maps>',`
  #include <normal_fragment_maps>
  // Aluminium flake. The grid doubles in size with distance, so the sparkle
  // is always about a pixel wide and never turns into shimmer. Only lamps
  // and the sun pick out single flakes; the sky sees their average.
+ vec3 crinkle=vec3(0.);
+ if(scar>.002){
+  float e=.003+pixel*.7,c=crease(co);vec2 d=vec2(crease(co+vec2(e,0.))-c,crease(co+vec2(0.,e))-c)/e;
+  d*=-smoothstep(.03,.75,scar)*(1.-smoothstep(.01,.06,pixel));
+  vec3 a=abs(localNor);crinkle=normalMatrix*(lid?vec3(d.x,0.,d.y):a.x>a.z?vec3(0.,d.y,d.x):vec3(d.xy,0.));
+  normal=normalize(normal+crinkle);
+ }
  vec3 calmNormal=normal;
  if(pigment.y>0.){
   float octave=max(0.,log2(pixel*1.3/.0011)),o=floor(octave);
@@ -212,13 +240,13 @@ export function lacquer(material,options){
   vec3 wave=vec3(sin(w.y+1.7*sin(w.z*.63)),sin(w.z+1.3*sin(w.x*.71)),sin(w.x+1.9*sin(w.y*.57)))*.0019;
   vec2 dimple=(texture2D(crustMap,co*5.3).rg-.505)*.021*(1.-smoothstep(.0009,.0046,pixel));
   vec3 peel=lid?vec3(dimple.x,0.,dimple.y):flatness.x>flatness.z?vec3(0.,dimple.y,dimple.x):vec3(dimple.xy,0.);
-  clearcoatNormal=normalize(clearcoatNormal+(viewMatrix*vec4(wave+peel,0.)).xyz);
+  clearcoatNormal=normalize(clearcoatNormal+(viewMatrix*vec4(wave+peel,0.)).xyz+crinkle);
  }
  #endif`)
    .replace('#include <lights_physical_fragment>',`
  #include <lights_physical_fragment>
  #ifdef USE_CLEARCOAT
-  material.clearcoat*=(1.-.95*covered)*(1.-.34*roofFilm);
+  material.clearcoat*=(1.-.95*covered)*(1.-.34*roofFilm)*(1.-max(scrape*.85,bare));
   material.clearcoatF0=vec3(.057);
   material.clearcoatRoughness=min(1.,material.clearcoatRoughness+.52*covered+roofFilm*(.064+.043*broad)+.05*smoothstep(.36,.6,grain)*(1.-smoothstep(.0,.9,h)));
  #endif`)

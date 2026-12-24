@@ -21,17 +21,19 @@ export function surroundings({kit,rooms,coarse,at,plan}){
    gone-=l
   }
  }
- kit.repeat(stick,sticks)
+ kit.scatter(stick,sticks,{kind:'stick',mass:1.1,boxes:[[0,.75,0,.017,.85,.017]],hold:.3,drag:.35,wood:1})
  // ── Signs. Heading 0 faces south. ──
  const metal=shape=>(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#8f979c';c.beginPath();shape(c,W,H);c.fill()}
  const backs={plain:metal((c,W,H)=>c.rect(0,0,W,H)),round:metal((c,W,H)=>c.arc(W/2,H/2,W/2-1,0,7)),yield:metal((c,W,H)=>{c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W/2,H)})}
  function sign(x,z,ry,plates){
-  const g=kit.at(x,at(x,z)*.35,z,ry),f=g.at(0,0,0).fine();g.cyl(0,1.55,0,.032,3.2,P.zinc,{n:8});f.cap(0,3.15,0,.08,.08,.05,{nx:2,nz:2,over:.01})
+  kit.at(x,at(x,z)*.35,z,ry).loose({kind:'sign',mass:16,hold:2.4,metal:1,boxes:[[0,1.5,0,.032,1.62,.032],...plates.map(({y,w,h})=>[0,y,.045,w/2,h/2,.012])]},g=>{
+  const f=g.at(0,0,0).fine();g.cyl(0,1.55,0,.032,3.2,P.zinc,{n:8});f.cap(0,3.15,0,.08,.08,.05,{nx:2,nz:2,over:.01})
   for(const {y,w,h,px=256,draw,shape,glow=.1} of plates){
    if(!shape){g.box(0,y,.045,w+.02,h+.02,.02,P.dull,{r:.004});f.cap(0,y+h/2+.01,.045,w,.06,.07,{nz:2,nx:max(3,Math.round(w*5)),over:.015})}
    g.print(0,y,.058,w,h,px,draw,{glow,rough:.3});g.print(0,y,.03,w,h,64,backs[shape??'plain'],{ry:PI})
    for(const s of [-.3,.3])f.box(0,y+h*s,.022,w*.5,.03,.03,P.zinc)
   }
+  })
  }
  const street=name=>({y:2.75,w:.32+name.length*.115,h:.24,px:Math.round(130+name.length*46),draw:(c,W,H)=>text(name,'#ffffff','#1c5fae')(c,W,H)})
  const limit30=v=>({y:2.35,w:.62,h:.62,shape:'round',draw:(c,W,H)=>{c.clearRect(0,0,W,H);c.beginPath();c.arc(W/2,H/2,W/2-2,0,7);c.fillStyle='#c4211c';c.fill();c.beginPath();c.arc(W/2,H/2,W*.385,0,7);c.fillStyle='#ffd21f';c.fill();c.fillStyle='#14161a';c.font='900 '+H*.46+'px Arial';c.textAlign='center';c.fillText(v,W/2,H*.665)}})
@@ -61,8 +63,8 @@ export function surroundings({kit,rooms,coarse,at,plan}){
    let lo=0,hi=1;for(let n=0;n<18;n++){const m=(lo+hi)/2;polygon(limit,ax+(bx-ax)*m,az+(bz-az)*m)>0===a>0?lo=m:hi=m}
    const l=hypot(bx-ax,bz-az),s=a>0?1:-1,x=ax+(bx-ax)*lo+(bx-ax)/l*s*.9,z=az+(bz-az)*lo+(bz-az)/l*s*.9,ry=atan2((bx-ax)*s,(bz-az)*s)
    // Two or three trestles across the road, in front of the snow.
-   const g=kit.at(x,0,z,ry),n=Math.round(w/3.6);for(let j=0;j<n;j++)band(g.at((j-(n-1)/2)*w/n,0,.25*(j%2)),w/n-.35)
-   g.box(0,1.95,-.1,.08,2,.08,P.zinc);g.print(0,2.35,-.04,1.7,.52,512,(c,W,H)=>{c.fillStyle='#ffd21f';c.fillRect(0,0,W,H);c.strokeStyle='#c4211c';c.lineWidth=12;c.strokeRect(8,8,W-16,H-16);c.fillStyle='#14161a';c.font='900 78px Arial';c.textAlign='center';c.fillText('AVSTÄNGT',W/2,106,W-60)},{glow:.35})
+   const g=kit.at(x,0,z,ry),n=Math.round(w/3.6);for(let j=0;j<n;j++){const q=w/n-.35;g.at((j-(n-1)/2)*w/n,0,.25*(j%2)).loose({kind:'barrier',mass:24,hold:.6,metal:.5,boxes:[[0,1.02,0,q/2,.15,.02],...[-1,1].flatMap(s=>[[s*(q/2-.5),.5,0,.03,.52,.03],[s*(q/2-.5),.05,0,.05,.05,.45]])]},g=>band(g,q))}
+   g.loose({kind:'sign',mass:14,hold:1.6,metal:1,boxes:[[0,1.2,-.1,.04,1.75,.04],[0,2.35,-.04,.85,.26,.012]]},g=>{g.box(0,1.2,-.1,.08,3.5,.08,P.zinc);g.print(0,2.35,-.04,1.7,.52,512,(c,W,H)=>{c.fillStyle='#ffd21f';c.fillRect(0,0,W,H);c.strokeStyle='#c4211c';c.lineWidth=12;c.strokeRect(8,8,W-16,H-16);c.fillStyle='#14161a';c.font='900 78px Arial';c.textAlign='center';c.fillText('AVSTÄNGT',W/2,106,W-60)},{glow:.35})})
   }
  }
  // ── Clods along everything the plough has touched ──

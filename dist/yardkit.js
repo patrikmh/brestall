@@ -296,12 +296,17 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
   const uv=[(x+.5)/atlasSize,(y+.5)/atlasSize,(x+W-.5)/atlasSize,(y+H-.5)/atlasSize]
   inked.set(draw,[...inked.get(draw)??[],{W,H,uv}]);return uv
  }
- let target=null
+ // Things that can come loose lie in meshes of their own. Each one remembers
+ // which corners are its, so that it can be moved, see breakables.js.
+ const things=[]
+ let target=null,apart=null
  function batch(x,z,fine,pane){
   if(target)return target
-  const size=fine?36:72,key=(pane?'p':fine?'f':'b')+floor(x/size)+','+floor(z/size)
+  if(apart){x=apart.x;z=apart.z}
+  const size=fine?36:apart?144:72,key=(apart?'l':'')+(pane?'p':fine?'f':'b')+floor(x/size)+','+floor(z/size)
   if(!tiles.has(key))tiles.set(key,Object.assign(new Batch,{fine,pane}))
-  return tiles.get(key)
+  const b=tiles.get(key);if(apart&&!apart.spans.has(b))apart.spans.set(b,b.p.length/3)
+  return b
  }
  function place(parent){
   const base=parent.clone(),det=base.determinant()<0
@@ -387,6 +392,13 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
     }
     kit.fine(fine);return kit
    },
+   // Everything that build adds is one thing that the car can knock loose.
+   // spec says what it is like, in the coordinates of this place.
+   loose(spec,build){
+    const el=base.elements,own=apart;apart={x:el[12],z:el[14],spans:new Map}
+    build(place(base).fine(detail));const thing={...spec,x:el[12],y:el[13],z:el[14],yaw:Math.atan2(el[8],el[0]),spans:[...apart.spans].map(([b,from])=>({b,from,to:b.p.length/3}))}
+    apart=own;things.push(thing);return thing
+   },
    // Collect everything that build adds as one shape that can be repeated.
    prototype(build){
     const old=target;target=new Batch;build(place(new T.Matrix4));const b=target;target=old
@@ -443,13 +455,13 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9
    for(let i=0;i<b.p.length;i+=3){x0=min(x0,b.p[i]);x1=max(x1,b.p[i]);z0=min(z0,b.p[i+2]);z1=max(z1,b.p[i+2])}
    const near=lights.filter(([x,,z])=>x>x0-46&&x<x1+46&&z>z0-46&&z<z1+46)
-   const m=new T.Mesh(geometry(b,near),b.pane?glass:solid)
+   const m=b.mesh=new T.Mesh(geometry(b,near),b.pane?glass:solid)
    m.userData.noBatch=true;m.matrixAutoUpdate=false
    if(b.pane){m.renderOrder=1;m.layers.set(1)}
    else if(b.fine)m.layers.set(1)
    if(!b.pane)m.layers.enable(CAST)
-   if(b.fine||b.pane)details.push({m,x0,x1,z0,z1})
-   scene.add(m)
+   if(b.fine||b.pane)details.push(m.userData.detail={m,x0,x1,z0,z1})
+   b.p=b.n=b.c=b.t=b.u=b.f=null;scene.add(m)
   }
   tiles.clear();print.needsUpdate=true
  }
@@ -473,6 +485,11 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
   if(fine)m.layers.set(1)
   if(cast)m.layers.enable(CAST)
   scene.add(m);return m
+ }
+ // The same for things that the car can knock loose, one for each row.
+ function scatter(proto,rows,spec,options){
+  const mesh=repeat(proto,rows,options);mesh.frustumCulled=false
+  rows.forEach(([x,y,z,yaw=0],i)=>things.push({...spec,x,y,z,yaw,copies:[{mesh,i}]}));return mesh
  }
  // They grow out of the snow at the rim, so nobody sees them arrive.
  function gather(s,x,z){
@@ -499,5 +516,5 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    if(!all)d.m.visible=d.seen
   }
  }
- return {...place(new T.Matrix4),light,lights,heap,flush,repeat,update,show,solid,glass,sheetMap:print,shelves}
+ return {...place(new T.Matrix4),light,lights,lampAt,heap,flush,repeat,scatter,update,show,solid,glass,sheetMap:print,shelves,things}
 }

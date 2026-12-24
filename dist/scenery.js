@@ -18,7 +18,7 @@ const {PI,hypot,max}=Math
 export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,trees,surface}){
  const kit=createKit({scene,uniforms,textures,coarse,anisotropy:coarse?4:8}),rooms=createRooms({scene,uniforms,textures,coarse})
  storefront({kit,rooms,coarse})
- const {cloth,swap}=props({kit,rooms,scene,coarse,at})
+ const {cloth,swap,cart,far}=props({kit,rooms,scene,coarse,at})
  fuelstation({kit,rooms,coarse,at})
  surroundings({kit,rooms,coarse,at,plan})
  const course=courses({kit,at})
@@ -99,5 +99,5 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  }
  // While shadows are traced nothing may be hidden.
  function show(on){kit.show(on);if(on)for(const s of swap){for(const m of s.near)m.visible=true;s.rough.visible=false}}
- return {kit,update,show,middle,course,woods}
+ return {kit,update,show,middle,course,woods,cart,far}
 }

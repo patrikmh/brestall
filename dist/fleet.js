@@ -119,6 +119,8 @@ function shutSheet(models){
 }
 
 // ---- The yard.
+// What they weigh.
+const kilos={saloon:1320,estate:1470,van:1720,hatch:1060,volt:1810,cross:1640,rover:1680}
 // rows: place, model, colour, metallic, what it has been through and number.
 export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at,coarse,canvas,std}){
  const models=await loaded,gpu=!!uniforms
@@ -158,7 +160,7 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
    for(const k of [0,1]){const o=kit.heap(place(pick[k],r,flip));o.layers.set(k?MIRROR:1);if(k)o.layers.enable(CAST);snow[k].push(o)}
   }
   const lit=r.awake?pools(g,m,floor,canvas):null
-  cars.push({x:r.x,z:r.z,turn:r.turn,tail:m.rear,sets:[near,middle,far],snow,shown:-1,awake:r.awake??0,lit,breath:0})
+  cars.push({x:r.x,z:r.z,turn:r.turn,tail:m.rear,sets:[near,middle,far],snow,shown:-1,awake:r.awake??0,lit,breath:0,group:g,own,model:m,home:[r.x,r.z,r.turn]})
  }
  const steps=coarse?[9,26]:[16,46]
  function update(cam){
@@ -184,7 +186,22 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
    }
   }
  }
- return {update,breathe,cars}
+ // Each of them as a box that can be pushed, see crash.js. boxes: the places
+ // that parkFleet has added to the obstacles, in the same order.
+ const back=new T.Matrix4,turned=new T.Matrix4
+ const sleds=boxes=>cars.map((c,i)=>{
+  const m=c.model,long=(m.front-m.rear)/2,mid=(m.front+m.rear)/2,box=boxes[i];box.loose=true
+  return {x:box[0],z:box[1],w:m.half-.03,l:long-.03,yaw:c.turn,mass:kilos[m.name]??1450,turn:1.75,box,car:c,
+   // Put the car where the push has taken it, with the snow on its roof.
+   draw(){
+    const [a,b,t]=c.home,s=sin(this.yaw),k=cos(this.yaw),x=this.x-s*mid,z=this.z-k*mid
+    c.x=x;c.z=z;c.turn=this.yaw;c.group.position.set(x,0,z);c.group.rotation.y=this.yaw;c.group.updateMatrixWorld(true);c.own.turn.value.set(k,s)
+    turned.makeRotationY(this.yaw-t).setPosition(x,0,z).multiply(back.makeTranslation(-a,0,-b))
+    for(const o of c.snow.flat()){o.matrix.copy(turned);o.matrixWorld.copy(turned)}
+    box[0]=this.x;box[1]=this.z;box[2]=abs(k)*this.w+abs(s)*this.l;box[3]=abs(s)*this.w+abs(k)*this.l;this.moved=true
+   }}
+ })
+ return {update,breathe,cars,sleds}
 }
 // Light on the snow in front of and behind a car with its lamps on.
 function pools(g,m,floor,canvas){

@@ -68,7 +68,8 @@ float glint(vec2 p,vec3 h,float pixel){
 }`
 
 export const carLightGLSL=`
-uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame;
+// alive: which lamps still work, front right and left, rear right and left.
+uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame,alive;
 // The two headlamps have a flat cut-off with a kick to the right, a wide
 // carpet close to the car and a narrow core that carries further out.
 vec3 headlamps(vec3 w,vec3 n,float soft,float day){
@@ -78,7 +79,8 @@ vec3 headlamps(vec3 w,vec3 n,float soft,float day){
  // Seen from far away the two lamps are one.
  float drop=w.y-.66,sum=0.,apart=ahead>30.?0.:.62;
  for(int i=0;i<2;i++){
-  if(i==1&&apart==0.){sum*=2.;break;}
+  if(i==1&&apart==0.){sum*=alive.x+alive.y;break;}
+  float works=apart==0.?1.:i==0?alive.x:alive.y;if(works==0.)continue;
   float s=side-(i==0?-apart:apart),d2=ahead*ahead+s*s+drop*drop,d=sqrt(d2);
   float u=s/ahead,v=drop/ahead;
   float edge=-.011+.030*max(0.,-u)*step(u,0.);
@@ -87,7 +89,7 @@ vec3 headlamps(vec3 w,vec3 n,float soft,float day){
   float high=mainBeam>0.?mainBeam*(exp(-u*u*22.-v*v*260.)*4.2+exp(-u*u*160.-v*v*900.)*11.):0.;
   vec3 l=vec3(-dir.x*ahead-left.x*s,-drop,-dir.y*ahead-left.y*s)/d;
   float facing=max(0.,(dot(n,l)+soft)/(1.+soft));
-  sum+=(carpet*1.35+core*4.6+high)*facing/(1.8+d2*.052);
+  sum+=works*(carpet*1.35+core*4.6+high)*facing/(1.8+d2*.052);
  }
  return vec3(1.,.83,.60)*sum*smoothstep(.05,1.3,ahead)*(1.-.8*day)*2.6;
 }
@@ -100,7 +102,7 @@ vec3 taillamps(vec3 w,vec3 n,float day){
  vec3 c=vec3(.42,.012,.004)*(.2+br*1.3)*near;
  c+=vec3(.9,.82,.68)*rv*near*.8;
  if(flash!=0.){float a=side*-flash-.77;c+=vec3(.9,.24,.012)*abs(flash)*.42/(a*a+behind*behind+h*h+.2)*smoothstep(-.4,.3,behind);}
- return c*(1.-.8*day);
+ return c*(1.-.8*day)*(side<0.?alive.z:alive.w);
 }`
 
 // The snow is kept in squares of a quarter of a metre. A cubic spline through

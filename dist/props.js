@@ -79,11 +79,13 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   p.box(0,.68,-.4,.44,.36,.012,wire,{r:0});p.box(0,.51,0,.46,.012,.78,wire,{r:0});p.box(0,1.02,.555,.52,.04,.04,grip,{r:0});p.box(0,.72,.37,.38,.3,.014,seat,{r:0})
  })
  const hats=kit.prototype(p=>{p.cap(0,.52,-.02,.4,.7,.13,{nx:6,nz:9,over:-.01});p.cap(0,1.04,.555,.46,.034,.05,{nx:9,nz:2,over:.012})})
- const pairs=[],loose=[]
+ const pairs=[],loose=[],carts=[]
  const swap=[]
  function rows(x,z,list,snowy){
-  const near=[[cart,list.filter(p=>p[7]!==1)],[nested,list.filter(p=>p[7]===1)]].filter(q=>q[1].length).map(([shape,some])=>kit.repeat(shape,some,{fine:true})),rough=kit.repeat(far,list,{cast:false})
-  rough.layers.set(0)
+  const near=[[cart,list.filter(p=>p[7]!==1)],[nested,list.filter(p=>p[7]===1)]].filter(q=>q[1].length).map(([shape,some])=>{
+   const mesh=kit.repeat(shape,some,{fine:true});some.forEach((p,i)=>{p.copies=[{mesh,i}]});return mesh
+  }),rough=kit.repeat(far,list,{cast:false})
+  rough.layers.set(0);list.forEach((p,i)=>{p.copies.push({mesh:rough,i});carts.push(p)})
   swap.push({x,z,near,rough});if(snowy.length)pairs.push(...snowy)
  }
  // ── Shelters for them ──
@@ -92,40 +94,53 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   c.font='900 78px Arial';c.fillText('KUNDVAGNAR',284,84,640)}
  const hood=paint(0x3c4651,.45,.3)
  shelters.forEach(([x,z],n)=>{
-  const g=kit.at(x,0,z),f=g.at(0,0,0).fine(),ridge=t=>2.36+.5*(1-t*t),span=(u,up=0,m=1)=>Array.from({length:13},(_,j)=>{const t=j/6-1;return [u,ridge(t)+up,1.54*t*m]})
-  g.sheet([-2.78,-.93,.93,2.78].map(u=>span(u)),hood);g.sheet([-2.78,-.93,.93,2.78].map(u=>span(u,-.035)),paint(0xd8dcdc,.6),{flip:true})
-  // Snow follows the vault, thickest just off the ridge on the lee side.
-  const us=Array.from({length:coarse?12:22},(_,i)=>-2.84+5.68*i/(coarse?11:21)),bump=(u,t)=>.17+.05*sin(u*2.3+x)+.035*sin(u*5.1+t*4)+.05*t
-  g.sheet(us.map((u,i)=>Array.from({length:15},(_,j)=>{const t=(j-1)/6-1,c=max(-1,min(1,t)),rim=j===0||j===14||i===0||i===us.length-1;return [u,ridge(c)+(rim?-.03:bump(u,c)*(1-.35*abs(c)**4)),1.57*c+(j===0?.0:0)]})),P.snow,{flip:false})
-  for(const u of [-2.74,-1.37,0,1.37,2.74])g.tube(span(u,-.05),.032,P.zinc,{n:7,step:1})
+  // Each one is a kit of parts that comes apart when a car drives through it.
+  const g=kit.at(x,0,z),group='shelter'+n,ridge=t=>2.36+.5*(1-t*t),span=(u,up=0,m=1)=>Array.from({length:13},(_,j)=>{const t=j/6-1;return [u,ridge(t)+up,1.54*t*m]})
+  g.loose({kind:'roof',group,lamps:true,mass:230,grip:.5,slick:.05,bounce:.05,metal:1,boxes:[[0,2.52,0,2.78,.16,1.5]]},g=>{
+   const f=g.at(0,0,0).fine()
+   g.sheet([-2.78,-.93,.93,2.78].map(u=>span(u)),hood);g.sheet([-2.78,-.93,.93,2.78].map(u=>span(u,-.035)),paint(0xd8dcdc,.6),{flip:true})
+   // Snow follows the vault, thickest just off the ridge on the lee side.
+   const us=Array.from({length:coarse?12:22},(_,i)=>-2.84+5.68*i/(coarse?11:21)),bump=(u,t)=>.17+.05*sin(u*2.3+x)+.035*sin(u*5.1+t*4)+.05*t
+   g.sheet(us.map((u,i)=>Array.from({length:15},(_,j)=>{const t=(j-1)/6-1,c=max(-1,min(1,t)),rim=j===0||j===14||i===0||i===us.length-1;return [u,ridge(c)+(rim?-.03:bump(u,c)*(1-.35*abs(c)**4)),1.57*c+(j===0?.0:0)]})),P.snow,{flip:false})
+   for(const u of [-2.74,-1.37,0,1.37,2.74])g.tube(span(u,-.05),.032,P.zinc,{n:7,step:1})
+   for(const s of [-1,1]){g.box(0,2.36,s*1.5,5.5,.12,.09,hood);f.icicles([-2.7,2.3,s*1.58],[2.7,2.3,s*1.58],coarse?9:26,.38,x+s*7)}
+   g.box(0,2.6,1.56,4.1,.52,.1,P.iron)
+   g.print(0,2.6,1.62,4,.45,1024,trolleys,{glow:.75})
+   g.cap(0,2.86,1.57,4.1,.13,.1,{nz:2,nx:20})
+   for(const s of [-1,1]){g.box(s*1.21,2.62,.28,1.45,.06,.17,P.iron);g.box(s*1.21,2.58,.28,1.38,.03,.12,P.tube)}
+  })
   for(const s of [-1,1]){
-   for(const b of [-1.42,1.42]){g.box(s*2.62,1.2,b,.08,2.4,.08,P.zinc);g.box(s*2.62,.08,b,.2,.02,.2,P.zinc);f.cap(s*2.62,.1,b,.22,.22,.09,{nx:3,nz:3});g.box(s*2.62,1.0,b,.086,.2,.086,P.reflex)}
-   g.box(0,2.36,s*1.5,5.5,.12,.09,hood);g.box(s*2.62,.3,0,.05,.06,2.8,P.zinc);g.box(s*2.62,1.18,0,.05,.15,2.8,mark);g.box(s*2.62,1.28,0,.052,.035,2.8,P.yellow)
-   kit.at(x,0,z).pane(s*2.6,1.42,0,2.72,2.1,.62,{ry:s*PI/2})
-   f.icicles([-2.7,2.3,s*1.58],[2.7,2.3,s*1.58],coarse?9:26,.38,x+s*7)
+   g.loose({kind:'gable',group,mass:52,metal:1,boxes:[...[-1.42,1.42].map(b=>[s*2.62,1.2,b,.04,1.2,.04]),[s*2.62,1.2,0,.03,.1,1.4]]},g=>{
+    const f=g.at(0,0,0).fine()
+    for(const b of [-1.42,1.42]){g.box(s*2.62,1.2,b,.08,2.4,.08,P.zinc);g.box(s*2.62,.08,b,.2,.02,.2,P.zinc);f.cap(s*2.62,.1,b,.22,.22,.09,{nx:3,nz:3});g.box(s*2.62,1.0,b,.086,.2,.086,P.reflex)}
+    g.box(s*2.62,.3,0,.05,.06,2.8,P.zinc);g.box(s*2.62,1.18,0,.05,.15,2.8,mark);g.box(s*2.62,1.28,0,.052,.035,2.8,P.yellow)
+   })
+   g.loose({kind:'glass',group,mass:20,boxes:[[s*2.6,1.42,0,.01,1.05,1.36]]},g=>g.pane(s*2.6,1.42,0,2.72,2.1,.62,{ry:s*PI/2}))
+   kit.light(x+s*1.21,2.5,z+.28,.34,1)
   }
-  for(let u=-2.1;u<2.2;u+=1.4)kit.at(x,0,z).pane(u,1.35,-1.46,1.36,1.9,.7)
-  g.box(0,.3,-1.46,5.3,.06,.05,P.zinc);g.box(0,.42,-1.3,5.2,.05,.06,P.zinc)
-  for(let j=0;j<8;j++)g.bar([-2.5+j*.714,.4,-1.32],[-2.5+j*.714,.4,1.2],.016,P.zinc,6)
-  g.box(0,2.6,1.56,4.1,.52,.1,P.iron)
-  g.print(0,2.6,1.62,4,.45,1024,trolleys,{glow:.75})
-  g.cap(0,2.86,1.57,4.1,.13,.1,{nz:2,nx:20})
-  for(const s of [-1,1]){g.box(s*1.21,2.62,.28,1.45,.06,.17,P.iron);g.box(s*1.21,2.58,.28,1.38,.03,.12,P.tube);kit.light(x+s*1.21,2.5,z+.28,.34,1)}
+  for(let u=-2.1;u<2.2;u+=1.4)g.loose({kind:'glass',group,mass:14,boxes:[[u,1.35,-1.46,.68,.95,.01]]},g=>g.pane(u,1.35,-1.46,1.36,1.9,.7))
+  g.loose({kind:'rack',group,mass:44,metal:1,boxes:[[0,.36,-1.4,2.65,.09,.06]]},g=>{
+   g.box(0,.3,-1.46,5.3,.06,.05,P.zinc);g.box(0,.42,-1.3,5.2,.05,.06,P.zinc)
+   for(let j=0;j<8;j++)g.bar([-2.5+j*.714,.4,-1.32],[-2.5+j*.714,.4,1.2],.016,P.zinc,6)
+  })
   const list=[],white=[]
-  for(let j=0;j<7;j++){const m=1+floor(rand()*5.6);if(j===4&&n%3===1)continue;for(let c=0;c<m;c++){const p=[x-2.142+j*.714,at(x-2.142+j*.714,z-.8+c*.31)*.7+.012,z-.78+c*.31,.024*(rand()-.5),1,0,0,c<m-1?1:0];list.push(p);if(c===m-1&&rand()<.6)white.push(p)}}
+  for(let j=0;j<7;j++){const m=1+floor(rand()*5.6);if(j===4&&n%3===1)continue;for(let c=0;c<m;c++){const p=[x-2.142+j*.714,at(x-2.142+j*.714,z-.8+c*.31)*.7+.012,z-.78+c*.31,.024*(rand()-.5),1,0,0,c<m-1?1:0];p.group=group;list.push(p);if(c===m-1&&rand()<.6)white.push(p)}}
   if(n<3){const p=[x+3.6,at(x+3.6,z+2.2)*.55,z+2.2,-.5-n];list.push(p);white.push(p)}
   rows(x,z,list,white)
  })
  // A few have been left where the shopping ended.
  for(const [x,z,a] of [[9.6,-70.8,1.2],[33.6,-71,.1],[66.4,-70.9,-1.1],[-12,-70.6,2.2],[71.3,-24.6,.9],[-58.6,13.4,2.6]])loose.push([x,z>-69?at(x,z)*.6:.155,z,a,1,z>-69?.06:0])
  rows(0,-40,loose,loose.filter((_,i)=>i>2));swap.at(-1).wide=60
- kit.repeat(hats,pairs,{fine:true,cast:false})
+ const snowy=kit.repeat(hats,pairs,{fine:true,cast:false});pairs.forEach((p,i)=>p.copies.push({mesh:snowy,i}))
+ // A trolley that is knocked loose leaves its row and gets a whole one of its
+ // own, whatever it looked like among the others.
+ for(const p of carts)kit.things.push({kind:'cart',x:p[0],y:p[1],z:p[2],yaw:p[3]??0,copies:p.copies,stand:p.group,mass:26,hold:.2,metal:1,grip:.4,round:.42,boxes:[[0,.68,0,.24,.19,.42],[0,.1,0,.26,.1,.36],[0,1.0,.52,.25,.03,.03]],middle:[0,.52,.02]})
  // ── Planters with bare trees ──
  planters.forEach(([x,z,w,d])=>{
   const g=kit.at(x,0,z)
   for(const s of [-1,1]){for(let j=-d;j<d-.1;j+=1)g.box(s*w,.12,j+.5,.2,.34,.985,P.kerb,{r:.03});for(let j=-w+.1;j<w-.2;j+=.85)g.box(j+.42,.12,s*d,.84,.34,.2,P.kerb,{r:.03})}
   g.cap(0,.16,0,w*2-.2,d*2-.2,.44,{cell:.36,over:.02})
-  for(const s of [-1,1])for(const q of [-1,1])g.cyl(s*w,.75,q*d,.028,1.4,P.orange,{n:6}).cyl(s*w,1.3,q*d,.031,.16,P.reflex,{n:6})
+  for(const s of [-1,1])for(const q of [-1,1])g.at(s*w,.05,q*d).loose({kind:'stick',mass:1.4,hold:.3,drag:.35,wood:1,boxes:[[0,.7,0,.028,.7,.028]]},g=>g.cyl(0,.7,0,.028,1.4,P.orange,{n:6}).cyl(0,1.25,0,.031,.16,P.reflex,{n:6}))
  })
  // ── Clipped hedge towards Runvägen ──
  const leaf=paint(0x4c5a38,.95,0,'leaf')
@@ -148,7 +163,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   g.box(-w-.08,h+.9,0,.2,1.1,3.6,P.iron);g.print(-w-.19,h+.9,0,3.4,.94,512,(c,W,H)=>{c.fillStyle='#7a1410';c.fillRect(0,0,W,H);c.fillStyle='#ffe7a8';c.font='900 100px Arial';c.textAlign='center';c.fillText('KORV & KAFFE',W/2,106,W-40)},{ry:-PI/2,glow:2.2})
   g.box(2.6,1.06,-d-.03,.95,2.05,.08,P.iron);g.cyl(1.2,h+.9,-2,.22,1.4,P.dull,{n:12});g.cyl(1.2,h+1.68,-2,.34,.1,P.dull,{n:12});g.cap(1.2,h+1.73,-2,.5,.5,.14,{nx:5,nz:5})
   for(let i=0;i<4;i++){
-   const t=g.at(-4.6+i*3.1,0,d+4.2+.6*(i%2),.12*i);t.box(0,.76,0,1.8,.05,.78,P.wood);for(const s of [-1,1]){t.box(0,.46,s*.72,1.8,.045,.28,P.wood);t.box(s*.7,.4,0,.08,.75,.1,P.wood);t.box(s*.7,.4,0,.07,.06,1.5,P.wood);t.cap(0,.485,s*.72,1.76,.27,.13,{cell:.2,over:.02})}t.cap(0,.785,0,1.78,.76,.2,{cell:.2,over:.03})
+   g.at(-4.6+i*3.1,0,d+4.2+.6*(i%2),.12*i).loose({kind:'table',mass:46,hold:.8,wood:1,boxes:[[0,.76,0,.9,.03,.39],[0,.46,-.72,.9,.03,.14],[0,.46,.72,.9,.03,.14],[-.7,.4,0,.04,.38,.4],[.7,.4,0,.04,.38,.4]]},t=>{t.box(0,.76,0,1.8,.05,.78,P.wood);for(const s of [-1,1]){t.box(0,.46,s*.72,1.8,.045,.28,P.wood);t.box(s*.7,.4,0,.08,.75,.1,P.wood);t.box(s*.7,.4,0,.07,.06,1.5,P.wood);t.cap(0,.485,s*.72,1.76,.27,.13,{cell:.2,over:.02})}t.cap(0,.785,0,1.78,.76,.2,{cell:.2,over:.03})})
   }
   // Bulbs on a wire between two poles.
   for(const u of [-6.6,6.4])g.cyl(u,1.7,d+6.6,.045,3.4,P.wood,{n:7});g.tube([[-6.6,3.3,d+6.6],[-3,2.85,d+6.6],[0,2.72,d+6.6],[3,2.85,d+6.6],[6.4,3.3,d+6.6]],.008,P.black,{n:4,step:3})
@@ -242,5 +257,5 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  cloth.index=plane.index;cloth.setAttribute('position',plane.attributes.position);cloth.setAttribute('uv',plane.attributes.uv);cloth.instanceCount=flagpoles.length
  cloth.setAttribute('spot',new T.InstancedBufferAttribute(new Float32Array(flagpoles.flatMap(([x,z],i)=>[x,at(x,z)*.2,z,i*1.7])),4))
  cloth.setAttribute('art',new T.InstancedBufferAttribute(new Float32Array(flagpoles.flatMap((_,i)=>sheetArt[i%2])),4))
- return {cloth,swap,cart,post}
+ return {cloth,swap,cart,far,post}
 }
