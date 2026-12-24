@@ -28,7 +28,7 @@ export function footing(t){
 // kit: the one that built them, with what can come loose in things. at: the
 // height of the snow. walls: what stands still near a place, for things that
 // fly into it. burst: throws snow about. chips: throws splinters about.
-export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},cart=null,far=null,scene=null,shelters=[],coarse=false}){
+export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},cart=null,far=null,scene=null,blots=null,shelters=[],coarse=false}){
  const things=kit?.things??[],forms=new Map,squares=new Map,none=[],groups=new Map
  const world=createBodies({ground:at,walls}),moved=new Set
  let heard=[],changed=false,still=0
@@ -109,6 +109,19 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
    t.copies.forEach(({mesh,i},k)=>{mesh.setMatrixAt(i,M.multiplyMatrices(A,t.held[k]));touch(mesh,i)})
   }
  }
+ // Its shadow while it moves is that of a few balls along its largest part.
+ // When the shadows of the yard are drawn anew it only stays dark right below.
+ function round(form){
+  if(form.balls)return form.balls
+  const [mx,my,mz]=form.middle,big=form.boxes.map(b=>{const d=[b[3],b[4],b[5]],a=d.indexOf(max(...d)),[p]=d.filter((_,k)=>k!==a).sort((m,n)=>n-m),q=d[0]+d[1]+d[2]-d[a]-p;return {b,a,long:d[a],r:min(.62,max(.05,(p+q)/2)),face:d[a]*p}}).reduce((m,n)=>n.face>m.face?n:m)
+  const n=max(1,min(4,Math.round(big.long/big.r/1.7)))
+  return form.balls=big.face<.02?[]:Array.from({length:n},(_,i)=>{const c=[big.b[0]-mx,big.b[1]-my,big.b[2]-mz];if(n>1)c[big.a]+=(i/(n-1)*2-1)*(big.long-big.r*.8);return [...c,n>1?big.r:min(.62,(big.r+big.long)/2)]})
+ }
+ function shade(t){
+  if(!t.blots)return
+  const b=t.body,r=b.r,k=t.kind==='cart'?.55:.95
+  round(t.form).forEach(([x,y,z,w],i)=>{const n=t.blots[i];if(n>=0)blots.set(n,b.x+r[0]*x+r[1]*y+r[2]*z,b.y+r[3]*x+r[4]*y+r[5]*z,b.z+r[6]*x+r[7]*y+r[8]*z,w,k*t.fresh,k*(.45+.55*t.fresh))})
+ }
  // What has come to rest is lit by the lamps where it lies.
  const sum=[0,0,0],byte=x=>min(255,Math.sqrt(x/2.5)*255)
  function relamp(t){
@@ -133,7 +146,7 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   if(k<0){
    let best=-1
    slots.forEach((o,i)=>{const d=hypot(o.body.x-eye.x,o.body.z-eye.z)+(o.body.asleep?100:0);if(d>best){best=d;k=i}})
-   const old=slots[k];old.slot=null;world.remove(old.body);old.lost=true
+   const old=slots[k];old.slot=null;world.remove(old.body);old.lost=true;if(old.blots){blots.release(old.blots);old.blots=null}
   }
   slots[k]=t;t.slot=k
   const lamp=t.copies[0].mesh.geometry.attributes.instLamp.array,i=t.copies[0].i
@@ -152,9 +165,10 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   }
   t.body=world.add(t.form,{x:t.cx,y:t.cy,z:t.cz,q:turnOf(t.yaw),grow:t.kind==='cart'?.34:1,...start,thing:t})
   if(t.kind==='cart'&&pool.length)take(t)
-  shake(t,snow,car)
+  cover(t);shake(t,snow,car)
   return t.body
  }
+ const cover=t=>{t.fresh=1;t.blots=blots&&round(t.form).length?blots.claim(round(t.form).length):null}
  function shatter(t,car){
   if(t.loose)return
   t.loose=true;changed=true;moved.add(t);lift(t);t.body=null
@@ -169,7 +183,7 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
  // and drop takes it away again when everything is put back.
  function adopt(spec,start){
   const t={...spec,form:formOf(spec),loose:true,copies:[],yaw:0};changed=true;still=0;moved.add(t)
-  t.body=world.add(t.form,{...start,thing:t});return t.body
+  t.body=world.add(t.form,{...start,thing:t});cover(t);return t.body
  }
  // The roof lands on what still stands below it.
  function deck(g){return (x,z)=>{
@@ -221,8 +235,13 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
    if(b.knock>.6&&me){hits.push({at:b.at,way:b.way,force:b.knock,kind:t.kind,mass:t.mass});tell(madeOf[t.kind],b.knock*min(1.2,.35+t.mass/60),b.x,b.z)}
    else if(b.thud>1.1)tell(madeOf[t.kind],b.thud*min(.8,.2+t.mass/90),b.x,b.z)
    if(b.y<-4){b.y=at(b.x,b.z)+.5;b.vy=0}
-   if(b.asleep){if(!t.settled){t.settled=true;pose(t);relamp(t)}continue}
-   t.settled=false;awake++;pose(t)
+   if(b.asleep){
+    if(!t.settled){t.settled=true;pose(t);relamp(t);shade(t)}
+    if(t.told&&t.fresh>0){t.fresh=max(0,t.fresh-dt*2.5);shade(t)}
+    continue
+   }
+   if(t.settled)changed=true // Somebody has pushed it again.
+   t.settled=t.told=false;t.fresh=1;awake++;pose(t);shade(t)
    // Whatever flies into something else sets that off as well.
    const v=hypot(b.vx,b.vz);if(v<.8)continue
    for(const o of near(b.x,b.z)){
@@ -250,13 +269,14 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
  function reset(){
   if(!moved.size)return false
   for(const t of moved){
+   if(t.blots){blots.release(t.blots);t.blots=null}
    if(t.drop){t.drop();continue}
    for(const {b,from,pos,nor,lamp,trait} of t.rest??[]){
     const g=b.mesh.geometry.attributes
     for(const [a,data,w] of [[g.position,pos,3],[g.normal,nor,4],[g.lamp,lamp,4],[g.trait,trait,4]]){a.array.set(data,from*w);a.addUpdateRange(from*w,data.length);a.needsUpdate=true}
    }
    t.copies?.forEach(({mesh,i},k)=>{mesh.setMatrixAt(i,t.held[k]);touch(mesh,i)})
-   t.loose=t.settled=t.lost=t.told=false;t.body=t.rest=t.held=t.slot=t.seen=null
+   t.loose=t.settled=t.lost=t.told=false;t.body=t.rest=t.held=t.slot=t.seen=t.lain=null
   }
   for(const g of groups.values()){g.down=false;if(g.obstacle)g.obstacle.off=false;for(const {l,power} of g.lights)l[3]=power}
   slots.fill(null);for(const m of pool){m.visible=false;for(let i=0;i<spare;i++)m.setMatrixAt(i,gone);m.instanceMatrix.needsUpdate=true}
@@ -269,8 +289,9 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   const out=[],add=(x,z,r)=>out.push({x0:x-r,z0:z-r,x1:x+r,z1:z+r})
   for(const t of moved){
    if(t.told||t.mass<12||t.kind==='glass'||t.kind==='sack')continue
-   const r=t.kind==='roof'?9:4.5;add(t.cx??t.body.x,t.cz??t.body.z,r);if(t.body&&hypot(t.body.x-t.cx,t.body.z-t.cz)>1)add(t.body.x,t.body.z,t.kind==='roof'?6:3.5)
-   t.told=!t.body||t.body.asleep
+   const big=t.kind==='roof';if(!t.lain)add(t.cx??t.body.x,t.cz??t.body.z,big?9:4.5);else add(...t.lain,big?6:3.5)
+   if(t.body){const from=t.lain??[t.cx,t.cz];if(!(hypot(t.body.x-from[0],t.body.z-from[1])<=1))add(t.body.x,t.body.z,big?6:3.5)}
+   t.told=!t.body||t.body.asleep;if(t.told&&t.body)t.lain=[t.body.x,t.body.z]
   }
   return out
  }

@@ -32,6 +32,18 @@ function ball(r,seed,n=26){
  for(let j=0;j*w<p.count;j++){const a=j*w,b=a+n;v.fromBufferAttribute(m,a).add(new T.Vector3().fromBufferAttribute(m,b)).normalize();m.setXYZ(a,v.x,v.y,v.z);m.setXYZ(b,v.x,v.y,v.z)}
  return g
 }
+// A piece of a broken ball: round on the outside, with flat rough breaks.
+function chunk(seed){
+ const g=new T.SphereGeometry(1,15,11),p=g.attributes.position,m=g.attributes.normal,v=new T.Vector3
+ const cuts=[[.3,-.9,.25,.30],[-.88,.1,.45,.44],[.62,.42,-.66,.40],[-.25,.35,-.9,.58],[.75,-.1,.65,.66]].map(([a,b,c,d])=>{const l=hypot(a,b,c);return [a/l,b/l,c/l,d]})
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i);const {x,y,z}=v;let r=1,n=[x,y,z]
+  for(const [a,b,c,d] of cuts){const k=x*a+y*b+z*c;if(k>.02&&d/k<r){r=d/k;n=[a,b,c]}}
+  const rough=.05*sin(x*9+seed)*sin(y*11-z*7+seed)+.03*sin(x*23+y*19)*sin(z*21-x*5),q=[sin(y*17+x*13+seed),sin(z*15-x*19),sin(x*16+y*21)]
+  r*=1+rough;p.setXYZ(i,x*r,y*r,z*r);v.set(n[0]+.20*q[0],n[1]+.20*q[1],n[2]+.20*q[2]).normalize();m.setXYZ(i,v.x,v.y,v.z)
+ }
+ return g
+}
 const sizes=[[.38,.46],[.95,.345],[1.415,.235]] // Height of the middle and radius.
 // What they have on their heads, standing on a head that ends at zero.
 const hats=[
@@ -60,6 +72,15 @@ function settle(g,i){
   if(!snow)continue
   const dirt=S(.25,.95,sin(x*21+i*3)*sin(y*17+z*9)*sin(z*25-x*7+i))*(y<.68?.26:.10),t=1-.05*(1+sin(x*9+y*13+i)*sin(z*11-y*5))
   c.setXYZ(j,c.getX(j)*t*(1-dirt*.34),c.getY(j)*t*(1-dirt*.40),c.getZ(j)*t*(1-dirt*.56))
+ }
+ return g
+}
+// Loose snow has the same dirt on the outside, and is paler where it broke.
+function smudge(g){
+ const p=g.attributes.position,c=g.attributes.tint,l=g.attributes.lamp,S=v=>{v=max(0,min(1,v));return v*v*(3-2*v)}
+ for(let j=0;j<p.count;j++){
+  const x=p.getX(j),y=p.getY(j),z=p.getZ(j),out=S((hypot(x,y,z)-.82)*8),dirt=S((sin(x*7)*sin(y*6+z*4)*sin(z*8-x*3)-.1)*1.6)*.30*out,t=1-.05*(1+sin(x*5+y*7)*sin(z*6-y*3))
+  c.setXYZ(j,c.getX(j)*t*(1-dirt*.34),c.getY(j)*t*(1-dirt*.40),c.getZ(j)*t*(1-dirt*.56));l.setW(j,.80+.20*out)
  }
  return g
 }
@@ -110,9 +131,12 @@ const cast=uniforms=>new T.ShaderMaterial({uniforms,transparent:true,depthWrite:
   vec3 left=(key*sun+sky*open+lamps*(.5+.5*open)+.0004)/(key+sky+lamps+.0004);
   gl_FragColor=vec4(mix(vec3(1.),left,f.w),1.);
  }`})
+// How many lumps there are to share, and how many shadows it all takes.
+const pieces=coarse=>coarse?120:210
+export const blotsFor=coarse=>pieces(coarse)+skittles.length*4+snowmen.length
 // at: height of the snow at a place. burst is called with the place, its size
 // and the speed of the car when a ball of snow is smashed.
-export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,coarse=false}){
+export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,blots=null,coarse=false}){
  const M=new T.Matrix4,q=new T.Quaternion,d=new T.Quaternion,v=new T.Vector3,s=new T.Vector3,up=new T.Vector3(0,1,0),gone=new T.Matrix4().makeScale(0,0,0)
  let seed=9137,busy=false
  const rand=()=>((seed=(seed*16807)%2147483647)/2147483647)
@@ -121,7 +145,7 @@ export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,co
  const pins=men.filter(m=>m.pin)
  // Everybody with the same look shares two meshes, one for those close by and
  // one for the rest, which hold just the ones that stand there.
- const crews=[],bits=[],reach=coarse?28:44,per=22*9+9
+ const crews=[],bits=[],reach=coarse?28:44,per=22*9+9,least=coarse?.085:.05
  let shade=null,rims=null,loose=null,next=0
  if(kit){
   const hidden=m=>{m.frustumCulled=false;m.visible=false;for(let k=0;k<m.count;k++)m.setMatrixAt(k,gone);return m}
@@ -131,13 +155,14 @@ export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,co
    const hat=k<5?hidden(kit.repeat(kit.prototype(hats[k]),rows,{cast:false})):null
    crews.push({own,fine,rough,hat,spots:fine.instanceMatrix.array.slice(),lamps:fine.geometry.attributes.instLamp.array.slice(),stale:true});own.forEach((m,n)=>{m.crew=crews[k];m.n=n})
   }
-  const many=coarse?120:210,spare=n=>Array.from({length:n},(_,i)=>{const m=men[i%men.length];return [m.x,m.y,m.z,0]}),singles=men.length-pins.length
-  const lump=kit.prototype(p=>p.mesh(ball(1,3.3,11),P.snow)),nose=kit.prototype(p=>p.cyl(0,0,0,.033,.23,carrot,{r2:.004,n:10})),stick=kit.prototype(p=>p.tube([[0,-.27,0],[.02,0,.02],[0,.27,0]],.013,paint(0x4a3524,.85,0,'bark'),{n:5}))
-  loose={lumps:hidden(kit.repeat(lump,spare(many),{cast:false})),noses:hidden(kit.repeat(nose,men.map(m=>[m.x,m.y,m.z,0]),{cast:false})),sticks:hidden(kit.repeat(stick,men.slice(0,singles).flatMap(m=>[[m.x,m.y,m.z,0],[m.x,m.y,m.z,0]]),{cast:false}))}
-  for(let i=0;i<many;i++)bits.push({mesh:loose.lumps,n:i,snow:true,live:false})
+  const many=pieces(coarse),spare=n=>Array.from({length:n},(_,i)=>{const m=men[i%men.length];return [m.x,m.y,m.z,0]}),singles=men.length-pins.length
+  const lump=smudge(kit.prototype(p=>p.mesh(chunk(3.3),P.lump))),round=smudge(kit.prototype(p=>p.mesh(ball(1,3.3,coarse?16:24),P.lump))),nose=kit.prototype(p=>p.cyl(0,0,0,.033,.23,carrot,{r2:.004,n:10})),stick=kit.prototype(p=>p.tube([[0,-.27,0],[.02,0,.02],[0,.27,0]],.013,paint(0x4a3524,.85,0,'bark'),{n:5}))
+  loose={lumps:hidden(kit.repeat(lump,spare(many),{cast:false})),rounds:hidden(kit.repeat(round,spare(pins.length*3),{cast:false})),noses:hidden(kit.repeat(nose,men.map(m=>[m.x,m.y,m.z,0]),{cast:false})),sticks:hidden(kit.repeat(stick,men.slice(0,singles).flatMap(m=>[[m.x,m.y,m.z,0],[m.x,m.y,m.z,0]]),{cast:false}))}
+  for(let i=0;i<many;i++)bits.push({mesh:loose.lumps,n:i,blot:i,snow:true,live:false})
+  pins.forEach((m,i)=>{m.balls=[0,1,2].map(k=>({mesh:loose.rounds,n:i*3+k,blot:many+i*3+k,snow:true,whole:true,live:false}));bits.push(...m.balls)})
   for(const m of men){
    m.own=[{mesh:loose.noses,n:m.i,ball:2,r:.03}]
-   if(!m.pin)m.own.push({mesh:loose.sticks,n:m.i*2,ball:1,r:.03},{mesh:loose.sticks,n:m.i*2+1,ball:1,r:.03},{mesh:m.crew.hat,n:m.n,ball:2,r:.12,hat:true})
+   if(!m.pin)m.own.push({mesh:loose.sticks,n:m.i*2,ball:1,r:.03},{mesh:loose.sticks,n:m.i*2+1,ball:1,r:.03},{mesh:m.crew.hat,n:m.n,ball:2,r:.12,hat:true,blot:many+pins.length*3+m.i})
    for(const b of m.own){b.live=false;bits.push(b)}
   }
   shade=new T.Mesh(new T.BufferGeometry,cast(uniforms));shade.layers.set(1);shade.userData.noBatch=true;shade.matrixAutoUpdate=false;shade.renderOrder=1;shade.frustumCulled=false;scene.add(shade)
@@ -177,11 +202,11 @@ export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,co
   const g=shade.geometry;g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('foot',new T.Float32BufferAttribute(foot,4));g.setAttribute('tall',new T.Float32BufferAttribute(tall,1));g.setIndex(f)
   rims=Float32Array.from({length:foot.length/4},(_,i)=>foot[i*4+3]);for(const m of men)if(m.down)show(m,false)
  }
- const hide=b=>{b.live=false;if(b.mesh){b.mesh.setMatrixAt(b.n,gone);b.mesh.instanceMatrix.needsUpdate=true}}
+ const hide=b=>{b.live=false;if(b.blot!=null)blots?.drop(b.blot);if(b.mesh){b.mesh.setMatrixAt(b.n,gone);b.mesh.instanceMatrix.needsUpdate=true}}
  function stand(){
   for(const m of men){m.down=false;m.grown=1;show(m,true)}
   for(const b of bits)hide(b)
-  for(const m of [loose?.lumps,loose?.noses,loose?.sticks,...crews.map(c=>c.hat)])if(m)m.visible=false
+  for(const m of [loose?.lumps,loose?.rounds,loose?.noses,loose?.sticks,...crews.map(c=>c.hat)])if(m)m.visible=false
   busy=false;throwing=null;rest=0
  }
  // One lump or thing starts to fly from a ball of the snowman m.
@@ -191,6 +216,8 @@ export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,co
   b.vx=car.vx*push+ox*out;b.vz=car.vz*push+oz*out;b.vy=lift
   b.spin=(3+9*rand())*(b.hat?.7:1);b.axis??=new T.Vector3;b.axis.set(rand()-.5,rand()-.5,rand()-.5).normalize();b.turn??=new T.Quaternion;b.turn.setFromAxisAngle(up,rand()*6)
   b.size=b.snow?r:z;b.live=true;b.age=0;b.mesh.visible=true
+  // Loose snow is lit by the lamps where it lay.
+  if(b.snow){const l=b.mesh.geometry.attributes.instLamp;for(let j=0;j<4;j++)l.array[b.n*4+j]=m.crew.lamps[m.n*4+j];l.needsUpdate=true}
  }
  function smash(m,car){
   m.down=true;show(m,false);busy=true;const z=m.size
@@ -200,8 +227,8 @@ export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,co
   // Higher parts go over the roof, lower ones are pushed along in front.
   const push=k=>(k===2?.45:k===1?.75:1.02)+.25*rand(),lift=(k,hat)=>(hat?3.4:.6)+rand()*2.3+car.speed*(k===2?.30:.13)*rand()
   // The balls of a skittle roll on in one piece and knock over the next.
-  if(m.pin)for(let k=0;k<3;k++)hurl(lump(),m,car,k,sizes[k][1]*z*.82,.80+.3*rand(),.6+.24*car.speed*rand(),.5+1.1*rand())
-  for(let k=0,n=m.pin?5:14;k<n;k++){const c=m.pin?k%3:k<5?0:k<10?1:2;hurl(lump(),m,car,c,sizes[c][1]*z*(m.pin?.16+.16*rand():.24+.30*rand()*rand()),push(c),.7+1.9*rand()+car.speed*.10,lift(c))}
+  if(m.pin)m.balls.forEach((b,k)=>hurl(b,m,car,k,sizes[k][1]*z*.88,.80+.3*rand(),.6+.24*car.speed*rand(),.5+1.1*rand()))
+  for(let k=0,n=m.pin?5:14;k<n;k++){const c=m.pin?k%3:k<5?0:k<10?1:2;hurl(lump(),m,car,c,sizes[c][1]*z*(m.pin?.20+.18*rand():.30+.34*rand()*rand()),push(c),.7+1.9*rand()+car.speed*.10,lift(c))}
   for(const b of m.own)hurl(b,m,car,b.ball,b.r,push(b.ball),.7+1.9*rand()+car.speed*.10,lift(b.ball,b.hat))
  }
  // The skittles: how many have fallen in one go. When all is still and the car
@@ -233,11 +260,11 @@ export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,co
     if(!b.live)continue
     busy=true;b.age+=dt;b.vy-=9.81*dt;const drag=1-min(.5,dt*(b.hat?1.1:.12));b.vx*=drag;b.vz*=drag;if(b.hat&&b.vy<0)b.vy*=1-min(.5,dt*1.6)
     b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt
-    const floor=at(b.x,b.z)+b.r*(b.snow?b.r>.12?.8:.45:.5)
+    const floor=at(b.x,b.z)+b.r*(b.whole?.8:b.snow?.36:.5)
     if(b.y<floor){
      b.y=floor;const fast=hypot(b.vx,b.vz)
      if(b.vy<-1.6&&b.snow&&b.r>.075&&rand()<.5){b.r*=.86;b.size=b.r} // Bits break off.
-     b.vy=b.vy<-1.4?-b.vy*(b.snow?.18:.3):0;const slow=Math.exp(-dt*(b.snow?b.r>.12?1.7:3.2:4.6));b.vx*=slow;b.vz*=slow
+     b.vy=b.vy<-1.4?-b.vy*(b.snow?.18:.3):0;const slow=Math.exp(-dt*(b.whole?1.7:b.snow?3.2:4.6));b.vx*=slow;b.vz*=slow
      // It rolls the way it moves.
      if(fast>.05){b.axis.set(b.vz,0,-b.vx).normalize();b.spin=fast/max(.05,b.r)}else b.spin=0
      if(fast<.12&&b.vy===0||b.age>9){b.live=false;b.spin=0}
@@ -247,7 +274,8 @@ export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,co
      felled++;smash(m,{vx:b.vx*.85,vz:b.vz*.85,speed:hypot(b.vx,b.vz)*.85,yaw:car.yaw});b.vx*=.62;b.vz*=.62;break
     }
     b.turn.premultiply(d.setFromAxisAngle(b.axis,b.spin*dt))
-    const z=b.size;b.mesh.setMatrixAt(b.n,M.compose(v.set(b.x,b.y,b.z),q.copy(b.turn),s.set(z,z*(b.snow&&b.r<.12?.86:1),z)));b.mesh.instanceMatrix.needsUpdate=true
+    const z=b.size;b.mesh.setMatrixAt(b.n,M.compose(v.set(b.x,b.y,b.z),q.copy(b.turn),s.set(z,z*(b.snow&&!b.whole?.86:1),z)));b.mesh.instanceMatrix.needsUpdate=true
+    if(blots&&b.blot!=null&&b.r>least)blots.set(b.blot,b.x,b.y+(b.hat?.05:0),b.z,b.r*(b.whole?1:.82))
    }
   }
   told.felled=felled;bowl(dt,car,felled);return told
