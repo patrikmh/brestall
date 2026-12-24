@@ -4,13 +4,23 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 33 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 34 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Vinterljus och snö i version 34
+
+Välj **Kväll** och **Snöyra** under **V**. Låt bilen stå i tio sekunder och kör sedan i väg. Färsk snö lossnar från taket i fart och driver åt sidan när du sladdar. Frosten sitter kvar längre längs listerna. På bilar med elbakruta växer de klara strimmorna ut från värmetrådarna. PV544 har vanligt glas.
+
+Prova att blinka med **Q** eller **E** och bromsa på blankis. Varje lykta lyser upp snön från sin plats på karossen. Reflexerna i isen följer både bilen och kameran. Jämför särskilt 850 och 855. På 850 sitter bromsljusen närmare nummerskylten och på 855 längre ut i stolparna.
+
+Zooma in i bilvalet för att se präglade tecken, skruvskallar, kontrollmärke, skyltbelysning och snökanten på stötfångaren. Skyltarnas utformning är en fri tolkning av äldre svenska skyltar. Värme och avsmältning går snabbare än i verkligheten.
+
+WebGL 2 visar hela effekten. Reservrenderaren använder enklare belysning och fasta skylttexturer. Kör `node tests/lamps.mjs`, `node tests/patina.mjs` och `node tests/registration.mjs` för att testa detaljerna.
 
 ## Motorer och körkänsla i version 33
 
@@ -252,7 +262,8 @@ Bilarna är uppdelade i flera moduler.
 | `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
 | `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |
 | `bumpers.js` | Stötfångare och nedre karossplåtar |
-| `tail.js` | Bakljus och blinkers |
+| `tail.js`, `lamps.js` | Lyktor, blinkers och glödtrådar |
+| `registration.js` | Registreringsskyltar, skyltlyktor och snö på stötfångaren |
 | `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
 | `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
 | `cabin.js` | Kupé, instrument och förare |
