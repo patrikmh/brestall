@@ -90,7 +90,7 @@ const fragmentShader=`
   if(clear)color+=vec3(.16,.18,.184)*(.39+.61*day)*(.64+.49*emboss+.23*prism);
   vec3 spec=clear?vec3(.52,.63,.694):amber?vec3(.916,.432,.048):vec3(.8,.046,.023);
   color+=spec*(.24+.76*day)*(.113*cup+.057*inside+.066*shaft)*(.67+.43*prism+.18*ribs.y);
-  float watts=tail?.66+stopLamp*4.13:positionOnly?.558:stop?stopLamp*4.7:clear?reverseLamp*4.9:amber&&signalSide*mode.y>.5?4.6:0.;
+  float watts=tail?.66+stopLamp*4.13:positionOnly?.558:stop?stopLamp*4.7:clear?reverseLamp*4.9:amber?4.6*max(0.,signalSide*mode.y):0.;
   // Daylight washes out the running filament. Keep the extra stop,
   // reverse and indicator currents independent of that bias.
   if(tail)watts-=.42*day*estate;
@@ -248,6 +248,7 @@ export function tailAssembly(opts){
    insert(body,loft,[[.751,0],[.754,.009],[.768,.01],[.776,.004]].map(bead),mould,flip)
    insert(body,loft,[[.766,.01],[.77,.011],[.775,.007]].map(bead),bright,flip)
   }
+  body.userData.rear.turns.push(glow(body,s*(wagon?.793:.706),(div[1]+div[2])*.5,2.415,.43,.324,0xff7306,0))
   const pos=s*(wagon?.794:old?.503:.721)
   const brakeX=model===244?s*.427:pos
   const stopY=model===244?(div[1]+hi)*.5:wagon?.581:(lo+div[1])/2

@@ -156,7 +156,7 @@ assert.equal(scene(84,-90).wallPan<0,true)
 // Fixed ground speed and pedal. Only the driven wheels cross the ice.
 // Check the actual wheel and crank velocities, plus the audio follower.
 for(const model of models)for(const trim of [0,1,2]){
- const c=new Chassis(model,variants[model]),unit=new Driveline()
+ const c=new Chassis(model,variants[model]),unit=new Driveline(model)
  const m=new Motor(rate,samples),gas=.46,dt=1/120
  const history=[]
  for(let i=0;i<3;i++){

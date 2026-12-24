@@ -1,3 +1,4 @@
+import {specification,engineLabel} from './specifications.js'
 import {nineties} from './nineties.js'
 import {zones} from './site.js'
 import {trials,shown} from './trials.js'
@@ -13,7 +14,7 @@ const defaults=models.map((id,i)=>nineties[id]?.paint??[0,1,2,3,8,5,4][i])
 export const factoryPaint=defaults.map(index=>palette[index][1])
 // Group the two body styles together without moving a saved garage slot.
 const displayOrder=[940,945,850,855,744,745,244,245,144,145,544]
-export function openGarage({cars,feedback,pick,setPigment,choice,onSky,onMotion,onCamera,jump,best=()=>({}),onPause}){
+export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),onPause}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -39,11 +40,14 @@ export function openGarage({cars,feedback,pick,setPigment,choice,onSky,onMotion,
   if(slot!==choice())pick(slot)
   close()
  })
- choices.forEach((b,i)=>{
+ const ratings=choices.map((b,i)=>{
   const id=displayOrder[i],detail=document.createElement('span')
   const type=id===544?'Tvådörrars':id%10===5?'Kombi':'Sedan'
   detail.textContent=type+' · '+(nineties[id]?.fwd?'Framhjulsdrift':'Bakhjulsdrift')
   b.appendChild(detail)
+  const rating=document.createElement('span')
+  b.appendChild(rating)
+  return rating
  })
  const times=[8,12,16.5,23]
  buttons('presets',['Gryning','Dag','Kväll','Natt'],i=>{hour=times[i];change()})
@@ -97,7 +101,15 @@ export function openGarage({cars,feedback,pick,setPigment,choice,onSky,onMotion,
   const model=models[choice()],spec=classicSpecs[model]||nineties[model]
   select('carList',displayOrder.indexOf(model))
   $('rwdTip').hidden=!!spec?.fwd
-  const title=modelName(model)+(spec?' ('+spec.year+', '+spec.engine+')':'')
+  choices.forEach((b,i)=>{
+   const id=displayOrder[i],tr=trimFor(models.indexOf(id)),car=specification(id,tr)
+   const {engine}=car
+   const info=tr===2?'Busbygge':tr===1&&!engine.boosted?'Turbobygge':engine.hk+' hk · '+Math.round(engine.peak)+' Nm'
+   ratings[i].textContent=info
+   b.title=engineLabel(id,tr)+' · '+car.box+' · '+car.mass+' kg med förare'
+  })
+  const tr=trimFor(choice()),car=specification(model,tr)
+  const title=modelName(model)+' ('+car.year+') · '+engineLabel(model,tr)+' · '+car.box+' · '+car.mass+' kg med förare'
   $('driftModel').textContent=title+' · '+(spec?.tip??[
    'Den långa kombin behöver lite tid för att börja rotera. Styr emot tidigt när den väl släpper.',
    'Den kortare hjulbasen gör att bilen svarar snabbt. Prova små rattutslag och korta gaspådrag.',

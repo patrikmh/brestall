@@ -149,7 +149,7 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
 // With the real car: a doughnut on packed snow gives the first badges, and a
 // reverse flip works from a speed that every model reaches.
 function real(model,plan_,seconds,patch=.75,trim=0){
- const car=new Chassis(model,{...variants,...classicSpecs,...nineties}[model]),engine=new Driveline(),game=fresh(),h=1/120;let x=0,z=0,yaw=0,vx=0,vz=0,throttle=0,wait=0,reverse=false,slip=0,speed=0
+ const car=new Chassis(model,{...variants,...classicSpecs,...nineties}[model]),engine=new Driveline(model),game=fresh(),h=1/120;let x=0,z=0,yaw=0,vx=0,vz=0,throttle=0,wait=0,reverse=false,slip=0,speed=0
  for(let i=0;i<seconds/h;i++){
   const {steer=0,gas=0,brake=0,hand=false}=plan_({t:i*h,yaw,speed}),fx=-sin(yaw),fz=-cos(yaw),u=vx*fx+vz*fz,l=-vx*fz+vz*fx,go=gas>.01,stop=brake>.01
   car.rack(h,steer,false,true,u);speed=hypot(u,l);slip=atan2(l,max(1.6,abs(u)))
