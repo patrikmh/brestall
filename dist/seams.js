@@ -10,7 +10,7 @@ const mm=.001,step=.026
 // height above the skin and how far the metal has turned towards the gap.
 const fold=[[9,.22,0],[4.7,.3,0],[3.3,.36,.55],[2.35,.4,1.12],[1.95,.42,1.36]]
 
-// Every triangle of the painted skin, sorted into slices along the car.
+// Every triangle of the painted skin, sorted into cells along and up the car.
 function skin(body,paint){
  const at=[],nor=[],p=new T.Vector3(),n=new T.Vector3(),turn=new T.Matrix3()
  for(const o of body.children){
@@ -23,17 +23,17 @@ function skin(body,paint){
    at.push(p.x,p.y,p.z);nor.push(n.x,n.y,n.z)
   }
  }
- const slices=new Map(),wide=.12
+ const cells=new Map(),wide=.12,cell=v=>Math.floor(v/wide),key=(z,y)=>z*64+y
  for(let i=0;i<at.length;i+=9){
-  const lo=Math.floor((Math.min(at[i+2],at[i+5],at[i+8])-.03)/wide),hi=Math.floor((Math.max(at[i+2],at[i+5],at[i+8])+.03)/wide)
-  for(let k=lo;k<=hi;k++)slices.has(k)?slices.get(k).push(i):slices.set(k,[i])
+  const low=k=>cell(Math.min(at[i+k],at[i+k+3],at[i+k+6])-.03),high=k=>cell(Math.max(at[i+k],at[i+k+3],at[i+k+6])+.03)
+  for(let z=low(2);z<=high(2);z++)for(let y=low(1);y<=high(1);y++){const k=key(z,y);cells.has(k)?cells.get(k).push(i):cells.set(k,[i])}
  }
  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),tri=new T.Triangle(a,b,c),spot=new T.Vector3(),share=new T.Vector3()
  // The nearest point on the skin within reach, and the way it faces there. Two
  // panels that meet in an edge both count.
  return function nearest(from,reach,towards){
   let best=reach;const near=[]
-  for(const i of slices.get(Math.floor(from.z/wide))??[]){
+  for(const i of cells.get(key(cell(from.z),cell(from.y)))??[]){
    if(Math.min(at[i],at[i+3],at[i+6])-best>from.x||Math.max(at[i],at[i+3],at[i+6])+best<from.x||Math.min(at[i+1],at[i+4],at[i+7])-best>from.y||Math.max(at[i+1],at[i+4],at[i+7])+best<from.y)continue
    a.fromArray(at,i);b.fromArray(at,i+3);c.fromArray(at,i+6)
    if(tri.getArea()<1e-9)continue

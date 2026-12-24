@@ -7,14 +7,15 @@ import * as T from './three.module.js'
 // it. Here the direction of each point is measured along the rows and across
 // them, with regard to the distances, and evened out where panels meet. The
 // points themselves are not moved.
-const {abs,min,max,floor,hypot,acos,cos,PI}=Math
-const degrees=PI/180
+const {abs,min,max,hypot,acos,cos,PI}=Math
+const degrees=PI/180,l=[0,0,0],r=[0,0,0]
 
 // Direction of a line through three points. On a gentle curve the nearer point
 // tells more. At a fold the longer side wins, so flat metal stays flat right up
 // to the edge.
 function through(at,a,k,b,out){
- const l=[0,1,2].map(i=>at[k+i]-at[a+i]),r=[0,1,2].map(i=>at[b+i]-at[k+i]),h=hypot(...l),g=hypot(...r)
+ for(let i=0;i<3;i++){l[i]=at[k+i]-at[a+i];r[i]=at[b+i]-at[k+i]}
+ const h=hypot(l[0],l[1],l[2]),g=hypot(r[0],r[1],r[2])
  if(h<1e-6&&g<1e-6)return out.fill(0)
  if(h<1e-6||g<1e-6){const d=h<1e-6?r:l,n=max(h,g);for(let i=0;i<3;i++)out[i]=d[i]/n;return out}
  const turn=acos(max(-1,min(1,(l[0]*r[0]+l[1]*r[1]+l[2]*r[2])/(h*g)))),s=max(0,min(1,(turn-9*degrees)/(13*degrees))),fold=s*s*(3-2*s)
@@ -25,7 +26,8 @@ function through(at,a,k,b,out){
 // The first and last point have a neighbour on one side only. Follow the bend
 // of the next three points out to the border.
 function atEnd(at,k,a,b,out){
- const l=[0,1,2].map(i=>at[a+i]-at[k+i]),r=[0,1,2].map(i=>at[b+i]-at[a+i]),h=hypot(...l),g=hypot(...r)
+ for(let i=0;i<3;i++){l[i]=at[a+i]-at[k+i];r[i]=at[b+i]-at[a+i]}
+ const h=hypot(l[0],l[1],l[2]),g=hypot(r[0],r[1],r[2])
  if(h<1e-6)return through(at,a,a,b,out)
  const bend=g<1e-6?1:(l[0]*r[0]+l[1]*r[1]+l[2]*r[2])/(h*g),w=bend>.985?h/(h+g):0
  for(let i=0;i<3;i++)out[i]=l[i]/h+(w?w*(l[i]/h-r[i]/g):0)
@@ -33,8 +35,14 @@ function atEnd(at,k,a,b,out){
 }
 
 export function rowNormals(at,rows,cols,closed=[0,1,2].every(i=>abs(at[i]-at[3*(cols-1)+i])<1e-6)){
- const nor=new Float32Array(rows*cols*3),u=[0,0,0],v=[0,0,0],id=(j,i)=>3*(j*cols+i)
- const face=(j,i)=>{const a=id(j,i),b=id(j,i+1),c=id(j+1,i),d=id(j+1,i+1),e=[0,1,2].map(k=>at[d+k]-at[a+k]),f=[0,1,2].map(k=>at[c+k]-at[b+k]);return [e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]]}
+ const nor=new Float32Array(rows*cols*3),u=[0,0,0],v=[0,0,0],sum=[0,0,0],id=(j,i)=>3*(j*cols+i)
+ // Add the direction of one face, by its size.
+ const face=(j,i)=>{
+  if(j<0||i<0||j>=rows-1||i>=cols-1)return
+  const a=id(j,i),b=a+3,c=a+3*cols,d=c+3
+  const ex=at[d]-at[a],ey=at[d+1]-at[a+1],ez=at[d+2]-at[a+2],fx=at[c]-at[b],fy=at[c+1]-at[b+1],fz=at[c+2]-at[b+2]
+  sum[0]+=ey*fz-ez*fy;sum[1]+=ez*fx-ex*fz;sum[2]+=ex*fy-ey*fx
+ }
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   const k=id(j,i)
   if(cols<3)through(at,id(j,0),id(j,0),id(j,1),u)
@@ -46,19 +54,19 @@ export function rowNormals(at,rows,cols,closed=[0,1,2].every(i=>abs(at[i]-at[3*(
   else if(j>0&&j<rows-1)through(at,id(j-1,i),k,id(j+1,i),v)
   else if(j===0)atEnd(at,k,id(1,i),id(2,i),v)
   else{atEnd(at,k,id(j-1,i),id(j-2,i),v);for(let n=0;n<3;n++)v[n]=-v[n]}
-  let x=u[1]*v[2]-u[2]*v[1],y=u[2]*v[0]-u[0]*v[2],z=u[0]*v[1]-u[1]*v[0],l=hypot(x,y,z)
+  let x=u[1]*v[2]-u[2]*v[1],y=u[2]*v[0]-u[0]*v[2],z=u[0]*v[1]-u[1]*v[0],long=hypot(x,y,z)
   // Around this point the panel folds onto itself or ends in a tip. Take the
   // faces that touch it instead.
-  const sum=[0,0,0];for(const [p,q] of [[j-1,i-1],[j-1,i],[j,i-1],[j,i]])if(p>=0&&q>=0&&p<rows-1&&q<cols-1)face(p,q).forEach((s,n)=>{sum[n]+=s})
+  sum.fill(0);face(j-1,i-1);face(j-1,i);face(j,i-1);face(j,i)
   const m=hypot(...sum)||1
-  if(l<.08||x*sum[0]+y*sum[1]+z*sum[2]<.5*l*m){x=sum[0];y=sum[1];z=sum[2];l=m}
-  nor[k]=x/l;nor[k+1]=y/l;nor[k+2]=z/l
+  if(long<.08||x*sum[0]+y*sum[1]+z*sum[2]<.5*long*m){x=sum[0];y=sum[1];z=sum[2];long=m}
+  nor[k]=x/long;nor[k+1]=y/long;nor[k+2]=z/long
  }
  return nor
 }
 
 export function finishSkin({body,paint}){
- const parts=[],p=new T.Vector3(),n=new T.Vector3()
+ const parts=[],n=new T.Vector3()
  for(const o of body.children){
   const grid=o.geometry?.userData.grid
   if(o.material!==paint||!grid||o.matrixAutoUpdate&&(o.position.lengthSq()||o.scale.lengthSq()!==3||o.quaternion.w!==1))continue

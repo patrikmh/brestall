@@ -4,13 +4,35 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 29 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 30 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Gas och bilar i version 30
+
+[Se bilarna i version 29 och 30](docs/bilar-v30.webp). Bilderna i varje par är tagna från samma plats.
+
+Gasen svarar direkt på alla sju bilarna:
+
+- **Kickdown** – ge full gas i fart, så växlar automaten ner. Med 745 Original i 45 km/h stiger varvet från 2 200 till 5 500 på en tredjedels sekund. Bilen drar nästan 40 procent bättre den första kvartssekunden.
+- **Lite gas räcker** – bilen drar framåt så snart du nuddar gasen, även i fart. Tidigare behövdes ungefär en tredjedels gas för att hålla 45 km/h.
+- **Efter ett gassläpp** – växeln ligger kvar när du lättar en kort stund. Gasar du igen är draget två tredjedelar starkare än i version 29.
+- **Från stillastående** – nästan all dragkraft finns där efter 0,04 sekunder, mot 0,1 tidigare.
+- **Ljud och kamera** – motorn hugger till och kameran släpper efter i samma ögonblick som du gasar.
+- **Gasspaken på mobilen** – har du dragit tummen förbi full gas räcker det att vända den för att gasen ska börja släppa.
+
+Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
+
+- **Speglingar** – lack, glas, krom och navkapslar speglar platsen där bilen står. Bilden följer med när du kör.
+- **Lyktor** – bakom det räfflade glaset finns en spegelskål och en glödlampa. Du ser in i dem, och glöden flyttar sig med kameran.
+- **Plåt** – springorna runt dörrar, luckor och skärmar är skarvar där kanten viker in. Ytorna är jämna, så att speglingarna löper mjukt.
+- **Tak** – lågt solljus lägger inte längre en orange slöja över lacken.
+
+Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
 
 ## Fyra utmaningar i version 29
 
@@ -74,15 +96,15 @@ Spinnet hörs som ett rasp på is och ett dovare knaster i snö. Snön skjuter u
 
 | Modell | Körkänsla | 0–40 km/h med Original |
 | --- | --- | ---: |
-| PV544 | Snabb styrning och kraftig motorbroms | 3,37 s |
-| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 3,82 s |
-| 145 | Lugn styrning, kränger mer i kurvor | 3,83 s |
-| 244 | Direkt styrning, lätt att ställa ut | 3,32 s |
-| 245 | Stadigare bakvagn än 244 | 3,65 s |
-| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,14 s |
-| 745 | Lätt motorbroms, håller långa sladdar | 3,41 s |
+| PV544 | Snabb styrning och kraftig motorbroms | 3,29 s |
+| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 3,77 s |
+| 145 | Lugn styrning, kränger mer i kurvor | 3,79 s |
+| 244 | Direkt styrning, lätt att ställa ut | 3,27 s |
+| 245 | Stadigare bakvagn än 244 | 3,61 s |
+| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,10 s |
+| 745 | Lätt motorbroms, håller långa sladdar | 3,37 s |
 
-Tiderna är mätta i version 28 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
+Tiderna är mätta i version 30 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
 
 ## Dubbla spakar
 
@@ -193,7 +215,10 @@ Bilarna är uppdelade i flera moduler.
 | `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
 | `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |
 | `bumpers.js` | Stötfångare och nedre karossplåtar |
-| `tail.js` | Bakljus och blinkers |
+| `front.js`, `tail.js` | Grill och strålkastare, bakljus och blinkers |
+| `lamps.js` | Lyktglas med räfflor, spegelskålar och glödlampor |
+| `skin.js`, `seams.js` | Jämna ytor, och skarvarna runt dörrar, luckor och skärmar |
+| `nearby.js` | Bilden av omgivningen som lack, glas och krom speglar |
 | `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
 | `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
 | `cabin.js` | Kupé, instrument och förare |
