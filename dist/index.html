@@ -153,6 +153,7 @@ h1{text-transform:none}
 </style>
 <link rel="stylesheet" href="thumbsticks.css">
 <link rel="stylesheet" href="trials.css">
+<link rel="stylesheet" href="feats.css">
 </head>
 <body>
 <audio id="backupEngine" preload="auto" playsinline loop src="art/motor.wav"></audio>
@@ -164,9 +165,10 @@ h1{text-transform:none}
 <button id="tune" title="Byt trimnivå (T)"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span id="trimName">Original</span></button>
 <button id="finish" title="Välj lack (F)" aria-label="Välj lack"><i id="swatch"></i><span>Lack</span></button>
 <button id="go"><span>KÖR</span></button></div>
-<div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> Handbroms</span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>M</kbd> Mätare</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
+<div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> Handbroms</span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>B</kbd> Märken</span><span><kbd>M</kbd> Mätare</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
 <button id="lights" aria-pressed="false" aria-label="Helljus" title="Helljus (H)"><svg viewBox="0 0 24 24"><path d="M11 5q-2 7 0 14C26 19 26 5 11 5Z"/><path class="lower" d="M2 9l5-3m-5 7 5-3m-5 7 5-3m-5 7 5-3"/><path class="upper" d="M2 6h5m-5 4h5m-5 4h5m-5 4h5"/></svg></button>
 <button id="weather" title="Körmiljö, vibrationer och instrument (V)" aria-label="Körmiljö, vibrationer och instrument"><svg viewBox="0 0 24 24"><path d="M6 17a4 4 0 1 1 2-7.5 5.3 5.3 0 0 1 10 2A2.8 2.8 0 1 1 18 17H6zM7 20v.2M12 21v.2M17 20v.2M3 9a4 4 0 0 1 7-3M1 4l1 1M6 2v1M11 3l-1 1"/></svg></button>
+<button id="badges" title="Märken (B)" aria-label="Märken"><i aria-hidden="true"></i><span id="badgeCount"></span></button>
 <div id="glass" hidden>
 <section id="panel" role="dialog" aria-modal="true" aria-labelledby="caption">
 <div class="line"><strong id="caption">Vinterkväll</strong><button id="accept">Klar ✓</button></div>
@@ -182,6 +184,7 @@ h1{text-transform:none}
 <b>Instrument</b><div class="switch" id="dialView"></div>
 <b>Storlek</b><div class="switch" id="scales"></div>
 <b>Utmaningar</b><div class="switch" id="trialList"></div>
+<b>Märken</b><div class="switch"><button id="albumLink"></button></div>
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
 <summary>Spakar, handkontroll och körtips</summary>
@@ -192,6 +195,7 @@ h1{text-transform:none}
 <p id="driftModel"></p>
 <p>Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
 <p>Gula skyltar på parkeringen visar fyra utmaningar. Kör fram till en så står det högst upp vad du ska göra. Omstart börjar om samma utmaning.</p>
+<p>Du kan också låsa upp märken medan du kör fritt, till exempel genom att sladda en åtta. Tryck på B för att se alla.</p>
 <p>Tryck på C för att byta kamera.</p>
 <p>Håll fullgas över 3 800 varv/min i minst 0,35 s. Släpp helt och ge fullgas igen efter 0,12–0,32 s för en avgassmäll. Det lilla gula strecket på varvräknaren visar gränsen.</p>
 <p>Tryck mitt på instrumentet eller använd M för att byta mätarvy. Ytterkanterna styr blinkers.</p>
@@ -214,6 +218,11 @@ h1{text-transform:none}
  <span id="trialScore"></span>
  <svg id="trialAgain" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.4 8.4 0 1 1 2 8M4 4v6h6"/></svg>
  <i id="trialBar"></i>
+</button>
+<button id="feat" data-state="step" title="Visa alla märken" hidden>
+ <i id="featArt" aria-hidden="true"></i>
+ <span id="featWords" role="status"><strong id="featName"></strong><span id="featNote"></span></span>
+ <i id="featBar"></i>
 </button>
 <div id="spinLamp" data-level="0" role="img" aria-label="Hjulspinn" title="Hjulspinn">
  <svg viewBox="0 0 34 27" aria-hidden="true">
@@ -239,6 +248,11 @@ h1{text-transform:none}
  </div>
  <button id="hand" aria-label="Handbroms" aria-pressed="false" title="Handbroms (Mellanslag)"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="8.3"/><path d="M5 6a12 12 0 0 0 0 16M23 6a12 12 0 0 1 0 16M14 9.5v5.5M14 18.3v.2" stroke-width="2"/></svg>HAND</button>
 </div></div>
+<section id="album" role="dialog" aria-modal="true" aria-labelledby="albumTitle" hidden>
+<div id="albumPage">
+ <div class="line"><h2 id="albumTitle">Märken</h2><span id="albumCount"></span><button id="albumClose">Klar ✓</button></div>
+ <div id="albumList" role="list"></div>
+</div></section>
 <section id="testResult" role="dialog" aria-modal="true" aria-labelledby="steady" hidden>
 <div class="readings">
  <small id="testDetail"></small>

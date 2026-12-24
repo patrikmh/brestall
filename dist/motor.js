@@ -9,10 +9,11 @@ const defaults={
  impact:0,pop:0,chime:0,ignition:false,flash:0,high:false,wall:0,wallDelay:.08,wallPan:0,roof:0,storm:0,camera:1
 }
 // Short bell notes for the challenges, as delay, pitch, strength and decay:
-// start, point, end without a medal, bronze, silver and gold.
+// start, point, end without a medal, bronze, silver, gold and a new badge.
 const chimes=[
  [[0,784,.11,16]],[[0,1175,.19,9],[.07,1568,.15,8]],[[0,440,.15,8],[.13,349,.15,6]],
- [[0,587,.17,8],[.11,880,.19,5]],[[0,587,.17,8],[.1,740,.18,7],[.2,1109,.2,4.5]],[[0,587,.17,8],[.09,740,.18,8],[.18,880,.19,7],[.3,1175,.24,3.2]]
+ [[0,587,.17,8],[.11,880,.19,5]],[[0,587,.17,8],[.1,740,.18,7],[.2,1109,.2,4.5]],[[0,587,.17,8],[.09,740,.18,8],[.18,880,.19,7],[.3,1175,.24,3.2]],
+ [[0,196,.2,30],[.04,1047,.16,9],[.12,1319,.17,8],[.2,1568,.19,7],[.32,2093,.2,4]]
 ]
 export class Motor{
  constructor(rate,bank=null){
