@@ -94,7 +94,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     // promise. The third says how much they have eaten of the cloud.
     vec2 thread=position.xy*made.x*(shoots>.5?vec2(.30,.92):vec2(1.7*grown))+vec2(own*37.,own*61.)-vec2(age*.5*shoots,0.);
     skyA.w=thread.x;skyB.w=thread.y;skyC.w=mix(mix(.62,.34,shoots),1.,t)*(1.-fire)*(1.-.52*vapour);
-    float fade=smoothstep(0.,.05,t)*(vapour>.5?1.-smoothstep(.2,1.,t):fire>.5?1.-smoothstep(.72,1.,t):(1.-smoothstep(.68,1.,t))*(1.-.62*t))*smoothstep(.6,2.2,-at.z);
+    float fade=smoothstep(0.,.05,t)*(vapour>.5?1.-smoothstep(.2,1.,t):fire>.5?1.-smoothstep(.72,1.,t):(1.-smoothstep(.68,1.,t))*(1.-.62*t))*smoothstep(.9,4.6,-at.z);
     info=vec4(f-n,made.y*fade,-at.z,max(.10,half_*.32));
    }`,
   fragmentShader:`${airDepth}uniform sampler2D lightA,lightB,threads;uniform vec4 subject;
