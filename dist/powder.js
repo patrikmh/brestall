@@ -36,9 +36,9 @@ export function makePowder({R,air,coarse,light,ground,loader}){
    void main(){vec2 at=vec2(vUV.x,clamp(vUV.y,.0005,.9995)/3.);gl_FragColor=vec4(texture2D(sheet,at+vec2(0.,(2.-part)/3.)).rgb,texture2D(sheet,at).g);}`})
   pass(R,m,A);m.uniforms.part.value=1;pass(R,m,B);m.dispose();sheet.dispose()
  })
- const batch=new T.Mesh(geo,new T.ShaderMaterial({...overlay,uniforms:{...light,...ground,sceneDepth:air.depth,flurry:air.specks,subject:air.subject,lightA:{value:A.texture},lightB:{value:B.texture}},
+ const batch=new T.Mesh(geo,new T.ShaderMaterial({...overlay,uniforms:{...light,...ground,sceneDepth:air.depth,threads:air.threads,subject:air.subject,lightA:{value:A.texture},lightB:{value:B.texture}},
   vertexShader:snowRadiance+cloudLight+`uniform sampler2D field,relief;attribute vec4 born,sent,made;
-   varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay;varying vec3 skyA,skyB,skyC,skyD,skyE,skyF,sunWay;
+   varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay,skyA,skyB,skyC;varying vec3 skyD,skyE,skyF,sunWay;
    vec2 cell(float n){return vec2(mod(n,8.),7.-floor(n/8.));}
    void main(){
     float age=seconds-born.w,t=age/sent.w,fire=step(15.5,made.z),vapour=step(7.5,made.z)*(1.-fire),kind=mod(made.z,8.),shoots=step(1.5,kind)*(1.-vapour),own=made.w;
@@ -60,6 +60,9 @@ export function makePowder({R,air,coarse,light,ground,loader}){
      u=seen>.05?normalize(go.xy):vec2(0.,1.);side=u.x<0.?-1.:1.;v=vec2(-u.y,u.x)*side;
      corner=u*(position.x+.44)*made.x*mix(.55,1.,seen)+v*position.y*made.x*.92;
     }
+    // Snow that is on its way somewhere is drawn out along the way, so that one
+    // cloud runs into the next. As it slows down it rounds off.
+    else if(vapour<.5){vec2 go=(viewMatrix*vec4(sent.xyz*exp(-k*age)+.6*wind,0.)).xy;float fast=length(go);go/=max(.01,fast);corner+=go*dot(corner,go)*min(1.15,.17*fast);}
     vec3 at=middle+vec3(corner,0.);
     gl_Position=projectionMatrix*vec4(at,1.);
     float f=vapour>.5?5.+10.*sqrt(t):fire>.5?1.+9.*t:15.*mix(max(thin,shoots*.16),1.,t),n=floor(f),row=(vapour>.5?mod(kind,2.):kind)*16.;vec2 uv=position.xy*.985+.5;
@@ -69,7 +72,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     // The sky is brighter where the sun has gone down, so it is looked up in
     // the same six directions as the pictures hold.
     vec3 U=(vec4(u,0.,0.)*viewMatrix).xyz,V=(vec4(v,0.,0.)*viewMatrix).xyz,W=(vec4(0.,0.,1.,0.)*viewMatrix).xyz;
-    skyA=airAround(U,q,near);skyB=airAround(-U,q,near);skyC=airAround(V,q,near);skyD=airAround(-V,q,near);skyE=airAround(W,q,near);skyF=airAround(-W,q,near);
+    skyA.rgb=airAround(U,q,near);skyB.rgb=airAround(-U,q,near);skyC.rgb=airAround(V,q,near);skyD=airAround(-V,q,near);skyE=airAround(W,q,near);skyF=airAround(-W,q,near);
     #define LOCAL(d) (way=(viewMatrix*vec4(d,0.)).xyz,vec3(dot(way.xy,u),dot(way.xy,v),way.z))
     sunWay=LOCAL(keyDir);
     // With the way to the masts goes how much the cloud gives way for the car,
@@ -78,40 +81,51 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     beamWay=vec4(LOCAL(beamsFrom),-(viewMatrix*vec4(center.x,.874,center.y,1.)).z);
     // Close to the ground there is more snow smoke above, and less light.
     float open=mix(.74,1.07,smoothstep(0.,1.3,q.y-floor_))*(.94+.12*fract(own*17.));
-    skyA*=open;skyB*=open;skyC*=open;skyD*=open;skyE*=open;skyF*=open;
+    skyA.rgb*=open;skyB.rgb*=open;skyC.rgb*=open;skyD*=open;skyE*=open;skyF*=open;
     // With the sun goes how hot a flame is, with the masts the height over the
     // ground, where a cloud gets a soft foot.
     sun=vec4(keyLight*open,fire*pow(1.-t,1.4));lamps=vec4(mastLight*open,(q.y-floor_)/max(.10,made.x*.09)+.25);
     // With the lamps of the car goes how crumbly the cloud is. Young snow smoke
     // is full of grains, later only the finest dust is left.
     beams=vec4(carLight,(1.-vapour)*(1.-fire)*(1.-t)*(1.-t)*smoothstep(.05,.45,made.y));
+    // Where in the threads this spot lies, in metres, so that they are as fine
+    // in a large cloud as in a small one. Jets draw them out along their way.
+    // It rides along with three of the colours: fifteen is all a phone has to
+    // promise. The third says how much they have eaten of the cloud.
+    vec2 thread=position.xy*made.x*(shoots>.5?vec2(.30,.92):vec2(1.7*grown))+vec2(own*37.,own*61.)-vec2(age*.5*shoots,0.);
+    skyA.w=thread.x;skyB.w=thread.y;skyC.w=mix(mix(.62,.34,shoots),1.,t)*(1.-fire);
     float fade=smoothstep(0.,.05,t)*(vapour>.5?1.-smoothstep(.2,1.,t):fire>.5?1.-smoothstep(.72,1.,t):(1.-smoothstep(.68,1.,t))*(1.-.62*t))*smoothstep(.6,2.2,-at.z);
     info=vec4(f-n,made.y*fade,-at.z,max(.10,half_*.32));
    }`,
-  fragmentShader:`${airDepth}uniform sampler2D lightA,lightB,flurry;uniform vec4 subject;
-   varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay;varying vec3 skyA,skyB,skyC,skyD,skyE,skyF,sunWay;
+  fragmentShader:`${airDepth}uniform sampler2D lightA,lightB,threads;uniform vec4 subject;
+   varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay,skyA,skyB,skyC;varying vec3 skyD,skyE,skyF,sunWay;
    // Light from any direction, put together from the six that are stored. Snow
    // swallows next to nothing, so even the far side of a cloud is never dark.
    float six(vec3 d,vec3 a,vec3 b){vec3 w=d*d;return dot(w,mix(b,a,step(0.,d)));}
    void main(){
-    vec4 a=mix(texture2D(lightA,tile.xy),texture2D(lightA,tile.zw),info.x);
-    vec3 b=mix(texture2D(lightB,tile.xy).rgb,texture2D(lightB,tile.zw).rgb,info.x);
+    // Folds and threads that are finer than the stored picture. They push it out
+    // of its round shape, and eat into the cloud from its edges, more the older
+    // it is.
+    vec3 fine=vec3(skyA.w,skyB.w,skyC.w);vec2 fold=vec2(texture2D(threads,fine.xy*.31).r,texture2D(threads,fine.xy*.83+.37).r),push=(fold-.55)*.016*fine.z;
+    vec4 a=mix(texture2D(lightA,tile.xy+push),texture2D(lightA,tile.zw+push),info.x);
+    vec3 b=mix(texture2D(lightB,tile.xy+push).rgb,texture2D(lightB,tile.zw+push).rgb,info.x);
     // It bulges towards the viewer in the middle and fades where it meets the
     // ground, a wall or the car.
-    float room=sceneZ()-info.z+info.w*(.8*a.a-.1),soft=clamp(room/info.w,0.,1.)*clamp(lamps.w,0.,1.),cover=a.a*info.y*soft,heat=sun.w;
+    float room=sceneZ()-info.z+info.w*(.8*a.a-.1),soft=clamp(room/info.w,0.,1.)*clamp(lamps.w,0.,1.),cover,heat=sun.w;
     // The driver must be able to see the car, so what lies in front of it is
     // thinned out. subject is the frame around the car in the picture.
     vec2 off=(gl_FragCoord.xy*2./vec2(textureSize(sceneDepth,0))-subject.xy)/(subject.zw+.012);off*=off;
-    cover*=1.-lampWay.w*(1.-smoothstep(.45,1.7,dot(off,off)))*smoothstep(-.5,.9,beamWay.w-info.z);
-    float mean=.45+.55*dot(a.rgb+b,vec3(.16667));vec3 p=.40+.68*a.rgb,n=.40+.68*b;
-    vec3 c=(skyA*p.r+skyB*n.r+skyC*p.g+skyD*n.g+skyE*p.b+skyF*n.b)*.225;
+    // As it thins out the light goes right through.
+    float mean=.45+.55*dot(a.rgb+b,vec3(.16667)),through=.42*fine.z*fine.z;
+    vec3 p=mix(.40+.68*a.rgb,vec3(.78),through),n=mix(.40+.68*b,vec3(.78),through),c=(skyA.rgb*p.r+skyB.rgb*n.r+skyC.rgb*p.g+skyD*n.g+skyE*p.b+skyF*n.b)*.225;
     c+=sun.rgb*six(sunWay,p*p,n*n)*(.60+.80*pow(max(0.,-sunWay.z),4.))+lamps.rgb*(1.55*six(lampWay.xyz,p*p,n*n)+.34*mean)+beams.rgb*(.85*six(beamWay.xyz,p,n)+.25*mean);
-    // Light that bounces about between the grains loses some of its colour.
-    c=mix(c,vec3(dot(c,vec3(.24,.69,.07))),.22);
-    // Grains, each with a lit side and one in the shade.
-    float grainy=beams.w;
-    vec2 at=tile.xy*24.+info.w*31.;float g=texture2D(flurry,at).r,h=texture2D(flurry,at+normalize(sunWay.xy*sun.g+lampWay.xy*lamps.g+vec2(0.,.05))*.016).r;
-    cover=min(1.,cover*mix(1.,.88+.5*g,grainy));c*=1.+grainy*(.6*(g-h)+.18*(g-.3));
+    // Light that bounces about between the grains loses some of its colour, and
+    // comes out a little bluer, as from the snow on the ground.
+    c=mix(c,vec3(dot(c,vec3(.24,.69,.07))),.22)*vec3(.96,1.,1.046);
+    // Powder makes the young snow smoke uneven.
+    float dust=texture2D(threads,fine.xy*1.25).g-.5,torn=(1.-(.62*fold.x+.38*fold.y))*1.4*fine.z,thick=clamp((a.a-torn*(1.-a.a)*.9)/(1.-.35*fine.z),0.,1.);thick*=.35+thick*(1.3-.65*thick);
+    cover=min(1.,thick*info.y*soft*(1.+(.35+beams.w)*dust*1.15))*(1.-lampWay.w*(1.-smoothstep(.45,1.7,dot(off,off)))*smoothstep(-.5,.9,beamWay.w-info.z));
+    c*=1.+(fold.x-.55)*.30*fine.z+(.25+beams.w)*dust*.34;
     // Burning petrol: white where it is dense and young, then orange, then soot.
     if(heat>0.){float hot=heat*a.a*a.a*clamp(1.75-1.5*mean,.25,1.);gl_FragColor=vec4(vec3(17.,8.,3.)*pow(vec3(hot),vec3(1.25,1.9,3.))*info.y*soft,cover*.30*(1.-heat));return;}
     gl_FragColor=vec4(c*cover,cover);
