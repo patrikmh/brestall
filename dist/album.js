@@ -4,7 +4,7 @@ import {sticker} from './stickers.js'
 // The badges on the screen: a line for what the driver is in the middle of, a
 // note when a badge is won, and the page with all of them.
 export function openAlbum({get:$,game,onOpen=()=>{}}){
- if(!document.querySelector)return {draw(){},won(){},open(){},close(){},get shown(){return false}}
+ if(!document.querySelector)return {draw(){},won(){},open(){},close(){},refresh(){},clear(){},get shown(){return false}}
  const el=Object.fromEntries(['feat','featArt','featName','featNote','featBar','album','albumList','albumCount','albumClose','badges','badgeCount','albumLink'].map(n=>[n,$(n)])),queue=[]
  const all=feats.length,count=()=>game.saved.won.length+' av '+all
  let toast=0,step=null,since=0,art='',rows=null

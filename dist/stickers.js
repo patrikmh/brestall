@@ -48,8 +48,11 @@ const art={
  stolpskott:['round','#7da7c9',`<path d="M8 78h84v20H8z" fill="${white}"/>`+line('M56 82V56Q56 42 44 36L30 29',ink,5.6)+`<path d="M33 24l-15-3 3 13 9 2z" fill="${gold}"/>`+star(62,60,17,red,9,.6)+star(62,60,9,gold,9,.6)+side(83,70,-7,1.25,blue)+star(38,19,4,gold)+star(50,15,5,gold)+star(63,19,4,gold)+line('M36 19q14-12 29 0',gold,1.8)],
  fikapaus:['round','#b97b4b',`<ellipse cx="46" cy="76" rx="32" ry="7" fill="${white}"/><path d="M22 44h44q0 30-22 30T22 44z" fill="${white}"/>`+line('M65 48q12-2 11 8t-15 9',white,5)+`<ellipse cx="44" cy="44" rx="22" ry="5.500" fill="#5a3420"/>`+line('M35 36q-5-6 0-11t0-11M46 34q-5-6 0-11t0-11M57 36q-5-6 0-11t0-11',white,3)+at(73,74,0,1,`<circle r="13" fill="#e2a259"/>`+line('M0 0q4-4 5 1t-5 5-7-5 7-9 10 6',"#8a5128",2.8)+dots([[-7,-6,1.200],[5,-8,1.200],[8,6,1.200],[-5,8,1.200],[0,-3,1.200]],white))]
 }
-// One sticker as an svg image. size is only needed when it is drawn on a canvas.
+// One sticker as an svg image. size is only needed when it is drawn on a
+// canvas. Each copy cuts with a shape of its own: one that lies on a page that
+// is hidden can't be counted on.
+let copies=0
 export function sticker(id,size=0){
- const [shape,colour,content]=art[id],d=shapes[shape]
- return `<svg class="sticker" viewBox="-3 -3 106 106" xmlns="http://www.w3.org/2000/svg"${size?` width="${size}" height="${size}"`:' aria-hidden="true"'} fill="none" stroke-linecap="round" stroke-linejoin="round"><clipPath id="cut-${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${white}" stroke="${white}" stroke-width="9"/><g clip-path="url(#cut-${id})"><path d="${d}" fill="${colour}"/>${content}</g></svg>`
+ const [shape,colour,content]=art[id],d=shapes[shape],cut='cut-'+id+'-'+copies++
+ return `<svg class="sticker" viewBox="-3 -3 106 106" xmlns="http://www.w3.org/2000/svg"${size?` width="${size}" height="${size}"`:' aria-hidden="true"'} fill="none" stroke-linecap="round" stroke-linejoin="round"><clipPath id="${cut}"><path d="${d}"/></clipPath><path d="${d}" fill="${white}" stroke="${white}" stroke-width="9"/><g clip-path="url(#${cut})"><path d="${d}" fill="${colour}"/>${content}</g></svg>`
 }
