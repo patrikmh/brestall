@@ -238,7 +238,8 @@ export function createMotor(report=()=>{}){
  async function startGraph(){
   if(ctx.audioWorklet&&typeof AudioWorkletNode==='function'){
    try{
-    await ctx.audioWorklet.addModule(new URL('./motor.js',import.meta.url))
+    // The import map does not reach the audio thread, so take the version along.
+    await ctx.audioWorklet.addModule(new URL('./motor.js'+new URL(import.meta.url).search,import.meta.url))
     if(queued)return
     const node=new AudioWorkletNode(ctx,'snow-motor',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{samples:loaded}})
     primary=node

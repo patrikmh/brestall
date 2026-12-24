@@ -18,7 +18,7 @@ export const heft=mass=>sqrt(mass/(mass+420))
 const spring=v=>.07+.25*exp(-v*.42)
 // The size of a car as the crashes see it, from its measures. The nose is as
 // far in front of the middle of the wheels as nose says.
-const noses={544:2.04,144:2.10,145:2.10,244:2.30,245:2.30,744:2.33,745:2.34}
+const noses={544:2.04,144:2.10,145:2.10,244:2.30,245:2.30,744:2.33,745:2.34,940:2.31,945:2.31,850:2.28,855:2.28}
 export function formOf(model,spec,chassis){
  const nose=noses[model]??spec.length/2
  return {w:spec.width/2,l:spec.length/2,mid:spec.length/2-nose,nose,tail:spec.length-nose,mass:chassis.mass,turn:chassis.inertia,offset:chassis.offset,long:model%10===5}

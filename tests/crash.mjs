@@ -9,10 +9,12 @@ import {createBreakables,footing} from '../dist/breakables.js'
 import {createDamage,depthOf,dentField,refine} from '../dist/damage.js'
 import {createSnowmen,skittles,alley,snowmen,blotsFor} from '../dist/snowmen.js'
 import {createBlots,stretch} from '../dist/blots.js'
+import {mergeGeometries} from '../dist/geometry.js'
 import {obstacles} from '../dist/site.js'
 import {Chassis} from '../dist/chassis.js'
 import {variants} from '../dist/coachwork.js'
 import {classicSpecs,models} from '../dist/classics.js'
+import {nineties} from '../dist/nineties.js'
 
 const {PI,abs,cos,hypot,max,min,sin,sqrt}=Math,near=(a,b,e,text)=>assert(abs(a-b)<=e,(text??'')+' '+a+' '+b)
 let seed=7;const rand=()=>((seed=(seed*16807)%2147483647)/2147483647)
@@ -40,7 +42,7 @@ for(let k=0;k<300;k++){
  const px=a.mass*a.vx+b.mass*b.vx,pz=a.mass*a.vz+b.mass*b.vz,energy=o=>o.mass*(o.vx**2+o.vz**2+o.turn*o.omega**2),before=energy(a)+energy(b)
  const v=bump(a,b,h);near(a.mass*a.vx+b.mass*b.vx,px,1e-6);near(a.mass*a.vz+b.mass*b.vz,pz,1e-6);assert(energy(a)+energy(b)<=before+1e-6);assert(v>=0)
 }
-const forms=models.map(m=>formOf(m,{...variants,...classicSpecs}[m],new Chassis(m,{...variants,...classicSpecs}[m])))
+const specs={...variants,...classicSpecs,...nineties},forms=models.map(m=>formOf(m,specs[m],new Chassis(m,specs[m])))
 for(const f of forms){assert(f.w>.75&&f.w<.92&&f.l>2.1&&f.l<2.5,JSON.stringify(f));near(f.nose+f.tail,2*f.l,1e-9)}
 // Drives a car at what is given, for a while, and tells how it went.
 function drive(list,{x=0,z=0,yaw=0,vx=0,vz=0,omega=0,secs=1.5,form=forms[0],parked=[]}){
@@ -136,6 +138,9 @@ for(const o of obstacles())assert(firm[o[4]],String(o[4]))
  assert.notEqual(shell.geometry,whole);const p=shell.geometry.attributes;let front=9;for(let i=0;i<p.position.count;i++){if(p.position.getY(i)<.15)front=min(front,p.position.getZ(i));near(hypot(p.normal.getX(i),p.normal.getY(i),p.normal.getZ(i)),1,.001)}assert(front>-2.35+d.deep*.5,'the nose is still '+front)
  const deep=damage.survey(body).most;damage.dent(body,{...nose,force:14},size);let twice=9;for(let i=0;i<p.position.count;i++)if(p.position.getY(i)<.15)twice=min(twice,shell.geometry.attributes.position.getZ(i));assert(twice<front+deep*.5,'the same crash again does less')
  assert(damage.repair(body));assert.equal(shell.geometry,whole);assert(!damage.lampAt(body,{x:-.6,y:.7,z:-2.45}).broken);assert(!damage.repair(body))
+ // One mesh can hold the glass of all four corners, and each breaks by itself.
+ const amber=new T.Mesh(mergeGeometries([[-.7,-2.36],[.7,-2.36],[-.7,2.4],[.7,2.4]].map(([x,z])=>new T.BoxGeometry(.2,.1,.02).translate(x,.6,z))),new T.MeshBasicMaterial),four=new T.Group;amber.material.userData.road=false;four.add(amber);four.updateMatrixWorld(true);const lit=createDamage({fits:()=>({cell:.09,lens:true})})
+ assert.equal(lit.dent(four,{...nose,u:.6,wide:.5,force:12},size).broken.length,1);const all=lit.lamps(four);assert.equal(all.length,4);assert.deepEqual(all.filter(l=>l.broken).map(l=>[l.side,Math.sign(l.z),l.main]),[[1,-1,false]])
  // A piece that falls off leaves the car, and comes back.
  const bar=new T.Mesh(new T.BoxGeometry(1.7,.15,.1),new T.MeshBasicMaterial);bar.position.set(0,.45,-2.4);const other=new T.Group;other.add(bar);other.updateMatrixWorld(true)
  const off=damage.tear(other,q=>q.z1<-2);assert.equal(off.meshes.length,1);near(off.box.max.x-off.box.min.x,1.7,1e-6);assert.equal(damage.tear(other,q=>q.z1<-2),null);damage.repair(other);assert(damage.tear(other,q=>q.z1<-2))

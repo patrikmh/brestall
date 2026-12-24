@@ -138,11 +138,14 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   for(let i=0;i<n;i++){const x=N.getX(i),y=N.getY(i),z=N.getZ(i),a=B[0]*x+B[1]*y+B[2]*z,c=B[3]*x+B[4]*y+B[5]*z,d=B[6]*x+B[7]*y+B[8]*z,l=1/(hypot(a,c,d)||1);p.smooth[i*3]=a*l;p.smooth[i*3+1]=c*l;p.smooth[i*3+2]=d*l}
   // How far each corner has moved, and how badly the finish has suffered.
   p.shift=new T.BufferAttribute(new Float32Array(n*4),4);for(let i=0;i<n;i++)p.shift.array[i*4+3]=1
-  // The two sides of a lens are lamps of their own. The main ones light the road.
-  if(p.lens)for(const side of [-1,1]){
-   const sum=[0,0,0];let k=0;for(let i=0;i<n;i++)if(rest[i*3]*side>0){k++;for(let j=0;j<3;j++)sum[j]+=rest[i*3+j]}
-   if(!k)continue
-   const kind=p.mesh.material.uniforms?.kind?.value;p.lamps.push({side,x:sum[0]/k,y:sum[1]/k,z:sum[2]/k,main:kind===undefined||kind===0||kind===1.25,broken:false})
+  // Every corner of the car has lamps of its own, also when one mesh holds the
+  // same kind of glass for all four. The main ones light the road.
+  if(p.lens){
+   const at=p.corner=new Int8Array(n).fill(-1),kind=p.mesh.material.uniforms?.kind?.value,main=p.mesh.material.userData.road??(kind===undefined||kind===0||kind===1.25)
+   for(const end of [-1,1])for(const side of [-1,1]){
+    const sum=[0,0,0];let k=0;for(let i=0;i<n;i++)if(rest[i*3]*side>0&&rest[i*3+2]*end>0){k++;at[i]=p.lamps.length;for(let j=0;j<3;j++)sum[j]+=rest[i*3+j]}
+    if(k)p.lamps.push({side,x:sum[0]/k,y:sum[1]/k,z:sum[2]/k,main,broken:false})
+   }
   }
   b.setAttribute('shift',p.shift);p.gone=new Uint8Array(n)
   yield
@@ -225,10 +228,10 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    }
    if(!any)continue
    // A lens does not bend. It breaks, all of it, when one corner is pushed in.
-   for(const l of p.lamps){
-    if(!l.broken){let m=0;for(let i=0;i<n;i++)if(rest[i*3]*l.side>0)m=max(m,hypot(moved[i*3],moved[i*3+1],moved[i*3+2]));if(m>.042){l.broken=true;field.broken.push(l)}}
-    for(let i=0;i<n;i++)if(rest[i*3]*l.side>0)S[i*4+3]=+!l.broken
-   }
+   p.lamps.forEach((l,k)=>{
+    if(!l.broken){let m=0;for(let i=0;i<n;i++)if(p.corner[i]===k)m=max(m,hypot(moved[i*3],moved[i*3+1],moved[i*3+2]));if(m>.042){l.broken=true;field.broken.push(l)}}
+    for(let i=0;i<n;i++)if(p.corner[i]===k)S[i*4+3]=+!l.broken
+   })
    // Turn the normals as much as the triangles have turned.
    const now_=facing(bent.index?.array,rest,moved,n,mark)
    for(let i=0;i<n;i++)if(mark[i]){

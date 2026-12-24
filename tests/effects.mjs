@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import * as T from '../dist/three.module.js'
+import {makeFlash} from '../dist/afterfire.js'
+import {makePowder} from '../dist/powder.js'
 import {landing} from '../dist/grains.js'
 
 // Crumbs from the tyres are drawn from a formula. Compare it with a simulation
@@ -41,3 +44,29 @@ for(const file of fs.readdirSync(new URL('../dist/',import.meta.url)).filter(f=>
 }
 assert.ok(steps>300)
 console.log(`PASS ${count} crumbs land within ${(furthest*100).toFixed(1)} cm and ${(latest*1000).toFixed(0)} ms of a simulation, ${steps} shader steps in order`)
+
+// The game skips the full scene traversal while driving. The halo has to
+// follow the exhaust on every frame of a burst even with the scene frozen.
+{
+ const scene=new T.Scene(),car=new T.Group(),body=new T.Group(),halo=new T.Sprite()
+ scene.matrixWorldAutoUpdate=false
+ scene.add(car);car.add(body);body.userData.outlet=new T.Vector3(-.72,.24,2.4)
+ const flash=makeFlash(scene,parent=>{parent.add(halo);return halo},()=>{})
+ flash.fire(1)
+ for(const x of [45,46]){
+  car.position.set(x,0,9);flash.update(1/30,body,car);car.updateMatrixWorld()
+  assert(halo.visible&&halo.position.x>40)
+  assert(new T.Vector3().setFromMatrixPosition(halo.matrixWorld).equals(halo.position),'Exhaust halo left behind')
+ }
+}
+
+// Mirroring a powder sprite reverses its winding. Keep both orientations in
+// one draw so the left and right tyres can each throw a visible jet.
+{
+ const scene=new T.Scene(),R={setRenderTarget(){},getClearAlpha(){return 1},setClearAlpha(){},clear(){}}
+ makePowder({R,air:{scene},coarse:true,loader:{load(){}}})
+ const material=scene.children[0].material
+ assert.equal(material.side,T.DoubleSide,'Mirrored powder would be culled')
+ assert.equal(material.forceSinglePass,true)
+}
+console.log('PASS exhaust halo follows the car and mirrored powder renders in one pass')

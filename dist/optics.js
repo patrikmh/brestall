@@ -84,8 +84,10 @@ export function chase(){
   // over the roof. It feels its way on both sides, so that it has begun to
   // give way before it gets there, and takes its time to go back.
   const feel=w=>free(x,z,x+sa*far+ca*(side+w),z+ca*far-sa*(side+w))
-  const open=ground?Math.min(feel(0),.45+.55*Math.min(feel(-1.5),feel(1.5))):1
-  room=smooth(room,open,open<room?15:2.4,dt)
+  // Ease past the sides, but never let the centre cross a wall mid-turn.
+  const clear=ground?feel(0):1
+  const open=ground?Math.min(clear,.45+.55*Math.min(feel(-1.5),feel(1.5))):1
+  room=Math.min(clear,smooth(room,open,open<room?15:2.4,dt))
   const r=Math.max(.5,far*room),pan=side*room
   const eyeHeight=(handset?1.56:1.64)+wide*1.24-.24*near
            +dolly*(follow.rise-.25*near-.5*wide)+sweep*.25

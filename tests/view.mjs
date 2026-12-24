@@ -157,6 +157,16 @@ console.log('PASS speed response, foreground motion, exposure and steering trans
   tight++
  }
  assert(tight>50)
+ // Back up to the shop. Check each frame while the camera is still moving.
+ const wall=halls.depot[1]+halls.depot[3]
+ for(const aspect of [844/390,390/844])for(const hz of [30,60]){
+  const view=chase(),cam=new T.PerspectiveCamera(54,aspect,.16,900)
+  view.ground=()=>0
+  for(let i=0;i/hz<2.2;i++){
+   view.pose(cam,1/hz,true,34,wall+20-8*i/hz,Math.PI,8,0,0,0,0,0,i/hz,true)
+   assert(cam.position.z>wall+cam.near,'Camera entered the shop while reversing')
+  }
+ }
  const view=chase(),cam=new T.PerspectiveCamera(54,844/390,.05,320)
  const heap=view.ground=(x,z)=>2.4*Math.exp(-((z-6.5)**2+x*x)/5)
  for(let i=0;i<120;i++)view.pose(cam,1/60,true,0,0,0,0,0,0,0,0,0,i/60,true)

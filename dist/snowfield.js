@@ -70,22 +70,25 @@ float glint(vec2 p,vec3 h,float pixel){
 export const carLightGLSL=`
 // alive: which lamps still work, front right and left, rear right and left.
 uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame,alive;
+uniform vec3 lampFront,rearBulbs[8],indicatorRGB;
+const vec3 ruby=vec3(1.,.026,.009),ivory=vec3(1.,.839,.629);
 // The two headlamps have a flat cut-off with a kick to the right, a wide
 // carpet close to the car and a narrow core that carries further out.
 vec3 headlamps(vec3 w,vec3 n,float soft,float day){
- vec2 q=w.xz-pos,left=vec2(dir.y,-dir.x);float ahead=dot(q,dir)-2.38,side=dot(q,left);
+ vec2 q=w.xz-pos,left=vec2(dir.y,-dir.x);float ahead=dot(q,dir)+lampFront.z,side=dot(q,left);
  // Nothing is lit behind the car or far out to the sides.
- if(ahead<.05||ahead>95.||abs(side)>.62+ahead*1.7)return vec3(0.);
+ if(ahead<.05||ahead>95.||abs(side)>lampFront.x+ahead*1.7)return vec3(0.);
  // Seen from far away the two lamps are one.
- float drop=w.y-.66,sum=0.,apart=ahead>30.?0.:.62;
+ float drop=w.y-lampFront.y,sum=0.,apart=ahead>30.?0.:lampFront.x;
  for(int i=0;i<2;i++){
   if(i==1&&apart==0.){sum*=alive.x+alive.y;break;}
   float works=apart==0.?1.:i==0?alive.x:alive.y;if(works==0.)continue;
   float s=side-(i==0?-apart:apart),d2=ahead*ahead+s*s+drop*drop,d=sqrt(d2);
   float u=s/ahead,v=drop/ahead;
   float edge=-.011+.030*max(0.,-u)*step(u,0.);
-  float carpet=exp(-u*u*3.1)*(1.-smoothstep(edge-.03,edge+.018,v))*exp(-pow((v+.075)/.12,2.)*.7);
-  float core=exp(-u*u*46.)*(1.-smoothstep(edge-.012,edge+.012,v))*exp(-pow((v+.022)/.04,2.));
+  float lo=(v+.075)/.12,hi=(v+.022)/.04;
+  float carpet=exp(-u*u*3.1)*(1.-smoothstep(edge-.03,edge+.018,v))*exp(-(lo*lo)*.7);
+  float core=exp(-u*u*46.)*(1.-smoothstep(edge-.012,edge+.012,v))*exp(-(hi*hi));
   float high=mainBeam>0.?mainBeam*(exp(-u*u*22.-v*v*260.)*4.2+exp(-u*u*160.-v*v*900.)*11.):0.;
   vec3 l=vec3(-dir.x*ahead-left.x*s,-drop,-dir.y*ahead-left.y*s)/d;
   float facing=max(0.,(dot(n,l)+soft)/(1.+soft));
@@ -93,16 +96,54 @@ vec3 headlamps(vec3 w,vec3 n,float soft,float day){
  }
  return vec3(1.,.83,.60)*sum*smoothstep(.05,1.3,ahead)*(1.-.8*day)*2.6;
 }
+// A rounded pool close to each bulb. Behind a car on full lock, the
+// outer lamp can still catch the cloud that the inner one cannot see.
+float poolAt(vec3 bulb,vec3 w,vec3 n){
+ vec3 l=bulb-w;float d2=dot(l,l),back=dot(dir,l.xz);
+ float facing=max(0.,.39+.72*dot(n,l)*inversesqrt(d2+.04));
+ float skirt=smoothstep(-.21,.26,back);
+ return facing*skirt/((.20+d2)*(1.+.32*d2));
+}
 vec3 taillamps(vec3 w,vec3 n,float day){
- vec2 q=w.xz-pos;float behind=-dot(q,dir)-2.36;
- if(behind<-.4||behind>9.)return vec3(0.);
- float side=dot(q,vec2(dir.y,-dir.x)),x=abs(side)-.72,h=w.y-.7;
- float d2=x*x+behind*behind+h*h+.12;
- float near=max(0.,.62-.32*n.y*h+.5*max(0.,dot(n.xz,dir)))*smoothstep(-.4,.25,behind)/(d2*(1.+.35*d2));
- vec3 c=vec3(.42,.012,.004)*(.2+br*1.3)*near;
- c+=vec3(.9,.82,.68)*rv*near*.8;
- if(flash!=0.){float a=side*-flash-.77;c+=vec3(.9,.24,.012)*abs(flash)*.42/(a*a+behind*behind+h*h+.2)*smoothstep(-.4,.3,behind);}
- return c*(1.-.8*day)*(side<0.?alive.z:alive.w);
+ vec2 q=w.xz-pos;float behind=-dot(q,dir);
+ if(behind<1.6||behind>11.8||dot(q,q)>144.)return vec3(0.);
+ float red=.084*(alive.w*poolAt(rearBulbs[0],w,n)+alive.z*poolAt(rearBulbs[1],w,n));
+ if(br>0.)red+=.54*br*(alive.w*poolAt(rearBulbs[2],w,n)+alive.z*poolAt(rearBulbs[3],w,n));
+ vec3 c=ruby*red;
+ if(rv>0.)c+=ivory*.73*rv*(alive.w*poolAt(rearBulbs[4],w,n)+alive.z*poolAt(rearBulbs[5],w,n));
+ if(flash!=0.)c+=indicatorRGB*.42*abs(flash)*(flash<0.?alive.w:alive.z)*poolAt(flash<0.?rearBulbs[6]:rearBulbs[7],w,n);
+ return c*(1.-.84*day);
+}`
+
+// The small lamps are easily lost to the low-resolution mirror and its
+// mip chain. Resolve only their bright centres analytically, on ice.
+// In the reflection plane the projected ray passes under the lamp when
+// along * view.y == lampHeight * length(view.xz). The footprint therefore
+// stretches toward a low camera and shortens when looking down.
+const iceLampGLSL=`
+float iceImage(vec3 bulb,vec3 w,vec2 axis,vec2 elevation,vec2 slope,float grit){
+ vec3 d=w-bulb;
+ float along=dot(d.xz,axis),across=dot(d.xz,vec2(-axis.y,axis.x));
+ float behind=-dot(d.xz,dir);
+ float height=max(.04,-d.y);
+ float blur=(.025+.118*grit)*(.68+abs(along));
+ float miss=along*elevation.y-height*elevation.x;
+ vec2 r=(vec2(across,miss)+slope*(.32+.46*abs(along)))/vec2(.078+blur,.085+2.1*blur);
+ float q=dot(r,r);
+ float lit=smoothstep(-.04,.23,behind)*smoothstep(.0,.26,height);
+ return lit/((1.+q)*(1.+q*.31)*(1.+.21*along*along));
+}
+vec3 iceLamps(vec3 w,vec3 eye,vec3 n,float grit){
+ float horizontal=length(eye.xz);
+ vec2 axis=eye.xz/max(horizontal,.001),el=vec2(horizontal,max(.0,eye.y));
+ float facing=smoothstep(.03,.61,-dot(axis,dir));
+ vec2 slope=vec2(dot(n.xz,vec2(-axis.y,axis.x)),dot(n.xz,axis));
+ float red=.21*(alive.w*iceImage(rearBulbs[0],w,axis,el,slope,grit)+alive.z*iceImage(rearBulbs[1],w,axis,el,slope,grit));
+ if(br>0.)red+=1.17*br*(alive.w*iceImage(rearBulbs[2],w,axis,el,slope,grit)+alive.z*iceImage(rearBulbs[3],w,axis,el,slope,grit));
+ vec3 c=ruby*red;
+ if(rv>0.)c+=ivory*.92*rv*(alive.w*iceImage(rearBulbs[4],w,axis,el,slope,grit)+alive.z*iceImage(rearBulbs[5],w,axis,el,slope,grit));
+ if(flash!=0.)c+=indicatorRGB*.81*abs(flash)*(flash<0.?alive.w:alive.z)*iceImage(flash<0.?rearBulbs[6]:rearBulbs[7],w,axis,el,slope,grit);
+ return c*facing*horizontal*(1.-.75*grit);
 }`
 
 // The snow is kept in squares of a quarter of a metre. A cubic spline through
@@ -144,9 +185,9 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   fragmentShader:`${shade?.declare??''}
 varying vec3 v,lean;
 uniform sampler2D depthField,relief,planMap,kindMap,traffic,yardMap,sunMask,mixed,dents,driftMap,grainMap,reflection;
-uniform mat4 mirrorView;uniform vec3 axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
+uniform mat4 mirrorView;uniform vec3 carFoot,axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
 uniform float day,night,storm,cloudCover,skyGain,seconds,fogDensity,lampNear;
-${siteGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}
+${siteGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}${iceLampGLSL}
 const vec2 wind=vec2(.963,.27);
 vec2 upwind(vec2 p){return vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));}
 vec2 downwind(vec2 s){return vec2(s.x*wind.x-s.y*wind.y,s.x*wind.y+s.y*wind.x);}
@@ -230,9 +271,9 @@ void main(){
  float soft=smoothstep(.006,.05,low+(drift.b-.5)*.012);
  s=max(s,soft);
  // Snow that has been driven on for a week, and what the plough has left.
- float packed=clamp((1.-smoothstep(.012,.085,low))*.72+pressed*.5,0.,1.)*(1.-smoothstep(-.5,1.,plan.x));
+ float packedSnow=clamp((1.-smoothstep(.012,.085,low))*.72+pressed*.5,0.,1.)*(1.-smoothstep(-.5,1.,plan.x));
  s*=1.-.62*pressed*(1.-soft*.7);
- float dirt=land.w*.55*smoothstep(.2,.75,drift.b*.5+cross_.b*.5+fine*.5+(slabs-.3)*.5)+.24*packed*smoothstep(.42,.75,wide+fine*.4);
+ float dirt=land.w*.55*smoothstep(.2,.75,drift.b*.5+cross_.b*.5+fine*.5+(slabs-.3)*.5)+.24*packedSnow*smoothstep(.42,.75,wide+fine*.4);
 
  // ── Fresh tracks ──
  float reach=trackReach(p);vec4 cut=vec4(0.);float pattern=0.,dug=0.,sunIn=1.;
@@ -270,10 +311,10 @@ void main(){
   }
   cut*=reach;pattern=cut.b;
   // Thin loose snow is pressed away. Hard-packed snow only gets a print.
-  s=mix(s*(1.-cut.r*(1.-soft)*mix(.84,.34,packed)*(1.-.5*pattern)),1.,smoothstep(.12,.7,cut.g)*.9);
-  s=max(s,cut.r*pattern*.5*step(.02,cut.r));packed=mix(packed,1.,cut.r*.85);
+  s=mix(s*(1.-cut.r*(1.-soft)*mix(.84,.34,packedSnow)*(1.-.5*pattern)),1.,smoothstep(.12,.7,cut.g)*.9);
+  s=max(s,cut.r*pattern*.5*step(.02,cut.r));packedSnow=mix(packedSnow,1.,cut.r*.85);
   // What the tyre has dug up is fresher and whiter than what lies around it.
-  float turned=smoothstep(.04,.32,cut.g)*(1.-cut.r);packed*=1.-.9*turned;dirt*=1.-.8*turned;
+  float turned=smoothstep(.04,.32,cut.g)*(1.-cut.r);packedSnow*=1.-.9*turned;dirt*=1.-.8*turned;
  }
  float loose=smoothstep(.1,.8,cut.g);
 
@@ -291,7 +332,7 @@ void main(){
    texture2D(planMap,planUV(p+vec2(0.,.5))).z-texture2D(planMap,planUV(p-vec2(0.,.5))).z)*sign(plan.z),-1.,1.);
   s=mix(s,max(s*.85,smoothstep(.2,.75,drift.b*.6+cross_.b*.35+fine*.5+.12)),lanes);
   s=max(s,isle);s*=1.-path*.96;
-  packed=max(packed,lanes*reach_*(1.-isle));
+  packedSnow=max(packedSnow,lanes*reach_*(1.-isle));
   dirt=max(dirt,lanes*reach_*(.3+.35*drift.b)*exp(-r*1.4));
   wetness=max(wetness,path*.8);
   float dash=way.g>way.r?max(step(off,half_)*step(mod(plan.w,12.),4.)*(1.-smoothstep(.055,.08+pixel*.5,abs(off-outer))),1.-smoothstep(.075,.1+pixel*.5,abs(off-half_+.42)))
@@ -301,7 +342,7 @@ void main(){
  if(trail>.01){
   // Snow that tractors and dog walkers have trodden into a track.
   float r=abs(abs(plan.z)-.74);
-  packed=max(packed,trail*(.45+.4*(1.-smoothstep(.12,.34,r))));dirt=max(dirt,trail*.1*(1.-smoothstep(.1,.4,r)));
+  packedSnow=max(packedSnow,trail*(.45+.4*(1.-smoothstep(.12,.34,r))));dirt=max(dirt,trail*.1*(1.-smoothstep(.1,.4,r)));
  }
  vec2 deck=abs(p-vec2(${station.x.toFixed(1)},${station.z.toFixed(1)}));
  if(deck.x<9.&&deck.y<15.){
@@ -326,12 +367,12 @@ void main(){
  for(int i=0;i<${shelters.length};i++)hut=min(hut,length(max(abs(p-stops[i])-vec2(2.1,.9),vec2(0.))));
  float trod=clamp(exp(-hut*.5)+(1.-smoothstep(2.,6.5,door)),0.,1.)*(1.-bank)*(1.-lanes);
  vec2 atBoot=mat2(.6,.8,-.8,.6)*p/2.2;vec4 boot=vec4(.5);
- if(middle>0.&&(s<.995||trod+packed>.02))boot=texture2D(dents,atBoot);
+ if(middle>0.&&(s<.995||trod+packedSnow>.02))boot=texture2D(dents,atBoot);
  #ifndef COARSE
  boot.xy=mix(boot.xy,texture2D(dents,(mat2(-.28,.96,-.96,-.28)*p)/2.4+.37).xy,step(.5,wide));
  #endif
- tilt-=(boot.xy-.5)*(trod*1.35+.20*packed*(1.-lanes*.6)*(1.-trod))*s*(1.-smoothstep(.012,.06,narrow));
- packed=max(packed,trod*.8);dirt=max(dirt,trod*(.12+.3*smoothstep(.4,.7,wide)));
+ tilt-=(boot.xy-.5)*(trod*1.35+.20*packedSnow*(1.-lanes*.6)*(1.-trod))*s*(1.-smoothstep(.012,.06,narrow));
+ packedSnow=max(packedSnow,trod*.8);dirt=max(dirt,trod*(.12+.3*smoothstep(.4,.7,wide)));
 
  // ── Materials, in linear light ──
  // Only where the snow does not hide it.
@@ -351,26 +392,26 @@ void main(){
   ice=mix(ice,vec3(.62,.67,.72),hoar);
   rough=clamp(.085+.44*white+.42*hoar+.12*(1.-middle)*white+.1*slab,.06,.9);
  }
- float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packed*(1.-loose);
- vec3 snow=mix(vec3(.83,.865,.905),vec3(.60,.635,.675),packed*.72);
+ float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packedSnow*(1.-loose);
+ vec3 snow=mix(vec3(.83,.865,.905),vec3(.60,.635,.675),packedSnow*.72);
  snow*=.955+.09*(drift.b*.55+cross_.b*.45)+.08*(grain.b-.5)*close;
- snow*=mix(1.,photo,(.12+.36*packed)*middle);
+ snow*=mix(1.,photo,(.12+.36*packedSnow)*middle);
  // Glazed where tyres have spun, brown with sand where cars have turned.
- snow*=1.+(streak*.30+scraped*.36)*packed*(.4+.6*middle);
+ snow*=1.+(streak*.30+scraped*.36)*packedSnow*(.4+.6*middle);
  snow=mix(snow,vec3(.215,.19,.165),clamp(dirt,0.,.82)*.62);
  snow=mix(snow,snow*vec3(.80,.86,.93),cut.r*.5*(1.-.45*pattern));
  vec3 albedo=mix(ice,snow,s);
  albedo=mix(albedo,vec3(.13,.122,.115),grit*.7);
 
  // ── Fine relief ──
- float carved=mix(.32+.75*soft,.16,packed*.75)*(1.-.85*cut.r)*middle;
+ float carved=mix(.32+.75*soft,.16,packedSnow*.75)*(1.-.85*cut.r)*middle;
  vec2 micro=downwind(drift.xy*2.-1.)/1.35*carved;
  #ifndef COARSE
  vec2 c2=cross_.xy*2.-1.;c2=vec2(c2.x*.36-c2.y*.933,c2.x*.933+c2.y*.36);
  micro+=downwind(c2)/1.35*carved*.8;
  #endif
  vec2 g2=(grain.xy*2.-1.)/.92;g2=vec2(g2.x*.8-g2.y*.6,g2.x*.6+g2.y*.8);
- micro+=g2*(.36+.34*soft-.2*packed)*close;
+ micro+=g2*(.36+.34*soft-.2*packedSnow)*close;
  vec2 skin=(boot.zw-.5)*.5*middle+micro*.09+g2*.05*close*white;
  vec2 slope=tilt+mix(skin,micro,s);
  vec3 N=normalize(vec3(-slope.x,1.,-slope.y)),broad=normalize(vec3(-tilt.x,1.,-tilt.y));
@@ -396,20 +437,21 @@ void main(){
  // ── The car ──
  vec2 k=p-pos;float z=dot(dir,k),x=abs(dot(vec2(dir.y,-dir.x),k)),under=1.,seen=1.;
  if(dot(k,k)<110.){
-  vec2 foot=vec2(x-.8,abs(z)-2.14);
+  vec2 gapFromCar=vec2(x-carFoot.x,abs(z)-(z>0.?carFoot.y:carFoot.z));
+  vec2 foot=gapFromCar+vec2(.066,.19);
   float sdf=length(max(foot,0.))+min(max(foot.x,foot.y),0.);
   vec2 contact=vec2(x-(z>0.?axlePoints.x:axlePoints.y),abs(z)-axlePoints.z);
   float tyre=length(contact*vec2(1.5,1.));
   // A wall 1.2 m high hides part of the sky, and light only seeps in below it.
   float gapTo=max(sdf,0.);under=sdf>0.?.5+.5*gapTo/sqrt(gapTo*gapTo+1.35):.5*exp(sdf*4.2);
   under=mix(under,1.,smoothstep(3.,6.5,sdf));under*=.25+.75*smoothstep(.09,.4,tyre);
-  ${shade?`float gap=length(max(vec2(x-.86,abs(z)-2.36),vec2(0.)));
+  ${shade?`float gap=length(max(gapFromCar,vec2(0.)));
   if(night<1.||cloudCover<.9)sunlit*=castShade(sunMap,sunView,v,.0022+(.0024+.0052*cloudCover)*min(gap,5.));
   seen=1.-(1.-castShade(lampMap,lampView,v,.0032+.0052*min(gap,3.2)))*.94*lampNear;lamps*=seen;`:''}
   L*=under;lamps*=.25+.75*under;
  }
  // Rough snow throws much of a low beam back at the driver.
- vec3 beams=headlamps(v,N,.12+.20*s,day)*(1.+.7*s)*step(2.2,z)+taillamps(v,N,day)*smoothstep(-.35,.15,-z-2.2);
+ vec3 beams=headlamps(v,N,.12+.20*s,day)*(1.+.7*s)+taillamps(v,N,day);
  if(flame.w>0.){vec3 e=v-flame.xyz;beams+=vec3(1.,.3,.05)*flame.w*1.3*exp(-dot(e,e)*3.4);}
  vec3 direct=keyTint*key*sunlit+lamps+beams;
  vec3 c=albedo*(L+direct);
@@ -417,7 +459,7 @@ void main(){
  // ── Ice, meltwater and polished tracks mirror the yard ──
  float gloss=1.-s;
  #ifndef COARSE
- gloss=max(gloss,cut.r*.3*(1.-pattern)*packed);
+ gloss=max(gloss,cut.r*.3*(1.-pattern)*packedSnow);
  #endif
  if(gloss>.01){
   vec4 mp=mirrorView*vec4(v.x,min(v.y,.04),v.z,1.);
@@ -433,17 +475,34 @@ void main(){
   float up=clamp(dot(V,broad),0.,1.),f=.022+(max(.9-rough*1.05,.05)-.022)*pow(1.-up,4.4);
   f*=gloss*(1.-.55*hoar)*(1.-.5*(1.-under));
   c=c*(1.-f)+min(vec3(14.),max(vec3(0.),ref))*f;
+  if(z< -1.7&&z> -10.&&x<6.&&V.y>0.){
+   // Cut the image into the existing crystal pattern and wheel ruts.
+   // Stationary flecks in world space remain still while the car slides.
+   float clear=gloss*(1.-.81*hoar)*under*(1.-.91*day);
+   float shard=mix(.47,1.22,smoothstep(.22,.74,grain.b));
+   c+=iceLamps(v,V,N,rough)*clear*shard;
+  }
  }
  // Backlit snow glows, and crystals answer to the sun, the masts and the car.
  float against=pow(max(0.,dot(-V,toKey)),5.)*pow(1.-max(0.,V.y),3.);
  c+=keyTint*against*sunlit*s*.3;
- float dust=s*(1.-.6*packed)*(1.-dirt)+.25*hoar*(1.-s);
+ float dust=s*(1.-.6*packedSnow)*(1.-dirt)+.25*hoar*(1.-s);
  if(dust>.02&&d<30.){
   vec3 fleck=vec3(0.);
   if(sunlit*keyTint.g>.01)fleck+=keyTint*sunlit*glint(p,normalize(V+toKey+vec3(0.,.001,0.)),pixel)*5.5;
   if(fixed_.r*seen>.02)fleck+=lampTint*fixed_.r*seen*seen*glint(p+3.7,normalize(V+lampTo),pixel)*3.;
-  float ahead=z-2.4;
+  float ahead=z+lampFront.z;
   if(ahead>0.&&ahead<26.&&beams.g>.01)fleck+=beams*glint(p+9.1,normalize(V+normalize(vec3(pos.x,.7,pos.y)-v)),pixel)*9.;
+  // Brake or reverse on granular snow. Use the closest active lens
+  // for the half vector so the glints follow a turn on the correct side.
+  if(z< -2.&&z> -6.&&x<3.&&(br+rv+abs(flash))>.01&&beams.r>.04){
+   float side=dot(k,vec2(-dir.y,dir.x));
+   int cell=flash*side>0.&&abs(flash)>max(br,rv)?6:rv>br?4:2;
+   vec3 bulb=rearBulbs[cell+(side>0.?1:0)];
+   vec3 toward=bulb-v;
+   vec3 halfRay=V+toward*inversesqrt(.0001+dot(toward,toward));
+   fleck+=beams*glint(p+2.7,halfRay*inversesqrt(.0001+dot(halfRay,halfRay)),pixel)*6.;
+  }
   c+=min(fleck,vec3(6.))*dust*(1.-smoothstep(9.,30.,d));
  }
 

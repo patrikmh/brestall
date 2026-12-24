@@ -1,3 +1,4 @@
+import {nineties} from '../dist/nineties.js'
 // The badges: every rule once the way it is meant and once just short of it.
 // Run from the checkout with node tests/feats.mjs (Node 24).
 import assert from 'node:assert/strict'
@@ -81,11 +82,13 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
  // Past a lamp post with a hand's breadth to spare, and into it.
  const post=[1.7,-30,.2,.2],by=(x,impact=0,slide=.45)=>move(fresh({things:()=>[post]}),straight(x),{speed:9,slide:()=>slide,seconds:6,more:(t,s)=>({impact:impact&&abs(s-31)<.2?impact:0})}).won.magen
  assert(by(.05));assert(!by(-1));assert(!by(.05,2));assert(!by(.05,0,.1),'no slide')
+ assert(!move(fresh({things:()=>[post]}),straight(.18),{speed:7.1,slide:()=>PI,seconds:6,more:()=>({reverse:true})}).won.magen,'reversing straight past the post')
 }
 {
  // Sideways in beside a parked car. It has to be close, and untouched.
  const parked=[[2.6,-24,.9,2.2]],stop=(x,impact=0)=>move(fresh({parked}),straight(x),{speed:(t,s)=>9*Math.sqrt(max(0,1-s/24)),slide:(t,s)=>s>8?min(1.2,(s-8)*.12):0,seconds:14,more:(t,s)=>({impact:impact&&s>20&&s<20.4?impact:0})}).won.parkeringen
  assert(stop(-1.4));assert(!stop(-4));assert(!stop(-1.4,1))
+ assert(!move(fresh({parked}),straight(0),{speed:(t,s)=>9*Math.sqrt(max(0,1-s/24)),slide:()=>PI,seconds:7}).won.parkeringen,'coasting backwards without sliding')
 }
 {
  // Round a snowman. One that has been knocked down doesn't count.
@@ -111,8 +114,11 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
  for(const [x,z] of [pump,shop,there])assert(gap(x,z)>1&&plan.paved(x,z)<-1,x+', '+z+' '+gap(x,z))
  assert(visit(fresh(),[still(...pump,1.5)]).won.tanken);assert(!visit(fresh(),[still(...pump,.5)]).won.tanken);assert(!visit(fresh(),[still(pump[0]-3,pump[1],3)]).won.tanken)
  const trip=visit(fresh(),[still(...shop,1.4),still(...there,1)]);assert(trip.won.granen);assert(trip.all.includes('tree'))
+ const delivered=fresh({saved:{won:['granen']}})
+ assert(!visit(delivered,[still(...shop,1.4)]).all.includes('tree'));assert(!delivered.carrying)
  assert(!visit(fresh(),[still(...there,2)]).won.granen,'no tree on the roof')
  const lost=fresh(),fell=visit(lost,[still(...shop,1.4),still(100,37,0,{impact:5}),still(...there,1)]);assert(!fell.won.granen);assert(!lost.carrying);assert.equal(fell.all.filter(k=>k==='tree').length,2)
+ assert(visit(lost,[still(...shop,1.4),still(...there,1)]).won.granen,'a dropped tree can be replaced')
  // A coffee break, but not with the foot on the pedal.
  assert(visit(fresh(),[still(0,0,61)]).won.fikapaus);const stuck=fresh();for(let i=0;i<70/dt;i++)stuck.update(dt,{x:0,z:0,yaw:0,vx:0,vz:0,speed:0,slip:0,spin:0,impact:0,busy:true});assert(!stuck.got('fikapaus'))
  const [px,pz]=S.masts[0],post=(x,impact)=>{const g=fresh();g.update(dt,{x,z:pz+2.9,yaw:0,vx:0,vz:-9,speed:9,slip:0,spin:0,impact});return g.got('stolpskott')}
@@ -130,6 +136,9 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
  assert(night({night:true,storm:true}));assert(!night({night:true}));assert(!night({storm:true}))
  const green=more=>move(fresh(),round(6),{speed:6,slide:()=>.5,seconds:7,more:()=>more}).won.norrsken
  assert(green({night:true,clear:true}));assert(!green({night:true}));assert(!green({clear:true}))
+ // A daytime lap and a few seconds of storm give neither night badge.
+ const changed=move(fresh(),round(6),{speed:6,slide:()=>.5,seconds:15,more:t=>t<6.4?{}:{night:true,storm:t<8,clear:t>=8}}).won
+ assert(changed.cirkeln<6.4);assert(!changed.busvader);assert(abs(changed.norrsken-(8+2*PI))<.05)
 }
 {
  // Knocked down on one drive: skittles, trolleys, shelters and the car itself.
@@ -146,30 +155,41 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
 {
  // Whatever lies in the browser: only what is known is let in.
  for(const junk of [null,7,'x',[],{won:'attan'},{won:[1,null,'nope'],men:[99,-1,1.5],cars:{}}]){const {saved}=fresh({saved:junk});assert.deepEqual(saved,{won:[],cars:[],men:[]})}
- const old=fresh({saved:{won:['attan','attan','nope','cirkeln'],men:[2,2],cars:[6,7]}});assert.deepEqual(old.saved,{won:['attan','cirkeln'],men:[2],cars:[6]})
+ const veteran=fresh({saved:{won:['familjen'],cars:[0,1,2,3,4,5,6]}})
+ assert(veteran.got('familjen'))
+ const old=fresh({saved:{won:['attan','attan','nope','cirkeln'],men:[2,2],cars:[6,7,CARS]}});assert.deepEqual(old.saved,{won:['attan','cirkeln'],men:[2],cars:[6,7]})
  // Moving the car ends what was going on, and never counts as driving.
  const game=fresh();move(game,round(6),{speed:6,slide:()=>.5,seconds:5});game.reset();assert.equal(game.view(),null)
  assert(!move(game,round(6),{speed:6,slide:()=>.5,seconds:3}).won.cirkeln);assert(game.got('sladden'))
 }
 // With the real car: a doughnut on packed snow gives the first badges, and a
 // reverse flip works from a speed that every model reaches.
-function real(model,plan_,seconds,patch=.75){
- const car=new Chassis(model,{...variants,...classicSpecs}[model]),engine=new Driveline(),game=fresh(),h=1/120;let x=0,z=0,yaw=0,vx=0,vz=0,throttle=0,wait=0,reverse=false,slip=0,speed=0
+function real(model,plan_,seconds,patch=.75,trim=0){
+ const car=new Chassis(model,{...variants,...classicSpecs,...nineties}[model]),engine=new Driveline(model),game=fresh(),h=1/120;let x=0,z=0,yaw=0,vx=0,vz=0,throttle=0,wait=0,reverse=false,slip=0,speed=0
  for(let i=0;i<seconds/h;i++){
-  const {steer=0,gas=0,brake=0}=plan_({t:i*h,yaw,speed}),fx=-sin(yaw),fz=-cos(yaw),u=vx*fx+vz*fz,l=-vx*fz+vz*fx,go=gas>.01,stop=brake>.01
+  const {steer=0,gas=0,brake=0,hand=false}=plan_({t:i*h,yaw,speed}),fx=-sin(yaw),fz=-cos(yaw),u=vx*fx+vz*fz,l=-vx*fz+vz*fx,go=gas>.01,stop=brake>.01
   car.rack(h,steer,false,true,u);speed=hypot(u,l);slip=atan2(l,max(1.6,abs(u)))
-  if(!stop||go){wait=0;reverse=false}else if(!reverse){wait=u<.22&&abs(l)<.65?wait+h:0;reverse=wait>=.4}
+  if(!stop||go||hand){wait=0;reverse=false}else if(!reverse){wait=u<.22&&abs(l)<.65?wait+h:0;reverse=wait>=.4}
   const b=go&&u<-.4?gas:stop&&!reverse?brake:0,open=(go||reverse)&&!b;throttle+=((open?reverse?brake:gas:0)-throttle)*(1-exp(-h*pedalRate(open)))
-  const f=engine.step(h,go,reverse||stop||b,car.rpm,throttle,0,gas>0&&gas<.87);for(const c of car.contacts)c.bank=0
-  car.step(h,u,l,x,z,-fx,-fz,()=>patch,throttle,f,0,b,false,reverse,0)
+  const f=engine.step(h,go,reverse||stop||(hand&&!car.fwd)||b,car.rpm,throttle,trim,gas>0&&gas<.87);for(const c of car.contacts)c.bank=0
+  car.step(h,u,l,x,z,-fx,-fz,()=>patch,throttle,f,trim,b,hand,reverse,0)
   vx+=h*(fx*car.ax-fz*car.ay);vz+=h*(fz*car.ax+fx*car.ay);yaw+=car.omega*h;x+=vx*h;z+=vz*h
-  if(i%2)game.update(1/60,{x,z,yaw,vx,vz,speed,slip,spin:car.spin,reverse,impact:0,pop:0,deep:0,model:0,busy:true})
+  if(i%2)game.update(1/60,{x,z,yaw,vx,vz,speed,slip,spin:car.spin,reverse,impact:0,pop:engine.takePop(),deep:0,model:models.indexOf(model),busy:true})
  }
  return game
 }
 for(const model of models){
- const game=real(model,()=>({steer:1,gas:1}),26);for(const id of ['sladden','cirkeln','karusellen'])assert(game.got(id),model+' '+id);assert(!game.got('langdans')&&!game.got('ringen'),model+'')
+ // Build speed before a handbrake turn on a front-drive car.
+ const front=nineties[model]?.fwd
+ const game=front?real(model,({t})=>({steer:t>=2?1:0,gas:1,hand:t>2.25}),46):real(model,()=>({steer:1,gas:1}),26)
+ assert.deepEqual(game.saved.cars,[models.indexOf(model)])
+ for(const id of ['sladden','cirkeln','karusellen'])assert(game.got(id),model+' '+id);assert(!game.got('langdans')&&!game.got('ringen'),model+'')
  let k=0,from=0;const spy=real(model,({t,yaw})=>{if(!k&&t>7){k=1;from=yaw}if(k===1&&abs(yaw-from)>1)k=2;if(k===2&&abs(yaw-from)>2.6)k=3;return [{brake:1},{steer:1,brake:1},{steer:-1,gas:1},{gas:.7}][k]},13);assert(spy.got('agenten'),model+' agenten')
+ // A rear handbrake still lets the driven front wheels spin on ice.
+ if(nineties[model]){
+  const pops=real(model,({t})=>({hand:true,gas:t%2<1.8?1:0}),6.2,0,2)
+  assert.equal(pops.got('smallen'),!!front,model+' handbrake pops')
+ }
  // A calm drive with a bend now and then wins nothing.
  const calm=real(model,({t,speed})=>({steer:.12*sin(t*.5),gas:speed<9?.5:0}),40,.9);assert.deepEqual(calm.saved.won,[],model+' '+calm.saved.won)
 }

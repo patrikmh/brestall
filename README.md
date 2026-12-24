@@ -1,16 +1,57 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer.
+Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744, 745, 940, 945, 850 eller 855, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer.
 
 ## Starta spelet
 
-Version 31 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 34 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Vinterljus och snö i version 34
+
+Välj **Kväll** och **Snöyra** under **V**. Låt bilen stå i tio sekunder och kör sedan i väg. Färsk snö lossnar från taket i fart och driver åt sidan när du sladdar. Frosten sitter kvar längre längs listerna. På bilar med elbakruta växer de klara strimmorna ut från värmetrådarna. PV544 har vanligt glas.
+
+Prova att blinka med **Q** eller **E** och bromsa på blankis. Varje lykta lyser upp snön från sin plats på karossen. Reflexerna i isen följer både bilen och kameran. Jämför särskilt 850 och 855. På 850 sitter bromsljusen närmare nummerskylten och på 855 längre ut i stolparna.
+
+Zooma in i bilvalet för att se präglade tecken, skruvskallar, kontrollmärke, skyltbelysning och snökanten på stötfångaren. Skyltarnas utformning är en fri tolkning av äldre svenska skyltar. Värme och avsmältning går snabbare än i verkligheten.
+
+WebGL 2 visar hela effekten. Reservrenderaren använder enklare belysning och fasta skylttexturer. Kör `node tests/lamps.mjs`, `node tests/patina.mjs` och `node tests/registration.mjs` för att testa detaljerna.
+
+## Motorer och körkänsla i version 33
+
+Öppna bilvalet med **G** eller tryck på bilnamnet för att jämföra effekt och vridmoment. Byt trim med **T**. Under **V → Spakar, handkontroll och körtips** ser du också motor, växellåda och vikt med förare.
+
+Prova först en 144 och sedan en 850 med Original. B20-motorn drar bäst på låga varv och har tre växlar. Femman i 850 fortsätter dra över 6 000 varv. Prova därefter 850 med Turbo. T-5 begränsar vridmomentet på ettan och släpper fram hela vridet på tvåan.
+
+[Alla specifikationer, källor och uppmätta tider på packad snö](docs/drivlinor.md) finns samlade för elva originalbilar och sex fabriksbaserade turbovarianter. Övriga turbobyggen och Busbygge är egna trimningar. Kör `node tests/specifications.mjs` för att jämföra dem.
+
+## Volvo 940, 945, 850 och 855 i version 34
+
+[Se stolparnas vinklar](docs/volvo-stolpar-v34.webp) · [Ritningar och sprängskisser](docs/volvo-ritningar-v34.md) · [Tre vyer per bil](docs/volvo-v34.webp) · [Fronter](docs/volvo-fronter-v33.webp) · [Referensbibliotek](docs/volvo-referenser-v33.md)
+
+Version 34 justerar takbågar, vindrutor, dörröppningar, stolpar och fasta sidorutor. Jämför särskilt lastutrymmets sidoruta på 945 och 855. Bakkanten är brantare på 855. I ritningsbladet anges vinklarna från lodlinjen, mätta i spelmodellen.
+
+I startvyn kan du dra för att rotera bilen och nypa med två fingrar för att zooma. Tryck på helljusknappen eller **H** för att vända fram fronten från startläget. Tryck igen för att se halvljuset i samma vinkel.
+
+På 940 sitter en svart rutgrill. På 945 sitter en grill med stående kromribbor. Båda har den europeiska lyktan med inbyggt dimljus och delade hörnglas. 850 och 855 har den senare, lägre strålkastaren med två reflektorer bakom ett glas. De har också klara blinkersglas och en lackad spoiler med runda dimljus.
+
+De fyra karosserna följer Volvos längd, bredd, höjd, hjulbas och spårvidder. Detaljer mellan dessa mått bygger på foton och reservdelskataloger. Grillarna och fälgarna är valda exempel på tidstypisk utrustning.
+
+Tryck på bilnamnet i startvyn eller använd **G** för att välja direkt bland elva bilar. Du kan också bläddra med vänster och höger pil. Varje bil har egen lack och kan köras med Original, Turbo eller Busbygge.
+
+| Modell | Kaross | Drivning | Prova på parkeringen |
+| --- | --- | --- | --- |
+| 940 | Sedan | Bak | Styr in och ge ett kort gaspådrag för att få ut bakänden. |
+| 945 | Kombi | Bak | Ta med lite mer fart in i svängen och börja motstyra tidigt. |
+| 850 | Sedan | Fram | Lätta på gasen, sväng och dra handbromsen kort. Släpp och gasa mjukt för att räta upp bilen. |
+| 855 | Kombi | Fram | Ge bakänden tid att rotera och styr sedan mot utgången med lite gas. |
+
+På 850 och 855 drar framhjulen även när handbromsen låser bakhjulen. Hjulspinn, spår, snösprut och vibrationer följer den drivande axeln. Kombibilarna har 945 respektive 855 på registreringsskylten och 940 respektive 850 på bakluckan. Karosser, viktfördelning och fjädring är tolkningar för spelet.
 
 ## Märken i version 31
 
@@ -193,6 +234,7 @@ Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-place
 
 | Tangent | Funktion |
 | --- | --- |
+| G | Öppna listan över bilar i startvyn |
 | W A S D eller piltangenter | Gas, styrning, broms och back |
 | Mellanslag | Handbroms |
 | C | Byt mellan Nära, Följ och Överblick |
@@ -225,11 +267,13 @@ Bilarna är uppdelade i flera moduler.
 
 | Modul | Innehåll |
 | --- | --- |
+| `nineties.js`, `series940.js`, `series850.js` | Mått, hjul, karosser och inredning till 940, 945, 850 och 855 |
 | `coachwork.js` | Mått, stolpar och hjulhus |
 | `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
 | `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |
 | `bumpers.js` | Stötfångare och nedre karossplåtar |
-| `tail.js` | Bakljus och blinkers |
+| `tail.js`, `lamps.js` | Lyktor, blinkers och glödtrådar |
+| `registration.js` | Registreringsskyltar, skyltlyktor och snö på stötfångaren |
 | `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
 | `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
 | `cabin.js` | Kupé, instrument och förare |
