@@ -16,7 +16,7 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
   }
   c.fillStyle='#83652b';c.fillRect(395,38,77,122)
   c.fillStyle='#ceb25b';c.fillRect(399,42,69,114)
-  c.fillStyle='#514428';c.font='bold 38px Arial';c.fillText(model===544?'64':'71',433,85)
+  c.fillStyle='#514428';c.font='bold 38px Arial';c.fillText(model>=850?'95':model===544?'64':'71',433,85)
   c.fillRect(406,94,53,3);c.fillStyle='#dad9cf';c.fillRect(407,106,52,39)
  })
  sheet.anisotropy=4
