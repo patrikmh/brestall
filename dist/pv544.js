@@ -1,3 +1,5 @@
+import {lensPlaces} from './lamps.js'
+
 // PV544, B18. All dimensions in metres. The arch centres are the axle datums.
 // Bonnet, passenger cell, projecting wings and boot are separate pressings.
 export function pv544(ctx){
@@ -387,27 +389,29 @@ export function pv544(ctx){
   if(gpu)line(seq(28,t=>[x+.093*cos(t*PI*2),.61+.093*sin(t*PI*2),-1.904]).slice(1),.004,alloy,true)
   oval(s*.646,.465,-1.843,.053,.041,.045,rubber)
   oval(s*.646,.465,-1.86,.049,.038,.049,nickel)
-  oval(s*.646,.465,-1.892,.041,.033,.026,turn)
+  lensPlaces(oval(s*.646,.465,-1.892,.041,.033,.026,turn))
   const tx=s*.565
   // The lens is a narrow tapered oval with a red upper indicator.
   const profile=[[-.099,.003],[-.096,.018],[-.087,.031],[-.067,.041],[-.043,.044],
     [-.026,.045],[-.004,.045],[.042,.042],[.066,.036],[.084,.03],[.096,.022],[.101,.012],[.102,.003]]
+  // A round outline through the measured points.
+  const fine=gpu?4:1,outline=gpu?new T.CatmullRomCurve3(profile.map(([v,w])=>new T.Vector3(w,v)),false,'centripetal').getPoints(fine*(profile.length-1)).map(p=>[p.y,p.x]):profile
   const local=(x,y,d)=>[tx+s*x,.566+y,2.268-.074*y+d]
-  const arc=(a,b,m)=>draw(profile.slice(a,b).map(([v,w])=>seq(12,t=>{
+  const arc=(a,b,m)=>lensPlaces(draw(outline.slice(a*fine,(b-1)*fine+1).map(([v,w])=>seq(12,t=>{
    const k=2*t-1
    return local(w*k,v,.013*(1-k*k)*w/.045)
-  })),m,s<0)
+  })),m,s<0))
   arc(0,6,brakeChamber);arc(5,7,red);arc(6,13,turn)
   // Ruby glass over the flasher. Keep the amber chamber live underneath.
   if(gpu){
    const ruby=std(0x9c0012,.22,.07,{transparent:true,opacity:.66,side:T.DoubleSide,depthWrite:false})
    ruby.forceSinglePass=true
-   draw(profile.slice(6).map(([v,w])=>seq(12,t=>{
+   draw(outline.slice(6*fine).map(([v,w])=>seq(12,t=>{
     const k=2*t-1
     return local(w*k,v,.001+.013*(1-k*k)*w/.045)
    })),ruby,s<0)
   }
-  const rim=[...profile.map(([v,w])=>local(w,v,0)),...profile.slice().reverse().map(([v,w])=>local(-w,v,0)),local(.003,-.099,0)]
+  const rim=[...outline.map(([v,w])=>local(w,v,0)),...outline.slice().reverse().map(([v,w])=>local(-w,v,0)),local(.003,-.099,0)]
   const ring=(w,h,d)=>rim.map(([x,y,z])=>[tx+(x-tx)*w,.566+(y-.566)*h,z+d])
   draw([rim,ring(1.123,1.04,-.003),ring(1.196,1.075,-.011),ring(1.23,1.09,-.017)],nickel)
   draw([ring(1.19,1.08,-.013),ring(1.31,1.147,-.023),ring(1.436,1.213,-.052),ring(1.61,1.28,-.091),ring(1.66,1.286,-.138)],paint)

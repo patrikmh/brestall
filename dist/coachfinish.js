@@ -67,7 +67,7 @@ export function wheelPatina(material,pickup,texture,rolling,day){
    float polish=max(cap,lipMask*.6)*(1.-smoothstep(.15,.43,abs(diffuseColor.r-diffuseColor.b)))*smoothstep(.22,.5,diffuseColor.r)*(1.-dust);
    roughnessFactor=clamp(`)
     .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.06,polish);metalnessFactor=mix(metalnessFactor,1.,polish);diffuseColor.rgb=mix(diffuseColor.rgb,max(diffuseColor.rgb,vec3(.6)),polish);')
-    .replace('radiance*=mix(1.7,1.12,noon);','radiance*=mix(mix(1.7,1.12,noon),1.8,polish);')
+    .replace('radiance*=mix(1.7,1.12,noon);','radiance*=mix(mix(1.7,1.12,noon),1.6,polish);\nradiance+=polish*.3*nearbyLight(inverseTransformDirection(normal,viewMatrix));')
   }
  }
 }

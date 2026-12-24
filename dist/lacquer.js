@@ -263,7 +263,7 @@ export function trimFinish(material,options){
  polish*=1.-covered;
  roughnessFactor=mix(clamp(mix(roughnessFactor+.34*pebble*(1.-bright),.9,covered)+.06*(grain-.4),.09,.97),.055+.12*smoothstep(.42,.75,grain)*(1.-smoothstep(.2,.8,h)),polish);`)
    .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-covered),1.,polish);')
-   .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nradiance*=mix(mix(1.7,1.12,noon),1.85,polish);')
+   .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nradiance*=mix(mix(1.7,1.12,noon),1.6,polish);\n// Fine scratches spread a little of all the light from that side.\nradiance+=polish*.3*nearbyLight(inverseTransformDirection(normal,viewMatrix));')
    .replace('#include <opaque_fragment>',`
  vec3 at=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
  vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);

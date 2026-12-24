@@ -3,6 +3,7 @@ import {carShade,casterMesh} from './occlusion.js'
 import {surroundView} from './nearby.js'
 import {pressSeams} from './seams.js'
 import {finishSkin} from './skin.js'
+import {pressedGlass} from './lamps.js'
 import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
 import {cabin,seatDriver} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
@@ -271,59 +272,12 @@ function loft(o,profiles,material){
 }
 const std=(color,roughness=.45,metalness=.1,extras={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extras})
 const rubber=std(0x101217,.78,0),mould=std(0x171820,.47,.12),alloy=std(0xa6abad,.24,.8),bright=std(0xd5d9de,.13,.86),shadowTrim=std(0x090b0f,.65,.14)
-const lens=canvas(256,128,(c,w,h)=>{
- let g=c.createRadialGradient(127,66,2,127,66,146);g.addColorStop(0,'#fff');g.addColorStop(.24,'#eeeeee');g.addColorStop(.66,'#aaa');g.addColorStop(1,'#676767');c.fillStyle=g;c.fillRect(0,0,w,h)
- for(let i=0;i<256;i+=9){c.fillStyle='#1114';c.fillRect(i,0,2,h);c.fillStyle='#fffa';c.fillRect(i+2,0,1,h)}
- for(let j=0;j<h;j+=8){c.fillStyle='#fff5';c.fillRect(0,j,w,1);c.fillStyle='#1114';c.fillRect(0,j+5,w,2)}
-})
-// Prismatic lens and reflector behind the filament.
-const litLens=canvas(256,128,(c,w,h)=>{
- c.translate(128,64);c.scale(1.48,1)
- let g=c.createRadialGradient(0,0,1,0,0,91)
- for(let [r,col] of [[0,'#fffada'],[.065,'#fff9d8'],[.11,'#ffd3ab'],[.21,'#fd6341'],[.32,'#eb3220'],[.51,'#c5160d'],[.69,'#aa0f12'],[.84,'#760607'],[1,'#340105']])g.addColorStop(r,col)
- c.fillStyle=g;c.fillRect(-90,-65,180,130)
- for(let k=6;k<=74;k+=7){
-  c.strokeStyle=k<26?'#ffcd9088':'#fa621957';c.lineWidth=2;c.beginPath();c.arc(0,0,k,0,2*pi);c.stroke()
- }
- for(let x=-86;x<=86;x+=7){c.fillStyle='#ffbe9d66';c.fillRect(x,-64,1,128);c.fillStyle='#1602005e';c.fillRect(x+4,-64,2,128)}
- for(let h=-62;h<64;h+=9){c.fillStyle='#3b0f2144';c.fillRect(-90,h,180,2)}
-})
+// Coloured glass over a bulb, for the lamps that are not part of the large
+// clusters. The strength of the lamp is that of the emission.
 function lensMat(color,lum){
- const m=std(color,.191,.19,{map:R.isWebGLRenderer?lens:null,emissive:color,emissiveIntensity:lum,emissiveMap:R.isWebGLRenderer?lens:null})
- if(!R.isWebGLRenderer)return m
- m.customProgramCacheKey=()=> 'pressed-lens-3'
- m.onBeforeCompile=shader=>{
-  shader.uniforms.skylight=climate.day
-  shader.fragmentShader='uniform float skylight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',[
-   'vec2 glassUV=vMapUv;',
-   'vec2 flutes=glassUV*vec2(23.,13.);',
-   'vec2 resolve=1.-smoothstep(vec2(.28),vec2(.89),fwidth(flutes));',
-   'vec2 optic=cos(flutes*6.283185)*resolve;',
-   'float border=min(min(glassUV.x,glassUV.y),min(1.-glassUV.x,1.-glassUV.y));',
-   'float cap=1.-smoothstep(.0,.051,abs(glassUV.y-.907));',
-   'float core=exp(-19.*dot(glassUV-.5,glassUV-.5));',
-   'float nV=abs(dot(normal,normalize(vViewPosition)));',
-   'vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);',
-   'float sky=smoothstep(.03,.25,reflected.y);',
-   'float mirror=exp(-abs(reflected.y-.17-.029*optic.x)*13.);',
-   'outgoingLight*=1.+.118*optic.x+.09*optic.y+.082*optic.x*optic.y;',
-   'outgoingLight+=diffuse*(.085+.26*skylight)*(.46+.52*core+.28*sky+.097*optic.x);',
-   'outgoingLight+=vec3(.124,.163,.22)*(.46*mirror+.39*sky+.59*cap+.32*pow(1.-nV,2.))*(.36+.64*skylight);',
-   'outgoingLight*=.58+.42*smoothstep(.005,.052,border);',
-   '#include <opaque_fragment>'
-  ].join('\n'))
- }
- return m
+ const m=std(color,.191,.19,{emissive:color,emissiveIntensity:lum})
+ return R.isWebGLRenderer?pressedGlass(m,()=>around,climate.day):m
 }
-const clearPrism=R.isWebGLRenderer?canvas(256,144,(c,w,h)=>{
- c.translate(128,72);c.scale(1.43,1)
- let g=c.createRadialGradient(0,0,1,0,0,92)
- for(let [v,k] of [[0,'#fff'],[.14,'#fffce7'],[.37,'#e3dbcd'],[.63,'#877e6b'],[1,'#23202a']])g.addColorStop(v,k)
- c.fillStyle=g;c.fillRect(-94,-72,188,144)
- for(let z=6;z<80;z+=7){c.beginPath();c.arc(0,0,z,0,pi*2);c.strokeStyle='#fffb';c.stroke()}
- for(let j=-88;j<90;j+=6){c.fillStyle='#25232980';c.fillRect(j,-72,2,144)}
- for(let j=-72;j<72;j+=8){c.fillStyle='#fff7';c.fillRect(-90,j,180,1.4)}
-}):null
 let unlitRed=lensMat(0xc50b12,.202)
 // Salt drops left by the tyres, from small pinheads to thicker aggregates.
 const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
@@ -358,17 +312,12 @@ const rearIndicators=[lensMat(0xff7108,.15),lensMat(0xff7108,.15)]
 for(let m of rearIndicators){m.userData.shared=true;m.emissive.set(0xff9215)}
 const shield=canvas(384,384,makeMedallion)
 shield.anisotropy=4
-const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day})
+const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day,around})
 function build(model,color){
  const vintage=classicSpecs[model],spec=vintage||variants[model]
  const wagon=model%10===5,old=model<500||model===544,ax=spec.base*.5
  let car=group(scene),body=group(car),wheels=[],tails=[],red=lensMat(0xdd0a05,1.96)
- if(R.isWebGLRenderer){red.emissiveMap=litLens;red.emissive.set(0xffdfd1)}
  const brakeChamber=lensMat(0x9f0011,.08),backChamber=lensMat(0xe1e6e5,.054)
- if(R.isWebGLRenderer){
-  brakeChamber.emissiveMap=litLens;brakeChamber.emissive.set(0xffcec1)
-  backChamber.emissiveMap=clearPrism;backChamber.emissive.set(0xfff8e6)
- }
  for(const m of [backChamber,brakeChamber,red])m.userData.shared=true
  const stops=[],backs=[]
  if(vintage)body.userData.classic=vintage
@@ -910,7 +859,7 @@ function build(model,color){
  }else{
  label(body,-.49,hy,hz,.336,.087,'VOLVO','#f6f5f0')
  label(body,.485,hy,hz,.295,.084,old?'240 GL':'740 GL','#eee5d9')}
- tailAssembly({body,loft,mesh,deckEdge,indicators:rearIndicators,old,wagon,day:climate.day,gpu:!!R.isWebGLRenderer,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs})
+ tailAssembly({body,loft,mesh,deckEdge,indicators:rearIndicators,old,wagon,day:climate.day,gpu:!!R.isWebGLRenderer,around,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs})
  const flapAngle=wagon?(old?-.347:-.246):-.113
  const flapY=wagon?(old?.274:.253):.221,flapZ=ax+(wagon?.399:.387)
  for(let s of [-1,1]){
