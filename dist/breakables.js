@@ -254,13 +254,26 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
     for(const [a,data,w] of [[g.position,pos,3],[g.normal,nor,4],[g.lamp,lamp,4],[g.trait,trait,4]]){a.array.set(data,from*w);a.addUpdateRange(from*w,data.length);a.needsUpdate=true}
    }
    t.copies?.forEach(({mesh,i},k)=>{mesh.setMatrixAt(i,t.held[k]);touch(mesh,i)})
-   t.loose=t.settled=t.lost=false;t.body=t.rest=t.held=t.slot=t.seen=null
+   t.loose=t.settled=t.lost=t.told=false;t.body=t.rest=t.held=t.slot=t.seen=null
   }
   for(const g of groups.values()){g.down=false;if(g.obstacle)g.obstacle.off=false;for(const {l,power} of g.lights)l[3]=power}
   slots.fill(null);for(const m of pool){m.visible=false;for(let i=0;i<spare;i++)m.setMatrixAt(i,gone);m.instanceMatrix.needsUpdate=true}
   moved.clear();world.clear();still=0;changed=true;return true
  }
- return {things,groups,world,meet,update,reset,loosen,adopt,near,moved,
+ // The ground whose shadows are no longer true: where things stood and where
+ // they lie now, with some room for the shadows. Small things have none to
+ // speak of.
+ function scars(){
+  const out=[],add=(x,z,r)=>out.push({x0:x-r,z0:z-r,x1:x+r,z1:z+r})
+  for(const t of moved){
+   if(t.told||t.mass<12||t.kind==='glass'||t.kind==='sack')continue
+   const r=t.kind==='roof'?9:4.5;add(t.cx??t.body.x,t.cz??t.body.z,r);if(t.body&&hypot(t.body.x-t.cx,t.body.z-t.cz)>1)add(t.body.x,t.body.z,t.kind==='roof'?6:3.5)
+   t.told=!t.body||t.body.asleep
+  }
+  return out
+ }
+ const dark=(x,z)=>{for(const g of groups.values())if(g.down&&abs(x-g.box.x)<2.6&&abs(z-g.box.z)<1.5)return true;return false}
+ return {things,groups,world,scars,dark,meet,update,reset,loosen,adopt,near,moved,
   // What has been said since last time, for the sound.
   listen(){const h=heard;heard=[];return h},
   // True once, when something has moved and lies still again.

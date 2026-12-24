@@ -102,16 +102,21 @@ export function createBodies({ground,walls=()=>[]}){
   if(deep){const k=min(deep,.25)*.7;b.x+=ox*k;b.y+=oy*k;b.z+=oz*k}
  }
  function land(b){
-  let deep=0
+  let deep=0,count=0,mx=0,mz=0,xx=0,zz=0,xz=0
   for(const p of b.form.points){
    const r=b.r,x=r[0]*p[0]+r[1]*p[1]+r[2]*p[2],y=r[3]*p[0]+r[4]*p[1]+r[5]*p[2],z=r[6]*p[0]+r[7]*p[1]+r[8]*p[2]
-   const h=(b.ground??ground)(b.x+x,b.z+z),d=h-(b.y+y);if(d<=0)continue
+   const h=(b.ground??ground)(b.x+x,b.z+z),d=h-(b.y+y);if(d<=-.01)continue
+   count++;mx+=x;mz+=z;xx+=x*x;zz+=z*z;xz+=x*z;if(d<=0)continue
    let nx=0,ny=1,nz=0
    if(h>.3&&!b.ground){nx=ground(b.x+x-.3,b.z+z)-ground(b.x+x+.3,b.z+z);nz=ground(b.x+x,b.z+z-.3)-ground(b.x+x,b.z+z+.3);ny=.6;const l=hypot(nx,ny,nz);nx/=l;ny/=l;nz/=l}
    const hit=meet(b,x,y,z,nx,ny,nz,0,0,0,b.form.bounce,b.form.grip);if(hit>b.thud)b.thud=hit
    deep=max(deep,d)
   }
   if(deep){b.y+=min(.2,deep)*.4;b.down=true}
+  // It stands firmly when what it stands on is wide in every direction and has
+  // the weight above it. A wall on two thin posts does not.
+  b.firm=false
+  if(count>2){mx/=count;mz/=count;const u=xx/count-mx*mx,v=zz/count-mz*mz,w=xz/count-mx*mz,least=(u+v)/2-sqrt((u-v)**2/4+w*w);b.firm=least>.004&&hypot(mx,mz)<sqrt(least)*1.6+.05}
  }
  // Walls and other bodies are met as balls, which is close enough.
  function block(b){
@@ -135,14 +140,14 @@ export function createBodies({ground,walls=()=>[]}){
    for(const o of [a,b]){if(o.asleep&&-into>.4){o.asleep=false;o.calm=0}o.thud=max(o.thud,-into)}
   }
  }
- const near=(b,car)=>car&&abs(b.x-car.x)<b.form.far+2.7&&abs(b.z-car.z)<b.form.far+2.7
+ const near=(b,car)=>car&&hypot(car.vx,car.vz)>.3&&abs(b.x-car.x)<b.form.far+2.7&&abs(b.z-car.z)<b.form.far+2.7
  // car: middle x, z and height of the ground low, half size w and l, centre of
  // mass cx, cz, speed, mass and turn. What it gets back is left in jx, jz, jt.
  function step(dt,car=null){
   if(car)car.jx=car.jz=car.jt=0
   if(!live.length)return
   const n=max(1,Math.ceil(dt/STEP-.01)),h=dt/n
-  for(const b of live){b.knock=b.thud=0;b.age+=dt;if(b.asleep&&near(b,car)&&hypot(car.vx,car.vz)>.3){b.asleep=false;b.calm=0}}
+  for(const b of live){b.knock=b.thud=0;b.age+=dt;if(b.asleep&&near(b,car)){b.asleep=false;b.calm=0}}
   for(let i=0;i<n;i++){
    const cx=car?car.x+car.vx*h*(i+1-n):0,cz=car?car.z+car.vz*h*(i+1-n):0,at=car&&{...car,x:cx,z:cz,cx:car.cx+cx-car.x,cz:car.cz+cz-car.z}
    for(const b of live){
@@ -155,14 +160,15 @@ export function createBodies({ground,walls=()=>[]}){
     const l=1/hypot(...q);for(let k=0;k<4;k++)q[k]*=l
     frame(b);b.down=false;land(b)
     if(at){against(b,at)}
-    if(b.down){const s=max(0,1-1.1*h);b.wx*=s;b.wy*=s;b.wz*=s}
+    // Close to rest the points take turns to push. Calm that down.
+    if(b.down){const slow=b.firm&&hypot(b.vx,b.vy,b.vz)<.6&&hypot(b.wx,b.wy,b.wz)<1.3,s=max(0,1-(slow?7:1.1)*h);b.wx*=s;b.wy*=s;b.wz*=s;if(slow){b.vx*=s;b.vz*=s}}
    }
    if(at){car.jx+=at.jx;car.jz+=at.jz;car.jt+=at.jt}
   }
   for(const b of live){
    if(b.asleep)continue
    block(b)
-   b.calm=b.down&&hypot(b.vx,b.vy,b.vz)<.16&&hypot(b.wx,b.wy,b.wz)<.45&&!near(b,car)||b.age>14&&hypot(b.vx,b.vz)<.4?b.calm+dt:0
+   b.calm=!near(b,car)&&b.down&&hypot(b.vx,b.vy,b.vz)<.2&&hypot(b.wx,b.wy,b.wz)<.5||b.age>5&&!near(b,car)&&hypot(b.vx,b.vy,b.vz)<.6?b.calm+dt:0
    if(b.calm>.35){b.asleep=true;b.vx=b.vy=b.vz=b.wx=b.wy=b.wz=0}
   }
   crowd()
