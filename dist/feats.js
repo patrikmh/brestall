@@ -30,7 +30,7 @@ export const feats=[
  {id:'granen',group:2,name:'Sista granen',how:'Macken saknar gran. Hämta en framför affären och kör dit den utan att krocka.'},
  {id:'busvader',group:2,name:'Busväder',how:'Sladda ett helt varv på natten i snöyra.'},
  {id:'norrsken',group:2,name:'Norrsken',how:'Sladda ett helt varv under norrskenet. Det syns på natten när vädret är klart.'},
- {id:'strike',group:3,name:'Strike',how:'Välta alla tio på kägelbanan i ett svep. Den ligger vid lastbilarna, och snögubbarna reser sig igen när du kör därifrån.'},
+ {id:'strike',group:3,name:'Strike',how:'Vält alla tio på kägelbanan i ett svep. Den ligger vid lastbilarna, och snögubbarna reser sig igen när du kör därifrån.'},
  {id:'tovader',group:3,name:'Töväder',how:'Kör på tjugo olika snögubbar. De står lite överallt, även ute på fälten.'},
  {id:'vagnar',group:3,name:'Vagnsamlaren',how:'Kör loss femtio kundvagnar på en runda.'},
  {id:'rivning',group:3,name:'Rivningskontoret',how:'Riv alla sex väderskydden för kundvagnar på en runda.'},

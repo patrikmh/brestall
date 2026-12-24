@@ -54,7 +54,7 @@ import {pv544} from './pv544.js'
 import {series140} from './series140.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
 import {Chassis,travel,pedalRate} from './chassis.js'
-import {createCrash,formOf,heft} from './crash.js'
+import {createCrash,formOf,crumpled,heft} from './crash.js'
 import {createBreakables} from './breakables.js'
 import {createShards} from './shards.js'
 import {createDamage} from './damage.js'
@@ -1752,6 +1752,7 @@ function strike(h){
  if(d.deep>.03){const flakes=Math.round(some*min(14,4+d.deep*40));out(cars[choice].paint.color.toArray(),h.u/wide,min(.9,(h.low+min(h.top,1))/2+.1),h.v,flakes,1.2+h.force*.14);out('black',h.u/wide,.45,h.v,flakes>>1,1.2+h.force*.14)}
  if(d.broken.length)darken()
  if(d.deep>.02)comeLoose(h,d)
+ if(h.wide>.9&&(d.part==='nose'||d.part==='rear')){crush[d.part]=max(crush[d.part],d.deep*.85);hull=crumpled(f,crush.nose,crush.rear)}
  if(d.deep>.03)dented.add(d.part==='nose'||d.part==='rear'?d.part:abs(h.nu)>.5?h.u<0?'left':'right':h.v<0?'nose':'rear')
  return d
 }
@@ -1800,7 +1801,7 @@ function wail(p,dt){
 // Once a picture: what has come loose moves on, and what the car hit shows.
 function crashed(dt){
  Object.assign(mover,{x,z,yaw,vx,vz,omega})
- const flew=crash.settle(dt,mover,forms[choice],cam.position);({vx,vz,omega}=mover);chassis.omega=omega
+ const flew=crash.settle(dt,mover,hull,cam.position);({vx,vz,omega}=mover);chassis.omega=omega
  // Light things don't end a slide.
  for(const k of flew)impact=max(impact,min(k.mass<60?1.1:3,k.force*heft(k.mass)))
  for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw();p.traced=false;shoved=true}if(p.struck>.8)wreck(p);p.struck=0;if(p.alarm>0)wail(p,dt)}
@@ -1854,7 +1855,7 @@ function jumpTo(at){
  ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){met.length=0;crash?.reset();for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){met.length=0;crash?.reset();crush.nose=crush.rear=0;hull=forms[choice];for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=0}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
@@ -1871,6 +1872,8 @@ const loose=world?createBreakables({kit:world.kit,cart:world.cart,far:world.far,
  shelters:obstacles.filter(o=>o[4]==='shelter'),walls:(a,b)=>nearby(a,b).filter(o=>!o.off)}):null
 const sleds=fleet?.sleds?.(obstacles.slice(standing))??[]
 const crash=createCrash({nearby,loose,parked:sleds,ground:above}),forms=models.map((m,i)=>formOf(m,classicSpecs[m]||variants[m],chassisSet[i])),mover={},met=[]
+// How much shorter the car is after its crashes, and the size that is left.
+const crush={nose:0,rear:0};let hull=forms[0]
 // What the badges see: everything that still stands, where it stands now.
 const around=(x,z)=>{const list=nearby(x,z).filter(o=>!o.off);for(const p of sleds)if(p.moved&&!list.includes(p.box)&&hypot(p.x-x,p.z-z)<12)list.push(p.box);return list}
 let approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k)),angle=a=>atan2(sin(a),cos(a))
@@ -1937,7 +1940,7 @@ if(out>0){
 }
 }
 Object.assign(mover,{x,z,yaw,vx,vz,omega})
-const struck=crash.touch(mover,forms[choice]);({x,z,vx,vz,omega}=mover)
+const struck=crash.touch(mover,hull);({x,z,vx,vz,omega}=mover)
 for(const h of struck){impact=max(impact,h.kind==='shelter'?h.force:h.speed);met.push(h)}
 rpm=chassis.rpm;gear=chassis.gear;roll=chassis.roll;pitch=chassis.pitch
 chassis.omega=omega

@@ -23,6 +23,9 @@ export function formOf(model,spec,chassis){
  const nose=noses[model]??spec.length/2
  return {w:spec.width/2,l:spec.length/2,mid:spec.length/2-nose,nose,tail:spec.length-nose,mass:chassis.mass,turn:chassis.inertia,offset:chassis.offset,long:model%10===5}
 }
+// A crushed nose takes up less room, so the car can stand close to the wall
+// that did it.
+export function crumpled(form,nose,rear){const n=form.nose-nose,t=form.tail-rear,l=(n+t)/2;return {...form,nose:n,tail:t,l,mid:l-n}}
 // nearby(x,z): what stands firm near a place, as centre, half size and kind.
 // loose: see breakables.js. parked: cars that can be pushed, as boxes with a
 // mass. ground: the height of the snow.

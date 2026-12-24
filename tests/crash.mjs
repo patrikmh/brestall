@@ -4,10 +4,11 @@ import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
 import {overlap,bump,gapBetween} from '../dist/collide.js'
 import {createBodies,shape,turnOf} from '../dist/bodies.js'
-import {createCrash,formOf,firm} from '../dist/crash.js'
+import {createCrash,formOf,firm,crumpled} from '../dist/crash.js'
 import {createBreakables,footing} from '../dist/breakables.js'
 import {createDamage,depthOf,dentField,refine} from '../dist/damage.js'
-import {createSnowmen,skittles,alley} from '../dist/snowmen.js'
+import {createSnowmen,skittles,alley,snowmen,blotsFor} from '../dist/snowmen.js'
+import {createBlots,stretch} from '../dist/blots.js'
 import {obstacles} from '../dist/site.js'
 import {Chassis} from '../dist/chassis.js'
 import {variants} from '../dist/coachwork.js'
@@ -59,6 +60,8 @@ function drive(list,{x=0,z=0,yaw=0,vx=0,vz=0,omega=0,secs=1.5,form=forms[0],park
   const v=5+rand()*35,a=rand()*2-1,o=drive([wall],{x:rand()*10-5,z:-8,yaw:a+(rand()-.5)*3,vx:-sin(a)*v,vz:-cos(a)*v,omega:rand()*4-2,secs:2})
   assert(o.car.z>-19.6+.7,'inside the wall '+o.car.z);assert(hypot(o.car.vx,o.car.vz)<v*1.02+.5,'faster than before')
  }
+ // A crushed car stands closer to the wall, and has not grown at the other end.
+ {const f=forms[0],g=crumpled(f,.3,0),at=form=>{const c=createCrash({nearby:()=>[[0,-20,4,1,'wall']]}),car={x:0,z:-10,yaw:0,vx:0,vz:-3,omega:0};for(let i=0;i<900;i++){car.vz-=.02;car.z+=car.vz/120;c.touch(car,form)}return car.z};near(at(f)-at(g),.3,.02);near(g.tail,f.tail,1e-12);near(g.l*2,f.l*2-.3,1e-12);near(g.mid+g.nose,g.l,1e-12);assert.deepEqual(crumpled(f,0,0),f)}
  // Snow gives way, stone doesn't.
  const heap=drive([[0,-20,4,2,'heap']],{vz:-10,z:-10}).hits[0],stone=drive([[0,-20,4,2,'wall']],{vz:-10,z:-10}).hits[0];assert(heap.force<stone.force*.3)
 }
@@ -136,6 +139,25 @@ for(const o of obstacles())assert(firm[o[4]],String(o[4]))
  // A piece that falls off leaves the car, and comes back.
  const bar=new T.Mesh(new T.BoxGeometry(1.7,.15,.1),new T.MeshBasicMaterial);bar.position.set(0,.45,-2.4);const other=new T.Group;other.add(bar);other.updateMatrixWorld(true)
  const off=damage.tear(other,q=>q.z1<-2);assert.equal(off.meshes.length,1);near(off.box.max.x-off.box.min.x,1.7,1e-6);assert.equal(damage.tear(other,q=>q.z1<-2),null);damage.repair(other);assert(damage.tear(other,q=>q.z1<-2))
+}
+{
+ // Prepared a little at a time or all at once: the same car.
+ const build=()=>{const g=new T.Group,m=new T.Mesh(new T.BoxGeometry(1.8,1,4.7,3,2,5),new T.MeshBasicMaterial);m.position.y=.7;g.add(m);g.updateMatrixWorld(true);return g},a=createDamage({fits:()=>({cell:.3})}),b=createDamage({fits:()=>({cell:.3})}),one=build(),two=build();let calls=1
+ assert(a.prepare(one));while(!b.prepare(two,-1))calls++;assert(calls>4,'all in one go');const [p,q]=[a.survey(one).parts[0],b.survey(two).parts[0]]
+ for(const n of ['position','normal','uv','shift'])assert.deepEqual(p.bent.attributes[n].array,q.bent.attributes[n].array,n);assert.deepEqual(p.root,q.root);assert.deepEqual(p.flat,q.flat);assert.deepEqual(p.box,q.box)
+}
+// ---- The soft shadows under what moves.
+{
+ // Low light makes them long, and something high up in the air has none close by.
+ const noon={x:0,y:1,z:0},low={x:-.98,y:.2,z:0};let [a,b]=stretch(.2,.1,noon);assert(a<-.4&&b>.4&&b<.8);[a,b]=stretch(.2,.1,low);assert(a<-.4&&b>1.2&&b<3);assert.equal(stretch(.2,4,low),null);assert(stretch(.2,2,noon)[1]<.6)
+ const at=(x,z)=>.3*sin(x)*cos(z),scene={add(){}},blots=createBlots({scene,uniforms:{},at,fixed:4,shared:6}),P=blots.mesh.geometry.attributes.position,each=P.count/10,area=k=>{let x0=1e9,x1=-1e9;for(let i=k*each;i<(k+1)*each;i++){x0=min(x0,P.getX(i));x1=max(x1,P.getX(i))}return x1-x0}
+ blots.aim(low);blots.flush();assert(!blots.mesh.visible);blots.set(2,5,at(5,3)+.1,3,.2);blots.flush();assert(blots.mesh.visible);assert(area(2)>1);assert.equal(area(1),0)
+ for(let i=2*each;i<3*each;i++)near(P.getY(i),at(P.getX(i),P.getZ(i))+.012,1e-6,'it lies on the ground')
+ // All face upwards, whichever way the light goes.
+ const index=blots.mesh.geometry.index.array,[u,v,w]=[0,1,2].map(()=>new T.Vector3);for(const turn of [0,1,2.4,4,5.5]){blots.aim({x:sin(turn)*.9,y:.3,z:cos(turn)*.9});for(let i=0;i<index.length;i+=3)if(index[i]>=2*each&&index[i]<3*each){u.fromBufferAttribute(P,index[i]);v.fromBufferAttribute(P,index[i+1]).sub(u);w.fromBufferAttribute(P,index[i+2]).sub(u);assert(v.cross(w).y>0)}}
+ // The one who asks when none is left takes the oldest, and nobody has two owners.
+ const first=blots.claim(3),second=blots.claim(3);assert.deepEqual([...first,...second],[4,5,6,7,8,9]);const third=blots.claim(2);assert.deepEqual(first,[-1,-1,6]);assert.deepEqual(third,[4,5]);blots.set(4,0,.1,0,.2);blots.release(first);assert(area(4)>0);blots.release(third);assert.equal(area(4),0)
+ blots.drop(2);blots.flush();assert.equal(blots.count,0);assert(!blots.mesh.visible);assert(blotsFor(false)>blotsFor(true)&&blotsFor(true)>snowmen.length+skittles.length*4)
 }
 // ---- The skittles, as they stand when there is no graphics card.
 {
