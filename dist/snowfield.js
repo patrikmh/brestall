@@ -16,15 +16,24 @@ export function mixSurfaces(R,{snow,asphalt,ice,snowNormal,iceNormal},worn,latti
  const m=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{a:{value:snow},b:{value:asphalt},c:{value:ice},kind:{value:0}},
   vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`varying vec2 vUV;uniform sampler2D a,b,c;uniform int kind;${noiseGLSL}
-  // Blocks of packed snow: rounded, in every size and never quite the same.
-  float clods(vec2 u,int n,float fill){
-   vec4 c=cells(u*float(n),ivec2(n),1.);float r=.24+.34*c.z;
-   return step(1.-fill,c.w)*sqrt(max(0.,r*r-c.x*c.x))*(.55+.75*fract(c.z*7.31))*(.78+.44*noise(u*float(n)*2.,ivec2(n*2)));
+  // Blocks of packed snow, as the plough breaks them loose: flat faces that
+  // lean every way, blunt edges, in every size and with powder in between.
+  float blocks(vec2 u,int n,float fill){
+   vec2 p=u*float(n),f=fract(p),at=vec2(0.);ivec2 i=ivec2(floor(p)),who=ivec2(0);float a=9.;
+   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+    ivec2 c=wrapped(i+ivec2(x,y),ivec2(n));
+    vec2 d=f-vec2(float(x),float(y))-.5-(hash2(c)-.5)*.8,r=hash2(c+ivec2(91,37));float t=r.x*3.1416;
+    d=vec2(cos(t)*d.x+sin(t)*d.y,cos(t)*d.y-sin(t)*d.x)/(vec2(.36,.27)+.20*r.y*vec2(.8,1.1));
+    float e=mix(length(d),max(abs(d.x),abs(d.y))*1.05,.72);if(e<a){a=e;at=d;who=c;}
+   }
+   vec2 r=hash2(who+ivec2(-53,211)),lean=hash2(who+ivec2(401,-77))-.5;
+   float side=clamp((1.-a)*3.2,0.,1.);
+   return step(1.-fill,r.x)*side*(2.-side)*max(.12,.52+.42*r.y+dot(at,lean)*.95);
   }
   float rubble(vec2 u){
-   u+=.034*vec2(noise(u*23.,ivec2(23))-.5,noise(u*23.+.4,ivec2(23))-.5)+.008*vec2(noise(u*97.,ivec2(97))-.5,noise(u*97.+.4,ivec2(97))-.5);
-   float big=clods(u,12,.5)*.88,mid=clods(u+.37,29,.6)*.52,small=clods(u+.71,67,.62)*.27;
-   return clamp(.08+.34*fbm(u*8.,ivec2(8),5)+max(big,mid+big*.35)+small*(.6+.4*step(big,.05)),0.,1.);
+   u+=.0052*vec2(noise(u*37.,ivec2(37))-.5,noise(u*37.+.4,ivec2(37))-.5);
+   float big=blocks(u,13,.50),mid=blocks(u+.37,29,.56),small=blocks(u+.71,67,.60),crumb=blocks(u+.13,151,.55);
+   return clamp(.06+.27*fbm(u*7.,ivec2(7),5)+.46*big+.21*mid*(1.-.45*step(.1,big))+.085*small+.034*crumb,0.,1.);
   }
   void main(){
    vec4 x=texture2D(a,vUV),y=texture2D(b,vUV);
@@ -167,10 +176,16 @@ void main(){
  vec4 land=texture2D(relief,plot);tilt+=land.yz;
  float bank=smoothstep(.03,.2,land.x),slabs=0.;
  if(land.w>.02){
-  // Blocks that the plough has thrown up, with their own hard edges.
-  float e=.022+narrow*.7,k=.46*land.w*min(1.,land.x*2.);
-  slabs=texture2D(mixed,p/8.).a;
-  tilt+=clamp(vec2(texture2D(mixed,(p+vec2(e,0.))/8.).a-slabs,texture2D(mixed,(p+vec2(0.,e))/8.).a-slabs)/e*k,-1.5,1.5)*(1.-smoothstep(.1,.5,narrow));
+  // Blocks that the plough has thrown up, with their own hard edges. On a
+  // steep side the pattern is laid on from the side, or it would be stretched.
+  vec3 along_=dFdx(v),down_=dFdy(v),up=normalize(vec3(-tilt.x,1.,-tilt.y)),share=up*up,g=vec3(0.);
+  float thin=min(length(along_),length(down_)),e=.022+thin*.7,k=.46*land.w*min(1.,land.x*2.)*(1.-smoothstep(.1,.5,thin));
+  share*=share;share/=share.x+share.y+share.z;along_/=8.;down_/=8.;
+  #define BLOCKS(at,ax,share_) if(share_>.04){float h=textureGrad(mixed,(at)/8.,along_.ax,down_.ax).a;slabs+=share_*h;g.ax+=share_*(vec2(textureGrad(mixed,(at+vec2(e,0.))/8.,along_.ax,down_.ax).a,textureGrad(mixed,(at+vec2(0.,e))/8.,along_.ax,down_.ax).a)-h)/e;}
+  BLOCKS(p,xz,share.y)
+  BLOCKS(v.zy+3.1,zy,share.x)
+  BLOCKS(v.xy+5.3,xy,share.z)
+  up=normalize(up-clamp(g*k,-1.5,1.5));tilt=-up.xz/max(.2,up.y);
   slabs*=min(1.,land.w*1.4);
  }
  vec2 q=upwind(p);
