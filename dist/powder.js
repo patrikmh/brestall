@@ -62,7 +62,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     }
     // Snow that is on its way somewhere is drawn out along the way, so that one
     // cloud runs into the next. As it slows down it rounds off.
-    else if(vapour<.5){vec2 go=(viewMatrix*vec4(sent.xyz*exp(-k*age)+.6*wind,0.)).xy;float fast=length(go);go/=max(.01,fast);corner+=go*dot(corner,go)*min(1.15,.17*fast);}
+    else{vec2 go=(viewMatrix*vec4(sent.xyz*exp(-k*age)+.6*wind,0.)).xy;float fast=length(go);go/=max(.01,fast);corner+=go*dot(corner,go)*min(1.15+.5*vapour,.17*fast);}
     vec3 at=middle+vec3(corner,0.);
     gl_Position=projectionMatrix*vec4(at,1.);
     float f=vapour>.5?5.+10.*sqrt(t):fire>.5?1.+9.*t:15.*mix(max(thin,shoots*.16),1.,t),n=floor(f),row=(vapour>.5?mod(kind,2.):kind)*16.;vec2 uv=position.xy*.985+.5;
@@ -80,7 +80,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     lampWay=vec4(LOCAL(lampsFrom),fire>.5?0.:vapour>.5?.55:.88);
     beamWay=vec4(LOCAL(beamsFrom),-(viewMatrix*vec4(center.x,.874,center.y,1.)).z);
     // Close to the ground there is more snow smoke above, and less light.
-    float open=mix(.74,1.07,smoothstep(0.,1.3,q.y-floor_))*(.94+.12*fract(own*17.));
+    float open=mix(.60,1.12,smoothstep(0.,2.,q.y-floor_))*(.94+.12*fract(own*17.));
     skyA.rgb*=open;skyB.rgb*=open;skyC.rgb*=open;skyD*=open;skyE*=open;skyF*=open;
     // With the sun goes how hot a flame is, with the masts the height over the
     // ground, where a cloud gets a soft foot.
@@ -93,7 +93,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     // It rides along with three of the colours: fifteen is all a phone has to
     // promise. The third says how much they have eaten of the cloud.
     vec2 thread=position.xy*made.x*(shoots>.5?vec2(.30,.92):vec2(1.7*grown))+vec2(own*37.,own*61.)-vec2(age*.5*shoots,0.);
-    skyA.w=thread.x;skyB.w=thread.y;skyC.w=mix(mix(.62,.34,shoots),1.,t)*(1.-fire);
+    skyA.w=thread.x;skyB.w=thread.y;skyC.w=mix(mix(.62,.34,shoots),1.,t)*(1.-fire)*(1.-.52*vapour);
     float fade=smoothstep(0.,.05,t)*(vapour>.5?1.-smoothstep(.2,1.,t):fire>.5?1.-smoothstep(.72,1.,t):(1.-smoothstep(.68,1.,t))*(1.-.62*t))*smoothstep(.6,2.2,-at.z);
     info=vec4(f-n,made.y*fade,-at.z,max(.10,half_*.32));
    }`,
@@ -123,7 +123,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     // comes out a little bluer, as from the snow on the ground.
     c=mix(c,vec3(dot(c,vec3(.24,.69,.07))),.22)*vec3(.96,1.,1.046);
     // Powder makes the young snow smoke uneven.
-    float dust=texture2D(threads,fine.xy*1.25).g-.5,torn=(1.-(.62*fold.x+.38*fold.y))*1.4*fine.z,thick=clamp((a.a-torn*(1.-a.a)*.9)/(1.-.35*fine.z),0.,1.);thick*=.35+thick*(1.3-.65*thick);
+    float dust=texture2D(threads,fine.xy*1.25,.7).g-.5,torn=(1.-(.62*fold.x+.38*fold.y))*1.4*fine.z,thick=clamp((a.a-torn*(1.-a.a)*.9)/(1.-.35*fine.z),0.,1.);thick*=.35+thick*(1.3-.65*thick);
     cover=min(1.,thick*info.y*soft*(1.+(.35+beams.w)*dust*1.15))*(1.-lampWay.w*(1.-smoothstep(.45,1.7,dot(off,off)))*smoothstep(-.5,.9,beamWay.w-info.z));
     c*=1.+(fold.x-.55)*.30*fine.z+(.25+beams.w)*dust*.34;
     // Burning petrol: white where it is dense and young, then orange, then soot.
