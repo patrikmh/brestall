@@ -7,6 +7,11 @@ import {windSheets} from './spindrift.js'
 import {createTrials,trials} from './trials.js'
 import {sprayedLines,springPoles} from './courses.js'
 import {scoreboard} from './scoreboard.js'
+import {createFeats} from './feats.js'
+import {openAlbum} from './album.js'
+import {createSnowmen} from './snowmen.js'
+import {rearStickers} from './decals.js'
+import {lastTree} from './spruce.js'
 import {createFilm,deepColour} from './film.js'
 import {createDaylight} from './daylight.js'
 import {CAST,yardLight} from './yardlight.js'
@@ -1165,6 +1170,7 @@ function build(model,color){
  if(paneDepth){
   const panes=[];body.traverse(o=>{if(o.material===glass)panes.push(o)})
   for(const o of panes){const p=new T.Mesh(o.geometry,paneDepth);p.renderOrder=60;p.layers.set(1);o.add(p)}
+  body.userData.panes=panes
  }
  if(!R.isWebGLRenderer)batchFittings(body)
  body.userData.spec=spec
@@ -1191,7 +1197,7 @@ function select(n){
  ;({car,body,red,wheels,tails}=cars[choice])
  $('model').textContent=modelName(models[choice])
  $('manners').textContent=manners[models[choice]]
- reset();tune();garage?.sync()
+ reset();tune();garage?.sync();if(garage)decorate()
 }
 const poles=masts.map(([x,z])=>new T.Vector2(x,z))
 let size=512,data=new Uint8Array(size*size)
@@ -1274,7 +1280,7 @@ if(world){
 // nose across the line in the middle. Some have stood there since yesterday,
 // some have just been brushed off and a few have only just arrived.
 const bay=(column,side,row)=>[-58+16*column+side*2.6,-60.7+2.6*row,side*pi/2]
-const fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,coarse:isTouch,canvas,std,rows:[
+const standing=obstacles.length,fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,coarse:isTouch,canvas,std,rows:[
  {at:bay(1,1,0),model:'saloon',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.9,snow:.9,cover:'deep',askew:.03},
  {at:bay(1,-1,3),model:'estate',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.5,cover:'swept',askew:-.04},
  {at:bay(2,1,1),model:'van',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.5,cover:'swept',askew:.02},
@@ -1304,7 +1310,7 @@ function bake(){
  if(!ground.material.uniforms.mixed.value){
   for(const [name,texture] of Object.entries(mixSurfaces(R,photos,worn,map,isTouch)))ground.material.uniforms[name].value=texture
  }
- if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight()}
+ if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight();snowmen.aim(daylight.uniforms.keyDir.value)}
  probe.position.set(x,1.25,z);sky.position.copy(probe.position);car.visible=false
  probe.update(R,scene);car.visible=true;scene.environment=env.texture;scene.environmentIntensity=.58
 }
@@ -1330,6 +1336,9 @@ const air=film&&createAir({R,coarse:isTouch,film,rig,light:lightField,ground:sno
 if(film)windSheets(air,lightField,firn,pack.texture,isTouch)
 if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
 const swayPoles=world?springPoles(world.course):null
+const snowmen=createSnowmen({kit:world?.kit,at:world?above:(x,z)=>pack.sample(x,z),scene,uniforms:shared,burst:burstSnow,simple(m,balls){
+ const g=group(scene);g.position.set(m.x,m.y,m.z);for(const [y,r] of balls)mesh(g,new T.SphereGeometry(r,12,9),std(0xe9eef4,.9),0,y,0);return g
+}})
 if(world)rig.ground=above
 // The snowfall. On the graphics card the flakes move by themselves. The
 // processor has its own, simpler set.
@@ -1456,7 +1465,8 @@ function readControls(){
  feedback.device(controls.pad,preferPhone)
  if(overlay)garage?.syncFeedback()
  if(controls.start){
-  if(overlay)garage?.close()
+  if(album.shown)album.close()
+  else if(overlay)garage?.close()
   else if(playing)garage?.open(false)
   else show(true)
   return
@@ -1488,9 +1498,9 @@ const indicatorPhase=()=>signal&&(time-signalStart)%.733<.37?signal:0
 if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor()
 function updateMotor(ignition=false,now){
  const pop=driveUnit.takePop()
- if(pop)exhaustFlash.fire(pop)
+ if(pop){exhaustFlash.fire(pop);bang=pop}
  if(now!==undefined&&!testing&&!unfocused&&!document.hidden)
-  feedback.update(now,chassis,speed,heavy,plough,impact,pop,handbrake(),reverse,footBrake)
+  feedback.update(now,chassis,speed,heavy,plough,impact,pop||pat,handbrake(),reverse,footBrake)
  if(motor&&!muted)motor.set({
   ...surroundings(chassis,wheels,x,z,view),
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
@@ -1498,7 +1508,7 @@ function updateMotor(ignition=false,now){
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
   storm:climate.storm.value,camera:rig.view,chime
  })
- impact=chime=0
+ impact=chime=pat=0
 }
 function clear(){
  controller.reset();feedback.stop();keys={};axis=0
@@ -1520,7 +1530,8 @@ if(testing){
  if(k==='Enter'||k==='Space'){e.preventDefault();if(!e.repeat)demo.begin();return}
  if(!['ArrowLeft','ArrowRight','KeyT'].includes(k))return
 }
-if(overlay){if(k==='Escape'||k==='KeyV'||k==='KeyF')garage.close();return}
+if(overlay){if(album.shown){if(k==='Escape'||k==='KeyB')album.close()}else if(k==='Escape'||k==='KeyV'||k==='KeyF')garage.close();return}
+if(k==='KeyB'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){album.open();return}
 if(k==='KeyC'&&playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.cycleCamera();return}
 if(k==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.toggleDials();return}
 if(k==='KeyP'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){meter.toggle();return}
@@ -1656,12 +1667,40 @@ function followSnow(dt){
 const RESULTS='brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
  keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
 const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
-let chime=0
+let chime=0,bang=0,pat=0
+const before=[0,0]
+// Badges to win at any time while driving about, and their page.
+const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>nearby(a,b),parked:obstacles.slice(standing),men:snowmen.men,
+ saved:(()=>{try{return JSON.parse(localStorage.getItem(BADGES))}catch{return null}})(),keep:saved=>{try{localStorage.setItem(BADGES,JSON.stringify(saved))}catch{}}})
+// They also sit as stickers on the rear window of the car.
+const vinyl=film?rearStickers({scene,coarse:isTouch,material:map=>{const m=std(0xffffff,.42,0,{map,alphaTest:.4,alphaToCoverage:true});shade.attach(m);return m}}):null
+const decorate=()=>vinyl?.apply(body,badges.saved.won)
+const spruce=world?lastTree({woods:world.woods,scene,std,shade,at:above,spot:[199.3,52]}):null
+if(badges.got('granen'))spruce?.stand()
+const album=openAlbum({get:$,game:badges,onOpen(b){if($('glass').hidden)rest(b)}})
 function judge(dt){
  const me={x,z,yaw,vx,vz,speed,slip,hand:handbrake(),impact}
  for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  board.draw(referee.view())
+ const man=snowmen.update(dt,me)
+ if(man!==null){impact=max(impact,1.6);vx*=.93;vz*=.93}
+ // Untouched snow in front of the car, off the roads and the yards.
+ const ahead=reverse?-3:3,ax=x-sin(yaw)*ahead,az=z-cos(yaw)*ahead
+ Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
+  night:climate.night.value>.9,storm:mode===3,clear:mode===0,golds:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
+ for(const e of badges.update(dt,me)){
+  if(e.kind==='won'){album.won(e.id);chime=7;pat=.8;decorate();if(e.id==='granen'){spruce?.clear();spruce?.stand()}}
+  else if(e.kind==='tree'){chime||=2;badges.carrying?spruce?.load(body):spruce?.drop({...me,omega,vx0:before[0],vz0:before[1]},body)}
+  else if(e.kind==='step')chime||=2
+ }
+ before[0]=vx;before[1]=vz;spruce?.update(dt,x,z)
+ album.draw(dt,badges.view(),!!referee.running)
+}
+// The picture stands still while a page lies on top of it.
+function rest(b){
+ overlay=b;clear()
+ if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
 }
 // Start over. As long as the plate shows a challenge that means the start of
 // the challenge, and from there the start of the game.
@@ -1671,13 +1710,14 @@ function jumpTo(at){
  ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();referee.reset();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=0}
-// Obstacles sorted into squares of eight metres.
+// Obstacles sorted into squares of eight metres. Each is in every square that
+// it is within three metres of, so the badges can see what the car just missed.
 const squares=new Map(),none=[]
 for(const o of obstacles){
  const [cx,cz,w,h]=o
- for(let i=Math.floor((cx-w-1)/8);i<=(cx+w+1)/8;i++)for(let j=Math.floor((cz-h-1)/8);j<=(cz+h+1)/8;j++){const k=i*4096+j;squares.has(k)?squares.get(k).push(o):squares.set(k,[o])}
+ for(let i=Math.floor((cx-w-3)/8);i<=(cx+w+3)/8;i++)for(let j=Math.floor((cz-h-3)/8);j<=(cz+h+3)/8;j++){const k=i*4096+j;squares.has(k)?squares.get(k).push(o):squares.set(k,[o])}
 }
 const nearby=(x,z)=>squares.get(Math.floor(x/8)*4096+Math.floor(z/8))??none
 let approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k)),angle=a=>atan2(sin(a),cos(a))
@@ -1867,6 +1907,19 @@ function fling(px,py,pz,ax,ay,az){
  flying.spawn(px,py,pz,ax,ay,az,rest.time)
  if(own>.93||own>.62&&own<.70)crumbs.drop(rest.x,rest.y,rest.z,time+rest.time)
 }
+// A ball of rolled snow is hit: a cloud, a shower of grains and a few jets the
+// way the car is going.
+function burstSnow(px,py,pz,r,car){
+ const n=film?isTouch?34:70:60,k=min(1,.35+car.speed*.09)
+ for(let i=0;i<n;i++){
+  const a=rnd()*2*pi,h=rnd()*2-1,l=Math.sqrt(1-h*h),out=(1.4+4.2*rnd())*k,push=.35+.85*rnd()
+  fling(px+cos(a)*l*r,py+h*r,pz+sin(a)*l*r,car.vx*push+cos(a)*l*out,(.8+3.9*rnd())*k+h*.9,car.vz*push+sin(a)*l*out)
+ }
+ for(let i=0;i<(film?isTouch?5:7:3);i++){
+  const a=rnd()*2*pi,push=.45+.75*rnd(),out=1.6+2.2*rnd()
+  mist.spawn(false,px+cos(a)*r*.6,py+(rnd()-.5)*r,pz+sin(a)*r*.6,car.vx*push+cos(a)*out,.9+2.6*rnd()*k,car.vz*push+sin(a)*out,.9+1.2*rnd(),.78+.22*rnd(),(1.6+1.7*rnd())*(.62+r))
+ }
+}
 function powder(dt,sn,cs){
  if(playing&&!overlay&&(speed>.72||chassis.spin>1.3))for(let w of wheels){
   const side=Math.sign(w.pivot.position.x),front=w.z<0
@@ -2023,9 +2076,8 @@ function drawFrame(dt){
 }
 
 select(0)
-garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause(b){overlay=b;clear()
- if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
-}})
+garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause:rest})
+$('albumLink').onclick=album.open;decorate()
 // Optional local readout. Use unmodified frame timestamps, not the clamped
 // physics delta. The gauge is inactive by default and sends no measurements.
 function frameMeter(){
