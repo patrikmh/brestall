@@ -5,7 +5,7 @@ import {snowGLSL,carLightGLSL} from './snowfield.js'
 // Windows with a room behind them. The pixel follows its line of sight in
 // through the glass and finds shelves, tills, ceiling lamps or parked cars,
 // so everything shifts as you drive past although there is only a flat pane.
-// kinds: 0 supermarket, 1 grill kitchen, 2 car showroom, 3 office, 4 furniture
+// kinds: 0 supermarket, 1 grill kitchen, 2 car showroom, 3 office, 4 furniture, 5 sportswear
 export function createRooms({scene,uniforms,textures,coarse}){
  const p=[],n=[],a=[],f=[]
  const material=new T.ShaderMaterial({uniforms:{...uniforms,driftMap:{value:textures.drift},wearMap:{value:textures.wear}},defines:coarse?{COARSE:1}:{},
@@ -116,6 +116,31 @@ export function createRooms({scene,uniforms,textures,coarse}){
      c*=1.-.6*step(abs(abs(x)-.62),.006)*step(.3,h.y);lamp=1.;
     }
    }
+   else if(kind>4.5){
+    // Team Sportia. Two freestanding rails of quilted jackets. Their spacing
+    // stays in world metres as the view slides across the glazing bars.
+    c=mix(c,vec3(.62,.018,.028),step(2.15,hit.y)*step(hit.y,2.52));
+    for(int k=0;k<2;k++){
+     float zAt=1.38+2.35*float(k),s=zAt/q.z;
+     if(s>=t)break;
+     vec3 h=p+q*s;
+     float u=h.x+.73*float(k),bay=mod(u,3.2)-1.6;
+     if(abs(bay)>1.36)continue;
+     float slot=floor(u/.64),x=abs(mod(u,.64)-.32),pick=chance(slot,k==0?4.:8.);
+     float y=1.92-h.y;
+     if(abs(y)<.024||abs(bay)>1.32&&y>0.){
+      c=vec3(.28,.31,.34);t=s;break;
+     }
+     if(y<.19||y>1.08+.14*pick||x>.26-.15*(1.-smoothstep(.19,.34,y)))continue;
+     vec3 cloth=coats[int(pick*5.99)];
+     if(pick>.77)cloth=vec3(.74,.033,.026);
+     if(pick<.2)cloth=vec3(.78,.63,.24);
+     float baffle=sin(54.*y)*.12+.87,zip=1.-step(.009,x);
+     c=cloth*baffle*(1.3-.46*y)*(.78+.3*smoothstep(.18,.22,x))+vec3(.38)*zip;
+     if(y>.35&&y<.49&&x>.074&&x<.138)c=vec3(.91,.83,.68);
+     t=s;lamp=1.;break;
+    }
+   }
    else if(kind>3.5){
     // Sofas and tables on the floor, shaded lamps above them.
     for(int k=0;k<3;k++){
@@ -143,7 +168,7 @@ export function createRooms({scene,uniforms,textures,coarse}){
    vec3 toEye=cameraPosition-at,v_=normalize(toEye);float d=length(toEye),facing=max(.03,dot(v_,face));
    vec3 q=vec3(-dot(v_,side),-v_.y,facing);
    float kind=floor(look.x+.5),seed=look.y,deep=look.z,level=look.w;
-   vec3 c=inside(vec3(dot(at,side),at.y,0.),q,kind,seed,deep,kind<.5?3.75:kind<2.5?3.1:2.9)*level;
+   vec3 c=inside(vec3(dot(at,side),at.y,0.),q,kind,seed,deep,(kind<.5||kind>4.5)?3.75:kind<2.5?3.1:2.9)*level;
    // A film of condensation low down and frost flowers from the frame.
    vec4 f=texture2D(driftMap,vec2(dot(at,side),at.y)*.43);float rim=min(min(pane.x,1.-pane.x)*1.6,min(pane.y,(1.-pane.y)*1.4));
    float rime=clamp((1.-smoothstep(.0,.30,rim+f.b*.18))*smoothstep(.28,.66,f.b+f.a*.4)*.9+.05*f.b,0.,.92);

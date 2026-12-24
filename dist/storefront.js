@@ -1,3 +1,4 @@
+import {cityGross,hours,pharmacy,sportia,recycling,postbox,offers} from './retail.js'
 import {paint,paints as P,lettering} from './yardkit.js'
 import {halls,doorways} from './site.js'
 import {canopyBars,dockLamps,wallLamps} from './yardlight.js'
@@ -35,18 +36,16 @@ export function storefront({kit,rooms,coarse}){
  // ── Plinth, columns and glass ──
  for(const [a,b] of [[left,-6.5],[4.8,54.2],[65.4,right]])kit.box((a+b)/2,.22,front+.12,b-a,.44,.34,stone)
  for(const [x0,x1,kind] of [[5,54,0],[65.6,right-.2,0]]){
-  for(let x=x0;x<x1-.1;x+=x1-x0>20?4.9:4.6)rooms.pane(x+(x1-x0>20?2.45:2.3),2.19,front+.06,x1-x0>20?4.9:4.6,3.5,0,kind,{seed:3,deep:15,level:x<33?1.25:.82})
+  for(let x=x0;x<x1-.1;x+=x1-x0>20?4.9:4.6)rooms.pane(x+(x1-x0>20?2.45:2.3),2.19,front+.06,x1-x0>20?4.9:4.6,3.5,0,x>=44&&x<54?5:kind,{seed:3,deep:15,level:x<33?1.25:.82})
   for(let x=x0,i=0;x<=x1+.01;x+=1.4,i++){
    kit.box(x,2.2,front+.13,i%7===0?.16:.055,3.56,.14,frame)
    if(i%7===0){kit.box(x,4,front+.36,.2,8,.24,P.zinc);for(const y of [.55,1.9,3.3,4.6,6.2,7.5])fine.box(x,y,front+.36,.26,.1,.3,P.dull)}
   }
   for(const y of [.47,1.32,2.74,3.93])kit.box((x0+x1)/2,y,front+.14,x1-x0,y>3?.14:.06,.13,frame)
  }
- // Wind bracing across the open bays to the right of the food shop.
- for(let x=34.4;x<53;x+=9.8)for(const k of [-1,1]){
-  kit.bar([x-4.9*k,.7,front+.42],[x+4.9*k,7.6,front+.42],.032,P.zinc)
-  fine.cyl(x,4.15,front+.42,.15,.03,P.zinc,{rx:Math.PI/2,n:10})
- }
+ // Wind bracing across the open bay to the right of the food shop.
+ for(const k of [-1,1])kit.bar([39.3-4.9*k,.7,front+.42],[39.3+4.9*k,7.6,front+.42],.032,P.zinc)
+ fine.cyl(39.3,4.15,front+.42,.15,.03,P.zinc,{rx:Math.PI/2,n:10})
  // Lamps under the eaves wash the sheet metal.
  for(let x=8;x<74;x+=6)if(Math.abs(x-60)>6){
   kit.box(x,7.66,front+.62,.62,.09,.34,frame);kit.box(x,7.6,front+.66,.5,.035,.2,P.lamp)
@@ -74,17 +73,62 @@ export function storefront({kit,rooms,coarse}){
   fine.bar([x,3.35,front+2.18],[x,3.86,front+1.5],.028,frame)
  }
  // ── Signs ──
- const board=(x,w,bg,ink,text,seed)=>{
-  kit.box(x,5.86,front+.34,w+.16,3.06,.34,frame)
-  kit.print(x,5.86,front+.52,w,2.92,1024,(c,W,H)=>{
-   c.fillStyle=bg;c.fillRect(0,0,W,H)
-   const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#ffffff1c');g.addColorStop(.5,'#ffffff05');g.addColorStop(1,'#00000026');c.fillStyle=g;c.fillRect(0,0,W,H)
-   c.font='900 '+H*.84+'px Arial';c.fillStyle=ink;c.textAlign='center';c.translate(W/2,0);c.scale((W-44)/c.measureText(text).width,1);c.lineWidth=4;c.strokeStyle=ink;c.strokeText(text,0,H*.8);c.fillText(text,0,H*.8)
-  },{glow:1.15})
-  kit.cap(x,7.4,front+.36,w,.36,.13,{nz:2,nx:24,over:.03})
-  for(let i=0;i<4;i++)fine.bar([x-w*.42+i*w*.28,7.36,front+.2],[x-w*.42+i*w*.28,7.9,front+.02],.02,frame)
+ // Lightboxes are spaced off their mounting rails. The end returns and rolled
+ // aluminium lips stay visible when the car slides past at a shallow angle.
+ function cabinet(x,y,w,h,draw,px,glow,depth=.68){
+  const g=kit.at(x,y,front+depth),detail=g.at(0,0,0).fine()
+  g.box(0,0,-.17,w+.16,h+.16,.32,frame)
+  g.print(0,0,0,w,h,px,draw,{glow,rough:.36})
+  for(const s of [-1,1]){
+   g.box(0,s*(h/2+.033),.004,w+.12,.057,.046,alloy)
+   g.box(s*(w/2+.032),0,.002,.058,h,.046,alloy)
+   g.box(0,s*h*.36,-depth*.52-.11,w-.36,.1,depth-.3,frame)
+   for(let j=0;j<=4;j++)detail.cyl((j-2)*w*.239,s*(h/2+.033),.033,.013,.012,frame,{rx:Math.PI/2,n:6})
+  }
+  g.cap(0,h/2+.08,-.14,w+.16,.36,.15,{nz:2,nx:coarse?10:21,over:.04})
+  detail.icicles([-w*.49,h/2+.06,.029],[w*.49,h/2+.06,.029],coarse?6:14,.19,x+20)
  }
- board(12.2,13.2,'#ffcf22','#154d92','CITY GROSS');board(25.9,13.6,'#145293','#ffda34','7–22  ALLA DAGAR')
+ cabinet(12.2,5.86,13.2,2.92,cityGross,1152,1.02)
+ cabinet(25.9,5.86,13.6,2.92,hours,1024,1.12)
+ // The pharmacy on the left has a projecting roof, warm vertical battens and
+ // a second sign facing the access road. The recycling bay is tucked below.
+ const oak=paint(0x9f542d,.65,.03,'wood'),brickRed=paint(0xba0b1c,.43,.05,'cladding')
+ kit.box(-12,5.56,front+.16,9.54,4.52,.23,deep)
+ for(let j=0;j<39;j++)kit.box(-16.56+j*.24,5.56,front+.33,.211,4.46,.12,oak)
+ cabinet(-12,5.83,8.34,1.93,pharmacy,896,.87,.8)
+ const roof=kit.at(-12,3.54,front+.97)
+ roof.box(0,0,0,9.7,.16,2,frame);roof.cap(0,.08,0,9.72,2,.19,{cell:.6})
+ for(const u of [-2.7,0,2.7]){
+  roof.box(u,-.093,.62,1.55,.026,.13,P.warm)
+  kit.light(u-12,3.4,front+1.68,.37,1)
+ }
+ const end=kit.at(left-.02,5.7,-82,-Math.PI/2)
+ end.box(0,0,.13,8.5,2.1,.26,frame)
+ end.print(0,0,.273,8.34,1.93,896,pharmacy,{glow:.87})
+ end.cap(0,1.05,.14,8.52,.32,.16,{nz:2})
+ // A deep red return around the sports shop and a row of skis in the window.
+ // Its two glazing bays begin at the same structural joint as the display.
+ const sport=kit.at(49.1,0,front+.6)
+ sport.box(0,5.98,0,9.64,3.86,.18,brickRed)
+ for(const s of [-1,1]){
+  sport.box(4.59*s,2.13,0,.46,3.86,.19,brickRed)
+  sport.box(4.32*s,2.13,.02,.032,3.79,.16,P.steel)
+ }
+ cabinet(49.1,5.98,6.32,3.16,sportia,768,1.14,1.04)
+ sport.box(0,3.91,.37,9.7,.18,1.3,frame);sport.cap(0,4,.37,9.7,1.3,.14,{cell:.57})
+ sport.box(0,3.79,.81,8.62,.043,.09,P.tube)
+ for(const s of [-1,1]){
+  const rack=sport.at(3.12*s,.52,-.29),detail=rack.at(0,0,0).fine()
+  rack.box(0,.09,0,1.64,.18,.27,frame)
+  for(let i=0;i<6;i++){
+   const h=1.69+.14*(i%3),a=.09*s,u=(i-2.5)*.212
+   const ski=detail.at(u,h/2+.1,0)
+   const enamel=[P.yellow,brickRed,P.white][Math.floor(i/2)]
+   ski.box(0,0,0,.114,h,.055,enamel,{rz:a,r:.018})
+   ski.box(-.33*h*a,h*.33,.033,.115,.15,.02,frame,{rz:a})
+   ski.box(0,0,.058,.094,.32,.08,P.iron,{rz:a})
+  }
+ }
  // ── Portals ──
  for(const [i,x] of doorways.entries()){
   const z=front+1.5,w=i?10.4:11,h=i?10.6:11.4,open=6.4,high=4.7
@@ -117,7 +161,7 @@ export function storefront({kit,rooms,coarse}){
   // The doors have just let somebody in.
   for(const s of [-1,1]){
    kit.pane(x+s*1.42,1.2,front-.4,1.34,2.14,.12);for(const k of [-.68,.68])kit.box(x+s*1.42+k,1.2,front-.4,.05,2.2,.05,alloy)
-   fine.print(x+s*1.42,1.5,front-.385,.62,.2,256,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#fff';c.font='bold 52px Arial';c.textAlign='center';c.fillText('7 – 22',W/2,58)},{glow:.5})
+   fine.print(x+s*1.42,1.5,front-.385,.62,.2,256,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#fff';c.font='bold 52px Arial';c.textAlign='center';c.fillText('7 – 21',W/2,58)},{glow:.5})
   }
   kit.box(x,.045,z-.9,open-.3,.05,2.6,P.rubber);for(let k=0;k<11;k++)fine.box(x,.075,z-2.05+k*.23,open-.4,.012,.05,P.dull)
   kit.box(x,high+.62,z+1.05,open+1.6,.13,2.2,frame);kit.cap(x,high+.69,z+1.05,open+1.6,2.2,.24,{cell:.5});fine.icicles([x-open/2-.7,high+.55,z+2.12],[x+open/2+.7,high+.55,z+2.12],coarse?16:34,.5,x)
@@ -136,16 +180,11 @@ export function storefront({kit,rooms,coarse}){
  for(let x=left+.6;x<right;x+=1.2)fine.box(x,.152,front+2.3,.012,.006,4.5,stone,{r:0})
  for(let x=left;x<right;x+=2)kit.box(x+1,.06,front+4.72,1.985,.24,.16,P.kerb,{r:.025})
  // Posters, benches and trolleys' rail along the glass.
- const offer=(x,[name,kr,ore,unit],i)=>{
-  kit.box(x,2,front+.3,1.06,1.56,.05,P.black)
-  kit.print(x,2,front+.33,.99,1.49,320,(c,w,h)=>{
-   c.fillStyle='#f4ead0';c.fillRect(0,0,w,h);c.fillStyle='#b9280c';c.fillRect(9,8,w-18,78);c.textAlign='center'
-   c.font='900 48px Arial';c.fillStyle='#fff4d8';c.fillText('VECKANS',w/2,64,270);c.fillStyle='#273448';c.font='bold 42px Arial';c.fillText(name,w/2,152,280)
-   c.fillStyle='#ffc427';c.beginPath();c.arc(w/2,302,133,0,7);c.fill();c.fillStyle='#b92914';c.font='900 151px Arial';c.fillText(kr,116,350,152);c.font='900 62px Arial';c.fillText(ore,226,288);c.font='bold 31px Arial';c.fillStyle='#233756';c.fillText(unit,221,343)
-  },{glow:.34})
+ for(const [i,x] of [12.6,14,15.4,24,25.4,27].entries()){
+  kit.box(x,2,front+.3,1.06,1.56,.05,frame)
+  kit.print(x,2,front+.338,.99,1.49,320,offers[i%4],{glow:.41,rough:.32})
+  fine.box(x,2.77,front+.348,1.09,.04,.06,alloy)
  }
- const goods=[['CLEMENTINER','19','90','/kg'],['KAFFE','69','95','/st'],['JULMUST','12','90','/st'],['JULSKINKA','49','90','/kg']]
- for(const [i,x] of [12.6,14,15.4,24,25.4,37.6,39,68.6].entries())offer(x,goods[i%4],i)
  for(const x of [9.2,29.6,43.4]){
   const b=kit.at(x,.15,front+1.7)
   for(const s of [-1,1]){b.box(s*.78,.22,0,.06,.44,.42,P.iron);b.box(s*.78,.62,-.2,.06,.42,.05,P.iron,{rx:-.16})}
@@ -166,10 +205,24 @@ export function storefront({kit,rooms,coarse}){
   s.print(0,1.45,-.33,1.5,.46,384,(c,w,h)=>{c.fillStyle='#1c4a2c';c.fillRect(0,0,w,h);c.strokeStyle='#e9dfc2';c.lineWidth=5;c.strokeRect(6,6,w-12,h-12);c.fillStyle='#f6eed6';c.font='900 62px Arial';c.textAlign='center';c.fillText('JULGRANAR',w/2,78,w-40)},{glow:.3})
  }
  // Return station to the left and collection point to the right.
- for(const [x,text,w] of [[-12.2,'PANT',7.4],[70.5,'HÄMTA',5]]){
-  const g=kit.at(x,.15,front+.62);g.box(0,1.4,0,w,2.8,1.1,frame);g.cap(0,2.8,0,w,1.2,.24);g.box(0,2.36,.58,w-.1,.66,.12,P.blue)
-  g.print(0,2.36,.65,Math.min(w-.5,3.2),.56,512,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#ffd23a';c.font='900 '+H*.96+'px Arial';c.textAlign='center';c.fillText(text,W/2,H*.86,W-20)},{glow:2.2})
-  for(let i=0;i<Math.floor(w/1.2);i++){const X=-w/2+.75+i*1.2;g.box(X,1.05,.57,1.02,1.7,.06,i%3===1?P.yellow:P.white);if(text==='PANT'){g.cyl(X,1.35,.62,.17,.06,P.black,{rx:Math.PI/2,n:16});g.box(X,.75,.61,.5,.3,.03,P.black);g.box(X+.3,1.62,.61,.18,.12,.02,paint(0x9fe8c0,.3,0,'light',{glow:1.1}))}else for(let k=0;k<4;k++)g.box(X,.36+k*.42,.61,.94,.38,.03,P.white)}
+ for(const [x,pant,w] of [[-12.2,true,7.4],[70.5,false,5]]){
+  const g=kit.at(x,.15,front+.62)
+  g.box(0,1.4,0,w,2.8,1.1,frame);g.cap(0,2.8,0,w,1.2,.24)
+  if(pant){
+   g.print(0,2.34,.565,w-.12,.81,768,recycling,{glow:.8})
+   for(let i=0;i<6;i++){
+    const X=-3+i*1.2
+    g.box(X,1.02,.57,1.12,1.73,.06,i%2?P.white:P.blue)
+    g.cyl(X,1.35,.61,.215,.06,alloy,{rx:Math.PI/2,n:16})
+    g.cyl(X,1.35,.647,.17,.025,P.black,{rx:Math.PI/2,n:16})
+    g.box(X,.75,.61,.5,.3,.03,P.black)
+    g.box(X+.32,1.62,.61,.18,.12,.02,paint(0x9fe8c0,.3,0,'light',{glow:1.1}))
+   }
+  }else{
+   g.print(0,2.38,.565,w-.2,.69,512,lettering('PAKETBOX','#fefefe','#007fae'),{glow:.76})
+   g.print(0,1.08,.57,4.82,1.76,768,postbox,{glow:.26})
+   for(let i=0;i<5;i++)g.box(1.205*(i-2),1.08,.58,.035,1.76,.04,alloy)
+  }
   fine.icicles([x-w/2,2.92,front+1.2],[x+w/2,2.92,front+1.2],coarse?10:22,.34,x+40);kit.light(x,2.6,front+1.9,.35,1)
  }
  // ── Sides ──

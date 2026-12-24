@@ -1012,7 +1012,7 @@ function build(model,color){
     c.fillStyle='#45464a';c.fillText(word[i],0,-r);c.restore()
    }
   }
-  stamp('VINTER  •  NORD',0,.116,23,213)
+  stamp('NOKIAN TYRES',0,.128,25,211)
   stamp(modern?.fwd?'205/50 R16  •  M+S':model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
   for(let k of [-1,1])for(let i=-5;i<=5;i++){
    c.save();c.rotate(k*pi*.5+.068*i);c.fillStyle=i%2?'#333741':'#1c1c21';c.fillRect(-2,-236,4,19);c.restore()

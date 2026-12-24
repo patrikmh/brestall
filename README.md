@@ -297,6 +297,14 @@ python3 pack.py ../../dist/art/powder.webp
 
 De parkerade bilarna beskrivs med kurvor och mått i `native/fleet/models.mjs`. Kör `node native/fleet/build.mjs` när du har ändrat något där. Skriptet räknar fram karosser, hjul, kupéer, snö och tre detaljnivåer och skriver `dist/art/fleet.bin`. Det tar ungefär tre minuter på två processorkärnor. Vilka bilar som står var, med lack, skylt, frost och snö, ställer du in i `game.js`.
 
+## Butikerna runt Depot Mantorp
+
+Kör mot de orange entréerna för att se City Gross, Kronans Apotek och Team Sportia. På vägen mot Preem syns prisstolpen från Hedvägen. Följ Runvägen förbi möbelbutikerna eller ta vägen söderut mot bilhallen och travbutiken.
+
+Skyltarna bygger på [Depot Mantorps butikslista](https://www.depotmantorp.se/butiker-restauranger/), [Preem på Hedvägen](https://www.preem.se/stationer/mantorp-mantorp-trafikplats-e4/), [Möbelmästarna](https://www.mobelmastarna.se/mantorp), [Möbel Trend](https://mobeltrend.se/), [Mantorps Travshop](https://mantorpstravshop.se/butiken/om-oss) och [Fikratsson Bil](https://www.fikratssonbil.se/). Logotyperna är nyritade för spelet. Placeringarna är anpassade till banan. Kiosken och lastbilarna är fria miljöval och priserna är påhittade.
+
+Spelet ritar skyltarna lokalt när banan laddas. De delar en textur på 2048 × 2048 eller 4096 × 4096 pixlar. Kör `node tests/shopfronts.mjs` efter ändringar i fasaderna för att testa båda storlekarna.
+
 ## Material
 
 Se [materialkällor](dist/art/credits.txt), [Three.js-licensen](dist/LICENSE) och licenser för [Barlow](dist/art/barlow-license.txt), [Barlow Condensed](dist/art/barlow-condensed-license.txt) och [övriga teckensnitt](dist/art/lettering-license.txt).
