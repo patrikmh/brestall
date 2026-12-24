@@ -14,6 +14,29 @@ export function deepColour(R,coarse){
  return coarse&&float?{type:T.HalfFloatType,format:T.RGBFormat,internalFormat:'R11F_G11F_B10F'}:{type:T.HalfFloatType}
 }
 
+// From light to what the screen shows. Snow in front of the lens is drawn on
+// the finished picture and goes through the same steps.
+export const gradeGLSL=`
+vec3 grade(vec3 c,vec2 at){
+ float lum=dot(c,vec3(.24,.69,.07)),dusk=1.-day;
+ c=mix(vec3(lum),c,1.045+.065*dusk);
+ float shadow=1.-smoothstep(.007,.382,lum);
+ c*=mix(vec3(1.),vec3(.938,.973,1.027),dusk*shadow);
+ c+=vec3(.014,.005,.001)*dusk*smoothstep(.367,.82,lum);
+ c=mix(c,c*(1.09-.155*shadow),dusk*.59);
+ vec3 over=max(c-.66,vec3(0.));
+ c=min(c,vec3(.66))+over/(1.+over*1.95);
+ c*=vec3(1.012,1.,.994);
+ vec2 p=at-.5;
+ c*=1.047-(.5+.142*softness)*dot(p,p);
+ c=pow(max(c,vec3(0.)),vec3(1.089))+vec3(.0016,.0024,.005);
+ return mix(c*12.92,1.055*pow(c,vec3(.41666))-.055,step(vec3(.0031308),c));
+}`
+
+// Metres along the view, from what the depth buffer holds. The near and far
+// planes are those of the camera in game.js.
+export const metresGLSL='float metres(float s){return .16*900./(900.-s*899.84);}'
+
 // A full-screen pass. One quad and one scene are shared by all of them.
 const stage=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
 const quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;stage.add(quad)
@@ -29,11 +52,11 @@ export function createFilm({R,coarse,rig,climate}){
  const movie=new T.WebGLRenderTarget(1,1,{...deep,samples:Math.min(coarse?2:4,R.capabilities.maxSamples)})
  movie.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
  movie.depthTexture.minFilter=movie.depthTexture.magFilter=T.NearestFilter
- const levels=coarse?5:6
+ const levels=coarse?5:6,air={value:null}
  const stack=Array.from({length:levels},()=>new T.WebGLRenderTarget(2,2,{...deep,depthBuffer:false}))
  const shrink=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,defines:coarse?{}:{WIDE_TAPS:1},
-  uniforms:{source:{value:null},texel:{value:new T.Vector2},first:{value:false}},
-  fragmentShader:`varying vec2 vUV;uniform sampler2D source;uniform vec2 texel;uniform bool first;
+  uniforms:{source:{value:null},texel:{value:new T.Vector2},first:{value:false},air},
+  fragmentShader:`varying vec2 vUV;uniform sampler2D source,air;uniform vec2 texel;uniform bool first;
   vec3 at(float x,float y){return min(max(vec3(0.),texture2D(source,vUV+vec2(x,y)*texel).rgb),vec3(90.));}
   // Weight every group by its brightness so single glints do not flicker.
   vec4 fair(vec3 c,float w){if(first)w/=1.+dot(c,vec3(.24,.69,.07));return vec4(c*w,w);}
@@ -45,7 +68,10 @@ export function createFilm({R,coarse,rig,climate}){
    #else
    vec4 s=fair(at(-1.,1.),.25)+fair(at(1.,1.),.25)+fair(at(-1.,-1.),.25)+fair(at(1.,-1.),.25);
    #endif
-   gl_FragColor=vec4(max(vec3(0.),s.rgb/s.w),1.);
+   vec3 light=max(vec3(0.),s.rgb/s.w);
+   // Snow smoke hides the lamps behind it and lights up the air itself.
+   if(first){vec4 dust=texture2D(air,vUV);light=light*(1.-dust.a)+dust.rgb;}
+   gl_FragColor=vec4(light,1.);
   }`})
  const spread=new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,vertexShader,
   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,
@@ -58,12 +84,12 @@ export function createFilm({R,coarse,rig,climate}){
   }`})
  const share=.86,sum=Array.from({length:levels},(_,i)=>share**i).reduce((a,b)=>a+b)
  const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,defines:coarse?{}:{DEPTH_DETAIL:1},
-  uniforms:{...rig.U,...climate,picture:{value:movie.texture},distZ:{value:movie.depthTexture},bloom:{value:stack[0].texture},bloomSum:{value:1/sum}},
-  fragmentShader:`varying vec2 vUV;uniform sampler2D picture,bloom;uniform float bloomSum;
-  ${opticsGLSL}
+  uniforms:{...rig.U,...climate,picture:{value:movie.texture},distZ:{value:movie.depthTexture},bloom:{value:stack[0].texture},bloomSum:{value:1/sum},air},
+  fragmentShader:`varying vec2 vUV;uniform sampler2D picture,bloom,air;uniform float bloomSum;
+  ${metresGLSL}
+  ${opticsGLSL}${gradeGLSL}
   #ifdef DEPTH_DETAIL
-  // The near and far planes of the camera in game.js.
-  float Z(vec2 co){float s=texture2D(distZ,co).x;return .16*900./(900.-s*899.84);}
+  float Z(vec2 co){return metres(texture2D(distZ,co).x);}
   float cavity(){
    vec2 slope=1./vec2(textureSize(distZ,0));
    float z=Z(vUV);
@@ -83,6 +109,19 @@ export function createFilm({R,coarse,rig,climate}){
    }
    return min(.425,occ*.121);
   }
+  // Along the outline of things the nearest of the four coarse points can lie
+  // on the wrong side. Take those that are as far away as this one.
+  vec4 airAt(){
+   float z=Z(vUV);
+   if(fwidth(z)<.03*z)return texture2D(air,vUV);
+   ivec2 end=textureSize(air,0)-1;vec2 g=vUV*vec2(end+1)-.5,f=fract(g);ivec2 i=ivec2(floor(g));vec4 sum=vec4(0.);float whole=0.;
+   for(int k=0;k<4;k++){
+    ivec2 o=ivec2(k&1,k>>1),c=clamp(i+o,ivec2(0),end);vec2 w=mix(1.-f,f,vec2(o));
+    float d=metres(texelFetch(distZ,min(c*2+1,textureSize(distZ,0)-1),0).x),share=(w.x*w.y+.02)/(.002+abs(d-z)/z);
+    sum+=texelFetch(air,c,0)*share;whole+=share;
+   }
+   return sum/whole;
+  }
   // Restore the edge contrast that the multisample resolve takes away.
   vec3 crisp(vec3 c){
    ivec2 at=ivec2(gl_FragCoord.xy),end=textureSize(picture,0)-1;
@@ -93,6 +132,8 @@ export function createFilm({R,coarse,rig,climate}){
    vec3 w=-room*.118;
    return max(vec3(0.),(c+(a+b+d+e)*w)/(1.+4.*w));
   }
+  #else
+  vec4 airAt(){return texture2D(air,vUV);}
   #endif
   void main(){
    float zBuffer=texture2D(distZ,vUV).r;
@@ -100,28 +141,16 @@ export function createFilm({R,coarse,rig,climate}){
    #ifdef DEPTH_DETAIL
    if(shutter<.001)still=crisp(still);
    #endif
-   vec3 c=movingExposure(still,zBuffer);
+   vec3 c=spinning(movingExposure(still,zBuffer),zBuffer);
    #ifdef DEPTH_DETAIL
    c*=1.-cavity();
    #endif
+   // Smoke and light in the air, drawn with a quarter of the pixels.
+   vec4 dust=airAt();c=c*(1.-dust.a)+dust.rgb;
    // Light spreads in the lens, and further out in air full of ice crystals.
    vec3 spill=texture2D(bloom,vUV).rgb*bloomSum;
    c=mix(c,spill,.068+.046*min(1.4,airborne)+.02*(1.-day));
-   c+=scattering(zBuffer);
-   float lum=dot(c,vec3(.24,.69,.07)),dusk=1.-day;
-   c=mix(vec3(lum),c,1.045+.065*dusk);
-   float shadow=1.-smoothstep(.007,.382,lum);
-   c*=mix(vec3(1.),vec3(.938,.973,1.027),dusk*shadow);
-   c+=vec3(.014,.005,.001)*dusk*smoothstep(.367,.82,lum);
-   c=mix(c,c*(1.09-.155*shadow),dusk*.59);
-   vec3 over=max(c-.66,vec3(0.));
-   c=min(c,vec3(.66))+over/(1.+over*1.95);
-   c*=vec3(1.012,1.,.994);
-   vec2 p=vUV-.5;
-   c*=1.047-(.5+.142*softness)*dot(p,p);
-   c=pow(max(c,vec3(0.)),vec3(1.089));
-   c+=vec3(.0016,.0024,.005);
-   vec3 display=sRGBTransferOETF(vec4(c,1.)).rgb;
+   vec3 display=grade(c,vUV);
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
    gl_FragColor=vec4(display+(grain-.5)*.011,1.);
   }`})

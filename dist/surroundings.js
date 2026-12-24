@@ -3,7 +3,7 @@ import {halls,limit,lines,heaps,polygon,follow} from './site.js'
 
 // The roads and what lies along them: marker sticks, signs, rails, the bank
 // with a barrier where the track ends, and the neighbours' buildings.
-const {sin,cos,PI,max,abs,hypot,floor,atan2}=Math
+const {sin,cos,PI,min,max,abs,hypot,floor,atan2,sqrt}=Math
 export function surroundings({kit,rooms,coarse,at,plan}){
  let k=20611;const rand=()=>((k=(k*9301+49297)%233280)/233280)
  const inside=(x,z)=>plan.inside(x,z),text=(word,ink,bg,rim)=>(c,W,H)=>{c.fillStyle=rim??ink;c.fillRect(0,0,W,H);c.fillStyle=bg;const q=H*.055;c.fillRect(q,q,W-q*2,H-q*2);if(rim===undefined){}c.fillStyle=ink;c.textAlign='center';c.font='bold '+H*.66+'px Arial';c.fillText(word,W/2,H*.74,W-H*.4)}
@@ -66,8 +66,12 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   }
  }
  // ── Clods along everything the plough has touched ──
+ // Lumps of packed snow with a few flat faces and blunt edges.
  const clod=v=>kit.prototype(p=>{
-  const rows=[],m=coarse?3:4,n=coarse?6:8;for(let j=0;j<=m;j++){const t=j/m*PI;rows.push(Array.from({length:n+1},(_,i)=>{const a=(i%n)/n*2*PI,r=.42+.07*sin(a*2+v+j*.9)+.055*cos(a*3-j*1.3+v*2)+.03*sin(a*5+v*3+j*2.1);return [cos(a)*sin(t)**.8*r*1.12,Math.sign(cos(t))*abs(cos(t))**.8*r*.74,sin(a)*sin(t)**.8*r]}))}p.sheet(rows,P.snow,{flip:true})
+  let k=v*977+31;const die=()=>(k=(k*9301+49297)%233280)/233280-.5,m=coarse?5:7,n=coarse?11:13
+  const cuts=Array.from({length:10},(_,i)=>{const y=1-2*(i+.5)/10,s=sqrt(1-y*y),a=i*2.4+v,q=[cos(a)*s+.5*die(),y+.4*die(),sin(a)*s+.5*die()],l=hypot(...q);return [...q.map(c=>c/l),.36+.16*die()]})
+  const far=(x,y,z)=>{let sum=Math.exp(-.60*20);for(const [a,b,c,d] of cuts){const f=a*x+b*y+c*z;if(f>.1)sum+=Math.exp(-20*min(3,d/f))}return -Math.log(sum)/20}
+  p.sheet(Array.from({length:m+1},(_,j)=>{const t=j/m*PI;return Array.from({length:n+1},(_,i)=>{const a=(i%n)/n*2*PI,d=[cos(a)*sin(t),cos(t),sin(a)*sin(t)],r=far(...d)*(1+.05*sin(a*4+t*5+v));return [d[0]*r*1.2,d[1]*r*.92,d[2]*r]})}),P.lump)
  }),shapes=[clod(0),clod(1),clod(3)],piles=[[],[],[]]
  const drop=(x,z,s)=>piles[floor(rand()*3)].push([x,at(x,z)+s*.16,z,rand()*7,s,.9*(rand()-.5),.9*(rand()-.5)])
  for(const [x,z,w,h] of heaps)for(let i=0;i<(coarse?16:34);i++){const a=rand()*2*PI,r=.98+.3*rand();drop(x+cos(a)*w*r,z+sin(a)*h*r,.10+.52*rand()**2.6)}
@@ -80,7 +84,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   const j=1+floor(rand()*(line.length-1)),[ax,az,w]=line[j-1],[bx,bz]=line[j],t=rand(),l=hypot(bx-ax,bz-az),s=rand()<.5?-1:1,o=w/2+.1+1.1*rand(),x=ax+(bx-ax)*t-(bz-az)/l*s*o,z=az+(bz-az)*t+(bx-ax)/l*s*o
   if(plan.paved(x,z)>-.3&&inside(x,z)>-20)drop(x,z,.06+.26*rand()**2)
  }
- piles.forEach((list,i)=>kit.repeat(shapes[i],list,{cast:false,fine:true,near:coarse?42:75,most:coarse?70:200}))
+ piles.forEach((list,i)=>kit.repeat(shapes[i],list,{tones:[0xf0f3f6,0xe2e6ea,0xf6f8fa,0xe7e8e6],cast:false,fine:true,near:coarse?42:75,most:coarse?70:200}))
  // ── Neighbours ──
  const render=paint(0xdcd3bd,.85,0,'render'),tile=paint(0x8c3b26,.8,0,'tiles'),trim=paint(0xe9e6dc,.6),grey=paint(0x9aa2a6,.5,.3,'cladding'),dark=paint(0x3a4249,.45,.3),falu=paint(0x7c1f18,.85,0,'wood')
  // A gabled hall. The ridge runs along x.

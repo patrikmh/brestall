@@ -3,7 +3,7 @@ import {carShade,casterMesh} from './occlusion.js'
 import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
 import {cabin,seatDriver} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
-import {rushingGrains,windSheets} from './spindrift.js'
+import {windSheets} from './spindrift.js'
 import {createTrials,trials} from './trials.js'
 import {sprayedLines,springPoles} from './courses.js'
 import {scoreboard} from './scoreboard.js'
@@ -22,14 +22,15 @@ import {doorFurniture,windowChannel,estateStrips,fillerDoor} from './coachdetail
 import {estateGlass,estatePressing,roofRails,blendPosts} from './estate.js'
 import {gateLine} from './corners.js'
 import {tailAssembly} from './tail.js'
-import {snowfallStream,sprayStream} from './streams.js'
+import {createAir} from './air.js'
+import {createAbove,makeGrains,landing} from './grains.js'
+import {makeSnowfall} from './snowfall.js'
 import {testDrive} from './testdrive.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
 import {prepareWorld} from './visibility.js'
 import {variants,calibrate,halfTrack,stripRise,archLift} from './coachwork.js'
-import {snowRadiance,grainsVertex,grainsFragment} from './snowlight.js'
 import {chase} from './optics.js'
 import {parkFleet,MIRROR} from './fleet.js'
 import {openGarage} from './garage.js'
@@ -53,7 +54,7 @@ import {createMotor,preloadMotor} from './motor.js'
 import {surroundings} from './road-audio.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
 import {makeSnowpack} from './winter.js'
-import {makeMist,makeCrumbs} from './powder.js'
+import {makePowder,makeMist,makeCrumbs} from './powder.js'
 import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
@@ -337,6 +338,10 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
 const shade=carShade({R,climate,coarse:isTouch})
+// The windows are drawn once more into the depth of the picture. Otherwise the
+// snow smoke on the far side would lie on top of the panes, cut out around the
+// seats and the wires of the heated rear window.
+const paneDepth=R.isWebGLRenderer?new T.MeshBasicMaterial({colorWrite:false,transparent:true,side:T.DoubleSide,fog:false}):null
 // Finish for a car: lacquer on the panels, frosted glazing in the windows.
 function weather(m,glass=false,body=null,old=false,wagon=false){
  if(!R.isWebGLRenderer)return m
@@ -1157,6 +1162,10 @@ function build(model,color){
  fuse(body);batchSolids(body,null,{body,old,wagon})
  if(!vintage)calibrate(body,spec,T,cube)
  for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
+ if(paneDepth){
+  const panes=[];body.traverse(o=>{if(o.material===glass)panes.push(o)})
+  for(const o of panes){const p=new T.Mesh(o.geometry,paneDepth);p.renderOrder=60;p.layers.set(1);o.add(p)}
+ }
  if(!R.isWebGLRenderer)batchFittings(body)
  body.userData.spec=spec
  return {car,body,red,wheels,tails,paint}
@@ -1252,7 +1261,7 @@ function letters(parent,word,w,h,d,x,y,z,face,bezel){
  return m
 }
 // Colours and levels that the yard, the props and the snow have in common.
-const glare={lampTint:{value:new V},shopTint:{value:new V},coldTint:{value:new V},eve:{value:1},fogDensity:{value:.006},yardMap:{value:null},lampNear:{value:1}}
+const glare={lampTint:{value:new V},shopTint:{value:new V},coldTint:{value:new V},eve:{value:1},fogDensity:{value:.006},yardMap:{value:null},sunMask:{value:null},lampNear:{value:1}}
 const shared=daylight?{...climate,...daylight.uniforms,...uni,...glare,seconds}:null
 const above=(x,z)=>pack.sample(x,z)+terrain.height(x,z)
 const world=daylight?buildWorld({R,scene,coarse:isTouch,climate,uniforms:shared,textures:surfaces,plan,at:above,trees,surface}):null
@@ -1308,63 +1317,26 @@ if(daylight){
   root.traverse(o=>{if(o.isLight||o.isMesh&&!o.material.transparent&&!o.material.isShaderMaterial&&o.material.length!==0)o.layers.enable(CAST)})
  }
  yard=yardLight({R,scene,coarse:isTouch,uniforms:daylight.uniforms,field:pack.texture,relief:terrain.texture,show:world.show})
- glare.yardMap.value=yard.map.texture
+ glare.yardMap.value=yard.map.texture;glare.sunMask.value=yard.sunMap.texture
  ground.material=snowfield({coarse:isTouch,climate,light:daylight,yard,textures:surfaces,field:pack.texture,relief:terrain.texture,plan:maps,tracks:wheelMarks,car:uni,
   centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{axlePoints,seconds,...glare}})
 }
 const lightField={...climate,...shared,lampSites:{value:lampSites.map(p=>new T.Vector4(...p))},center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
-if(R.isWebGLRenderer)windSheets(scene,lightField,firn,pack.texture,isTouch)
-const grainsPast=R.isWebGLRenderer?rushingGrains(scene,lightField,isTouch):null
+// The picture of the world, the air in front of it and what flies closest to
+// the lens. See film.js, air.js and grains.js.
+const film=R.isWebGLRenderer?createFilm({R,coarse:isTouch,rig,climate}):null
+const snowOn=film&&{field:{value:pack.texture},relief:{value:terrain.texture}}
+const air=film&&createAir({R,coarse:isTouch,film,rig,light:lightField,ground:snowOn,drift:surfaces.drift}),foreground=film&&createAbove({R,cam,depth:air.depth,rig})
+if(film)windSheets(air,lightField,firn,pack.texture,isTouch)
 if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
 const swayPoles=world?springPoles(world.course):null
-const N=isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
+if(world)rig.ground=above
+// The snowfall. On the graphics card the flakes move by themselves. The
+// processor has its own, simpler set.
+const snowfall=film?makeSnowfall({above:foreground,light:lightField,coarse:isTouch}):null
+const N=film?0:isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
 let numSnow=0,mode=2
 for(let i=0;i<N;i++){flakes[i*3]=rnd()*50-25;flakes[i*3+1]=rnd()*12;flakes[i*3+2]=rnd()*50-25;flakeType[i]=rnd()}
-let geom=new T.BufferGeometry;geom.setAttribute('position',new T.BufferAttribute(flakes,3));geom.setAttribute('kind',new T.BufferAttribute(flakeType,1))
-const uploadStorm=R.isWebGLRenderer?snowfallStream(geom,N):null
-let fall=new T.Points(geom,new T.ShaderMaterial({
- uniforms:{...lightField,px:{value:innerHeight},wind:{value:new T.Vector2()}},
- vertexShader:`${snowRadiance}
- attribute float kind;uniform vec2 wind;uniform float px;
- varying vec4 tone;varying vec2 drift;
- void main(){
-  vec3 p=position;
-  vec2 rel=p.xz-center;
-  vec4 point=viewMatrix*vec4(p,1.);
-  gl_Position=projectionMatrix*point;
-  if(-point.z<.24||dot(rel,rel)>625.1||any(greaterThan(abs(gl_Position.xy),vec2(gl_Position.w*1.22)))){
-   gl_Position=vec4(0.,2.,0.,1.);gl_PointSize=1.;tone=vec4(0.);drift=vec2(0.);return;
-  }
-  float d=dot(rel,forward),across=dot(rel,vec2(-forward.y,forward.x));
-  float reach=max(0.,d-2.37);
-  float cone=(1.-smoothstep(.15,.55,abs(abs(across)-.58)/(.96+reach)))*(1.-smoothstep(.06,.27,abs(p.y-.7+reach*(.07-.062*power))/(1.12+reach)));
-  cone*=smoothstep(2.42,3.54,d)*exp(-reach*(.116-.069*power));
-
-  vec3 velocity=mat3(viewMatrix)*vec3(wind.x,-1.7-kind,wind.y);
-  vec2 motion=velocity.xy+velocity.z*point.xy/max(.82,-point.z);
-  drift=motion*(.010+.005*kind);
-  drift*=min(1.,.42/max(.01,length(drift)));
-  float elongate=1.+min(1.24,length(drift)*3.5);
-  // No snow falls below a roof. The map of the open sky knows where they are.
-  float open=texture2D(yardMap,siteUV(p.xz)).a;
-  float under=max(smoothstep(.22,.42,open),step(6.2,p.y));
-  float alpha=min(1.,under)*smoothstep(.24,1.58,-point.z)*(1.-smoothstep(17.,25.,length(rel)))*smoothstep(.0,.24,p.y);
-  alpha*=.33+kind*.48+cone*.43;
-  vec3 snow=scatterAt(p,0.);
-  float glimmer=pow(.5+.5*cos(seconds*(3.+kind*3.)+kind*841.),12.);
-  snow*=1.02+glimmer*.7;
-  tone=vec4(min(snow,vec3(3.4)),min(1.,alpha*(.71+.337*kind+.23*glimmer)));
-  gl_PointSize=clamp((.014+.044*kind+cone*.056)*px*elongate/max(1.,-point.z),1.2,21.);
- }`,
- fragmentShader:`varying vec4 tone;varying vec2 drift;
- void main(){
-  vec2 c=gl_PointCoord-.5;
-  vec2 flow=vec2(drift.x,-drift.y);
-  float k=clamp(dot(c,flow)/max(.000001,dot(flow,flow)),-.71,.71);
-  float radius=length(c-flow*k);
-  gl_FragColor=vec4(tone.rgb,tone.a*(1.-smoothstep(.01,.41,radius)));
- }`,transparent:true,depthWrite:false}))
-fall.frustumCulled=false;fall.layers.set(1);scene.add(fall)
 function skyChange(hour,weather){
  mode=weather
  const day=cl(min(hour-7.5,16.5-hour)/1.8,0,1),night=cl(max(7.5-hour,hour-16.5)/1.95,0,1)
@@ -1391,18 +1363,15 @@ function skyChange(hour,weather){
   glare.coldTint.value.set(.64,.87,1).multiplyScalar(1.35*eve+.02)
   glare.fogDensity.value=scene.fog.density
  }
- numSnow=mode<2?0:mode===2?Math.round(N*.38):N
- if(!R.isWebGLRenderer)numSnow=Math.round(numSnow*.55)
- geom.setDrawRange(0,numSnow);fall.visible=numSnow>0
+ numSnow=mode<2?0:Math.round(N*(mode===2?.21:.55))
  $('dial').hour=hour
  lastReflection=-1;scene.userData.refresh?.()
 }
 skyChange(16.5,2)
 function blizzard(dt){
+ snowfall?.(dt,{amount:mode<2?0:mode===2?.5:1,storm:climate.storm.value,time,view:playing?view:atan2(cam.position.x-x,cam.position.z-z),vx:playing?vx:0,vz:playing?vz:0,rush:playing&&!overlay?rig.stretch:0})
  if(!numSnow)return
  let squall=climate.storm.value,wind=.31+squall*(4.1+1.6*sin(time*1.3)),lift=min(1,speed*.08)
- fall.material.uniforms.px.value=innerHeight*(isTouch?1.12:1)
- fall.material.uniforms.wind.value.set(wind-vx,-vz-squall)
  for(let j=0;j<numSnow;j++){
   const i=j*3,r=flakeType[j],dx=flakes[i]-x,dz=flakes[i+2]-z
   const near=dx*dx+dz*dz
@@ -1413,7 +1382,6 @@ function blizzard(dt){
   if(flakes[i+1]<0)flakes[i+1]+=12
   flakes[i]-=50*Math.round((flakes[i]-x)/50);flakes[i+2]-=50*Math.round((flakes[i+2]-z)/50)
  }
-
 }
 // Inspection is separate from the driving camera. Preserve the angle when
 // switching cars so a grille or a roof can be compared from the same view.
@@ -1704,7 +1672,7 @@ function jumpTo(at){
  car.position.set(x,0,z);car.rotation.y=yaw
 }
 function reset(){feedback.stop();referee.reset();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
-function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();crumbs?.clear();sprayCloud.visible=false;breath=0}
+function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=0}
 // Obstacles sorted into squares of eight metres.
 const squares=new Map(),none=[]
 for(const o of obstacles){
@@ -1782,7 +1750,7 @@ followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);car.position.s
 for(let j=0;j<4;j++){
  const w=wheels[j],t=chassis.contacts[j]
  w.pivot.rotation.y=t.angle
- w.wheel.rotation.x-=dt*t.velocity/w.radius
+ w.turning=t.velocity/w.radius;w.wheel.rotation.x-=dt*w.turning
 }
 rearLights(footBrake||hand,reverse)
 if(body.userData.rs)body.userData.rs.rotation.z=steer*travel
@@ -1861,7 +1829,7 @@ if(wheelMarks){
  // Angle between where the tyre points and where it is going.
  const heading=yaw+(side<0?wheels.find(w=>w.z<0&&w.pivot.position.x*s>0)?.pivot.rotation.y??0:0),way=atan2(a-u,b-v)
  const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=side>0?chassis.powerSlip:0
- wheelMarks.add(side+1+(s+1)/2,a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.16+deep*4.2)*(1+skid*.9+spun*.5)))
+ wheelMarks.add(side+1+(s+1)/2,a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.24+deep*4.2)*(1+skid*.9+spun*.5)))
 }
 let o=stamp,ha=pack.sample(a,b),hb=pack.sample(u,v),length=hypot(u-a,v-b)
  o.position.set((u+a)/2,(ha+hb)*.5+.012,(v+b)/2)
@@ -1879,21 +1847,27 @@ if(R.isWebGLRenderer){
 }
 marks.count=min(1800,mark);marks.instanceMatrix.needsUpdate=true
 previous.x=x;previous.z=z;previous.yaw=yaw}
-const mist=makeMist(scene,R,isTouch,lightField,{field:{value:pack.texture},relief:{value:terrain?.texture}})
-const grains=isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
-const flecks=new T.BufferGeometry(),bits=new T.BufferAttribute(grainPos,3).setUsage(T.DynamicDrawUsage)
-flecks.setAttribute('position',bits)
-const grainSeed=new Float32Array(grains)
-for(let i=0;i<grains;i++)grainSeed[i]=(i*.618034)%1
-flecks.setAttribute('seed',new T.BufferAttribute(grainSeed,1))
-const uploadSpray=R.isWebGLRenderer?sprayStream(flecks,grains):null
-let grainMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...lightField,focalPx:{value:700}},vertexShader:snowRadiance+grainsVertex,fragmentShader:grainsFragment})
-const sprayCloud=new T.Points(flecks,grainMaterial)
-sprayCloud.layers.set(1);sprayCloud.frustumCulled=false;sprayCloud.renderOrder=5;scene.add(sprayCloud)
-const crumbs=R.isWebGLRenderer?makeCrumbs(scene,grainMaterial,isTouch?320:900):null
+// Snow smoke, crumbs in the air and lumps that have landed.
+const mist=film?makePowder({R,air,coarse:isTouch,light:lightField,ground:snowOn,loader}):makeMist(lightField)
+const flying=film?makeGrains({above:foreground,light:lightField,most:isTouch?4200:9000}):null
+const crumbs=film?makeCrumbs({scene,light:lightField,focal:foreground.uniforms.focal,most:isTouch?420:1200}):null
+// The processor moves its own crumbs one by one.
+const grains=film?0:isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
 let speck=0,breath=0
+// A computer has room for more snow smoke than a phone. The plain round clouds
+// of the processor have to be larger to hang together.
+const dust=isTouch?1:1.25,plump=film?1:1.35
+// A crumb leaves the tyre. Where and when it comes down is known at once, so
+// after this only the graphics card has to think about it.
+function fling(px,py,pz,ax,ay,az){
+ if(!film){
+  const i=speck++%grains*3;grainPos[i]=px;grainPos[i+1]=py;grainPos[i+2]=pz;grainVel[i]=ax;grainVel[i+1]=ay;grainVel[i+2]=az;return
+ }
+ const own=flying.own(),rest=landing(px,py,pz,ax,ay,az,own,climate.storm.value,above)
+ flying.spawn(px,py,pz,ax,ay,az,rest.time)
+ if(own>.93||own>.62&&own<.70)crumbs.drop(rest.x,rest.y,rest.z,time+rest.time)
+}
 function powder(dt,sn,cs){
- let any=false
  if(playing&&!overlay&&(speed>.72||chassis.spin>1.3))for(let w of wheels){
   const side=Math.sign(w.pivot.position.x),front=w.z<0
   const depth=w.powder,fast=min(1,speed*.095)
@@ -1902,34 +1876,40 @@ function powder(dt,sn,cs){
   const surface=snow(w.px,w.pz)
   // A pair of narrow, fast fans starts at the contact patches, even
   // before the car gets moving. Clear ice throws fewer, finer grains.
-  const spray=spin*(.16+.49*surface)
-  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65))+spray+(front?.07:.17)*drift)
+  const thrown=spin*(.16+.49*surface)
+  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65))+thrown+(front?.07:.17)*drift)
   if(force<.025)continue
   let ejection=(fast+.39*heavy+.46*spin)*(.24+force)
   // Incoming loose snow goes over the shoulders of the tyres. A sliding
   // axle throws most of the powder toward the outside of its track.
   let slide=(vx*cs-vz*sn+omega*w.z)
   let amount=force*min(1.37,fast+.38*heavy+.85*spin)
-  w.specks+=dt*amount*(isTouch?1130:2070)
-  w.air+=dt*amount*(front?55:74)*(1-.26*spin)
+  w.specks+=dt*amount*(isTouch?1500:2700)
+  // A cloud for every half metre makes the trail hang together at speed.
+  w.air+=dt*(film?(min(front?30:50,amount*(front?34:54)*(1-.42*spin))+speed*(front?.7:1.7)*min(1,force*7))*dust:amount*(front?55:74)*(1-.26*spin))
+  w.jet=(w.jet||0)+dt*min(1.2,amount*1.5)*(front?9:28)*dust
   const jet=spin*min(12,chassis.spin)
   let base=.073+w.sink+depth*.097
   while(w.specks>=1){
    w.specks--
-   let i=speck++%grains*3,scatter=rnd(),off=(rnd()-.5)*.24
+   let scatter=rnd(),off=(rnd()-.5)*.24
    // The leading axle cuts a bow wave in a bank. Fine grains trail
    // along the rut while the heavier pieces tumble out of the lip.
    const bow=wall*(front?1:.21)*min(1,speed*.18)
-   const clump=grainSeed[i/3]>.863
+   const clump=(film?flying.own():(speck*.618034)%1)>.863
    let sideKick=side*(.91+(1.97+3.1*depth+drift*1.4+3.3*bow)*rnd())-slide*.57
    let back=(reverse?-1:1)*((.18+rnd()*.67)*speed+jet*(.58+.49*scatter))-bow*4.2
    sideKick+=side*spin*(.72+1.34*scatter)
-   grainPos[i]=w.px+sn*off+cs*side*(.08+rnd()*.073)
-   grainPos[i+1]=base+rnd()*.16
-   grainPos[i+2]=w.pz+cs*off-sn*side*(.08+rnd()*.073)
-   grainVel[i]=sn*back+cs*sideKick+vx*.49
-   grainVel[i+1]=.46+(1.07+2.24*ejection+1.26*depth+drift*.85+bow*2+spin*(.7+surface))*scatter**(clump?1.18:1.75)
-   grainVel[i+2]=cs*back-sn*sideKick+vz*.49
+   fling(w.px+sn*off+cs*side*(.08+rnd()*.073),base+rnd()*.16,w.pz+cs*off-sn*side*(.08+rnd()*.073),
+    sn*back+cs*sideKick+vx*.49,.46+(1.07+2.24*ejection+1.26*depth+drift*.85+bow*2+spin*(.7+surface))*scatter**(clump?1.18:1.75),cs*back-sn*sideKick+vz*.49)
+  }
+  // Sheets of snow straight from the tyre.
+  while(w.jet>=1){
+   w.jet--
+   if(!film)continue
+   const back=(reverse?-1:1)*(.55*speed+jet*(.8+.3*rnd()))+.6,kick=side*(.5+1.3*rnd()+2.2*depth+wall*2)-slide*.62+side*spin*.8
+   mist.spawn(false,w.px+cs*side*.10,base+.02,w.pz-sn*side*.10,sn*back+cs*kick+vx*.30,.32+(.8+.9*ejection+1.6*depth+.7*spin)*(.30+.70*rnd()),cs*back-sn*kick+vz*.30,
+    .40+.26*rnd()+.12*depth,min(1,.48+.62*force)*(front?.5:1),(.80+.035*speed+.45*force)*(.75+.5*rnd())*(front?.8:1),2+(rnd()<.5))
   }
   while(w.air>=1){
    w.air--
@@ -1937,51 +1917,43 @@ function powder(dt,sn,cs){
    let back=(reverse?-1:1)*((.12+rnd()*.41)*speed+jet*.64)-wall*(front?2:0)
    kick+=side*spin*.96
    mist.spawn(false,w.px+cs*side*.17,base+.04,w.pz-sn*side*.17,
-    sn*back+cs*kick+vx*.38,.3+(.84+depth*3.1+spin*1.22+wall*1.44)*rnd(),cs*back-sn*kick+vz*.38,
-    1.01+depth*.57+rnd()*.46-.18*spin,min(.86,.14+.66*force),1.21+depth*1.29+rnd()*.85-.27*spin)
-   if(!front&&rnd()<.28+spin*.12){
+    sn*back+cs*kick+vx*.38,.25+(film?.72:1)*(.84+depth*3.1+spin*1.22+wall*1.44)*rnd(),cs*back-sn*kick+vz*.38,
+    (film?.82:1.05)+depth*.6+rnd()*.7-.15*spin,min(1,.12+.95*force)*(.62+.55*rnd())*(front?.72:1),(1.15+depth*1.2-.2*spin)*(.65+.8*rnd())*plump)
+   if(!front&&rnd()<(film?.13:.24)+spin*.10){
     // Fine mist stays suspended after larger chunks have hit the ground.
     mist.spawn(false,w.px+cs*side*.17,base,w.pz-sn*side*.17,
      sn*back*.56+cs*kick*.59+vx*.31,.57+1.8*rnd()+depth*.61,cs*back*.56-sn*kick*.59+vz*.31,
-     1.63+rnd()*.67,.21+.17*depth,2.18+depth*.76+rnd()*.98)
+     2.2+rnd()*1.3,.17+.17*depth,2.5+depth*.8+rnd()*1.4)
    }
   }
  }
- let firstLive=grainPos.length,lastLive=-3
  for(let i=0;i<grainPos.length;i+=3){
   if(grainPos[i+1]<=0)continue
-  const r=grainSeed[i/3],drag=dt*(.34+1.19*(1-r))
+  const drag=dt*(.34+1.19*(1-(i/3*.618034)%1))
   grainVel[i]+=(.74+climate.storm.value*3.23-grainVel[i])*drag
   grainVel[i+2]+=(-climate.storm.value-grainVel[i+2])*drag
   grainVel[i+1]-=(9.81+grainVel[i+1]*.27)*dt
   grainPos[i]+=grainVel[i]*dt;grainPos[i+1]+=grainVel[i+1]*dt;grainPos[i+2]+=grainVel[i+2]*dt
-  if(grainPos[i+1]<.71&&grainVel[i+1]<0&&grainPos[i+1]<=pack.sample(grainPos[i],grainPos[i+2])+.012){
-   if(r>.93&&grainVel[i+1]>-2.31||r>.62&&r<.72)crumbs?.drop(grainPos[i],.714*pack.sample(grainPos[i],grainPos[i+2])+.012,grainPos[i+2])
-   if(r>.858&&grainVel[i+1]<-2.31){
-    grainPos[i+1]=pack.sample(grainPos[i],grainPos[i+2])+.019
-    grainVel[i+1]*=-.221;grainVel[i]*=.64;grainVel[i+2]*=.64;any=true
-   }else grainPos[i+1]=-2
-  }
-  else any=true
-  if(grainPos[i+1]>.0){firstLive=min(i,firstLive);lastLive=i}
+  if(grainPos[i+1]<.71&&grainVel[i+1]<0&&grainPos[i+1]<=pack.sample(grainPos[i],grainPos[i+2])+.012)grainPos[i+1]=-2
  }
- sprayCloud.visible=any&&lastLive>=firstLive
- if(sprayCloud.visible&&uploadSpray)uploadSpray(grainPos,grainSeed,firstLive,lastLive)
- grainMaterial.uniforms.focalPx.value=.5*R.domElement.height/Math.tan(cam.fov*pi/360)
+ flying?.update(time)
 }
 const outlet=new V
 function plume(dt){
  let sn=sin(yaw),cs=cos(yaw)
  powder(dt,sn,cs)
- exhaustFlash.update(dt,body,car)
+ exhaustFlash.update(dt,body,car,vx,vz)
  const fire=exhaustFlash.p
- uni.flame.value.set(fire.x+sn*.33,fire.y,fire.z+cs*.33,exhaustFlash.energy)
+ uni.flame.value.set(fire.x+sn*.33,fire.y,fire.z+cs*.33,exhaustFlash.energy*(1-.7*climate.day.value))
  // Cold, moisture-rich exhaust. Each puff is born at the actual outlet,
  // inherits the car's velocity and then decelerates toward the crosswind.
  let revs=cl((rpm-820)/4500,0,1),load=throttle*.73+revs*.27
  let pulse=sin(time*13.4+sin(time*3.1)*.52)
  let flow=(24+load*23+revs*9)*(1+.22*pulse+.12*sin(time*6.2))
- breath+=dt*flow+(exhaustFlash.energy>.5?exhaustFlash.energy*dt*130:0)
+ // Simulated clouds have more to them than round ones, so fewer are needed,
+ // and in the garage only a thin veil, which leaves the car in view.
+ if(film)flow*=.46
+ breath+=dt*flow+(exhaustFlash.energy>.5?exhaustFlash.energy*dt*(film?50:130):0)
  outlet.copy(body.userData.outlet).multiply(body.scale).applyEuler(body.rotation).add(body.position)
  let ox=x+sn*outlet.z+cs*outlet.x,oz=z+cs*outlet.z-sn*outlet.x
  while(breath>=1){
@@ -1989,13 +1961,13 @@ function plume(dt){
   let age=breath/flow,jet=.96+.36*rnd()+load*3.27+exhaustFlash.energy*6.4+.22*pulse,across=(rnd()-.53)*(.58+load*1.52)+sin(time*7.9)*.26
   mist.spawn(true,ox+age*sn*jet,outlet.y+.02*rnd(),oz+age*cs*jet,
    sn*jet+cs*across+vx*.66+climate.storm.value*1.86,.086+rnd()*.37+load*.16,cs*jet-sn*across+vz*.66,
-   1.89+rnd()*.87+load*.19,(.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),1.51+.73*rnd()+load*.61)
+   1.89+rnd()*.87+load*.19,(film?(playing?.52:.24)+.22*load:.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),(1.51+.73*rnd()+load*.61)*(film?1.12:1))
  }
  fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
- mist.update(dt,x,z,sn,cs,uni.br.value)
+ film?mist.update(time):mist.update(dt,x,z,sn,cs,uni.br.value)
 }
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
-let film=null,slow=0,headroom=0
+let slow=0,headroom=0
 if(R.isWebGLRenderer){
  // Three computes attenuation before evaluating GGX. Skip the lighting
  // integral when attenuation or the clamped incident cosine is exactly zero.
@@ -2010,11 +1982,10 @@ if(R.isWebGLRenderer){
  const start=lit.indexOf('void RE_Direct_Physical('),bodyStart=lit.indexOf('{',start)
  if(start>=0&&bodyStart>start)T.ShaderChunk.lights_physical_pars_fragment=lit.slice(0,bodyStart+1)+
   '\nif(!directLight.visible)return;\n#ifndef USE_CLEARCOAT\nif(dot(geometryNormal,directLight.direction)<=0.0)return;\n#endif\n'+lit.slice(bodyStart+1)
- film=createFilm({R,coarse:isTouch,rig,climate})
 }
 const updateWorld=prepareWorld(scene,cars.filter(Boolean),sky,headlight.target,!!film)
-const exhaustFlash=makeFlash(scene,glow,!!film)
-let warmDust=!!film,cold=!!film
+const exhaustFlash=makeFlash(scene,glow,film&&mist.spawn)
+let cold=!!film
 function drawFrame(dt){
  rig.update(cam,dt,playing&&!overlay,x,z,yaw,speed,time,beam,[0,.09,.63,1.24][mode])
  if(!film)return R.render(scene,cam)
@@ -2031,7 +2002,7 @@ function drawFrame(dt){
   }
  }
  // The mirror and main view use the same poses. Update transforms once.
- updateWorld(car)
+ updateWorld(car);rig.turn(wheels,playing&&!overlay)
  shade.update(cars[choice],playing?[]:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
@@ -2041,21 +2012,14 @@ function drawFrame(dt){
  frontUnit.aim(cam,body)
  world.update(cam);fleet?.update(cam)
  land.prepare(cam)
- if(numSnow)uploadStorm(cam,flakes,flakeType,numSnow,x,z)
  film.resize()
  // Build every shader while the menu shows. The first push on the throttle
  // must not wait for the one that draws the snow.
- if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam)}
- // Submit the real powder shader once before the tyres start moving.
- // A single zero-strength point with depth writes disabled is invisible.
- const prime=warmDust&&!sprayCloud.visible
- if(prime){sprayCloud.visible=true;flecks.setDrawRange(0,1)}
+ if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam);air.prepare(cam);foreground.prepare()}
  R.setRenderTarget(film.movie);R.render(scene,cam);R.setRenderTarget(null)
- if(prime){sprayCloud.visible=false;flecks.setDrawRange(0,0)}
- warmDust=false
  land.finish()
  scene.matrixWorldAutoUpdate=true
- film.develop()
+ air.render(cam);film.develop();foreground.render(dt)
 }
 
 select(0)
@@ -2135,6 +2099,7 @@ if(!playing)beam=approach(beam,high?1:0,26,dt)
 pack.flush(R)
 if(!film)R.launchFloor(cam)
 uni.pos.value.set(x,z);uni.dir.value.set(-sin(yaw),-cos(yaw));seconds.value=time
+if(daylight){daylight.look.cloudTurn.value=(daylight.look.cloudTurn.value+dt*(.00006+.0007*climate.storm.value))%1;daylight.shimmer(time)}
 // The two lamps that give most light here become real ones for the car.
 let best=0,next=0,first=lampSites[0],runner=first
 for(const l of lampSites){
@@ -2163,7 +2128,6 @@ headlight.distance=29+beam*64
 headlight.angle=.472-beam*.203
 blizzard(dt)
 plume(dt)
-grainsPast?.(playing?vx:0,playing?vz:0,view,playing&&!overlay?rig.stretch:0)
 const pendingFrame=drawFrame(dt)
 if(pendingFrame)return pendingFrame.then(()=>{requestAnimationFrame(frame)})
 requestAnimationFrame(frame)}
@@ -2403,7 +2367,7 @@ c.globalCompositeOperation='source-over'
 for(let puff of mist.pool)if(puff.life>0){
  let p=puff.position;c.globalAlpha=puff.alpha*(puff.steam?.29:.24)
  spot(p.x,p.y,p.z,puff.radius*.5,puff.shade||'#d7e1ef')}
-if(sprayCloud.visible){
+{
  c.globalAlpha=.78;c.fillStyle='#e2edfa'
  for(let i=0;i<grainPos.length;i+=6)if(grainPos[i+1]>0){
   let [u,v,q]=proj(temp.fromArray(grainPos,i).applyMatrix4(mat))

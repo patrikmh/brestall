@@ -12,6 +12,17 @@ uniform sampler2D trackMap;uniform vec4 trackInfo[2];
 // Where p lies inside a window: 0 in the middle and 1 at the rim.
 float trackRim(vec2 p,int k){vec2 q=abs(p-trackInfo[k].xy);return 2.*max(q.x,q.y)/trackInfo[k].z;}
 float trackReach(vec2 p){return trackInfo[1].w*(1.-smoothstep(.86,.97,trackRim(p,1)));}
+vec4 trackLod(vec2 p,int k,float level){
+ vec2 t=p/trackInfo[k].z;t.y=(fract(t.y)+float(k))*.5;
+ return textureLod(trackMap,t,level);
+}
+// Which copy of the map has one texel per footprint.
+float trackLevel(int k,float footprint){return max(0.,log2(footprint/trackInfo[k].z*float(textureSize(trackMap,0).x)));}
+// A small copy tells whether there is anything to look at here.
+bool trackNear(vec2 p,float footprint){
+ int k=trackRim(p,0)<.9?0:1;
+ return dot(trackLod(p,k,max(4.,trackLevel(k,footprint)+1.)),vec4(1.))>.004;
+}
 vec4 trackAt(vec2 p,int k,vec4 slant){
  vec2 t=p/trackInfo[k].z;t.y=(fract(t.y)+float(k))*.5;
  return textureGrad(trackMap,t,slant.xy/trackInfo[k].z*vec2(1.,.5),slant.zw/trackInfo[k].z*vec2(1.,.5));

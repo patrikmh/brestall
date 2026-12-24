@@ -4,3 +4,5 @@
 node_modules/
 .DS_Store
 *.log
+native/powder/puff
+native/powder/*.raw
