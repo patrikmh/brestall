@@ -32,6 +32,28 @@ function flurry(R){
  pass(R,m,out);m.dispose();return out.texture
 }
 
+// What the stored clouds are too small to hold: threads and folds in red, and
+// powder in green. It repeats too.
+function wisps(R){
+ const size=256,out=new T.WebGLRenderTarget(size,size,{format:T.RGFormat,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping})
+ const m=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`varying vec2 vUV;
+  vec2 way(vec2 c,float n,float k){c=mod(c,n);float a=6.2832*fract(sin(dot(c,vec2(127.1,311.7))+k*17.3)*43758.5453);return vec2(cos(a),sin(a));}
+  // Slopes between random directions in the corners of a grid of n by n.
+  float hills(vec2 u,float n,float k){
+   vec2 p=u*n,c=floor(p),f=p-c,w=f*f*f*(f*(f*6.-15.)+10.);
+   return mix(mix(dot(way(c,n,k),f),dot(way(c+vec2(1.,0.),n,k),f-vec2(1.,0.)),w.x),mix(dot(way(c+vec2(0.,1.),n,k),f-vec2(0.,1.)),dot(way(c+1.,n,k),f-1.),w.x),w.y)*1.42;
+  }
+  void main(){
+   vec2 u=vUV,bend=vec2(hills(u,5.,1.)+.5*hills(u,10.,2.),hills(u,5.,3.)+.5*hills(u,10.,4.))*.10;
+   float fold=0.,g=.5,n=5.;
+   for(int i=0;i<5;i++){float h=hills(u+bend,n,5.+float(i));fold+=g*(1.-min(1.,abs(h)*2.1));g*=.56;n*=2.;}
+   float dust=.5+.30*hills(u+bend*.3,31.,11.)+.46*hills(u,61.,12.)+.40*hills(u,101.,13.);
+   gl_FragColor=vec4(clamp(fold*.78,0.,1.),clamp(dust,0.,1.),0.,1.);
+  }`})
+ pass(R,m,out);m.dispose();return out.texture
+}
+
 // Loose snow that the wind drives along the ground in long, winding streaks.
 // It hovers a hand's breadth up, so the ground is seen to move behind it, and
 // it lies thicker the lower one looks across the yard.
@@ -63,7 +85,7 @@ export function createAir({R,coarse,film,rig,light,ground,drift}){
  const half=R.extensions.has('EXT_color_buffer_float')||R.extensions.has('EXT_color_buffer_half_float')
  const target=new T.WebGLRenderTarget(2,2,{type:half?T.HalfFloatType:T.UnsignedByteType,depthBuffer:false})
  const scene=new T.Scene(),depth={value:film.movie.depthTexture};scene.matrixWorldAutoUpdate=true
- const specks={value:flurry(R)}
+ const specks={value:flurry(R)},threads={value:wisps(R)}
  const shafts=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
   defines:{BEAM_STEPS:coarse?10:14},uniforms:{...rig.U,...light,...ground,sceneDepth:depth,flurry:specks,driftMap:{value:drift}},
   fragmentShader:`varying vec2 vUV;${depthGLSL}${snowRadiance}${cloudLight}${shaftsGLSL}${drifting}
@@ -79,5 +101,5 @@ export function createAir({R,coarse,film,rig,light,ground,drift}){
   const auto=R.autoClear;R.autoClear=false;R.setRenderTarget(target);R.render(scene,cam);R.setRenderTarget(null);R.autoClear=auto
  }
  function prepare(cam){R.setRenderTarget(target);R.compile(scene,cam)}
- return {scene,depth,specks,subject:rig.U.subject,target,render,prepare}
+ return {scene,depth,threads,subject:rig.U.subject,target,render,prepare}
 }
