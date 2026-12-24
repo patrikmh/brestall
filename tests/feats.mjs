@@ -78,11 +78,13 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
  // Past a lamp post with a hand's breadth to spare, and into it.
  const post=[1.7,-30,.2,.2],by=(x,impact=0,slide=.45)=>move(fresh({things:()=>[post]}),straight(x),{speed:9,slide:()=>slide,seconds:6,more:(t,s)=>({impact:impact&&abs(s-31)<.2?impact:0})}).won.magen
  assert(by(.05));assert(!by(-1));assert(!by(.05,2));assert(!by(.05,0,.1),'no slide')
+ assert(!move(fresh({things:()=>[post]}),straight(.18),{speed:7.1,slide:()=>PI,seconds:6,more:()=>({reverse:true})}).won.magen,'reversing straight past the post')
 }
 {
  // Sideways in beside a parked car. It has to be close, and untouched.
  const parked=[[2.6,-24,.9,2.2]],stop=(x,impact=0)=>move(fresh({parked}),straight(x),{speed:(t,s)=>9*Math.sqrt(max(0,1-s/24)),slide:(t,s)=>s>8?min(1.2,(s-8)*.12):0,seconds:14,more:(t,s)=>({impact:impact&&s>20&&s<20.4?impact:0})}).won.parkeringen
  assert(stop(-1.4));assert(!stop(-4));assert(!stop(-1.4,1))
+ assert(!move(fresh({parked}),straight(0),{speed:(t,s)=>9*Math.sqrt(max(0,1-s/24)),slide:()=>PI,seconds:7}).won.parkeringen,'coasting backwards without sliding')
 }
 {
  // Round a snowman. One that has been knocked down doesn't count.
@@ -108,8 +110,11 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
  for(const [x,z] of [pump,shop,there])assert(gap(x,z)>1&&plan.paved(x,z)<-1,x+', '+z+' '+gap(x,z))
  assert(visit(fresh(),[still(...pump,1.5)]).won.tanken);assert(!visit(fresh(),[still(...pump,.5)]).won.tanken);assert(!visit(fresh(),[still(pump[0]-3,pump[1],3)]).won.tanken)
  const trip=visit(fresh(),[still(...shop,1.4),still(...there,1)]);assert(trip.won.granen);assert(trip.all.includes('tree'))
+ const delivered=fresh({saved:{won:['granen']}})
+ assert(!visit(delivered,[still(...shop,1.4)]).all.includes('tree'));assert(!delivered.carrying)
  assert(!visit(fresh(),[still(...there,2)]).won.granen,'no tree on the roof')
  const lost=fresh(),fell=visit(lost,[still(...shop,1.4),still(100,37,0,{impact:5}),still(...there,1)]);assert(!fell.won.granen);assert(!lost.carrying);assert.equal(fell.all.filter(k=>k==='tree').length,2)
+ assert(visit(lost,[still(...shop,1.4),still(...there,1)]).won.granen,'a dropped tree can be replaced')
  // A coffee break, but not with the foot on the pedal.
  assert(visit(fresh(),[still(0,0,61)]).won.fikapaus);const stuck=fresh();for(let i=0;i<70/dt;i++)stuck.update(dt,{x:0,z:0,yaw:0,vx:0,vz:0,speed:0,slip:0,spin:0,impact:0,busy:true});assert(!stuck.got('fikapaus'))
  const [px,pz]=S.masts[0],post=(x,impact)=>{const g=fresh();g.update(dt,{x,z:pz+2.9,yaw:0,vx:0,vz:-9,speed:9,slip:0,spin:0,impact});return g.got('stolpskott')}
@@ -126,6 +131,9 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
  assert(night({night:true,storm:true}));assert(!night({night:true}));assert(!night({storm:true}))
  const green=more=>move(fresh(),round(6),{speed:6,slide:()=>.5,seconds:7,more:()=>more}).won.norrsken
  assert(green({night:true,clear:true}));assert(!green({night:true}));assert(!green({clear:true}))
+ // A daytime lap and a few seconds of storm give neither night badge.
+ const changed=move(fresh(),round(6),{speed:6,slide:()=>.5,seconds:15,more:t=>t<6.4?{}:{night:true,storm:t<8,clear:t>=8}}).won
+ assert(changed.cirkeln<6.4);assert(!changed.busvader);assert(abs(changed.norrsken-(8+2*PI))<.05)
 }
 {
  // Whatever lies in the browser: only what is known is let in.

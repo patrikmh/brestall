@@ -90,6 +90,11 @@ export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=
    if(l.time<.3&&legs.length>1){legs.pop();l=legs.at(-1)}
    if(side!==l.side){legs.push(l=leg(side));if(legs.length>9)legs.shift()}
   }
+  // Changing the weather mid-slide starts a new lap for that badge only.
+  const weather=car.night&&car.storm?'busvader':car.night&&car.clear?'norrsken':null
+  if(chain.weather!==weather||chain.weatherLeg!==l){
+   chain.weather=weather;chain.weatherLeg=l;chain.weatherFrom=l.turned
+  }
   const step=car.speed*dt
   l.time+=dt;l.dist+=step;l.peak=max(l.peak,abs(drift));l.turned+=wrap(turn)*l.side
   if(car.speed>1.5)l.bend+=wrap(course-last.course)*l.side
@@ -101,7 +106,8 @@ export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=
   if(chain.time>=3)win('sladden')
   const n=laps(l)
   if(n>=1){
-   win('cirkeln');if(car.night&&car.storm)win('busvader');if(car.night&&car.clear)win('norrsken')
+   win('cirkeln')
+   if(weather&&l.turned-chain.weatherFrom>=TURN)win(weather)
    if(!saved.cars.includes(car.model)&&car.model<CARS){
     saved.cars.push(car.model);keep(saved)
     if(saved.cars.length>=CARS)win('familjen');else if(saved.cars.length>1)tell('familjen',saved.cars.length+' av '+CARS+' bilar',saved.cars.length/CARS)
@@ -127,14 +133,14 @@ export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=
   if(broad>=1)win('brestall')
   // Close by, sideways and at speed. It counts when the car has got away.
   if(car.impact>.3){brush=null;bump=time}
-  if(abs(drift)>20*deg&&car.speed>=25*kmh&&time-bump>1.5)for(const o of things(car.x,car.z)){const g=gap(car,o);if(g<.5&&g>0&&(!brush||brush.o!==o))brush={o,at:time}}
+  if(abs(car.slip)>20*deg&&car.speed>=25*kmh&&time-bump>1.5)for(const o of things(car.x,car.z)){const g=gap(car,o);if(g<.5&&g>0&&(!brush||brush.o!==o))brush={o,at:time}}
   if(brush&&time-brush.at>1){brush=null;win('magen')}
   if(car.reverse&&going<-15*kmh&&abs(drift)>150*deg)back={yaw:car.yaw,course,at:time}
   if(back&&time-back.at>4||car.impact>1.2)back=null
   if(back&&going>9*kmh&&abs(wrap(car.yaw-back.yaw))>140*deg&&abs(wrap(course-back.course))<70*deg){back=null;win('agenten')}
   wrong=!car.reverse&&!back&&abs(drift)>145*deg&&car.speed>=20*kmh?wrong+dt:0
   if(wrong>.2)win('baklanges')
-  if(abs(drift)>30*deg&&car.speed>4&&!car.reverse)slid={at:time,still:0}
+  if(abs(car.slip)>30*deg&&car.speed>4&&!car.reverse)slid={at:time,still:0}
   if(slid&&(car.impact>.3||time-slid.at>4))slid=null
   if(slid&&car.speed<.3&&(slid.still+=dt)>.3){if(parked.some(o=>gap(car,o)<1))win('parkeringen');slid=null}
   if(car.pop){
@@ -157,7 +163,7 @@ export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=
   pumped=still&&pumps.some(o=>gap(car,o)<1.7)?pumped+dt:0
   if(pumped>1)win('tanken')
   loaded=still&&within(carrying?yard:sale,car.x,car.z)?loaded+dt:0
-  if(!carrying&&loaded>1){carrying=true;loaded=0;events.push({kind:'tree'});tell('granen','Granen är på taket. Kör den till macken.',.5)}
+  if(!carrying&&loaded>1&&!got('granen')){carrying=true;loaded=0;events.push({kind:'tree'});tell('granen','Granen är på taket. Kör den till macken.',.5)}
   else if(carrying&&car.impact>3){carrying=false;events.push({kind:'tree'});tell('granen','Granen ramlade av. Hämta en ny.')}
   else if(carrying&&loaded>.6){carrying=false;win('granen')}
   if(car.man!=null&&!saved.men.includes(car.man)&&!got('tovader')){
