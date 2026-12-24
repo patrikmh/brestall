@@ -59,23 +59,15 @@ export function wheelPatina(material,pickup,texture,rolling,day){
   `).replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(dust,grooveSnow);')
    .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nradiance*=mix(1.7,1.12,noon);')
   if(polished){
-   shader.fragmentShader='uniform float capRadius;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   // Reflections stick to the horizon as the embossed hub rotates.
-   vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-   float lipMask=smoothstep(.192,.199,radius);
+   // The hub cap and the trim ring are chrome and mirror what is around the
+   // car. The picture stays level while the wheel turns under it.
+   shader.fragmentShader='uniform float capRadius;\n'+shader.fragmentShader
+    .replace('roughnessFactor=clamp(',`float lipMask=smoothstep(.192,.199,radius)*step(.5,1.-rubberWall);
    float cap=(1.-smoothstep(capRadius-.002,capRadius+.002,radius))*smoothstep(.119,.135,abs(hub.x));
-   float enamel=1.-smoothstep(.15,.43,abs(diffuseColor.r-diffuseColor.b));
-   float hedge=.036*sin(23.*r.z+5.*r.x)+.022*cos(63.*r.x-4.*r.z);
-   float road=1.-smoothstep(-.39,-.089,r.y+hedge);
-   float skyline=smoothstep(.005,.237,r.y-.036*r.x-hedge);
-   float gleam=exp(-19.*abs(r.y-.23+.076*r.x));
-   vec3 winter=vec3(.29,.335,.415)*road+vec3(.46,.547,.687)*skyline+vec3(.34,.31,.217)*gleam;
-   winter*=.96+.12*sin(10.*r.x+1.6*r.z);
-   float stamp=smoothstep(.38,.724,diffuseColor.r);
-   winter*=.19+.81*stamp;
-   vec3 echo=outgoingLight*(.28+.28*skyline)+winter*(.88*noon+.088);
-   outgoingLight=mix(outgoingLight,echo,max(cap,lipMask*.5)*enamel*(1.-dust));
-   #include <opaque_fragment>`)
+   float polish=max(cap,lipMask*.6)*(1.-smoothstep(.15,.43,abs(diffuseColor.r-diffuseColor.b)))*smoothstep(.22,.5,diffuseColor.r)*(1.-dust);
+   roughnessFactor=clamp(`)
+    .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.06,polish);metalnessFactor=mix(metalnessFactor,1.,polish);diffuseColor.rgb=mix(diffuseColor.rgb,max(diffuseColor.rgb,vec3(.6)),polish);')
+    .replace('radiance*=mix(1.7,1.12,noon);','radiance*=mix(mix(1.7,1.12,noon),1.8,polish);')
   }
  }
 }

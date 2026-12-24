@@ -6,7 +6,7 @@
 // Everything is evaluated in the coordinates of the body. Nothing swims when
 // the car moves and no unwrapped texture is needed.
 import {waistDrop} from './coachwork.js'
-import {masts,doorways,station} from './site.js'
+import {masts} from './site.js'
 
 // Texture coordinates in metres on the panel that is actually being shaded.
 // Horizontal pressings use the plan view, the ends use the front view.
@@ -21,36 +21,20 @@ vec3 cellNoise(vec3 p){
 }
 `
 
-// Radiance of the lit things around the lot, in the reflected direction from
-// the exact position of the car. The environment capture is taken from one
-// spot; these keep sliding over the panels while driving. The places come
-// from the site plan.
+// Glints from the lamps in the masts. A lamp is a couple of pixels in the
+// picture of the surroundings (nearby.js), so its hot core is added from the
+// exact place of the car. The places come from the site plan.
 const number=v=>v.toFixed(2),lamps=masts.length
 export const localLights=`
 const vec3 mastHeads[${lamps}]=vec3[${lamps}](${masts.map(([x,z])=>`vec3(${number(x)},15.6,${number(z)})`).join()});
-float inside(vec2 p,vec2 middle,vec2 half_,float soft){vec2 d=abs(p-middle)-half_;return 1.-smoothstep(-soft,soft,max(d.x,d.y));}
-vec3 yardLights(vec3 at,vec3 ray){
- float front=(-74.5-at.z)/min(-.0001,ray.z);
- vec2 hit=at.xy+ray.xy*front;
- vec3 sum=vec3(0.);
- if(front>0.&&ray.z<-.08){
-  float shop=inside(hit,vec2(29.5,2.2),vec2(24.5,1.75),.16)+inside(hit,vec2(70.4,2.2),vec2(4.8,1.75),.16);
-  float doors=inside(hit,vec2(${number(doorways[0])},2.4),vec2(3.1,2.3),.2)+inside(hit,vec2(${number(doorways[1])},2.4),vec2(3.1,2.3),.2);
-  float towers=inside(hit,vec2(${number(doorways[0])},5.7),vec2(5.4,5.6),.2)+inside(hit,vec2(${number(doorways[1])},5.3),vec2(5.1,5.2),.2);
-  sum=vec3(.80,.47,.045)*inside(hit,vec2(12.2,5.86),vec2(6.5,1.42),.3)+vec3(.03,.12,.38)*inside(hit,vec2(25.9,5.86),vec2(6.7,1.42),.3)
-   +vec3(.44,.42,.36)*inside(hit,vec2(28.7,11.7),vec2(16.6,1.2),.9)
-   +vec3(.34,.25,.15)*shop*(.62+.38*cos(hit.x*1.282))+vec3(.52,.42,.28)*doors+vec3(.14,.022,.008)*towers*(1.-min(1.,doors));
-  sum*=smoothstep(.08,.24,-ray.z);
- }
- for(int i=0;i<${lamps};i++){
+vec3 mastGlints(vec3 at,vec3 ray){
+ float sum=0.;
+ if(ray.y>.02)for(int i=0;i<${lamps};i++){
   vec3 mast=mastHeads[i]-at;
   float d2=dot(mast,mast),hot=dot(mast*inversesqrt(d2),ray);
-  if(hot>.93)sum+=vec3(1.,.72,.42)*(1.9*pow(hot,2600.)+.2*pow(hot,190.))/(1.+.0009*d2);
+  if(hot>.99)sum+=(1.7*pow(hot,3200.)+.05*pow(hot,420.))/(1.+.0009*d2);
  }
- float up=(4.55-at.y)/max(.0001,ray.y);
- vec2 roof=abs(at.xz+ray.xz*up-vec2(${number(station.x)},${number(station.z)}));
- float canopy=(1.-smoothstep(5.3,5.7,roof.x))*(1.-smoothstep(10.6,11.1,roof.y))*smoothstep(0.,.13,ray.y);
- return sum+canopy*(vec3(.033,.23,.222)*smoothstep(4.9,5.4,max(roof.x,roof.y-5.4))+vec3(.62,.86,.93)*exp(-abs(roof.x-3.35)*4.57)*(.45+.55*cos(roof.y*1.68)));
+ return vec3(1.,.72,.42)*sum;
 }
 `
 
@@ -103,6 +87,9 @@ const layers=`
  diffuseColor.rgb=mix(diffuseColor.rgb,slushTone,film);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.69,.79),frost);
  roughnessFactor=clamp(mix(roughnessFactor,.88,covered)+.05*(grain-.4)+.04*roofFilm,.08,.96);
+ // Lacquer swallows a part of the light on its way in and out again. What the
+ // pigment loses comes back as reflections on top of it.
+ diffuseColor.rgb*=mix(.8,1.,covered);
 `
 const reflections=`
  vec3 eyeRay=normalize(vViewPosition);
@@ -117,7 +104,7 @@ const reflections=`
  #endif
  vec3 ray=inverseTransformDirection(reflect(-eyeRay,polished),viewMatrix);
  float facing=1.-clamp(dot(polished,eyeRay),0.,1.),schlick=.068+.932*facing*facing*facing*facing*facing;
- outgoingLight+=yardLights(at,ray)*schlick*gloss*openRay*5.4*(1.-.93*noon);
+ outgoingLight+=mastGlints(at,ray)*schlick*gloss*openRay*5.4*(1.-.93*noon);
  // Roll off high sun reflections in linear light before the display
  // clamps the channels separately and blows out the roof colour.
  float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
@@ -173,8 +160,11 @@ const surroundings=({climate,spray,flecks,crust,body,old,wagon,sill=.905,header=
  spray:{value:spray},flecks:{value:flecks},crustMap:{value:crust},stationWagon:{value:+!!wagon},earlyCar:{value:+!!old},
  noon:climate.day,midnight:climate.night,overcast:climate.cloudCover,noseSign:{value:1},axle:{value:body?.userData.classic?body.userData.classic.base*.5:1.33+.055*!old},
  residue:body?.userData.residue,pigment:{value:[0,0]}})
-const varyings=shader=>{
+const varyings=(shader,ribbons=false)=>{
  shader.vertexShader='varying vec3 localPos,localNor;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;localNor=normal;')
+ // The folded edges along the gaps lie on the panels. Count them as four
+ // millimetres closer, or the facets underneath would break through.
+ if(ribbons)shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nif(uv.x>1.5)gl_Position.z-=.00128/gl_Position.w;')
 }
 
 export function lacquer(material,options){
@@ -187,7 +177,7 @@ export function lacquer(material,options){
   const lamps=body?.userData.classicLights
   own.plateDatum={value:lamps?[body.userData.plateY,lamps.rear[2]-.064]:[0,2.305]}
   own.rearOptics={value:lamps?[...lamps.rear.slice(0,2),...lamps.reverse.slice(0,2)]:[0,0,0,0]}
-  Object.assign(shader.uniforms,own);varyings(shader)
+  Object.assign(shader.uniforms,own);varyings(shader,true)
   shader.fragmentShader=declare+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',layers)
    .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,0.,covered);')
@@ -219,7 +209,7 @@ export function lacquer(material,options){
  #include <lights_physical_fragment>
  #ifdef USE_CLEARCOAT
   material.clearcoat*=(1.-.95*covered)*(1.-.34*roofFilm);
-  material.clearcoatF0=vec3(.057);
+  material.clearcoatF0=vec3(.055);
   material.clearcoatRoughness=min(1.,material.clearcoatRoughness+.52*covered+roofFilm*(.064+.043*broad)+.05*smoothstep(.36,.6,grain)*(1.-smoothstep(.0,.9,h)));
  #endif`)
    .replace('#include <lights_fragment_maps>',`geometryNormal=calmNormal;
@@ -232,7 +222,10 @@ export function lacquer(material,options){
  float calmRoof=1.-.74*roofFilm*(1.-noon);reflectedLight.directSpecular*=calmRoof;
  #ifdef USE_CLEARCOAT
   clearcoatSpecularDirect*=calmRoof;
-  clearcoatRadiance*=mix(2.05,1.62,noon)*(1.-mix(.62,.35,noon)*roofFilm);
+  // A clean panel is a mirror. Lamps, lit windows and the bright edge of the
+  // sky stand out from it, and an even field of snow stays in the background.
+  vec3 shine=getIBLRadiance(geometryViewDir,geometryClearcoatNormal,.02+.6*covered)*1.724;
+  clearcoatRadiance=shine*sqrt(dot(shine,vec3(.24,.69,.07))+.0001)*mix(2.05,1.3,noon)*(1.-mix(.5,.3,noon)*roofFilm);
  #endif`)
    .replace('#include <opaque_fragment>',reflections+spill+'\n#include <opaque_fragment>')
  }
@@ -244,8 +237,7 @@ export function lacquer(material,options){
 // Snow settles on the flat top of the bumpers.
 export function trimFinish(material,options){
  const own=surroundings(options)
- const plated=!!options.body?.userData.classic&&material.metalness>.55
- material.customProgramCacheKey=()=>plated?'trim-polished':'trim'
+ material.customProgramCacheKey=()=>'trim'
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,own);varyings(shader)
   shader.fragmentShader=declare+shader.fragmentShader
@@ -253,6 +245,9 @@ export function trimFinish(material,options){
  #include <roughnessmap_fragment>
  ${weathering}
  float bright=smoothstep(.2,.6,metalness);
+ // Chrome and polished steel are mirrors. Castings and brushed strips, which
+ // are darker and share the batch, keep their blurred shine.
+ float polish=bright*smoothstep(.4,.58,diffuseColor.r);
  float shelf=smoothstep(.74,.93,localNor.y)*smoothstep(2.17,2.27,abs(along))*smoothstep(.41,.45,h)*(1.-smoothstep(.5,.55,h));
  float settled=shelf*smoothstep(.4,.62,fineCrust.b*.55+crust.b*.5)*(1.-.7*bright);
  // Salt clings to the bottom lip. The upper bead sheds most of it.
@@ -265,27 +260,18 @@ export function trimFinish(material,options){
  diffuseColor.rgb+=vec3(.012,.0125,.0135)*(1.-bright)*max(0.,localNor.y);
  diffuseColor.rgb=mix(diffuseColor.rgb,slushTone*(.8+.4*bright),film);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.71,.81),settled);
- roughnessFactor=clamp(mix(roughnessFactor+.34*pebble*(1.-bright),.9,covered)+.06*(grain-.4),.09,.97);`)
-   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-covered;')
-   .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nradiance*=mix(1.7,1.12,noon);')
+ polish*=1.-covered;
+ roughnessFactor=mix(clamp(mix(roughnessFactor+.34*pebble*(1.-bright),.9,covered)+.06*(grain-.4),.09,.97),.055+.12*smoothstep(.42,.75,grain)*(1.-smoothstep(.2,.8,h)),polish);`)
+   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-covered),1.,polish);')
+   .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nradiance*=mix(mix(1.7,1.12,noon),1.85,polish);')
    .replace('#include <opaque_fragment>',`
  vec3 at=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
  vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
  float facing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),glaze=(1.-roughnessFactor)*(1.-roughnessFactor);
  // The narrow rolled stainless edges catch the light even from behind.
  float stripe=smoothstep(-.35,.17,ray.y)*(1.-smoothstep(.32,.94,ray.y));
- outgoingLight+=bright*glaze*(.075+.38*stripe)*vec3(.77,.85,1.)*(.22+.78*noon)*(1.-covered);
- ${plated?`
- // Thin chrome on the classic bumpers reflects a band of the dark
- // horizon between snow and sky. Frost and road salt dull the return.
- float iceField=1.-smoothstep(-.28,-.091,ray.y);
- float openField=smoothstep(.04,.17,ray.y+.022*ray.x);
- float sunline=exp(-24.*abs(ray.y-.139-.041*ray.z));
- vec3 frostSky=vec3(.345,.418,.52)*iceField+vec3(.527,.603,.764)*openField+vec3(.59,.55,.457)*sunline;
- float coat=smoothstep(.24,.56,diffuseColor.r)*glaze*(1.-covered);
- outgoingLight=mix(outgoingLight,outgoingLight*(.49+.26*openField)+frostSky*(.08+.94*noon),coat);
- `:''}
- outgoingLight+=yardLights(at,ray)*mix(vec3(.05),material.specularColor,bright)*(1.+7.*facing*facing*facing)*glaze*openRay*2.6*(1.-.93*noon);
+ outgoingLight+=bright*(1.-polish)*glaze*(.075+.38*stripe)*vec3(.77,.85,1.)*(.22+.78*noon)*(1.-covered);
+ outgoingLight+=mastGlints(at,ray)*mix(vec3(.05),material.specularColor,bright)*(1.+7.*facing*facing*facing)*glaze*openRay*2.6*(1.-.93*noon);
  #include <opaque_fragment>`)
  }
  return material
@@ -344,19 +330,15 @@ export function glazing(material,options){
  #endif
  vec3 ray=inverseTransformDirection(reflect(-eyeRay,normal),viewMatrix);
  float facing=1.-clamp(abs(dot(normal,eyeRay)),0.,1.),f=facing*facing;
- float mirror=clamp(.075+.93*f*f*facing,0.,1.);
- vec3 gloss=(radiance*openRay+min(yardLights(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
+ // Both sides of the pane reflect, so twice as much as the lacquer.
+ float mirror=clamp(.086+.92*f*f*facing,0.,1.);
+ vec3 gloss=(radiance*openRay+min(mastGlints(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
  vec3 crystals=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*cover;
  crystals+=vec3(.248,.003,.001)*glassFeatures.y*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
- // The long side lights and tailgate pick up the blue horizon above
- // the car. Keep the centre brake light visible through the heated pane.
+ // Darker glass around the load space. Keep the centre brake light visible
+ // through the heated pane.
  float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
  float tint=mix(.2,.27,rearPane)+.05*(1.-ends)+cargo*(.122+.085*smoothstep(.86,1.28,h));
- vec3 horizon=mix(vec3(.026,.06,.113),vec3(.098,.189,.244),noon);
- float band=smoothstep(.01,.13,ray.y)*(1.-.73*smoothstep(.26,.65,ray.y));
- // Retain the warm reflection of the lamps in the side panes.
- gloss*=1.+cargo*(.18+.31*(1.-noon));
- gloss+=horizon*(.032+.158*band)*cargo*openRay*(1.-cover);
  gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*.4,vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
    .replace('#include <fog_fragment>',`
  #ifdef USE_FOG

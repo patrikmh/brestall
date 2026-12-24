@@ -1,5 +1,8 @@
 import {backlight,coldSky,sideGlass,glWheelCover} from './glasslite.js'
 import {carShade,casterMesh} from './occlusion.js'
+import {surroundView} from './nearby.js'
+import {pressSeams} from './seams.js'
+import {finishSkin} from './skin.js'
 import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
 import {cabin,seatDriver} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
@@ -249,6 +252,9 @@ function rounded(o,x,y,z,w,h,d,m,r=.012,n=1){
  return mesh(o,new RoundedBoxGeometry(w,h,d,R.isWebGLRenderer&&(!isTouch||r>.026)?n:1,r),m,x,y,z)
 }
 function tube(o,pts,r,m,closed=false){
+ // Thin dark lines on the paint are gaps between panels. They are made last,
+ // when the skin they lie on is finished.
+ if(m.userData?.joints&&r<.0049)return m.userData.joints.push(closed?[...pts,pts[0]]:pts)
  let path=new T.CatmullRomCurve3(pts.map(p=>new V(...p)),closed,'catmullrom',.16)
  return mesh(o,new T.TubeGeometry(path,Math.max(3,pts.length*2),r,R.isWebGLRenderer?7:4,closed),m)
 }
@@ -260,7 +266,7 @@ function loft(o,profiles,material){
   if(i&&j)faces.push(a-width-1,a-width,a,a-width-1,a,a-1)
  }
  let g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(faces);g.computeVertexNormals()
+ g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(faces);g.computeVertexNormals();g.userData.grid=[profiles.length,width]
  return mesh(o,g,material)
 }
 const std=(color,roughness=.45,metalness=.1,extras={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extras})
@@ -336,7 +342,7 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  }
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
-const shade=carShade({R,climate,coarse:isTouch})
+const around=surroundView({R,coarse:isTouch}),shade=carShade({R,climate,coarse:isTouch,around})
 // Finish for a car: lacquer on the panels, frosted glazing in the windows.
 function weather(m,glass=false,body=null,old=false,wagon=false){
  if(!R.isWebGLRenderer)return m
@@ -378,7 +384,8 @@ function build(model,color){
  const sidePane=R.isWebGLRenderer?glass:new T.MeshBasicMaterial({map:sideGlass(canvas,wagon,old)})
  const sedan240=model===244
  const width=old?.884:.895,top=old?1.423:1.408
- const gap=std(0x090a0d,.38,.12,{side:T.DoubleSide})
+ const gap=std(0x090a0d,.38,.12,{side:T.DoubleSide}),joints=[]
+ if(R.isWebGLRenderer)gap.userData.joints=joints
  let highStop
  if(vintage){
   const fittings=classicTrim({T,model,body,box,rounded,gpu:R.isWebGLRenderer,mesh,canvas,std,gap,bright,mould})
@@ -1152,9 +1159,12 @@ function build(model,color){
  // Keep the solid shell for shadow and occlusion passes. It follows the same
  // calibration as the visible panels and is then stored away from the scene.
  // The shadow maps are redrawn while driving and leave out the seats.
+ if(R.isWebGLRenderer)finishSkin({body,paint})
  const hidden=R.isWebGLRenderer?{caster:casterMesh(body),silhouette:casterMesh(body,body.children.filter(o=>o.userData.cabin))}:{}
  for(const m of Object.values(hidden))body.add(m)
+ if(R.isWebGLRenderer){gap.userData.joints=null;pressSeams({body,paint,joints,mesh,cord:pts=>tube(body,pts,.003,gap)})}
  fuse(body);batchSolids(body,null,{body,old,wagon})
+ if(R.isWebGLRenderer&&body.userData.wingGlass)around.attach(body.userData.wingGlass)
  if(!vintage)calibrate(body,spec,T,cube)
  for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
  if(!R.isWebGLRenderer)batchFittings(body)
@@ -1298,6 +1308,7 @@ function bake(){
  if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight()}
  probe.position.set(x,1.25,z);sky.position.copy(probe.position);car.visible=false
  probe.update(R,scene);car.visible=true;scene.environment=env.texture;scene.environmentIntensity=.58
+ around.whole(outside(),x,z)
 }
 scene.userData.bake=bake;scene.userData.refresh=()=>{captured=false;relight=true}}
 // Everything solid that stands still throws a shadow on the snow.
@@ -1994,6 +2005,8 @@ function plume(dt){
  fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
  mist.update(dt,x,z,sn,cs,uni.br.value)
 }
+// What the small pictures around the car are taken of, and what is left out.
+const outside=()=>({scene,sky,land,car,layer:MIRROR})
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
 let film=null,slow=0,headroom=0
 if(R.isWebGLRenderer){
@@ -2037,6 +2050,7 @@ function drawFrame(dt){
  wheelMarks.update(x,z)
  yard.step()
  scene.userData.bake()
+ around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
  reflect()
  frontUnit.aim(cam,body)
  world.update(cam);fleet?.update(cam)

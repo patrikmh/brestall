@@ -7,12 +7,35 @@ export function pv544(ctx){
  const join=(a,b,t)=>a+(b-a)*t
  const lerp=(a,b,t)=>a.map((v,i)=>join(v,b[i],t))
  const clamp=t=>min(1,max(0,t))
+ // Read a table of sections between its rows. The curve passes through every
+ // row, never swings past one and has no corners, so the pressings are round
+ // between the measured stations as well.
+ const slopes=new Map()
+ const bends=rows=>{
+  if(!slopes.has(rows)){
+   const step=rows.slice(1).map((b,i)=>b.map((v,k)=>(v-rows[i][k])/(b[0]-rows[i][0]))),run=rows.slice(1).map((b,i)=>b[0]-rows[i][0])
+   slopes.set(rows,rows.map((row,i)=>row.map((_,k)=>{
+    if(!i||i===rows.length-1)return step[i?i-1:0][k]
+    const l=step[i-1][k],r=step[i][k],a=run[i-1],b=run[i]
+    return l*r<=0?0:3*(a+b)/((2*b+a)/l+(b+2*a)/r)
+   })))
+  }
+  return slopes.get(rows)
+ }
  const sample=(rows,u)=>{
   let i=1
   while(i<rows.length-1&&u>rows[i][0])i++
-  const a=rows[i-1],b=rows[i]
-  return lerp(a,b,clamp((u-a[0])/(b[0]-a[0])))
+  const a=rows[i-1],b=rows[i],d=b[0]-a[0],t=clamp((u-a[0])/d),m=bends(rows)
+  if(t===0||t===1)return t?b:a
+  const q=t*t,c=q*t
+  return a.map((v,k)=>k?v*(2*c-3*q+1)+b[k]*(3*q-2*c)+d*(m[i-1][k]*(c-2*q+t)+m[i][k]*(c-q)):u)
  }
+ // More rows where they stand far apart.
+ const dense=(rows,gap)=>gpu?rows.flatMap((b,i)=>{
+  if(!i)return [b]
+  const a=rows[i-1],n=Math.ceil((b[0]-a[0])/gap-.2)
+  return [...Array.from({length:max(0,n-1)},(_,k)=>sample(rows,a[0]+(b[0]-a[0])*(k+1)/n)),b]
+ }):rows
  const shell=[]
  let joining=true
  const draw=(rows,mat=paint,flip=false)=>{
@@ -23,7 +46,7 @@ export function pv544(ctx){
  // Small beads and seals already have densely sampled centre lines.
  // Keep their longitudinal curvature and simplify the circular section.
  const line=(pts,r,m=bright,loop=false)=>{
-  if(r>.014||pts.length<4)return tube(body,pts,r,m,loop)
+  if(r>.014||pts.length<4||m===gap&&r<.0049)return tube(body,pts,r,m,loop)
   const path=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)),loop,'catmullrom',.16)
   const radial=gpu&&r>.006?5:4,n=pts.length
   const steps=n>20?Math.ceil(n*1.5):n*2
@@ -45,24 +68,29 @@ export function pv544(ctx){
  const ivory=std(0xc1ac8d,.51,.08),vinyl=std(0x47211b,.54,.06)
  const glassSide=gpu?sidePane:glass
  const vertical=[0,.03,.095,.18,.3,.44,.58,.72,.84,.93,.98,1]
+ // The window openings need more levels where their corners turn.
+ const closer=gpu?[0,.006,.02,.042,.068,.095,.125,.18,.3,.44,.58,.72,.84,.885,.915,.944,.968,.988,.997,1]:vertical
  // Each deck section is z, centre height, width to shoulder, roll-off.
- const nose=[
+ const prow=[
   [-1.889,.425,.343,.054],[-1.883,.566,.378,.043],[-1.861,.678,.416,.036],
   [-1.821,.731,.441,.047],[-1.778,.774,.465,.05],[-1.749,.804,.477,.047],
   [-1.732,.852,.48,.088],[-1.698,.902,.486,.126],[-1.634,.943,.49,.16],
   [-1.538,.968,.501,.176],[-1.346,.997,.514,.194],[-1.036,1.017,.537,.204],
   [-.828,1.036,.569,.208],[-.747,1.043,.608,.14],[-.699,1.052,.641,.079],[-.648,1.062,.656,.036]]
- const tail=[
+ const nose=dense(prow,.07)
+ const pressed=[
   [1.73,1.062,.611,.061],[1.815,1.011,.597,.059],[1.91,.947,.581,.056],
   [2.019,.875,.559,.056],[2.114,.793,.537,.053],[2.189,.699,.521,.063],
   [2.239,.604,.517,.069],[2.269,.506,.509,.071],[2.272,.396,.506,.027],[2.251,.325,.487,.012]]
+ const tail=[...dense(pressed.slice(0,-1),.045),pressed.at(-1)]
+ const boot=tail.slice(0,-1)
  const deck=(row,u,offset=0)=>{
   const [z,y,w,b]=row
   return [u*w,y-b*(z<0?.29*u*u+.28*u**6+.43*u**20:.48*u*u+.52*u**6)+offset,z]
  }
  for(const rows of [nose,tail])draw(rows.map(r=>seq(24,t=>deck(r,t*2-1))),paint,true)
- const widths=[[-.648,.656],[-.566,.681],[-.444,.69],[-.19,.695],[.19,.696],[.49,.693],[.78,.682],[1.12,.661],[1.45,.638],[1.73,.611]]
- const section=(z)=>z<-.648?sample(nose,z):z>1.73?sample(tail.slice(0,-1),z):[z,1.062,sample(widths,z)[1],join(.036,.061,clamp((z-.53)/1.2))]
+ const widths=dense([[-.648,.656],[-.566,.681],[-.444,.69],[-.19,.695],[.19,.696],[.49,.693],[.78,.682],[1.12,.661],[1.45,.638],[1.73,.611]],.14)
+ const section=(z)=>z<-.648?sample(nose,z):z>1.73?sample(boot,z):[z,1.062,sample(widths,z)[1],join(.036,.061,clamp((z-.53)/1.2))]
  const opening=z=>{
   const d=abs(abs(z)-1.3)
   return d<.375?.345+sqrt(max(0,.375**2-d*d)):z>1.63?.326:z< -1.6?.335:.238
@@ -86,7 +114,7 @@ export function pv544(ctx){
  // Passenger cell. The same horizontal sections generate the pillars,
  // the curved single windscreen, both side openings and the backlight.
  // y, leading and trailing centre points, half beam, shoulder radii.
- const cell=[
+ const cell=dense([
   [1.004,-.648,1.73,.682,0,0],[1.032,-.646,1.697,.682,.043,.039],
   [1.062,-.628,1.659,.678,.047,.067],[1.118,-.58,1.59,.67,.053,.111],
   [1.211,-.493,1.442,.654,.07,.155],[1.295,-.418,1.286,.638,.093,.159],
@@ -94,7 +122,7 @@ export function pv544(ctx){
   [1.458,-.246,.915,.58,.133,.195],[1.488,-.177,.818,.535,.138,.19],
   [1.515,-.091,.708,.448,.135,.172],[1.54,.02,.591,.336,.118,.145],
   [1.552,.119,.481,.21,.084,.093],[1.559,.202,.392,.091,.069,.061],
-  [1.56,.312,.313,.001,.0001,.0001]]
+  [1.56,.312,.313,.001,.0001,.0001]],.034)
  const chord=(y,z)=>{
   const [,f,b,w,l,r]=sample(cell,y),t=clamp((z-f-l)/(b-r-f-l))
   // Fade the roof crown into the actual door shoulder. Anchor both
@@ -129,10 +157,11 @@ export function pv544(ctx){
  // Common knots keep the rounded corners watertight, even at the
  // trailing end of the C-pillar where the boot starts to turn down.
  const ranges=[[1.045,1.389],[1.074,1.392],[1.155,1.369]]
- const heights=[...new Set([...cell.map(r=>r[0]),...ranges.flatMap(([l,h])=>vertical.map(t=>join(l,h,t)))])].sort((a,b)=>a-b)
+ const heights=[...new Set([...cell.map(r=>r[0]),...ranges.flatMap(([l,h])=>closer.map(t=>join(l,h,t)))])].sort((a,b)=>a-b)
  const slices=(lo,hi)=>heights.filter(y=>y>=lo&&y<=hi).map(y=>(y-lo)/(hi-lo))
  const surround=(fn,m=.011)=>{
-  const edge=[...seq(16,t=>fn(0,t)),...seq(12,t=>fn(t,1)).slice(1),...seq(16,t=>fn(1,1-t)).slice(1),...seq(12,t=>fn(1-t,0)).slice(1,-1)]
+  const turn=gpu?t=>.5-.5*cos(PI*t):t=>t,n=gpu?26:16
+  const edge=[...seq(n,t=>fn(0,turn(t))),...seq(12,t=>fn(t,1)).slice(1),...seq(n,t=>fn(1,1-turn(t))).slice(1),...seq(12,t=>fn(1-t,0)).slice(1,-1)]
   line(edge,m,rubber,true)
   if(gpu)line(edge.map(([x,y,z])=>[x*1.012,y,z+.007*Math.sign(z)]),.0035,bright,true)
  }
@@ -209,19 +238,19 @@ export function pv544(ctx){
  }
  // The front wings end on a vertical flange just ahead of the doors.
  // Each long side spear follows the curvature of its own pressing.
- const fore=[
+ const fore=dense([
   [-1.864,.547,.294,.533,.637],[-1.843,.675,.347,.556,.687],[-1.799,.742,.389,.576,.731],
   [-1.736,.782,.415,.586,.76],[-1.619,.802,.455,.605,.783],[-1.442,.808,.476,.62,.794],
   [-1.194,.805,.484,.629,.795],[-.96,.795,.499,.638,.795],[-.773,.782,.524,.644,.795],
   [-.649,.773,.628,.689,.79],[-.579,.758,.656,.706,.782],[-.532,.731,.67,.708,.774],
-  [-.497,.677,.674,.705,.766],[-.48,.581,.679,.7,.756],[-.466,.407,.678,.694,.727],[-.461,.271,.677,.691,.703]]
- const aft=[
+  [-.497,.677,.674,.705,.766],[-.48,.581,.679,.7,.756],[-.466,.407,.678,.694,.727],[-.461,.271,.677,.691,.703]],.05)
+ const aft=dense([
   [.777,.26,.656,.685,.695],[.79,.511,.655,.685,.729],[.813,.647,.652,.698,.75],
   [.861,.731,.646,.705,.772],[.93,.783,.647,.705,.788],[1.027,.822,.636,.692,.795],
   [1.158,.852,.619,.678,.795],[1.331,.868,.602,.663,.795],[1.54,.872,.58,.656,.792],
   [1.744,.859,.554,.651,.781],[1.938,.822,.519,.64,.762],[2.063,.778,.486,.625,.74],
   [2.151,.714,.474,.605,.71],[2.207,.63,.466,.595,.678],[2.232,.52,.458,.574,.642],
-  [2.238,.389,.439,.548,.612],[2.244,.321,.428,.52,.565]]
+  [2.238,.389,.439,.548,.612],[2.244,.321,.428,.52,.565]],.05)
  const spear=(pts,s,h=.009)=>{
   const rows=pts.map(([x,y,z],i)=>{
    const a=i===0||i===pts.length-1?.16:1
@@ -301,7 +330,7 @@ export function pv544(ctx){
   }
  }
  // The lock, pull and script sit on the door, not the number plinth.
- const lid=tail.slice(0,8).map((r,i)=>deck(r,[.853,.866,.877,.887,.884,.87,.845,.703][i],.002))
+ const lid=pressed.slice(0,8).map((r,i)=>deck(r,[.853,.866,.877,.887,.884,.87,.845,.703][i],.002))
  const shutBottom=[[.411,.523,2.257],[.397,.503,2.265],[.381,.487,2.268],[.359,.474,2.27],[.331,.466,2.271],[.3,.463,2.272],[.163,.463,2.275],[0,.463,2.276]]
  const shut=[...lid.slice(0,-1),[.426,.548,2.249],...shutBottom].map(([x,y,z])=>[x,y,z+.004])
  const lidSeam=[...seq(24,t=>pane(1.076,(2*t-1)*.801,true,.004)),
@@ -316,15 +345,15 @@ export function pv544(ctx){
  emblem('544',-.236,.574,2.257,.105,.024,false,-.314,-.094)
  emblem('B18',.247,.594,2.251,.102,.04,false,-.373,.1)
  // The stamped bonnet lip curves back over a recessed radiator core.
- line(nose.slice(5).map(([z,y])=>[0,y+.004,z]),.005,alloy)
- line(seq(32,t=>deck(nose[5],t*2-1,.011)),.011,nickel)
+ line(nose.filter(r=>r[0]>=prow[5][0]).map(([z,y])=>[0,y+.004,z]),.005,alloy)
+ line(seq(32,t=>deck(prow[5],t*2-1,.011)),.011,nickel)
  draw([[-.064,.8,-1.76],[0,.799,-1.771],[.064,.8,-1.76]].map(([x,y,z])=>[[x,y,z],[x*.45,y+.021,z+.009],[x*.083,y+.029,z+.025]]),nickel)
  // Roof-mounted aerial and a chrome pivot immediately above the screen.
  oval(0,1.461,-.237,.017,.013,.024,black)
  line([[0,1.457,-.244],[0,1.489,-.192],[0,1.715,.197],[0,1.803,.36]],.0024,alloy)
  oval(0,1.804,.361,.0045,.0045,.006,rubber)
  for(const s of sides){
-  line(nose.slice(4).map(row=>deck(row,s*.995,.001)),.003,gap)
+  line(nose.filter(r=>r[0]>=prow[4][0]).map(row=>deck(row,s*.995,.001)),.003,gap)
   // Two individual blades park low and follow the curved lower seal.
   line(seq(8,t=>pane(1.082+.032*t,(.063+.658*t)*s,false,.017)),.006,rubber)
   line(seq(6,t=>pane(1.089+.032*t,(.089+.616*t)*s,false,.023)),.003,bright)
