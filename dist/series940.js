@@ -6,7 +6,7 @@ export function series940(ctx){
  const {T,model,spec,body,mesh,loft,tube,box,cyl,rounded,std,paint,glass,sidePane,
   gap,rubber,mould,alloy,bright,gpu,red,brakeChamber,backChamber,
   indicators,headlamp,plate,emblem}=ctx
- const estate=model===945, {sin,cos,PI:pi,sqrt,abs,max,min}=Math
+ const estate=model===945, {sin,cos,PI:pi,abs,max,min}=Math
  const sides=[-1,1],ax=spec.base/2
  const range=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n,i))
  const mix=(a,b,t)=>a+(b-a)*t, sat=t=>max(0,min(1,t))
@@ -17,9 +17,13 @@ export function series940(ctx){
   const o=cyl(body,x,y,z,r,h,m,n);o.rotation.x=pi/2;return o
  }
  const front=-2.305,back=front+spec.length,nose=front+.116,tail=back-.124
- const belt=.924,roof=spec.height-.039,fw=-.82,b=.242,c=1.18
- const screen=t=>mix(fw,-.222,t)-.013*sin(t*pi)
- const rear=t=>estate?tail-.137*t-.033*t*t:1.77-.607*t-.023*t*t
+ // Profile stations follow the 1995 side elevations, scaled by the
+ // 2770 mm between hubs. The 944 boot rises behind the quarter light.
+ const belt=.889,roof=spec.height-.039,fw=-.82,b=spec.bPost,c=1.198
+ const screen=t=>mix(fw,-.247,t)-.013*sin(t*pi)
+ const rear=t=>estate?tail-.055*t-.086*t*t:1.77-.55*t-.018*t*t
+ const shoulder=z=>sat((z-1.446)/.232)
+ const lift=z=>estate?0:.095*shoulder(z)**2*(3-2*shoulder(z))
  const chrome=std(0xd0d5d9,.25,.72,{side:T.DoubleSide})
  const graphite=std(0x282c30,.5,.08,{side:T.DoubleSide})
  const clear=std(0xd6d9db,.22,.35,{side:T.DoubleSide})
@@ -30,14 +34,18 @@ export function series940(ctx){
  // A flat shoulder runs over both wheel openings. The sides tuck under
  // the doors, with a second pressed line just below the rub strip.
  const rise=z=>sat((fw-z)/(fw-nose))
- const beltY=z=>belt-.116*rise(z)**1.43+(estate?0:.031*sat((z-rear(0))/(tail-rear(0))))
+ const beltY=z=>belt-.103*rise(z)**1.85+lift(z)-(estate?0:.019*sat((z-rear(0))/(tail-rear(0))))
  const taper=z=>.062*sat((nose+.203-z)/.203)**2+.043*sat((z-tail+.157)/.157)**2
  const flank=(y,z)=>{
-  const r=sat((beltY(z)-y)/.069),low=sat((.51-y)/.269)
-  return .867-.018*((y-.613)/.364)**2-.036*low*low-.031*(1-r)**2-taper(z)
+  const r=sat((beltY(z)-y)/.032),low=sat((.51-y)/.269)
+  return spec.width/2-.008-.018*((y-.613)/.364)**2-.028*low*low-.031*(1-r)**2-taper(z)
+    -.004*sat(1-abs(y-.572)/.013)-.003*sat(1-abs(y-.315)/.009)
  }
  const side=(s,y,z,d=0)=>[s*(flank(y,z)+d),y,z]
- const ar=.374,n=gpu?28:18
+ const ar=.371,n=gpu?28:18
+ // Arch lips on a 940 flatten above the tyre and turn down abruptly
+ // at the sill. One superellipse drives the cut, the flare and liner.
+ const arch=(u,a)=>Math.pow(max(0,1-abs(u)**(a<0?2.72:2.47)),1/(a<0?2.72:2.47))
  const stations=[0,.012,.033,.068,.107,.158,.22,.303,.362].map(h=>nose+h)
  for(const a of [-ax,ax]){
   stations.push(a-.4,a-.386,...range(n,t=>a-ar*cos(t*pi)),a+.386,a+.4)
@@ -46,19 +54,21 @@ export function series940(ctx){
  stations.push(1.81,1.922,2.126,2.241,...[.151,.11,.07,.042,.024,.01,0].map(h=>tail-h))
  const cut=z=>{
   const d=abs(abs(z)-ax)
-  if(d<=ar+.00001)return spec.rolling+(z<0?.36:.349)*sqrt(max(0,1-(d/ar)**2))
-  if(z>ax)return .267+.041*sat((z-ax-ar)/.45)
-  return z< -ax?.253:.229
+  if(d<=ar+.00001)return spec.rolling+(z<0?.36:.338)*arch(d/ar,z)
+  // The bumper wraps over the bottom of the fender. Above the skirt
+  // the wing only needs to extend as far as the impact bar.
+  if(z>ax)return .416
+  return z< -ax?.403:.229
  }
  const section=z=>{
   const y=cut(z),h=beltY(z)
-  return [y,mix(y,.691,.08),mix(y,.691,.43),mix(y,.691,.75),.691,.728,
+  return [y,...[.301,.315,.333,.481,.556,.572,.589,.691,.713].map(v=>max(v,y)),
    h-.059,h-.035,h-.018,h-.008,h]
  }
  for(const s of sides){
   skin(stations.map(z=>section(z).map(v=>side(s,v,z))))
   for(const a of [-ax,ax]){
-   const edge=(t,r,d)=>side(s,spec.rolling+(r-(a<0?.014:.025))*sin(t*pi),a-r*cos(t*pi),d)
+   const edge=(t,r,d)=>side(s,spec.rolling+(r-(a<0?.011:.033))*arch(cos(t*pi),a),a-r*cos(t*pi),d)
    skin(range(n,t=>[[.359,.003],[.362,.006],[.373,.008],
     [.394,.006],[.403,.002],[.409,-.002]].map(([r,d])=>edge(t,r,d))))
    skin(range(n,t=>[edge(t,.359,.003),edge(t,.359,-.115),edge(t,.359,-.346)]),gap)
@@ -66,36 +76,48 @@ export function series940(ctx){
    skin(range(n,t=>[[s*.526,.254,a-ar*cos(t*pi)],edge(t,.359,-.346)]),gap)
    block(s*.714,.222,a+.391,.216,.224,.014,rubber,.006).rotation.x=-.14
   }
-  block(.816*s,.245,0,.062,.047,1.995,mould,.013)
+  block(.812*s,.24,0,.062,.047,1.977,paint,.013)
   const beltStrip=(z1,z2)=>skin(range(10,t=>{
    const z=mix(z1,z2,t),r=min(1,t*13,(1-t)*13)
-   return [[.487,0],[.491,.009],[.504,.014],[.55,.014],[.559,.009],[.561,0]]
+   return [[.474,0],[.478,.009],[.484,.014],[.51,.014],[.517,.009],[.521,0]]
     .map(([y,d])=>side(s,y,z,d*r))
   }),graphite)
-  beltStrip(-1.026,1.011);beltStrip(1.743,tail-.284)
-  bead(range(12,t=>side(s,.546,mix(-1.013,1.006,t),.015)),.003,chrome)
-  bead(range(5,t=>side(s,.546,mix(1.758,tail-.285,t),.015)),.003,chrome)
+  for(const [a,d] of [[-.992,fw-.003],[fw+.003,b-.004],[b+.004,1.011]]){
+   beltStrip(a,d)
+   bead(range(9,t=>side(s,.508,mix(a+.008,d-.008,t),.015)),.0025,chrome)
+  }
   bead(range(16,t=>side(s,.295,mix(fw+.018,.93,t),.001)))
   for(const z of [fw,b,c]){
-   const cutLine=z===c?[[.936,.293],[.967,.426],[1.04,.535],[1.1,.598],[1.155,.633],[c,.667]]
+   const cutLine=z===c?[[.936,.293],[.966,.426],[1.014,.525],[1.069,.587],[1.151,.623],[c,.668]]
     :[.296,.39,.484,.544,.623,.668].map(y=>[z+(z===fw?.022*sat((.68-y)/.4):0),y])
-   bead([...cutLine,...[.716,.781,.843,.869,.892,.911,belt].map(y=>[z,y])].map(([z,y])=>side(s,y,z,.002)))
+   bead([...cutLine,...[.716,.781,.843,.856,.869,.881,belt].map(y=>[z,y])].map(([p,y])=>
+    side(s,y,p,z===c&&y>.5&&y<.65?.009:.002)))
   }
   for(const z of [b-.148,c-.166]){
-   const h=.821,x=flank(h,z)
-   block(s*(x+.004),h,z,.02,.061,.195,gap,.01)
-   block(s*(x+.016),h+.011,z,.025,.032,.176,graphite,.009,2)
-   if(z===b-.148)cyl(body,s*(x+.027),h+.011,z+.069,.01,.006,alloy,12).rotation.z=pi/2
+   const h=.803,x=flank(h,z)
+   block(s*(x-.001),h,z,.01,.068,.11,paint,.005,2)
+   block(s*(x+.004),h,z,.009,.048,.095,gap,.004)
+   block(s*(x+.016),h+.006,z,.023,.027,.207,graphite,.01,2)
+   if(gpu)block(s*(x+.027),h+.013,z,.003,.003,.185,alloy,.001)
+   if(z===b-.148){
+    const barrel=flank(h-.066,z)+.004
+    cyl(body,s*barrel,h-.066,z+.081,.019,.011,gap,16).rotation.z=pi/2
+    cyl(body,s*(barrel+.006),h-.066,z+.081,.014,.006,alloy,16).rotation.z=pi/2
+    box(body,s*(barrel+.01),h-.066,z+.081,.003,.003,.014,gap)
+   }
   }
   const lamp=indicators[s>0?1:0]
-  block(s*.867,.684,-.938,.014,.036,.082,gap,.006)
-  block(s*.875,.684,-.938,.01,.028,.072,lamp,.005)
+  // Wing repeater sits in a rubber grommet, just above the pressing.
+  block(s*.867,.605,-.932,.014,.042,.062,gap,.006)
+  block(s*.875,.605,-.932,.009,.033,.053,lamp,.004)
+  if(gpu)for(const d of [-1,1])
+   box(body,s*.879,.605,-.932+.021*d,.0016,.027,.0015,chrome)
   if(s<0){
    const corners=[]
    for(const k of range(23,(_,k)=>k)){
     const a=pi*k/12
-    corners.push(side(s,.723+.072*Math.sign(sin(a))*abs(sin(a))**.35,
-     1.858+.087*Math.sign(cos(a))*abs(cos(a))**.35,.002))
+    corners.push(side(s,.757+.072*Math.sign(sin(a))*abs(sin(a))**.35,
+     1.771+.075*Math.sign(cos(a))*abs(cos(a))**.35,.002))
    }
    bead(corners,.0025,gap,true)
   }
@@ -106,10 +128,10 @@ export function series940(ctx){
  for(const [z,d] of [[0,2.019],[2.074,.607],[-1.95,.36]])block(0,.32,z,1.625,.143,d,gap,.036)
  for(const end of [nose,tail]){
   const h=beltY(end)
-  const inset=estate?.034:.029,half=estate?.37:.394
-  const p=estate?.741:.732
-  const sections=end===nose?[[.251,0],[.49,0],[.599,0],[.77,0],[h,0]]:
-   [[.297,0],[.496,0],[.549,0],[p-.109,0],[p-.102,.35],[p-.09,.92],[p-.079,1],
+  const inset=estate?.034:.029,half=estate?.37:.34
+  const p=estate?.704:.753
+  const sections=end===nose?[[.403,0],[.49,0],[.599,0],[.77,0],[h,0]]:
+   [[.416,0],[.496,0],[.549,0],[p-.109,0],[p-.102,.35],[p-.09,.92],[p-.079,1],
     [p+.063,1],[p+.078,.93],[p+.086,.22],[p+.09,0],[h-.02,0],[h,0]]
   // Sample the precise wing edge even between its crease stations.
   // This keeps the rolled top corners closed above the light clusters.
@@ -129,39 +151,67 @@ export function series940(ctx){
  }
  // Bonnet centre crease, wiper plenum and short high saloon boot.
  const curve=(u,t,forward)=>(1-u*u)*(forward?-.068+.038*t:estate?.013*t:.038-.017*t)
+ const crease=k=>.428+.15*k-.018*k*k
  const deck=(u,z,forward)=>{
   const h=beltY(z),k=forward?sat((z-nose)/(fw-nose)):sat((tail-z)/(tail-rear(0)))
-  return [u*flank(h,z),h+.023*k*(1-u*u)+(.014+.005*(forward?1:0))*sin(k*pi)*(1-u**6),z+k*curve(u,0,forward)]
+  if(forward){
+   // The two broad bonnet ridges terminate at the grille shoulders.
+   // The forward folded hem overhangs the E-code glass.
+   const x=abs(u),shoulder=sat((crease(k)+.029-x)/.065)
+   const ridge=(.013-.009*k)*shoulder*shoulder*(3-2*shoulder)
+   const brow=(.044-.017*x*x)*sat((1-x)/.067)**.5*(1-k)**6
+   return [u*flank(h,z),h+.023*k*(1-u*u)+.019*sin(k*pi)*(1-u**6)+ridge*(1-k**4),
+    z+k*curve(u,0,true)-brow]
+  }
+  return [u*flank(h,z),h+.023*k*(1-u*u)+.014*sin(k*pi)*(1-u**6),z+k*curve(u,0,false)]
  }
  for(const forward of estate?[true]:[true,false]){
   const lo=forward?nose:rear(0),hi=forward?fw:tail
-  skin(range(16,t=>range(22,v=>deck(2*v-1,mix(lo,hi,t),forward))))
+  if(forward){
+   const row=k=>{
+    const r=crease(k),v=[.1,.24,.335,r-.045,r-.023,r,r+.018,r+.041,.722,.874,.94,.962,.985,1]
+    return [...v.slice().reverse().map(x=>-x),0,...v].map(x=>deck(x,mix(lo,hi,k),true))
+   }
+   skin(range(18,row))
+   const hem=row(0),lip=hem.map(([x,y,z])=>[x,y-.009,z-.002])
+   skin([hem,lip,hem.map(([x,y])=>[x,y-.014,nose+.001])])
+   skin([lip,lip.map(([x,y,z])=>[x,y-.007,z+.002])],rubber)
+  }else skin(range(16,t=>range(22,v=>deck(2*v-1,mix(lo,hi,t),false))))
   for(const s of sides){
-   const path=range(16,t=>deck(s*(forward?.903:.827),mix(lo,hi,t),forward))
+   const path=range(18,t=>deck(s*(forward?.964-.045*t:.827),mix(lo,hi,t),forward))
    bead(path,.0033)
    if(forward){
-    bead(range(14,t=>deck(s*(.446+.25*t),mix(lo+.015,hi-.128,t),true)),.005,paint)
-    for(let i=0;i<15;i++){
-     const [x,y,z]=deck(s*(.115+i*.037),fw-.091,true)
-     box(body,x,y+.002,z,.017,.005,.046,graphite)
+    for(let i=0;i<18;i++){
+     const [x,y,z]=deck(s*(.012+i*.017),fw-.076,true)
+     box(body,x,y+.001,z,.007,.004,.046,graphite).rotation.x=.024
     }
+    const [x,y,z]=deck(.455*s,fw-.164,true)
+    block(x,y+.005,z,.031,.011,.021,graphite,.005)
    }
   }
+  bead(range(22,t=>deck(2*t-1,forward?fw-.118:rear(0)+.022,forward)),.002)
+ }
+ if(!estate){
+  const [x,y,z]=deck(-.91,1.874,false)
+  cyl(body,x,y+.009,z,.023,.023,rubber,16)
+  cyl(body,x,y+.022,z,.013,.012,chrome,16)
+  bead([[x,y+.022,z],[x,y+.077,z+.004],[x,y+.492,z+.035]],.0033,graphite)
+  cyl(body,x,y+.492,z+.035,.005,.013,mould,10)
  }
 
  // Windshield, side glass and roof all share a single tumblehome.
  // Draw successively inset outlines to round each window corner without
  // placing a dark opaque shell inside the glazed area.
- const width=t=>flank(belt,fw)-.087*t-.035*t*t
- const edgeZ=(z,t)=>estate?.043*sat((z-rear(t)+.157)/.157)**2*(1-t):0
- const sideWindow=(s,z,t,d=0)=>[s*(width(t)+d-edgeZ(z,t)),mix(belt,roof,t),z]
+ const width=t=>flank(belt,fw)-.092*t-.046*t*t
+ const edgeZ=(z,t)=>(flank(belt,fw)-flank(beltY(z),z))*(1-t)
+ const sideWindow=(s,z,t,d=0)=>[s*(width(t)+d-edgeZ(z,t)),mix(belt+lift(z),roof,t),z]
  const endWindow=(forward,u,t,d=0)=>{
   const z=forward?screen(t):rear(t)
   const bow=mix(!forward&&estate?0:.023,.019,t)
-  return [u*(width(t)-(forward?0:edgeZ(z,t))),mix(belt,roof,t)+bow*(1-u*u),
+  return [u*(width(t)-(forward?0:edgeZ(z,t))),mix(belt+(forward?0:lift(rear(0))),roof,t)+bow*(1-u*u),
    z+curve(u,t,forward)+(forward?-d:d)]
  }
- function windowPanel(fn,[left,right,bottom,top],lateral=false){
+ function windowPanel(fn,[left,right,bottom,top],lateral=false,frit=false){
   const ring=(f,d)=>{
    const a=left*f,b=1-right*f,y=bottom*f,h=1-top*f
    const rx=(lateral?.022:.014)*f,ry=.048*f,pts=[]
@@ -170,65 +220,91 @@ export function series940(ctx){
     const [x,v]=knots[j],[x1,v1]=knots[(j+1)%4]
     for(let k=0;k<=3;k++){
      const angle=pi*.5*(j+k/3)
-     pts.push(fn(x+rx*cos(angle),v+ry*sin(angle),d))
+     pts.push([x+rx*cos(angle),v+ry*sin(angle)])
     }
     const angle=pi*.5*(j+1)
-    for(const k of [.1,.24,.4,.6,.76,.9,.972])pts.push(fn(mix(x,x1,k)+rx*cos(angle),mix(v,v1,k)+ry*sin(angle),d))
+    for(const k of [.1,.24,.4,.6,.76,.9,.972])pts.push([mix(x,x1,k)+rx*cos(angle),mix(v,v1,k)+ry*sin(angle)])
    }
-   return [...pts,pts[0]]
+   pts.push(pts[0])
+   return d===undefined?pts:pts.map(([u,t])=>fn(u,t,d))
   }
-  const jamb=ring(1,0),seal=ring(1.13,.006),edge=ring(1.34,.001)
-  skin([ring(0,0),ring(.72,0),jamb])
+  const jamb=ring(frit?.48:1,0),seal=ring(frit?.58:1.13,.006),edge=ring(1.34,.001)
+  skin([ring(0,0),ring(frit?.32:.72,0),jamb])
   skin([jamb,seal,edge],gap)
-  const mid=fn(.5,.5,.002)
-  const pane=skin([edge,...[.67,.33,0].map(f=>edge.map(pt=>pt.map((v,i)=>mix(mid[i],v,f))))],windowMat)
+  // Evaluate the glass on the same curved surface as the surround.
+  // Use local tangents for the reflection so there is no radial seam
+  // where the rows meet in the centre of the backlight.
+  const outline=ring(1.34)
+  const coords=[1,.72,.48,.24,0].map(f=>outline.map(([u,t])=>[mix(.5,u,f),mix(.5,t,f)]))
+  const pane=skin(coords.map(row=>row.map(([u,t])=>fn(u,t,.001))),windowMat)
+  const {normal}=pane.geometry.attributes,du=new T.Vector3(),dv=new T.Vector3(),base=new T.Vector3()
+  let ix=0
+  for(const row of coords)for(const [u,t] of row){
+   base.fromArray(fn(u,t,.001))
+   du.fromArray(fn(u+.0001,t,.001)).sub(base)
+   dv.fromArray(fn(u,t+.0001,.001)).sub(base)
+   du.cross(dv).normalize()
+   normal.setXYZ(ix++,du.x,du.y,du.z)
+  }
   if(!gpu){
    const {position:p,uv}=pane.geometry.attributes
+   if(!lateral&&ctx.screens)pane.material=new T.MeshBasicMaterial({map:fn(.5,.5,0)[2]<0?ctx.screens.front:ctx.screens.rear})
    for(let i=0;i<p.count;i++){
     const t=sat((p.getY(i)-belt)/(roof-belt))
     uv.setXY(i,sat(lateral?(p.getZ(i)-screen(t))/(rear(t)-screen(t)):.5+.5*p.getX(i)/width(t)),t)
    }
   }
  }
- const B=t=>b+.033*t,C=t=>c-.085*t
+ const B=t=>b+.089*t,C=t=>c-(estate?.031:.081)*t
  for(const s of sides){
   const pane=(a,z,margin)=>windowPanel((u,t,d)=>sideWindow(s,mix(a(t),z(t),u),t,d),margin,true)
-  pane(screen,B,[.058,.041,.046,.066])
-  pane(B,C,[.042,.037,.046,.066])
+  pane(screen,B,[.048,.043,.039,.058])
+  pane(B,C,[.042,.037,.039,.058])
+  // The rear door glass ends ahead of the C-pillar. A separate narrow
+  // fixed light and a vertical division bar follow it on both bodies.
+  const division=t=>.939-.004*t
+  skin(range(10,t=>[sideWindow(s,division(t)-.015,t,.004),sideWindow(s,division(t)+.015,t,.004)]),graphite)
+  bead(range(9,t=>sideWindow(s,division(t)-.011,t,.005)),.002,alloy)
   // A fixed quarter in the sloping C post. The wagon instead has a
-  // long straight cargo aperture and a black vent just behind its door.
-  if(estate)pane(C,rear,[.032,.094,.049,.062])
+  // long straight cargo aperture.
+  if(estate)pane(C,rear,[.032,.069,.037,.058])
   else{
-   const edge=t=>mix(1.628,1.158,t)-.026*t*t
-   pane(C,edge,[.066,.252,.047,.184])
-   skin(range(12,t=>[sideWindow(s,edge(t),t),sideWindow(s,rear(t),t)]))
+   const edge=t=>1.47-.308*sat((t-.241)/.759)
+   pane(C,edge,[.055,.084,.043,.083])
+   skin(range(16,t=>range(12,u=>{
+    const p=sideWindow(s,mix(edge(t),rear(t),u),t)
+    p[1]+=u*(1-t)*(lift(rear(0))-lift(rear(t)))
+    return p
+   })))
+   bead(range(15,t=>endWindow(false,s,t,.002)),.005,mould)
   }
   for(const z of [B,C]){
-   skin(range(10,t=>[sideWindow(s,z(t)-.034,t,.003),sideWindow(s,z(t)+.034,t,.003)]),graphite)
-   bead(range(10,t=>sideWindow(s,z(t),t,.005)))
+   bead(range(10,t=>sideWindow(s,z(t),t,.003)),.0035)
   }
-  const end=estate?tail-.14:1.535
+  const end=estate?tail-.1:1.462
   bead(range(16,t=>sideWindow(s,mix(fw+.031,end,t),.011,.005)),.011,mould)
   bead(range(16,t=>sideWindow(s,mix(fw+.031,end,t),.01,.015)),.003,chrome)
-  if(estate)for(let j=0;j<7;j++){
-   const h=.65+j*.033
-   bead([sideWindow(s,C(h)+.01,h,.007),sideWindow(s,C(h)+.042,h,.007)],.004)
-  }
-  block(s*.837,.966,-.575,.101,.063,.151,gap,.02)
-  block(s*.923,1.004,-.574,.198,.115,.118,graphite,.035,3).rotation.y=s*.197
-  block(s*.933,1.004,-.519,.177,.094,.022,gap,.01).rotation.y=s*.197
-  block(s*.934,1.004,-.506,.164,.081,.008,alloy,.004).rotation.y=s*.197
+  skin(range(7,k=>{
+   const t=k*.31
+   return [sideWindow(s,screen(t),t,.008),sideWindow(s,-.617,t,.008)]
+  }),gap)
+  block(s*.837,.922,-.653,.101,.064,.148,gap,.02)
+  block(s*.917,.963,-.643,.194,.116,.136,graphite,.036,3).rotation.y=s*.26
+  block(s*.93,.964,-.584,.176,.102,.016,gap,.008,2).rotation.y=s*.26
+  block(s*.932,.965,-.577,.159,.087,.011,alloy,.005,2).rotation.y=s*.26
  }
  windowPanel((u,t,d)=>endWindow(true,u*2-1,t,d),[.042,.042,.046,.059])
- windowPanel((u,t,d)=>endWindow(false,u*2-1,t,d),estate?[.039,.039,.037,.059]:[.057,.057,.05,.067])
+ windowPanel((u,t,d)=>endWindow(false,u*2-1,t,d),estate?[.049,.049,.054,.072]:[.057,.057,.05,.067],false,estate)
  const crown=(u,t)=>[u*width(1),roof+.019*(1-u*u)+.02*sin(t*pi)*(1-u**6),
   mix(screen(1)+curve(u,1,true),rear(1)+curve(u,1,false),t)]
  skin(range(14,t=>range(26,v=>crown(2*v-1,t))))
  for(const s of sides){
   bead(range(16,t=>crown(s*.987,t)),.008,mould)
   bead(range(9,t=>sideWindow(s,screen(t),t,.002)),.005)
-  bead([endWindow(true,s*.44,.054,.009),endWindow(true,s*.44-.306,.117,.027)],.006,mould)
-  bead(range(7,t=>endWindow(true,s*.44-.531+t*.633,.117,.027)),.007,rubber)
+  const pivot=s<0?-.134:.783
+  const w=t=>endWindow(true,pivot-.42+t,.082+(s<0?.038:0)-.025*t,.023)
+  bead([endWindow(true,pivot,.01,.004),endWindow(true,pivot-.074,.058,.026),w(.05)],.006,mould)
+  bead(range(8,t=>w((t-.5)*.636)),.007,rubber)
   if(estate){
    // Slim longitudinal rails with raised centres and three feet.
    const rail=t=>{const [x,y,z]=crown(.839*s,t);return [x,y+.068-.065*abs(2*t-1)**8,z]}
@@ -251,34 +327,82 @@ export function series940(ctx){
     const t=i*pi/24
     half.push([s*(.727+.157*sin(t)),-.186+.157*cos(t),s*sin(t),cos(t)])
    }
-   half.push([s*.884,-.341,s,0],[s*.88,-.397,s,0],[s*.867,-.406,s,0])
+   const reach=abs(z)-ax-.378
+   half.push([s*.884,-.34,s,0],[s*.881,-reach+.045,s,0],[s*.877,-reach+.011,s,0],[s*.861,-reach,s,0])
    path.push(...(s<0?half.reverse():half.slice(1)))
   }
   function sweep(rows,m){
-   const points=rows.map(([h,r])=>path.map(([x,d,u,v])=>[x+u*r,h,z+dir*(d+v*r)]))
+   const points=rows.map(([h,r])=>path.map(([x,d,u,v])=>{
+    const height=dir===1?.051:0
+    const bottom=dir===1?.025:.034
+    const up=height+bottom*sat((.466-h)/.159)
+    return [x+u*(r+.033*sat((.353-h)/.13)),h+up,z+dir*(d+v*r)]
+   }))
    skin(dir<0?points.reverse():points,m)
   }
   sweep([[.309,-.128],[.317,-.049],[.329,-.024],[.35,-.018],[.46,-.005],[.487,-.005],
    [.499,-.008],[.508,-.017],[.514,-.06],[.526,-.124],[.526,-.181]],graphite)
   sweep([[.387,-.014],[.392,-.006],[.396,-.007],[.402,-.014]],gap)
-  sweep([[.452,-.009],[.455,0],[.462,0],[.466,-.007]],chrome)
-  sweep([[.224,-.15],[.231,-.083],[.247,-.058],[.31,-.043],[.337,-.046],[.347,-.07]],paint)
-  sweep([[.208,-.139],[.218,-.08],[.229,-.074],[.239,-.081]],graphite)
+  sweep([[.452,-.009],[.455,0],[.462,0],[.466,-.007]],estate||dir>0?chrome:mould)
+  sweep([[.215,-.15],[.226,-.083],[.247,-.058],[.31,-.043],[.337,-.046],[.347,-.07]],dir===1?graphite:paint)
+  sweep([[.193,-.139],[.204,-.08],[.218,-.074],[.235,-.081]],graphite)
  }
- // Deep eggcrate grille and diagonal iron mark. Two distinct rectangular
- // reflector chambers sit under the headlamp wiper on each side.
- const fy=.669
- block(0,fy,nose-.006,.664,.252,.037,gap,.016,2)
- block(0,fy,nose-.023,.653,.238,.024,chrome,.009,2)
- block(0,fy,nose-.033,.632,.219,.013,gap,.006)
- for(let i=-6;i<=6;i++)box(body,.047*i,fy,nose-.04,.006,.215,.01,graphite)
- for(let i=-2;i<=2;i++)box(body,0,fy+i*.043,nose-.04,.625,.006,.011,graphite)
- block(0,fy,nose-.048,.644,.019,.011,bright,.004).rotation.z=-.332
- block(0,fy,nose-.055,.095,.092,.012,chrome,.006)
- block(0,fy,nose-.064,.086,.084,.009,gap,.004)
+ // The 1995 grille has a rolled outer chrome band, with the vertical
+ // or square insert mounted *inside* the lip. Both use a central badge.
+ const fy=.652
+ block(0,fy,nose-.006,.666,.257,.037,gap,.016,2)
+ block(0,fy,nose-.017,.652,.243,.017,gap,.008)
+ const rim=(w,h,r,d)=>{
+  const loop=[]
+  for(let i=0;i<4;i++)for(let j=0;j<=4;j++){
+   const a=pi*.5*(i+j/4),x=([1,-1,-1,1][i]*(w-r)+r*cos(a))
+   loop.push([x,fy+(i<2?1:-1)*(h-r)+r*sin(a),nose-d+.006*(x/.33)**2])
+  }
+  return [...loop,loop[0]]
+ }
+ skin([rim(.329,.126,.015,.017),rim(.328,.125,.014,.042),
+  rim(.325,.122,.012,.048),rim(.318,.115,.008,.049),rim(.315,.112,.006,.046),
+  rim(.315,.112,.006,.022)],chrome)
+ // Two contemporary trim options. The estate carries the vertical
+ // bright slats, the saloon the square black grid with bright frame.
+ if(estate){
+  // Each satin strip is a narrow, hollow rectangle with a polished
+  // return at either end. The outside pair are shallower half slots.
+  for(let i=-10;i<=10;i++){
+   const edge=abs(i)===10,x=i*(edge?.03055:.0307),w=edge?.006:.0095
+   const loop=(w,h,d)=>[[-w,-h],[-w,h],[w,h],[w,-h],[-w,-h]].map(([u,v])=>[x+u,fy+v,nose-d+.005*(x/.33)**2])
+   // Recessed sides are dark. A bright 21 mm return fills the entire
+   // slot when viewed at an angle from the garage camera.
+   skin([loop(w,.11,.022),loop(w,.11,.043)],graphite)
+   skin([loop(w,.11,.043),loop(w-.001,.109,.046),loop(w-.004,.106,.046)],chrome)
+   skin([loop(w-.004,.106,.046),loop(w-.004,.106,.025)],gap)
+  }
+ }else{
+  // 3518658, ten by five cells with stepped leading edges.
+  for(let i=-4;i<=4;i++){
+   const d=.044-.005*(i/5)**2
+   box(body,.0626*i,fy,nose-d+.011,.005,.222,.022,graphite)
+   if(gpu)box(body,.0626*i+.0011,fy,nose-d,.001,.222,.001,alloy)
+  }
+  for(let i=-1.5;i<2;i++){
+   const h=fy+i*.044
+   skin([[h-.003,.021],[h-.003,.041],[h+.001,.044],[h+.003,.043],[h+.003,.021]].map(([y,d])=>
+    range(10,t=>[.626*(t-.5),y,nose-d+.005*(t*2-1)**2])),graphite)
+  }
+ }
+ // Flush ends of the slash are horizontal, cut into the chrome frame.
+ const slash=(w,h,d,m)=>skin(range(10,t=>{
+  const x=.335*(.5-t)
+  return [-w,w].map(u=>[x+u,fy+h*(2*t-1),nose-d+.004*(2*t-1)**2])
+ }),m)
+ slash(.023,.111,.051,graphite)
+ slash(.019,.11,.053,chrome)
+ slash(.007,.106,.054,graphite)
+ block(0,fy,nose-.055,.082,.082,.012,chrome,.006)
+ block(0,fy,nose-.064,.076,.076,.009,gap,.004)
  if(ctx.shield){
   const mark=std(0xffffff,.31,.38,{map:ctx.shield})
-  mesh(body,new T.PlaneGeometry(.084,.082),mark,0,fy,nose-.07).rotation.y=pi
+  mesh(body,new T.PlaneGeometry(.074,.074),mark,0,fy,nose-.07).rotation.y=pi
  }else emblem('VOLVO',0,fy,nose-.07,.082,.017,true)
 
  // The front corners and wraparound tail light chambers are swept
@@ -294,8 +418,9 @@ export function series940(ctx){
     // Round the edge before following the actual wing. A single
     // ellipse here would cut into the pressed corner at the shoulder.
     const a=pi*.5*sat((u-.38)/.226)
-    const end=z-dir*.161*sat((u-.606)/.394)
-    const x=mix(inner,flank(y,end)-.028,sat(u/.38))+(.028+d)*sin(a)
+    const wrap=dir<0?.126:estate?.088:.093
+    const end=z-dir*(wrap-.007*q)*sat((u-.606)/.394)
+    const x=mix(typeof inner==='function'?inner(y):inner,flank(y,end)-.028,sat(u/.38))+(.028+d)*sin(a)
     return [s*x,y,end+dir*d*cos(a)]
    })
   })
@@ -305,73 +430,115 @@ export function series940(ctx){
   ys.forEach((v,j)=>stations.forEach((u,i)=>uv.setXY(j*stations.length+i,flip?1-stations[stations.length-1-i]:u,v)))
  }
  for(const s of sides){
-  const light=indicators[s>0?1:0]
-  block(s*.528,fy,nose-.007,.399,.228,.033,gap,.009)
-  block(s*.527,fy,nose-.019,.387,.212,.018,chrome,.007)
-  for(const [x,w,m] of [[.391,.099,ctx.driving],[.579,.263,headlamp]]){
-   block(s*x,fy,nose-.026,w,.199,.011,m,.005)
+  const light=(ctx.signals??indicators)[s>0?1:0]
+  block(s*.536,.679,nose-.007,.415,.206,.033,gap,.009)
+  block(s*.536,.679,nose-.019,.405,.193,.018,chrome,.007)
+  // The E-code lamp has one continuous glass face over three bowls.
+  // Shape the join between the two H3 inserts and the main H4 reflector.
+  for(const [x,w,y,h,m] of [[.411,.14,.721,.089,ctx.driving],[.413,.144,.632,.082,ctx.fog??clear],[.611,.247,.676,.176,headlamp]]){
+   block(s*x,y,nose-.026,w,h,.011,m,.005)
   }
-  corner(s,-1,.548,.789,.716,.012,gap)
-  corner(s,-1,.555,.666,.723,.021,light)
-  corner(s,-1,.668,.781,.723,.021,clear)
-  block(s*.531,.54,nose-.012,.414,.046,.039,paint,.011)
-  disc(s*.42,.536,nose-.035,.013,.028,rubber,12)
-  bead([[s*.42,.536,nose-.05],[s*.433,.579,nose-.052],[s*.581,.597,nose-.049]],.006,graphite)
-  bead([[s*.414,.59,nose-.049],[s*.695,.605,nose-.05]],.008,rubber)
-  block(s*.616,.28,nose-.056,.213,.084,.021,gap,.006)
-  block(s*.616,.28,nose-.069,.187,.066,.012,clear,.005)
+  bead([[s*.343,.676,nose-.032],[s*.451,.676,nose-.032],[s*.479,.669,nose-.032],
+   [s*.497,.652,nose-.032]],.0024,bright)
+  for(const x of [.371,.602,.682])box(body,s*x,.581,nose-.035,.013,.008,.01,alloy)
+  corner(s,-1,.569,.778,.735,.012,gap)
+  corner(s,-1,.575,.663,.741,.021,light)
+  corner(s,-1,.665,.773,.741,.021,ctx.parking??clear)
+  block(s*.542,.549,nose-.012,.423,.047,.039,paint,.011)
+  // Beam wiper pivots are in the painted strip below the glass.
+  disc(s*.489,.547,nose-.035,.013,.028,rubber,12)
+  disc(s*.489,.547,nose-.049,.009,.006,graphite,12)
+  bead([[s*.489,.547,nose-.05],[s*.497,.555,nose-.052],[s*.543,.579,nose-.051],
+   [s*.602,.583,nose-.046]],.006,graphite)
+  bead([[s*.477,.578,nose-.036],[s*.597,.582,nose-.036],[s*.736,.587,nose-.035]],.005,rubber)
+  bead([[s*.493,.578,nose-.04],[s*.589,.584,nose-.045],[s*.722,.587,nose-.04]],.004,graphite)
+  block(s*.599,.583,nose-.044,.027,.014,.011,mould,.004)
+  // A return flange closes the dark corner under the wraparound lens.
+  skin(range(6,t=>{
+   const y=.526+.043*t
+   return [[.726,-.03],[.779,-.028],[.802,-.021],[.816,-.005],[.818,.023],
+    [flank(y,nose+.071),.071]].map(([x,z])=>[s*x,y,nose+z])
+  }))
  }
- block(0,.388,front+.014,.524,.153,.016,gap,.008)
- plate(0,.391,front+.007,0,true)
- block(0,.283,front+.047,.967,.081,.013,gap,.006)
- for(let i=-8;i<=8;i++)box(body,i*.055,.28,front+.039,.006,.074,.009,graphite)
+ block(0,.405,front+.016,.614,.148,.019,gap,.008)
+ for(const s of sides){
+  box(body,s*.28,.407,front+.006,.009,.119,.008,graphite)
+  box(body,s*.304,.404,front+.005,.006,.134,.009,mould)
+ }
+ block(0,.397,front+.011,.524,.148,.016,gap,.008)
+ plate(0,.399,front+.007,0,true)
+ // Recessed centre cooling slot in the lower valance, below the plate.
+ block(0,.297,front+.051,.643,.068,.015,gap,.006).rotation.x=-.14
+ for(let i=-5;i<=5;i++)box(body,i*.054,.295,front+.042,.006,.058,.009,graphite).rotation.x=-.14
+ box(body,0,.298,front+.038,.618,.005,.006,graphite)
 
- const py=estate?.741:.732,pz=tail-(estate?.024:.018)
+ const py=estate?.704:.753,pz=tail-(estate?.024:.018)
  block(0,py,pz-.004,.512,.129,.012,gap,.005)
  plate(0,py,pz)
- block(0,py+.088,tail+.009,estate?.741:.627,.034,.057,estate?graphite:paint,.013,2)
+ block(0,py+.088,tail+.009,estate?.733:.627,estate?.049:.029,.057,estate?graphite:paint,.013,2)
+ if(estate){
+  block(.116,py+.087,tail+.038,.039,.037,.006,gap,.003)
+  block(.116,py+.087,tail+.042,.032,.031,.004,graphite,.002)
+ }
+ const dormant=ctx.unlitRed||std(0x921118,.23,.09,{side:T.DoubleSide})
+ // Volvo 940 owner's manual 6:7–6:8, lamp numbers read from the
+ // outside in. On the sedan the moving seam is inclined in rear view.
+ const divide=y=>.571+.208*(y-.64)
  for(const s of sides){
   block(s*.146,py+.072,tail+.008,.088,.009,.038,clear,.004)
   const signal=indicators[s>0?1:0]
   if(estate){
-   // Slim red / clear / amber / red four-cell lens on the D pillar.
-   corner(s,1,.54,.925,.729,.009,gap)
-   corner(s,1,.548,.657,.737,.019,red)
-   corner(s,1,.661,.743,.737,.019,signal)
-   corner(s,1,.747,.821,.737,.019,backChamber)
-   corner(s,1,.825,.918,.737,.019,brakeChamber)
-   bead([[s*.661,.536,tail+.002],[s*.701,.544,tail+.002],[s*.72,.582,tail+.002],
-    [s*.723,.923,tail+.002],...range(12,t=>endWindow(false,.932*s,t,.003))],.004)
+   // Fog, reverse, indicator and a dual filament 21/5 W lamp at
+   // the bottom. Its brighter centre sits within the same red cell.
+   corner(s,1,.578,.89,.728,.009,gap)
+   corner(s,1,.581,.602,.734,.018,dormant)
+   corner(s,1,.603,.68,.734,.019,red)
+   corner(s,1,.624,.665,.754,.024,brakeChamber)
+   corner(s,1,.683,.749,.734,.019,signal)
+   corner(s,1,.752,.808,.734,.019,backChamber)
+   corner(s,1,.811,.887,.734,.019,dormant)
+   bead([[s*.661,.581,tail+.002],[s*.707,.583,tail+.002],[s*.72,.599,tail+.002],
+    [s*.723,.885,tail+.002],...range(12,t=>endWindow(false,.932*s,t,.003))],.004)
    bead(range(12,t=>sideWindow(s,rear(t)-.056,t,.003)),.004)
   }else{
-   // Leave the opening seam between the fixed and moving chambers black.
-   corner(s,1,.606,.838,.665,.012,gap)
-   corner(s,1,.614,.685,.672,.022,red)
-   corner(s,1,.688,.762,.672,.022,signal)
-   corner(s,1,.765,.831,.672,.022,brakeChamber)
-   block(s*.509,.722,tail+.004,.303,.232,.023,gap,.011,2)
-   for(const [y,h,m] of [[.65,.069,red],[.725,.074,backChamber],[.797,.064,brakeChamber]])
-    block(s*.509,y,tail+.015,.29,h,.014,m,.006,2)
-   bead([[s*.654,.59,tail+.003],[s*.663,.658,tail+.003],[s*.665,.829,tail+.003],
-    [s*.657,.89,tail+.003],[s*.643,beltY(tail),tail]])
+   corner(s,1,.645,.873,divide,.012,gap)
+   for(const [a,d,outer,inner] of [[.65,.722,brakeChamber,dormant],[.724,.796,signal,backChamber],[.798,.868,red,red]]){
+    corner(s,1,a,d,y=>divide(y)+.007,.022,outer)
+    const pane=(lo,hi,r,z,m)=>{
+     skin(range(6,t=>{
+      const y=mix(lo,hi,t),edge=max(0,abs(2*t-1)-.66)**2
+      return range(8,u=>{
+       const k=s===1?u:1-u
+       return [s*mix(.329+.073*(y-.65)+r+.031*edge,divide(y)-r,k),y,
+        tail+z-.003*(abs(2*k-1)**8+edge*8)]
+      })
+     }),m)
+    }
+    pane(a-.002,d+.002,0,.013,gap)
+    pane(a,d,.006,.022,inner)
+   }
+   bead([[s*.559,.585,tail+.003],[s*.569,.641,tail+.006],
+    [s*divide(.871),.871,tail+.006],[s*.651,beltY(tail),tail]])
   }
  }
  if(estate){
-  bead([[-.661,.536,tail+.002],[0,.533,tail+.002],[.661,.536,tail+.002]],.004)
-  disc(0,.936,tail+.019,.019,.052,graphite)
-  bead([[0,.936,tail+.049],[-.046,.964,tail+.041],[-.298,.981,tail+.004]],.009,mould)
-  bead(range(9,t=>endWindow(false,-.639+t*.583,.116,.018)),.009,rubber)
+  bead([[-.661,.581,tail+.002],[0,.579,tail+.002],[.661,.581,tail+.002]],.004)
+  disc(0,.93,tail+.014,.021,.044,graphite)
+  bead([[0,.93,tail+.038],[-.046,.933,tail+.028],[-.298,.914,tail+.016]],.009,mould)
+  bead(range(9,t=>endWindow(false,-.639+t*.583,.055,.018)),.009,rubber)
+  const [x,y,z]=crown(0,.999)
+  disc(x,y-.012,z,.012,.026,graphite)
  }else{
-  bead([[-.654,.59,tail+.003],[0,.587,tail+.003],[.654,.59,tail+.003]],.003)
-  disc(.311,.729,tail-.008,.018,.023,chrome)
-  disc(.311,.729,tail+.005,.012,.005,graphite)
-  box(body,.311,.729,tail+.009,.003,.014,.003,alloy)
+  bead([[-.559,.585,tail+.003],[0,.582,tail+.003],[.559,.585,tail+.003]],.003)
+  disc(.296,.752,tail-.01,.018,.031,chrome)
+  disc(.296,.752,tail+.006,.012,.005,graphite)
+  box(body,.296,.752,tail+.009,.003,.014,.003,alloy)
  }
- const badgeY=estate?.633:.884
- emblem('VOLVO',estate?-.596:-.515,badgeY,tail+.003,.196,.03)
+ const badgeY=estate?.656:.911
+ emblem('VOLVO',estate?-.596:-.5,badgeY,tail+.003,.196,.03)
  // Both body styles were badged 940. The digits sit on individual
  // black backing pieces, with the upper face picking up the sky.
- const bx=estate?.615:.544
+ const bx=estate?.615:.531
  const digits=[
   [[.09,.12],[.2,.06],[.8,.06],[.94,.18],[.94,.84],[.8,.94],[.18,.94],[.06,.83],[.06,.59],[.17,.48],[.94,.48]],
   [[.79,0],[.79,.93],[.71,.93],[.03,.37],[.03,.29],[1,.29]],
@@ -383,15 +550,16 @@ export function series940(ctx){
  })
  // High stop lamp sits just inside the heated backlight.
  const [,stopY,stopZ]=endWindow(false,0,.135)
- const tilt=estate?-.28:-.951
+ const tilt=estate?-.172:-.973
  block(0,stopY-.013,stopZ-.063,.249,.073,.093,mould,.018,2).rotation.x=tilt
- const stop=block(0,stopY,stopZ-.011,.204,.031,.01,brakeChamber,.005)
+ const stop=block(0,stopY,stopZ+(gpu?-.011:.009),.204,.031,.01,brakeChamber,.005)
  stop.rotation.x=tilt;stop.userData.noBatch=true;body.userData.stop=stop
  body.userData.classicLights={
-  front:[.553,fy,nose-.032],
-  rear:[estate?.779:.586,estate?.603:.65,tail+.024],
-  brake:[estate?.779:.586,estate?.871:.797,tail+.024],
-  reverse:[estate?.779:.509,estate?.783:.725,tail+.024]
+  front:[.592,.676,nose-.032],
+  high:[.411,.721,nose-.032],
+  rear:[estate?.779:.586,estate?.616:.832,tail+.024],
+  brake:[estate?.779:.703,estate?.644:.686,tail+.024],
+  reverse:[estate?.779:.47,estate?.78:.76,tail+.024]
  }
 
  // Charcoal dash, illuminated radio strip, seats with ribbed headrests,
@@ -439,7 +607,7 @@ export function series940(ctx){
  // Rear silencer and right hand downturned outlet in the same frame
  // as the live exhaust plume.
  const tip=[.517,.216,back-.015]
- block(.42,.266,2.012,.261,.16,.413,alloy,.044,2)
+ block(.42,.266,2.012,.261,.16,.413,std(0x45464a,.67,.4),.044,2)
  bead([[.42,.25,2.157],[.438,.245,2.238],[.512,.24,back-.12],tip],.034,alloy)
  disc(...tip,.035,.01,chrome,24).rotation.x+=.216
  disc(tip[0],tip[1]-.001,tip[2]+.006,.029,.004,gap,24).rotation.x+=.216

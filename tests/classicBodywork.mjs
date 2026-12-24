@@ -1,16 +1,21 @@
 // Run with node tests/classicBodywork.mjs. Build both levels of detail
-// without a renderer. Texture pixels and shading are outside this test.
+// without a renderer. Also sample the CPU and GPU front lamp textures.
 import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
 import {RoundedBoxGeometry} from '../dist/rounded.js'
+import {createNinetiesOptics} from '../dist/optics90.js'
 import {classicSpecs} from '../dist/classics.js'
 import {classicTrim} from '../dist/classicTrim.js'
 import {series140} from '../dist/series140.js'
-import {nineties} from '../dist/nineties.js'
+import {nineties,alloyWheel} from '../dist/nineties.js'
 import {series940} from '../dist/series940.js'
 import {series850} from '../dist/series850.js'
 import {pv544} from '../dist/pv544.js'
+import {ninetiesCabin} from '../dist/cabin.js'
+import {halfTrack} from '../dist/coachwork.js'
 
+const powerBeam={value:0}
+const optics=[false,true].map(gpu=>createNinetiesOptics({gpu,day:{value:1},powerBeam}))
 function build(model,gpu){
  const body=new T.Group(),spec=classicSpecs[model]||nineties[model]
  const std=(color,roughness,metalness,extra)=>new T.MeshStandardMaterial({color,roughness,metalness,...extra})
@@ -49,8 +54,13 @@ function build(model,gpu){
  const ctx={T,model,spec,body,gpu,std,mesh,box,cyl,rounded,tube,loft,canvas:()=>new T.Texture(),
   paint:mat(),glass:mat(),sidePane:mat(),gap:mat(),rubber:mat(),mould:mat(),alloy:mat(),bright:mat(),
   red:mat(),brakeChamber:mat(),backChamber:mat(),unlitRed:mat(),indicators:[mat(),mat()],headlamp:mat(),driving:mat()}
+ ctx.gap.side=ctx.paint.side=ctx.glass.side=T.DoubleSide
  const make=nineties[model]?(spec.fwd?series850:series940):model===544?pv544:series140
+ const kit=nineties[model]&&optics[+gpu].get(spec.fwd)
+ if(kit)Object.assign(ctx,kit)
  make({...ctx,...classicTrim(ctx)})
+ if(kit)optics[+gpu].fit(body,kit)
+ if(nineties[model]&&gpu)ninetiesCabin({...ctx,dark:ctx.gap})
  body.updateMatrixWorld(true)
  return ctx
 }
@@ -129,6 +139,44 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
    assert.ok(body.userData.outlet.z>spec.base/2)
    assert.ok(body.userData.stop&&body.userData.rs)
   }
+  if(nineties[model]){
+   // Sample at the physical flare centres, including the mirrored glass.
+   // Both the inner high beam and outer low beam must be visible.
+   const lights=body.userData.classicLights
+   const sample=(point,material,name)=>{
+    const [x,y,z]=point
+    const ray=new T.Raycaster(new T.Vector3(s*x,y,-3),new T.Vector3(0,0,1))
+    const hit=ray.intersectObject(body,true)[0]
+    assert.equal(hit?.object.material===material,true,tag+' hidden '+name+' on '+s)
+    near(hit.point.z,z,.02,name+' depth')
+    return [0,1].map(state=>{
+     powerBeam.value=state
+     const {data,width,height}=gpu?material.uniforms[state?'high':'low'].value.image:hit.object.userData.lens()
+     const px=Math.floor(hit.uv.x*width),py=Math.floor((1-hit.uv.y)*height)
+     return data[4*(px+py*width)]
+    })
+   }
+   const [low,high]=sample(lights.high,spec.fwd?ctx.headlamp:ctx.driving,'high')
+   assert.ok(high>low+30,tag+' inner reflector does not brighten')
+   assert.ok(sample(lights.front,ctx.headlamp,'low')[0]>210,tag+' dark low beam')
+   const [a,b]=spec.fwd?sample([.731,.275,-2.231],ctx.driving,'fog'):
+    sample([.413,.632,lights.high[2]],ctx.fog,'fog')
+   assert.equal(a,b,tag+' fog lamp on high beam circuit')
+   powerBeam.value=0
+   const getTurn=()=>{
+    const signal=ctx.signals[s<0?0:1]
+    if(gpu)return signal.uniforms.beam.value
+    const lens=body.children.find(o=>o.material===signal)
+    assert.ok(lens.geometry.index)
+    const {width,height,data}=lens.userData.lens()
+    const k=4*(width*(height>>1)+Math.floor(.17*width))
+    return +(data[k]>245&&data[k+1]>178&&data[k+2]<148)
+   }
+   for(const direction of [0,1,-1,0]){
+    optics[+gpu].update(direction)
+    assert.equal(getTurn(),+(direction===s),tag+' wrong front indicator')
+   }
+  }
   const lamps=[['front',ctx.headlamp],['reverse',ctx.backChamber]]
   if(nineties[model])lamps.push(['rear',ctx.red],['brake',ctx.brakeChamber])
   else lamps.push(['rear',ctx.brakeChamber])
@@ -143,7 +191,7 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
     assert.ok(ray.intersectObject(body,true)[0]?.object.material===material,tag+' '+name+' glow on wrong lens')
    }
   }
-  const blinkers=bounds.get(ctx.indicators[s<0?0:1])
+  const blinkers=bounds.get(ctx.indicators[s<0?0:1])?.concat(bounds.get(ctx.signals?.[s<0?0:1])??[])
   for(const end of [-1,1])assert.ok(blinkers?.some(b=>{
    b.getCenter(p)
    return p.x*s>.35&&p.z*end>spec.base/2
@@ -151,3 +199,49 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
  }
 }
 console.log('PASS 144/145/PV544/940/945/850/855 · CPU and GPU shell dimensions, arches, plates and lamp positions')
+
+// Independent millimetre targets from Volvo Section 0 (see docs). Don't
+// rely solely on comparing a generated body against its own input values.
+const drawings={
+ 940:[4871,1750,1410,2770,1471,1460],945:[4844,1750,1435,2770,1471,1460],
+ 850:[4660,1760,1415,2665,1520,1470],855:[4710,1760,1445,2665,1520,1470]
+}
+for(const model of [940,945,850,855]){
+ const ctx=build(model,true),{spec,body}=ctx
+ assert.deepEqual([spec.length,spec.width,spec.height,spec.base,2*halfTrack(spec,-1),2*halfTrack(spec,1)].map(n=>Math.round(1000*n)),drawings[model])
+ const {rear,brake,reverse}=body.userData.classicLights
+ if(model===945)assert.ok(Math.abs(rear[1]-brake[1])<.05&&brake[1]<reverse[1])
+ else if(model===855)assert.ok(brake[1]>.95&&rear[1]<.95&&reverse[1]<rear[1])
+ else assert.ok(brake[1]<reverse[1]&&reverse[1]<rear[1]&&brake[0]>reverse[0])
+ for(const s of [-1,1]){
+  const axes=[-spec.base/2,spec.base/2]
+  for(const z of axes){
+   // A closed wheel tub should stop the line of sight before the centreline.
+   for(const dz of [-.09,0,.09]){
+    const ray=new T.Raycaster(new T.Vector3(s*1.1,spec.rolling*2+.008,z+dz),new T.Vector3(-s,0,0),0,1.08)
+    assert.ok(ray.intersectObject(body,true).length,model+' open wheel tub '+[s,z,dz])
+   }
+   const wheel=new T.Group()
+   wheel.scale.set(spec.tyre/.2234,spec.rolling/.323,spec.rolling/.323)
+   const rim=(r,d,m,q=0)=>{ctx.cyl(wheel,s*q,0,0,r,d,m,32).rotation.z=Math.PI/2}
+   const tor=(r,d,m,q)=>{ctx.mesh(wheel,new T.TorusGeometry(r,d,5,32),m,s*q,0,0).rotation.y=Math.PI/2}
+   alloyWheel({...ctx,wheel,s,tor,rim,fwd:spec.fwd,rear:z>0})
+   const box=new T.Box3().setFromObject(wheel,true)
+   const outer=(spec.fwd?.2032:.1905)+.013
+   assert.ok(Math.abs(box.max.y-outer)<.0002,model+' bead and rolled lip')
+   const bolts=wheel.children.filter(o=>o.geometry.parameters?.radialSegments===6)
+   assert.equal(bolts.length,spec.fwd?5:0)
+   for(const bolt of bolts)assert.ok(Math.abs(2*Math.hypot(bolt.position.y,bolt.position.z)*wheel.scale.y-.108)<1e-6)
+  }
+ }
+ if(spec.fwd){
+  const lights=body.children.filter(o=>o.material?.emissive?.getHex()===0xff8506)
+  assert.equal(lights.length,model===850?2:0,model+" clear rear indicators")
+  ctx.indicators[0].emissiveIntensity=3.65
+  for(const lamp of lights){
+   const {x}=new T.Box3().setFromObject(lamp).getCenter(new T.Vector3())
+   assert.equal(lamp.material.emissiveIntensity>1,x<0)
+  }
+ }
+}
+console.log('PASS Volvo dimensions, wheel wells, period rims, brake layout and clear 850 indicators')

@@ -57,7 +57,7 @@ export function coldSky(image){
 
 // Side glass on the software path is opaque. Bake the shallow interior,
 // far windows and reflection into the pane instead of showing a flat wall.
-export function sideGlass(canvas,wagon,old){
+export function sideGlass(canvas,wagon,old,p80=false){
  return canvas(512,128,(c,w,h)=>{
   const sky=c.createLinearGradient(0,0,9,h)
   for(const [u,color] of [[0,'#1c2936'],[.47,'#3e5164'],[.86,'#344655'],[1,'#253443']])sky.addColorStop(u,color)
@@ -67,7 +67,7 @@ export function sideGlass(canvas,wagon,old){
    c.save();c.translate(w*k,0)
    c.fillRect(-21,68,46,74);c.fillRect(-13,51,4,22);c.fillRect(12,51,4,22)
    c.fillRect(-22,30,44,28);c.fillStyle='#2d4050'
-   for(let j=0;j<3;j++)c.fillRect(-17,34+j*8,34,4)
+   if(!p80)for(let j=0;j<3;j++)c.fillRect(-17,34+j*8,34,4)
    c.restore()
   }
   // A hint of the opposite posts through the glass. The actual
@@ -111,4 +111,52 @@ export function glWheelCover(canvas){
   c.fillStyle='#363a3c';c.font='bold 17px Georgia, serif';c.textAlign='center'
   c.fillText('VOLVO',0,6,64)
  })
+}
+
+// Front, side and heated rear glass have different views of the cabin.
+// The software renderer uses a depth buffer without translucent blending.
+export function ninetiesScreens(canvas,model){
+ const estate=model%10===5,p80=model<900
+ function screen(front){
+  return canvas(512,184,(c,w,h)=>{
+   const sky=c.createLinearGradient(0,0,9,h)
+   for(const [u,col] of [[0,'#1c2736'],[.33,'#465b6f'],[.74,'#2c3948'],[1,'#111923']])sky.addColorStop(u,col)
+   c.fillStyle=sky;c.fillRect(0,0,w,h)
+   const pad=(x,y,w,h,r,col)=>{c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+   for(const s of [-1,1]){
+    const x=256+s*(front?110:121),y=front?64:estate?91:87
+    pad(x-65,y+36,130,91,20,'#152130')
+    for(const k of [-1,1])pad(x+22*k-2,y+22,4,22,1,'#222c38')
+    pad(x-41,y,82,36,p80?13:7,'#182431')
+    for(let i=0;i<3;i++)pad(x-33,y+6+9*i,66,p80?2:5,1,p80?'#222e39':'#354352')
+   }
+   if(front){
+    pad(0,135,w,55,14,'#1b2431')
+    pad(302,119,124,44,21,'#141e2b')
+    c.strokeStyle='#101a27';c.lineWidth=7;c.beginPath();c.arc(365,131,39,Math.PI,2*Math.PI);c.stroke()
+    pad(250,0,12,43,3,'#151e28');pad(221,32,70,21,6,'#16212e')
+   }else{
+    pad(0,estate?145:133,w,59,12,'#19212b')
+    c.lineWidth=1.12;c.strokeStyle='#553829a8'
+    for(let j=1;j<=13;j++){
+     const y=13+j*11.1
+     c.beginPath();c.moveTo(19,y);c.quadraticCurveTo(256,y-5,w-19,y);c.stroke()
+    }
+    for(const x of [26,482]){c.fillStyle='#37282177';c.fillRect(x,21,3,155)}
+    if(!p80)pad(215,138,82,32,5,'#1a1f26')
+   }
+   c.fillStyle='#bfd7ef16'
+   c.beginPath();c.moveTo(0,26);c.lineTo(w,8);c.lineTo(w,55);c.lineTo(0,89);c.fill()
+   if(estate&&!front){
+    c.strokeStyle='#cadffa27';c.lineWidth=2;c.beginPath()
+    c.ellipse(255,173,192,159,0,Math.PI,2*Math.PI);c.stroke()
+   }
+   c.fillStyle='#cbd8e329'
+   for(let i=0;i<3600;i++){
+    const x=w*((i*.73205081)%1),y=29*((i*.23731)%1)**5
+    c.fillRect(x,i%2?y:h-y,1.3,1.4)
+   }
+  })
+ }
+ return {front:screen(true),rear:screen(false)}
 }

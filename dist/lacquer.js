@@ -299,11 +299,19 @@ export function trimFinish(material,options){
 // from the wipers decide how much of the inside is hidden.
 export function glazing(material,options){
  const own=surroundings(options)
+ const car=options.body?.userData.classic
+ const series=car?.year===1995
+ // Origin and height of the demister grid, followed by the centre of
+ // the high stop lamp. The 850 carries its lamp in the spoiler.
+ const grid=series?(car.fwd?
+  (options.wagon?[.989,.358,1.399,1]:[1.018,.289,1.044,1]):
+  (options.wagon?[.928,.413,.959,1]:[1.028,.304,1.058,1])):[0,0,0,0]
+ own.rearGrid={value:grid}
  material.userData.shared=true;material.premultipliedAlpha=true
  material.customProgramCacheKey=()=>'glazing'
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,own);varyings(shader)
-  shader.fragmentShader=declare+shader.fragmentShader
+  shader.fragmentShader='uniform vec4 rearGrid;\n'+declare+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
  float h=localPos.y,along=localPos.z*noseSign,across=abs(localPos.x);
@@ -333,6 +341,7 @@ export function glazing(material,options){
  // Thirteen heater wires melt narrow bands across the rear window.
  vec2 heating=mix(vec2(.018*earlyCar,.465-.069*earlyCar),mix(vec2(.021,.48),vec2(.036,.409),earlyCar),stationWagon);
  float heater=(h-edgeBase-heating.x)*14./heating.y;
+ if(rearGrid.w>.5)heater=(h-rearGrid.x)*14./rearGrid.y;
  float wire=.5+.5*cos(6.283185*heater);
  haze+=glassFeatures.x*rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth(heater))));
  float cover=clamp(max(ice*.9,haze*(1.-.8*clean)+.42*dried+(.3-.196*stationWagon*rearPane)*line),0.,.93);
@@ -351,6 +360,12 @@ export function glazing(material,options){
  vec3 gloss=(radiance*openRay+min(yardLights(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
  vec3 crystals=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*cover;
  crystals+=vec3(.248,.003,.001)*glassFeatures.y*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
+ float traceWidth=max(.021,fwidth(heater));
+ float copper=rearGrid.w*rearPane*(1.-smoothstep(.0,.032+.46*traceWidth,abs(fract(heater+.5)-.5)));
+ copper*=step(.5,heater)*step(heater,13.5)*min(1.,.07/traceWidth)*(1.-smoothstep(.43,1.,traceWidth));
+ crystals+=vec3(.23,.005,.002)*rearGrid.w*rearPane*residue.z*exp(-across*10.-abs(h-rearGrid.z)*32.);
+ crystals+=copper*vec3(.091,.042,.016);
+ cover+=copper*.36*(1.-cover);
  // The long side lights and tailgate pick up the blue horizon above
  // the car. Keep the centre brake light visible through the heated pane.
  float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));

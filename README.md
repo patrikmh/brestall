@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 32 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 33 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,7 +12,15 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Volvo 940, 945, 850 och 855 i version 32
+## Volvo 940, 945, 850 och 855 i version 33
+
+[Jämför fronterna](docs/volvo-fronter-v33.webp) · [Se alla karosser i tre vyer](docs/volvo-v33.webp) · [Öppna referensbiblioteket](docs/volvo-referenser-v33.md)
+
+I startvyn kan du dra för att rotera bilen och nypa med två fingrar för att zooma. Tryck på helljusknappen eller **H** för att vända fram fronten från startläget. Tryck igen för att se halvljuset i samma vinkel.
+
+På 940 sitter en svart rutgrill. På 945 sitter en grill med stående kromribbor. Båda har den europeiska lyktan med inbyggt dimljus och delade hörnglas. 850 och 855 har den senare, lägre strålkastaren med två reflektorer bakom ett glas. De har också klara blinkersglas och en lackad spoiler med runda dimljus.
+
+De fyra karosserna följer Volvos längd, bredd, höjd, hjulbas och spårvidder. Detaljer mellan dessa mått bygger på foton och reservdelskataloger. Grillarna och fälgarna är valda exempel på tidstypisk utrustning.
 
 Tryck på bilnamnet i startvyn eller använd **G** för att välja direkt bland elva bilar. Du kan också bläddra med vänster och höger pil. Varje bil har egen lack och kan köras med Original, Turbo eller Busbygge.
 
