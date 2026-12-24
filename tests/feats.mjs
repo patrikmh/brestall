@@ -2,9 +2,9 @@
 // Run from the checkout with node tests/feats.mjs (Node 24).
 import assert from 'node:assert/strict'
 import * as S from '../dist/site.js'
-import {createFeats,feats,groups,MEN,CARS} from '../dist/feats.js'
+import {createFeats,feats,groups,MEN,CROWD,PINS,CARTS,SHELTERS,CARS} from '../dist/feats.js'
 import {sticker} from '../dist/stickers.js'
-import {snowmen} from '../dist/snowmen.js'
+import {snowmen,skittles,alley} from '../dist/snowmen.js'
 import {cleared} from '../dist/trials.js'
 import {Chassis,pedalRate} from '../dist/chassis.js'
 import {variants} from '../dist/coachwork.js'
@@ -23,8 +23,11 @@ for(const f of feats){
  const open=(sticker(f.id).match(/<(?!\/)[^>]*[^/]>/g)??[]).length,closed=(sticker(f.id).match(/<\//g)??[]).length;assert.equal(open,closed,f.id)
 }
 // The snowmen stand in free places and out of the way of the challenges.
-assert.equal(snowmen.length,MEN);assert.equal(models.length,CARS)
-for(const [x,z] of snowmen){assert(gap(x,z)>4,x+', '+z+' '+gap(x,z));assert(plan.inside(x,z)>6);for(const [a,b,r] of cleared)assert(hypot(x-a,z-b)>r+3,x+', '+z)}
+assert.equal(snowmen.length,CROWD);assert(MEN<CROWD);assert.equal(skittles.length,PINS);assert.equal(S.shelters.length,SHELTERS);assert.equal(models.length,CARS)
+for(const [,,,look,size] of snowmen)assert(look>=0&&look<5&&size>.5&&size<1.2)
+// The whole alley is free, from the line to behind the last skittle.
+for(let x=alley.x-10;x<=alley.x+alley.start;x+=2)for(const s of [-1,0,1])assert(gap(x,alley.z+s*alley.side)>3,'lane '+x)
+for(const [x,z] of [...snowmen,...skittles]){assert(gap(x,z)>4,x+', '+z+' '+gap(x,z));assert(plan.inside(x,z)>6);for(const [a,b,r] of cleared)assert(hypot(x-a,z-b)>r+3,x+', '+z)}
 
 const fresh=(options={})=>{let kept=null;const game=createFeats({keep:s=>{kept=structuredClone(s)},...options});return Object.assign(game,{kept:()=>kept})}
 // Move a car by hand. where gives x and z for a distance, slide the angle of the
@@ -118,8 +121,9 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
 {
  // What takes many drives: snowmen, cars and gold. Kept between visits.
  const game=fresh();for(const man of [0,1,1,2,3])move(game,straight(),{speed:5,seconds:.1,more:t=>({man:t?null:man})})
- assert.deepEqual(game.kept().men,[0,1,2,3]);assert.deepEqual(game.counted('tovader'),[4,5]);assert(!game.got('tovader'))
- const later=fresh({saved:JSON.parse(JSON.stringify(game.kept()))});assert(move(later,straight(),{speed:5,seconds:.1,more:t=>({man:t?null:4})}).won.tovader!==undefined);assert.equal(later.counted('tovader'),null)
+ assert.deepEqual(game.kept().men,[0,1,2,3]);assert.deepEqual(game.counted('tovader'),[4,MEN]);assert(!game.got('tovader'))
+ for(let man=4;man<MEN-1;man++)move(game,straight(),{speed:5,seconds:.1,more:t=>({man:t?null:man})});assert.deepEqual(game.counted('tovader'),[MEN-1,MEN]);assert(!game.got('tovader'))
+ const later=fresh({saved:JSON.parse(JSON.stringify(game.kept()))});assert(move(later,straight(),{speed:5,seconds:.1,more:t=>({man:t?null:CROWD-1})}).won.tovader!==undefined);assert.equal(later.counted('tovader'),null)
  const family=fresh();for(let model=0;model<CARS;model++){family.reset();const {won}=move(family,round(6),{speed:6,slide:()=>.5,seconds:7,more:()=>({model})});assert.equal(!!won.familjen,model===CARS-1)}
  assert(move(fresh(),straight(),{seconds:.1,more:()=>({golds:4})}).won.guldet!==undefined);assert(!('guldet' in move(fresh(),straight(),{seconds:1,more:()=>({golds:3})}).won))
  const night=more=>move(fresh(),round(6),{speed:6,slide:()=>.5,seconds:7,more:()=>more}).won.busvader
@@ -128,8 +132,20 @@ const round=(r,dir=1,x=0,z=0)=>s=>[x+r*cos(s/r)*dir,z-r*sin(s/r)],straight=(x=0,
  assert(green({night:true,clear:true}));assert(!green({night:true}));assert(!green({clear:true}))
 }
 {
+ // Knocked down on one drive: skittles, trolleys, shelters and the car itself.
+ const hit=more=>move(fresh(),straight(),{speed:5,seconds:.2,more:()=>more}),throw_=score=>move(fresh(),straight(),{speed:5,seconds:.2,more:t=>({score:t?null:score})})
+ assert('strike' in throw_(PINS).won);const nine=throw_(PINS-1);assert(!('strike' in nine.won));assert.equal(nine.view.text,PINS-1+' av '+PINS+' käglor')
+ // The result is told again later, when the badge has been won long ago.
+ const again=fresh({saved:{won:['strike']}});assert.equal(move(again,straight(),{speed:5,seconds:.2,more:t=>({score:t?null:PINS})}).view.text,'Strike!')
+ assert('vagnar' in hit({carts:CARTS}).won);assert(!('vagnar' in hit({carts:CARTS-1}).won))
+ assert('rivning' in hit({torn:SHELTERS}).won);assert(!('rivning' in hit({torn:SHELTERS-1}).won))
+ assert('skrotbilen' in hit({sides:4}).won);assert(!('skrotbilen' in hit({sides:3}).won))
+ // What was knocked down before a new start is not counted twice.
+ const game=fresh();move(game,straight(),{speed:5,seconds:.2,more:()=>({carts:15})});game.reset();assert.equal(move(game,straight(),{speed:5,seconds:.2,more:()=>({carts:0})}).view,null)
+}
+{
  // Whatever lies in the browser: only what is known is let in.
- for(const junk of [null,7,'x',[],{won:'attan'},{won:[1,null,'nope'],men:[9,-1,1.5],cars:{}}]){const {saved}=fresh({saved:junk});assert.deepEqual(saved,{won:[],cars:[],men:[]})}
+ for(const junk of [null,7,'x',[],{won:'attan'},{won:[1,null,'nope'],men:[99,-1,1.5],cars:{}}]){const {saved}=fresh({saved:junk});assert.deepEqual(saved,{won:[],cars:[],men:[]})}
  const old=fresh({saved:{won:['attan','attan','nope','cirkeln'],men:[2,2],cars:[6,7]}});assert.deepEqual(old.saved,{won:['attan','cirkeln'],men:[2],cars:[6]})
  // Moving the car ends what was going on, and never counts as driving.
  const game=fresh();move(game,round(6),{speed:6,slide:()=>.5,seconds:5});game.reset();assert.equal(game.view(),null)
