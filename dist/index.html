@@ -5,32 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#111a24">
 <title>Bre’ställ · Depot Mantorp</title>
-<!-- Keep cached modules from earlier releases out of the v34 models. -->
+<!-- Keep cached modules from earlier releases out of the v34 car materials and lighting. -->
 <script type="importmap">
 {
   "imports": {
-    "./badges.js": "./badges.js?v=33",
-    "./cabin.js": "./cabin.js?v=33",
-    "./chassis.js": "./chassis.js?v=32",
-    "./classicTrim.js": "./classicTrim.js?v=33",
-    "./classics.js": "./classics.js?v=32",
-    "./dials.js": "./dials.js?v=32",
-    "./feats.js": "./feats.js?v=32",
-    "./front.js": "./front.js?v=32",
-    "./optics90.js": "./optics90.js?v=33",
-    "./garage.js": "./garage.js?v=32",
-    "./glasslite.js": "./glasslite.js?v=34",
-    "./haptics.js": "./haptics.js?v=32",
-    "./lacquer.js": "./lacquer.js?v=33",
-    "./nineties.js": "./nineties.js?v=34",
-    "./road-audio.js": "./road-audio.js?v=32",
-    "./series850.js": "./series850.js?v=34",
-    "./series940.js": "./series940.js?v=34",
-    "./snowfield.js": "./snowfield.js?v=32.1"
+    "./optics90.js": "./optics90.js?v=35",
+    "./glasslite.js": "./glasslite.js?v=35",
+    "./tail.js": "./tail.js?v=35",
+    "./registration.js": "./registration.js?v=35",
+    "./lamps.js": "./lamps.js?v=35",
+    "./badges.js": "./badges.js?v=35",
+    "./cabin.js": "./cabin.js?v=35",
+    "./chassis.js": "./chassis.js?v=35",
+    "./classicTrim.js": "./classicTrim.js?v=35",
+    "./classics.js": "./classics.js?v=35",
+    "./driveline.js": "./driveline.js?v=35",
+    "./specifications.js": "./specifications.js?v=35",
+    "./redblock.js": "./redblock.js?v=35",
+    "./dials.js": "./dials.js?v=35",
+    "./feats.js": "./feats.js?v=35",
+    "./front.js": "./front.js?v=35",
+    "./garage.js": "./garage.js?v=35",
+    "./haptics.js": "./haptics.js?v=35",
+    "./lacquer.js": "./lacquer.js?v=35",
+    "./nineties.js": "./nineties.js?v=35",
+    "./road-audio.js": "./road-audio.js?v=35",
+    "./series850.js": "./series850.js?v=35",
+    "./series940.js": "./series940.js?v=35",
+    "./snowfield.js": "./snowfield.js?v=35"
   }
 }
 </script>
-<link rel="modulepreload" href="game.js?v=34">
+<link rel="modulepreload" href="game.js?v=35">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
@@ -71,6 +77,9 @@ h1:after{content:"";display:block;width:1.55em;height:.063em;margin:.115em 0 0 .
  #carList{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
  #carList button{padding:8px 2px}
 }
+#carList button span+span{color:#ffcf80;font-variant-numeric:tabular-nums}
+#powertrain{color:#ecf3fa;font-size:clamp(12px,1vw,16px);line-height:1.04;font-variant-numeric:tabular-nums}
+@media(max-height:500px),(max-width:550px){#manners{display:none}#powertrain{font-size:12px}}
 #manners{font-size:clamp(13px,1.07vw,18px);color:#ffd69a;line-height:1.04;white-space:nowrap;letter-spacing:.018em}
 @media(max-width:670px){#manners{font-size:12px;letter-spacing:0}}
 @media(max-width:365px){#manners{white-space:normal}}
@@ -196,7 +205,7 @@ h1{text-transform:none}
 <button id="lastTest" hidden>Senaste test</button>
 <header><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13z"/><circle cx="12" cy="9" r="2.7"/></svg><span id="tag">Depot Mantorp <i></i> −6 °C</span></small><h1>Bre’ställ</h1></header>
 <div id="select">
-<div id="cars"><button id="prev" aria-label="Föregående bil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="carName" aria-live="polite" aria-haspopup="dialog" title="Välj bil (G)"><b id="model">Volvo 745 GL</b><span id="manners"></span></button><button id="next" aria-label="Nästa bil"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div id="cars"><button id="prev" aria-label="Föregående bil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="carName" aria-live="polite" aria-haspopup="dialog" title="Välj bil (G)"><b id="model">Volvo 745 GLE</b><span id="powertrain"></span><span id="manners"></span></button><button id="next" aria-label="Nästa bil"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <button id="tune" title="Byt trimnivå (T)"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span id="trimName">Original</span></button>
 <button id="finish" title="Välj lack (F)" aria-label="Välj lack"><i id="swatch"></i><span>Lack</span></button>
 <button id="go"><span>KÖR</span></button></div>
@@ -298,4 +307,4 @@ h1{text-transform:none}
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js?v=34"></script></body></html>
+<script type="module" src="game.js?v=35"></script></body></html>

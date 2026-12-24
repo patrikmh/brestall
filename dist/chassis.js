@@ -1,25 +1,16 @@
-// Volvo 1987 MY press kit, chassis, AT ratios, weights and dimensions:
-// volvoclub.org.uk/press/pdf/presskits/1987MY-PressKit.pdf
-// Mid-range kerb mass (kg), front static share, yaw radius of gyration (m).
-// The 700 baseline uses the GLE. Inertia, CG height, tyre curves and converter
-// are game estimates, not measured vehicle data. All forces below are per kg.
-const chassis={
- 144:[1265,.53,1.203],145:[1350,.50,1.267],544:[1060,.54,1.106],
- 244:[1347,.53,1.235],245:[1391,.51,1.308],
- 744:[1339,.56,1.285],745:[1397,.53,1.366],
- // MY94 press kit, UK. Masses approximate, balance and inertia tuned
- // for the saloon and the longer, heavier rear of the estate.
- 940:[1458,.55,1.311],945:[1536,.52,1.391],
- 850:[1440,.61,1.233],855:[1485,.59,1.298]
-}
+import {specification,crankTorque} from './specifications.js'
+
+// Estimated yaw radii of gyration (m). All forces below are per kg.
+const yawRadius={144:1.203,145:1.267,544:1.106,244:1.235,245:1.308,
+ 744:1.285,745:1.366,940:1.311,945:1.391,850:1.233,855:1.298}
 // Gameplay tuning, separate from the dimensional data above. Bite is the
 // extra longitudinal capacity of the driven tyres on packed snow. Turn
 // controls the initial steering response, tail scales the rear slip angle
 // at peak cornering force. Larger values let the tail move out earlier.
 const setup={
- 544:{bite:.139,turn:1.16,tail:1.015,spring:1.29,coast:1.54,brake:.91},
+ 544:{bite:.139,turn:1.10,tail:1.015,spring:1.29,coast:1.54,brake:.91},
  144:{bite:.039,turn:1.02,tail:1.13,spring:1.15,coast:1.31,brake:.96},
- 145:{bite:.045,turn:.79,tail:.91,spring:1.33,coast:1.07,brake:.935},
+ 145:{bite:.01,turn:.86,tail:.91,spring:1.33,coast:1.07,brake:.935},
  244:{bite:.156,turn:1.10,tail:1.19,spring:1.03,coast:1.12,brake:1.03},
  245:{bite:.058,turn:.94,tail:.90,spring:1.11,coast:.92,brake:.995},
  744:{bite:.268,turn:1.14,tail:.98,spring:.81,coast:.98,brake:1.13},
@@ -31,19 +22,6 @@ const setup={
 }
 const {sin,cos,abs,min,max,sign,atan,atan2,tan,sqrt,exp,PI}=Math
 const clip=(v,l=0,h=1)=>max(l,min(h,v))
-// Speeds are selected automatically on every car, including the PV's
-// M40. Index zero is reverse. The 140 uses a three-speed Borg-Warner.
-// B18A and M40: solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf
-// B20A and BW35: Volvo MY71 handbook and 240.se/litteratur/tp11470.pdf
-const aw=[2.22,2.45,1.45,1,.69],bw35=[2.09,2.39,1.45,1],m40=[3.25,3.13,1.99,1.36,1]
-// 850 GLT and 940 2.3i, volvoclub.org.uk/press/pdf/presskits/1994MY-PressKit.pdf.
-// AW50-42 LE reductions: Volvo 850 MY95 handbook, specifications.
-const aw50=[3.95,3.61,2.06,1.37,.98]
-const b5254={peak:220,at:3300,fall:3220,idle:810,stall:2410,shift:5600}
-const b230fb={peak:185,at:2950,fall:2820,idle:840,stall:2250,shift:5100}
-const b230={peak:184,at:3030,fall:2940,idle:840,stall:2220,shift:5000}
-const b20={peak:157,at:2300,fall:2170,idle:735,stall:2200,shift:4700}
-const b18={peak:137,at:3000,fall:1650,idle:770,stall:1840,shift:4650}
 // How the rear answers the throttle. Kick is the yaw acceleration of a stab at
 // the pedal, scrub how much sideways grip a spinning tyre gives away, dig the
 // push from snow thrown backwards, side the hold of the snow that piles up
@@ -52,37 +30,43 @@ const b18={peak:137,at:3000,fall:1650,idle:770,stall:1840,shift:4650}
 const rear={studs:.56,kick:4.6,scrub:.45,dig:.23,side:1.6,from:.47,hold:1.75,swap:3,calm:2.2,settle:5,line:4,aim:8}
 // How fast the throttle follows the thumb, down and up.
 export const pedalRate=gas=>gas?42:33
-export const travel=PI*3.5
 function approach(v,target,k,dt){return v+(target-v)*(1-exp(-k*dt))}
 export class Chassis{
  constructor(model,spec){
   this.model=model
-  const [kg,share,radius]=chassis[model],old=model<500
-  const {base,frontTrack,rearTrack,rolling}=spec
+  const {base,frontTrack,rearTrack}=spec
   this.fwd=!!spec.fwd
-  this.mass=kg;this.share=share;this.inertia=radius*radius
-  this.base=base;this.offset=(share-.5)*base;this.rolling=rolling
-  const pv=model===544,series140=model===144||model===145,series900=model===940||model===945
-  this.engine=pv?b18:series140?b20:this.fwd?b5254:series900?b230fb:b230
-  this.gears=pv?m40:series140?bw35:this.fwd?aw50:aw
-  this.cgHeight=pv?.55:series140?.526:old?.518:.506
-  this.track=pv||series140||this.fwd||series900?(frontTrack+rearTrack)/2:1.43
+  this.inertia=yawRadius[model]**2
+  this.dragArea=(model===544?.87:model<500?.89:this.fwd?.65:.77)+(model%10===5?.04:0)
+  this.base=base;this.frontTrack=frontTrack
+  this.cgHeight=model===544?.55:model===144||model===145?.526:model<500?.518:.506
+  this.track=(frontTrack+rearTrack)/2
   this.tune=setup[model]
-  this.steeringRatio=pv?16.5:series140?18.4:old?17.3:this.fwd?16.1:16.9
-  const turnRadius=pv?4.9:series140?4.625:old?4.9:this.fwd?5.1:4.95
-  this.lock=atan(base/(sqrt((turnRadius-.0925)**2-base**2)-frontTrack/2))
-  this.final=pv||series140?4.1:old?3.73:this.fwd?2.74:3.91
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
    this.contacts.push({front,driven:front===this.fwd,s,x:s*(front?frontTrack:rearTrack)*.5,
-    arm:(front?1:-1)*base*.5-this.offset,angle:0,velocity:0,grip:.5,weight:.25,bank:0,alpha:0})
+    arm:0,angle:0,velocity:0,grip:.5,weight:.25,bank:0,alpha:0})
   }
   this.reset()
  }
- reset(){
+ configure(trim){
+  this.trim=trim
+  const spec=this.spec=specification(this.model,trim)
+  const {mass,share,rolling,engine,gears,final,steeringRatio,turns,circle,width}=spec
+  this.mass=mass;this.share=share;this.rolling=rolling
+  this.engine=engine;this.gears=gears;this.final=final
+  this.offset=(share-.5)*this.base
+  for(const t of this.contacts)t.arm=(t.front?1:-1)*this.base*.5-this.offset
+  this.steeringRatio=steeringRatio
+  this.travel=PI*turns
+  this.lock=atan(this.base/(sqrt(((circle-width)/2)**2-this.base**2)-this.frontTrack/2))
+ }
+ reset(trim=0){
+  this.configure(trim)
+  this.wasOpen=false;this.kickTime=0;this.lastSpeed=null;this.roadAccel=0
   this.powerSlip=this.driveUtil=this.settled=this.straight=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
-  this.gear=1;this.rpm=this.engine===b230?850:this.engine.idle
+  this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
   for(const t of this.contacts){t.alpha=t.velocity=t.angle=t.bank=0;t.grip=.5;t.weight=.25}
  }
@@ -132,14 +116,15 @@ export class Chassis{
   this.steer+=clip((target-this.steer)*(1-exp(-rate*dt)),-step,step)
   if(abs(this.steer)<.0008&&!input)this.steer=0
   // Match ratio at centre and kerb-to-kerb turning circle at the stops.
-  const near=travel/this.steeringRatio
+  const near=this.travel/this.steeringRatio
   const angle=this.steer*(near+(this.lock-near)*this.steer**2)
   this.curvature=tan(angle)/this.base
   for(const t of this.contacts)if(t.front)t.angle=atan2(this.base*this.curvature,1+t.x*this.curvature)
  }
  // Position origin is the axle midpoint. u and v are forward and right
  // velocities at the CG. Positive steer and yaw rate turn to the left.
- step(dt,u,v,x,z,sn,cs,surface,gas,mult,trim,brake,hand,reverse,plough){
+ step(dt,u,v,x,z,sn,cs,surface,gas,spool,trim,brake,hand,reverse,plough){
+  if(trim!==this.trim)this.configure(trim)
   const V=abs(u),speed=Math.hypot(u,v),tune=this.tune
   // The handbrake locks the rear axle, even on a front-drive car.
   // The 850 can still pull and turn on the throttle with the lever up.
@@ -181,25 +166,37 @@ export class Chassis{
   }
   this.grip=snow*.25;this.mu=(frontCap+rearCap)/9.81
   this.shift=max(0,this.shift-dt);this.lockout=max(0,this.lockout-dt)
-  const {engine,gears}=this
-  const final=trim?(this.fwd?2.54:3.73):this.final
+  const {engine,gears,final,spec}=this
   const ratio=gears[reverse?0:this.gear]*final
   const crank=ratio*30/(PI*this.rolling)
-  // The older pushrod fours lose torque sooner at high revs. Keep
-  // a broader high end for the two modified builds of each engine.
-  const span=this.rpm<engine.at?2940:engine.fall+trim*(2940-engine.fall)*.36
-  const torque=engine.peak*(1-.18*min(engine===b230?1.28:3.1,((this.rpm-engine.at)/span)**2))
-  // A little more torque at the wheels up to second gear, without
-  // raising the limiter, changing the dial or speeding up the clock.
-  const conversion=(gears===m40?1:1+.32*clip(1-V/6))*(1+bite*.8)
-  const demand=cut?0:gas*mult*torque*ratio*.89*conversion/(this.rolling*this.mass)*
-   (reverse?.61*clip(1-V/8):1)*(1-.63*clip(this.shift/.13))*clip((6320-this.rpm)/380)
+  // Converter multiplication fades out as the turbine catches the pump.
+  // Never multiply engine output by the snow tyre's grip bonus.
+  const turbine=(V+this.spin)*crank
+  const conversion=1+(spec.multiplication-1)*clip(1-turbine/spec.stall)**2
+  const torque=crankTorque(spec,this.rpm,reverse?0:this.gear,trim,spool)
+  // A small pedal movement opens the throttle butterfly quickly just
+  // off idle. Its leverage fades as the converter couples.
+  const opening=gas*(1+.68*(1-gas)*clip(1-V/7))
+  // Accelerating the wheels and rotating driveline takes part of the
+  // available torque. Reflect their estimated inertia through the current
+  // ratio. Only the road-coupled fraction follows chassis acceleration.
+  const roadAccel=(V-(this.lastSpeed??V))/dt
+  this.lastSpeed=V
+  this.roadAccel=approach(this.roadAccel,clip(roadAccel,-8,8),13,dt)
+  const coupling=clip(V*crank/spec.stall)*clip(1-this.spin/6)*clip(this.roadAccel/1.6)
+  const rotatingKg=(3.1+spec.inertia*ratio*ratio*coupling)/(this.rolling*this.rolling)
+  const demand=cut?0:opening*torque*ratio*spec.efficiency*conversion/(this.rolling*(this.mass+rotatingKg))*
+   (reverse?.61*clip(1-V/8):1)*(1-.63*clip(this.shift/.13))*clip((engine.limit-this.rpm)/240)
   // Excess wheel torque feeds tyre slip, engine speed and snow spray.
-  const overload=max(0,demand/hold-.88)
+  // A tyre already working sideways breaks away earlier under power.
+  // This is particularly important for the lower-powered B18 and B20.
+  const cornering=clip(abs(this.sway)/4+abs(this.steer)*.8)
+  const overload=max(0,demand/(hold*(1-.205*cornering))-.88)
   // Wheel overspeed in m/s. Unloading the driven axle onto ice lets
   // it run away faster. The gearing and rev limiter bound that flare.
-  const freeSpin=reverse?1.8:(10.1+trim*2.67)*(1+.17*(1-driveSnow))
-  const targetSpin=min(max(0,6140/crank-V),freeSpin*(1-exp(-1.35*overload)))
+  const freeSpin=reverse?1.8:(10.1+trim*2.67)*(1+.17*(1-driveSnow))*(.50+.50*gas)
+  const converterSlip=spec.manual?0:gas*max(0,410-16*V)
+  const targetSpin=min(max(0,(engine.limit-230-converterSlip)/crank-V),freeSpin*(1-exp(-1.35*overload)))
   this.spin=approach(this.spin,targetSpin,cut?47:targetSpin>this.spin?26:14,dt)
   // Use only driven wheel overspeed for the telltale and rooster tails.
   // Neither sideways speed nor a locked axle can switch them on.
@@ -233,7 +230,10 @@ export class Chassis{
   const ice=reverse?0:clip(1-2*driveSnow)
   const biteOnIce=1+ice*(.145-.19*clip((this.spin-1.6)/(5+.13*V)))
   const dragPedal=clip(1-gas*(1+3.2*ice))
-  const yaw=this.omega,engineDrag=(.08+.39*clip(V/9))*dragPedal*tune.coast
+  // Closed-throttle pumping loss follows the engaged ratio and crank speed.
+  const rpmDrag=clip((this.rpm-engine.idle)/3000)
+  const engineDrag=(.09+.39*rpmDrag)*dragPedal*tune.coast*(ratio/9)*(1400/this.mass)
+  const yaw=this.omega
   let ax=0,ay=0,moment=0,skid=0
   for(const t of this.contacts){
    // Ackermann geometry, longitudinal and transverse velocity at each hub.
@@ -273,7 +273,10 @@ export class Chassis{
    }
    // Loose snow thrown backwards pushes the car on. It keeps the speed up in
    // a slide and gives a quicker start. There is nothing to throw on ice.
-   if(t.driven&&free)fx+=9.81*t.weight*rear.dig*breakaway*t.grip*(1-.65*clip((speed-7)/9))
+   if(t.driven&&free){
+    const dig=9.81*t.weight*rear.dig*breakaway*t.grip*(1-.77*clip((speed-7)/8))
+    fx+=min(dig,max(0,demand*.5-fx))
+   }
    const loose=clip(this.driveUtil-breakaway)
    const fy=-sign(t.alpha)*brush*budget*(locked?.138:t.driven?1-.47*loose:1)
    const F=fx*c+fy*s,B=fy*c-fx*s
@@ -284,7 +287,9 @@ export class Chassis{
   }
   // Oppose translational motion without reversing a nearly stopped car.
   // Shallow snow hardly slows the car. It takes a real drift to do that.
-  const drag=.123+.00186*speed*speed+.088*this.grip+plough*(.4+.6*plough)*min(speed*.31,1.8)
+  // Estimated drag area (m²) and increasing snow resistance. Scale air
+  // drag by mass instead of pulling every car towards the same top speed.
+  const drag=.123+(.64*this.dragArea/this.mass+.00029*this.grip)*speed*speed+.088*this.grip+plough*(.4+.6*plough)*min(speed*.31,1.8)
   ax-=clip(u/dt,-drag,drag)
   ay-=clip(v,-5,5)*plough*.25
   // Snow piles up along the tyres of a car that slides sideways. It holds both
@@ -330,27 +335,41 @@ export class Chassis{
   // of the flare. Blend between stall and coupled speed as the driven tyres
   // spin up. Do not count spin twice or rev from lateral sliding alone.
   const coupled=(V+this.spin)*crank
-  const stall=engine.idle+gas*(engine.stall-engine.idle+130*trim)
-  const rollingRPM=coupled+(gears===m40?0:gas*max(115,410-13*V))
+  const stall=engine.idle+gas*(spec.stall-engine.idle+130*trim)
+  const rollingRPM=coupled+converterSlip
   const flare=cut||reverse?0:clip(this.spin/5)*gas
   const window=flare*1580
   const transition=window>0?clip(1-abs(stall-rollingRPM)/window):0
   const converter=max(stall,rollingRPM)+.25*window*transition*transition
   // Don't skip gears when the driven wheels light up on ice.
+  // Kickdown follows a new pedal request. Continuous full throttle after
+  // an early upshift on snow must not cause 1–2–1 hunting.
+  const open=gas>.90&&!cut&&!reverse
+  this.kickTime=open&&!this.wasOpen ? .55 : max(0,this.kickTime-dt)
+  this.wasOpen=open
   if(reverse)this.gear=1
   else if(!this.lockout&&!driveLocked){
    let g=this.gear
    // The short M40 first gear would otherwise upshift on wheelspin at
    // suburban speeds. Wait for the road speed to catch up with the crank.
-   const minRoadRPM=gears===m40?2940+940*gas:2550+880*gas-439*breakaway*clip(1-abs(this.steer)*4)
-   const shiftRPM=3140+gas*((trim?5000:engine.shift)-3140)
-   if(g<gears.length-1&&coupled>shiftRPM&&V*crank>minRoadRPM&&abs(slip)<.48)g++
-   else if(g>1&&V*crank<1090+gas*617)g--
-   if(g!==this.gear){this.gear=g;this.shift=gears===m40?.194:.152;this.lockout=.58}
+   const minRoadRPM=spec.manual?2940+940*gas:2550+880*gas-439*breakaway*clip(1-abs(this.steer)*4)
+   // Workshop kickdown speeds describe output shaft speed under load.
+   // Use actual gearing to turn them into rpm, including the 1–2 and
+   // 2–3 changes on the three-speed BW35. Retain the ice anti-flare guard.
+   const up=spec.up?.[g-1]
+   const shiftRPM=3000+gas*((up?up/3.6*crank:engine.shift)-3000)
+   const outputRPM=(V+.28*this.spin)*crank
+   if(g<gears.length-1&&outputRPM>shiftRPM&&V*crank>minRoadRPM&&abs(slip)<.48)g++
+   else if(g>1){
+    const lower=gears[g-1]*final*30/(PI*this.rolling)
+    const kick=open&&this.kickTime>0&&!spec.manual&&V*lower<.84*engine.shift
+    if((V*crank<1090+gas*617||kick)&&V*lower<engine.limit-400)g--
+   }
+   if(g!==this.gear){this.kickTime=0;this.gear=g;this.shift=spec.manual?.194:.152;this.lockout=.58}
   }
   // Unloaded revs rise quickly. Catching grip couples the driveline
   // again faster than an ordinary lift, independent of display FPS.
   const response=(gas>.48?12:7.8)+(converter>this.rpm?15*flare:9*this.driveUtil)
-  this.rpm=approach(this.rpm,clip(driveLocked?stall:converter,engine.idle-30,6200),response,dt)
+  this.rpm=approach(this.rpm,clip(driveLocked?stall:converter,engine.idle,engine.limit),response,dt)
  }
 }

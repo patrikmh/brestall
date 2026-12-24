@@ -2,6 +2,7 @@
 // without a renderer. Also sample the CPU and GPU front lamp textures.
 import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
+import {rearLens} from '../dist/lamps.js'
 import {RoundedBoxGeometry} from '../dist/rounded.js'
 import {createNinetiesOptics} from '../dist/optics90.js'
 import {classicSpecs} from '../dist/classics.js'
@@ -225,6 +226,12 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
     const ray=new T.Raycaster(new T.Vector3(s*x,y,3),new T.Vector3(0,0,-1))
     assert.ok(ray.intersectObject(body,true)[0]?.object.material===material,tag+' '+name+' glow on wrong lens')
    }
+  }
+  if(s>0){
+   const [x,y,z]=rearLens(body,ctx.indicators[1])
+   assert.ok(x>.5&&z>spec.base/2,tag+' selected rear flasher')
+   assert.ok(Math.abs(y-({544:.615,144:.784,145:.818,940:.760,945:.716,850:.730,855:1.132}[model]))<.025,tag+' flasher height '+y)
+   if(!nineties[model])assert.ok(rearLens(body,ctx.brakeChamber)[1]<y,tag+' brake below flasher')
   }
   const blinkers=bounds.get(ctx.indicators[s<0?0:1])?.concat(bounds.get(ctx.signals?.[s<0?0:1])??[])
   for(const end of [-1,1])assert.ok(blinkers?.some(b=>{

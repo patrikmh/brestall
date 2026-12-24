@@ -12,6 +12,24 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
+## Vinterljus och snö i version 34
+
+Välj **Kväll** och **Snöyra** under **V**. Låt bilen stå i tio sekunder och kör sedan i väg. Färsk snö lossnar från taket i fart och driver åt sidan när du sladdar. Frosten sitter kvar längre längs listerna. På bilar med elbakruta växer de klara strimmorna ut från värmetrådarna. PV544 har vanligt glas.
+
+Prova att blinka med **Q** eller **E** och bromsa på blankis. Varje lykta lyser upp snön från sin plats på karossen. Reflexerna i isen följer både bilen och kameran. Jämför särskilt 850 och 855. På 850 sitter bromsljusen närmare nummerskylten och på 855 längre ut i stolparna.
+
+Zooma in i bilvalet för att se präglade tecken, skruvskallar, kontrollmärke, skyltbelysning och snökanten på stötfångaren. Skyltarnas utformning är en fri tolkning av äldre svenska skyltar. Värme och avsmältning går snabbare än i verkligheten.
+
+WebGL 2 visar hela effekten. Reservrenderaren använder enklare belysning och fasta skylttexturer. Kör `node tests/lamps.mjs`, `node tests/patina.mjs` och `node tests/registration.mjs` för att testa detaljerna.
+
+## Motorer och körkänsla i version 33
+
+Öppna bilvalet med **G** eller tryck på bilnamnet för att jämföra effekt och vridmoment. Byt trim med **T**. Under **V → Spakar, handkontroll och körtips** ser du också motor, växellåda och vikt med förare.
+
+Prova först en 144 och sedan en 850 med Original. B20-motorn drar bäst på låga varv och har tre växlar. Femman i 850 fortsätter dra över 6 000 varv. Prova därefter 850 med Turbo. T-5 begränsar vridmomentet på ettan och släpper fram hela vridet på tvåan.
+
+[Alla specifikationer, källor och uppmätta tider på packad snö](docs/drivlinor.md) finns samlade för elva originalbilar och sex fabriksbaserade turbovarianter. Övriga turbobyggen och Busbygge är egna trimningar. Kör `node tests/specifications.mjs` för att jämföra dem.
+
 ## Volvo 940, 945, 850 och 855 i version 34
 
 [Se stolparnas vinklar](docs/volvo-stolpar-v34.webp) · [Ritningar och sprängskisser](docs/volvo-ritningar-v34.md) · [Tre vyer per bil](docs/volvo-v34.webp) · [Fronter](docs/volvo-fronter-v33.webp) · [Referensbibliotek](docs/volvo-referenser-v33.md)
@@ -254,7 +272,8 @@ Bilarna är uppdelade i flera moduler.
 | `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
 | `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |
 | `bumpers.js` | Stötfångare och nedre karossplåtar |
-| `tail.js` | Bakljus och blinkers |
+| `tail.js`, `lamps.js` | Lyktor, blinkers och glödtrådar |
+| `registration.js` | Registreringsskyltar, skyltlyktor och snö på stötfångaren |
 | `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
 | `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
 | `cabin.js` | Kupé, instrument och förare |
