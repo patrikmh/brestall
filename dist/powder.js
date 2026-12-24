@@ -80,7 +80,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     lampWay=vec4(LOCAL(lampsFrom),fire>.5?0.:vapour>.5?.55:.88);
     beamWay=vec4(LOCAL(beamsFrom),-(viewMatrix*vec4(center.x,.874,center.y,1.)).z);
     // Close to the ground there is more snow smoke above, and less light.
-    float open=mix(.60,1.12,smoothstep(0.,2.,q.y-floor_))*(.94+.12*fract(own*17.));
+    float open=mix(.60+.26*day,1.12,smoothstep(0.,2.,q.y-floor_))*(.94+.12*fract(own*17.));
     skyA.rgb*=open;skyB.rgb*=open;skyC.rgb*=open;skyD*=open;skyE*=open;skyF*=open;
     // With the sun goes how hot a flame is, with the masts the height over the
     // ground, where a cloud gets a soft foot.
