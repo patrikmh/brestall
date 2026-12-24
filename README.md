@@ -4,13 +4,30 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 30 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 31 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Märken i version 31
+
+[Se märkena, snögubbarna och julgranen](docs/marken-v31.webp). Bilderna är tagna i spelet på mobil.
+
+Det finns 25 märken att låsa upp medan du kör fritt. Ingenting behöver startas, spelet ser vad du gör. Högst upp i bild ser du hur långt du har kommit, till exempel ”3 av 5 varv”.
+
+- **Se alla** – tryck på märket i startmenyn, på B eller på **Märken** under V. Där står hur du klarar vart och ett. Två är hemliga.
+- **Bakrutan** – varje märke du har klarat sitter som klistermärke på bilens bakruta, i den ordning du tog dem.
+- **Snögubbar** – fem stycken står utspridda på banan. De går sönder när du kör på dem och står där igen efter en omstart.
+- **Julgranen** – stanna vid granarna framför affären, så lastas en på taket. Krockar du ramlar den av. Kommer den fram till macken får den stå kvar där med belysning.
+
+| Sladdar | Konster | Utflykter | För samlare |
+| --- | --- | --- | --- |
+| Första sladden, Cirkeln, Åttan, Karusellen, Stora ringen, Pendeln, Bre’ställ, Långdans, Is i magen | Agenten, Fel håll, Snyggt parkerat, Rundpingis, Smällkaramell | Runt knuten, Blixthalka, Snöplogen, Full tank, Sista granen, Töväder, Busväder | Hela familjen, Fyra guld |
+
+Webbläsaren sparar märkena. Reglerna finns i `feats.js` och bilderna i `stickers.js`. Kör `node tests/feats.mjs` när du har ändrat något där.
 
 ## Snörök, spår och oväder i version 30
 
@@ -235,6 +252,8 @@ Omgivningen byggs av de här modulerna.
 | `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
 | `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |
 | `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
+| `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
+| `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
 | `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
 
