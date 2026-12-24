@@ -119,7 +119,8 @@ function shutSheet(models){
 }
 
 // ---- The yard.
-// What they weigh.
+// What they weigh, and which of them have an alarm.
+const alarms=new Set(['estate','hatch','volt','cross'])
 const kilos={saloon:1320,estate:1470,van:1720,hatch:1060,volt:1810,cross:1640,rover:1680}
 // rows: place, model, colour, metallic, what it has been through and number.
 export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at,coarse,canvas,std}){
@@ -160,6 +161,8 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
    for(const k of [0,1]){const o=kit.heap(place(pick[k],r,flip));o.layers.set(k?MIRROR:1);if(k)o.layers.enable(CAST);snow[k].push(o)}
   }
   const lit=r.awake?pools(g,m,floor,canvas):null
+  // The nose of a parked car points the other way compared to the one driven.
+  g.userData.turned=true
   cars.push({x:r.x,z:r.z,turn:r.turn,tail:m.rear,sets:[near,middle,far],snow,shown:-1,awake:r.awake??0,lit,breath:0,group:g,own,model:m,home:[r.x,r.z,r.turn]})
  }
  const steps=coarse?[9,26]:[16,46]
@@ -171,7 +174,7 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
    if(k===c.shown)continue
    c.shown=k;c.sets.forEach((s,i)=>s.forEach(o=>{o.visible=i===k}))
    // The coarse snow stays for reflections and shadows, but only shows itself far away.
-   for(const o of c.snow[0])o.visible=k<2
+   for(const o of c.snow[0])o.visible=k<2&&!c.bare
    for(const o of c.snow[1])k<2?o.layers.disable(1):o.layers.enable(1)
   }
  }
@@ -191,7 +194,14 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
  const back=new T.Matrix4,turned=new T.Matrix4
  const sleds=boxes=>cars.map((c,i)=>{
   const m=c.model,long=(m.front-m.rear)/2,mid=(m.front+m.rear)/2,box=boxes[i];box.loose=true
-  return {x:box[0],z:box[1],w:m.half-.03,l:long-.03,yaw:c.turn,mass:kilos[m.name]??1450,turn:1.75,box,car:c,
+  return {size:{w:m.half,nose:m.front,tail:-m.rear},alarmed:alarms.has(m.name),x:box[0],z:box[1],w:m.half-.03,l:long-.03,yaw:c.turn,mass:kilos[m.name]??1450,turn:1.75,box,car:c,
+   // A real knock brings the snow down, until everything starts over.
+   shed(off,burst){
+    if(c.bare===off||off&&!c.snow[0].length)return
+    c.bare=off;c.shown=-1;for(const o of c.snow.flat())o.visible=!off
+    if(!off)return
+    const s=sin(this.yaw),k=cos(this.yaw);for(const [u,v,y] of [[0,-.3,m.tall],[.35,.5,m.tall],[-.35,-1.1,m.tall],[0,1.5,m.belt+.12],[.4,-1.9,m.belt+.12]])burst(c.x+u*k+v*s,y,c.z-u*s+v*k,.34)
+   },
    // Put the car where the push has taken it, with the snow on its roof.
    draw(){
     const [a,b,t]=c.home,s=sin(this.yaw),k=cos(this.yaw),x=this.x-s*mid,z=this.z-k*mid

@@ -92,10 +92,13 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   if(kept.has(body))return kept.get(body)
   const parts=[]
   body.updateMatrixWorld(true);const inv=new T.Matrix4().copy(body.matrixWorld).invert()
+  // The fields want the nose where z is negative.
+  if(body.userData.turned)inv.premultiply(new T.Matrix4().makeRotationY(Math.PI))
   body.traverse(mesh=>{
    if(!mesh.isMesh||mesh.isInstancedMesh||!mesh.geometry.attributes.normal||!mesh.geometry.attributes.position)return
    let o=mesh;while(o&&o!==body){if(o===body.userData.driver||o===body.userData.rs)return;o=o.parent}
-   const {cell,lens=false}=fits(mesh)
+   const kind=fits(mesh);if(!kind)return
+   const {cell,lens=false}=kind
    // Plates and lenses lie on top of something else, and have to stay there.
    parts.push({mesh,cell,lens,lamps:[],proud:cell<.13&&mesh.geometry.attributes.position.count<600?.012:0,whole:mesh.geometry,bent:null,place:new T.Matrix4().multiplyMatrices(inv,mesh.matrixWorld)})
   })

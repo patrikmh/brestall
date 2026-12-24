@@ -55,6 +55,19 @@ vec3 yardLights(vec3 at,vec3 ray){
 }
 `
 
+// Sheet metal that has been crushed: flat facets with sharp creases between.
+// creases() gives which way the surface leans there. scar: how bad it is.
+export const creaseGLSL=`
+float crease(vec2 p){
+ vec2 q=p+.05*vec2(sin(p.y*13.+p.x*5.),sin(p.x*11.+2.));
+ float a=abs(sin(q.x*7.3+2.1*sin(q.y*4.7))),b=abs(sin(q.y*8.1+1.7*sin(q.x*5.3+1.))),c=abs(sin(q.x*15.+q.y*17.+2.*sin(q.y*9.-q.x*7.)));
+ return min(a,b)*.105+c*.018;
+}
+vec2 creases(vec2 p,float scar,float pixel){
+ float e=.003+pixel*.7,c=crease(p);
+ return -vec2(crease(p+vec2(e,0.))-c,crease(p+vec2(0.,e))-c)/e*smoothstep(.03,.75,scar)*(1.-smoothstep(.01,.06,pixel));
+}
+`
 const declare=`
 uniform sampler2D spray,flecks,crustMap;
 uniform float stationWagon,earlyCar,noon,midnight,overcast,noseSign,axle,panelDrop;
@@ -64,13 +77,7 @@ uniform vec4 rearOptics;
 uniform vec2 plateDatum;
 varying vec3 localPos,localNor;varying float scarred;
 ${panelMapping}${localLights}
-// Sheet metal that has been crushed: flat facets with sharp creases between.
-float crease(vec2 p){
- vec2 q=p+.05*vec2(sin(p.y*13.+p.x*5.),sin(p.x*11.+2.));
- float a=abs(sin(q.x*7.3+2.1*sin(q.y*4.7))),b=abs(sin(q.y*8.1+1.7*sin(q.x*5.3+1.))),c=abs(sin(q.x*15.+q.y*17.+2.*sin(q.y*9.-q.x*7.)));
- return min(a,b)*.105+c*.018;
-}
-`
+${creaseGLSL}`
 // How much slush, dried salt and frost sits on this point of the body.
 const weathering=`
  float h=localPos.y,along=localPos.z*noseSign,across=abs(localPos.x);
@@ -219,8 +226,7 @@ export function lacquer(material,options){
  // and the sun pick out single flakes; the sky sees their average.
  vec3 crinkle=vec3(0.);
  if(scar>.002){
-  float e=.003+pixel*.7,c=crease(co);vec2 d=vec2(crease(co+vec2(e,0.))-c,crease(co+vec2(0.,e))-c)/e;
-  d*=-smoothstep(.03,.75,scar)*(1.-smoothstep(.01,.06,pixel));
+  vec2 d=creases(co,scar,pixel);
   vec3 a=abs(localNor);crinkle=normalMatrix*(lid?vec3(d.x,0.,d.y):a.x>a.z?vec3(0.,d.y,d.x):vec3(d.xy,0.));
   normal=normalize(normal+crinkle);
  }

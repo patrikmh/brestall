@@ -1689,6 +1689,8 @@ const album=openAlbum({get:$,game:badges,onOpen(b){if($('glass').hidden)rest(b)}
 // Dents, see damage.js. The paint is cut most finely, the inside not at all.
 const damage=world?createDamage({fits(mesh){
  const m=mesh.material,k=Array.isArray(m)?'':m.customProgramCacheKey?.()??''
+ if(/fleet/.test(k))return {cell:9}
+ if(mesh.parent?.userData.turned)return null
  if(m.isShaderMaterial||/pressed-lens/.test(k))return {cell:.09,lens:true}
  return {cell:mesh.userData.cabin?9:/lacquer/.test(k)?.13:/trim/.test(k)?.26:/glazing/.test(k)?.24:mesh.geometry.attributes.position.count<400?.12:9}
 }}):null
@@ -1761,13 +1763,28 @@ const peek={angle:0,want:0,still:9,seen(h){if(h.v<.9&&h.force>4)this.still=0},re
   }
   this.angle=approach(this.angle,this.want,this.want?1.5:6,dt);return this.angle
  }}
+// The parked cars get their share: dents, bare metal where the snow was, and
+// some of them have an alarm.
+function wreck(p){
+ const h=p.hit,c=p.car,s=-sin(p.yaw),k=-cos(p.yaw),dx=h.x-c.x,dz=h.z-c.z
+ if(p.struck>3.2)p.shed(true,(a,b,e,r)=>burstSnow(a,b,e,r,{vx:p.vx,vz:p.vz,speed:p.struck*.5}))
+ if(p.alarmed&&p.struck>1.2&&!(p.alarm>0))p.alarm=24
+ if(p.struck<1.6)return
+ const d=damage.dent(c.group,{u:dx*k-dz*s,v:dx*s+dz*k,nu:h.nx*k-h.nz*s,nv:h.nx*s+h.nz*k,wide:h.wide,low:.28,top:1.05,force:p.struck*.72},p.size)
+ if(d.deep>.03)for(let i=0;i<(isTouch?8:16);i++)shards.fling(i%3?'red':'lens',h.x+(rnd()-.5)*.8,.55+.3*rnd(),h.z+(rnd()-.5)*.8,(rnd()-.5)*4,1+2*rnd(),(rnd()-.5)*4)
+}
+let wailing=0
+function wail(p,dt){
+ p.alarm-=dt;const on=p.alarm>0&&p.alarm%.74>.37;p.car.own.awake.value=on?1.3:p.car.awake
+ if(p.alarm>0)wailing=max(wailing,1/(1+hypot(p.x-x,p.z-z)*.09))
+}
 // Once a picture: what has come loose moves on, and what the car hit shows.
 function crashed(dt){
  Object.assign(mover,{x,z,yaw,vx,vz,omega})
  const flew=crash.settle(dt,mover,forms[choice],cam.position);({vx,vz,omega}=mover);chassis.omega=omega
  // Light things don't end a slide.
  for(const k of flew)impact=max(impact,min(k.mass<60?1.1:3,k.force*heft(k.mass)))
- for(const p of sleds)if(p.moving||p.resting===false){p.resting=!p.moving;p.draw()}
+ for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw()}if(p.struck>.8)wreck(p);p.struck=0;if(p.alarm>0)wail(p,dt)}
  shards?.update(dt)
  met.sort((a,b)=>b.force-a.force)
  if(met[0]?.force>1){rig.jolt(met[0].force,cl(-met[0].nu+(rnd()-.5)*.4,-1,1));peek.seen(met[0])}
@@ -1807,7 +1824,7 @@ function jumpTo(at){
  ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){met.length=0;crash?.reset();shards?.clear();if(damage?.repair(body))darken();fallen.front=fallen.rear=steam.left=0;peek.reset();feedback.stop();referee.reset();badges.reset();album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){met.length=0;crash?.reset();for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}shards?.clear();if(damage?.repair(body))darken();fallen.front=fallen.rear=steam.left=0;peek.reset();feedback.stop();referee.reset();badges.reset();album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=0}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.

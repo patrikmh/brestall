@@ -2,7 +2,8 @@ import * as T from './three.module.js'
 import {siteGLSL} from './site.js'
 import {skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
-import {localLights} from './lacquer.js'
+import {localLights,creaseGLSL} from './lacquer.js'
+import {dentShift,shatterGLSL} from './occlusion.js'
 
 // Finish of the parked cars. All solid parts of a car are one mesh, and every
 // corner knows what it is made of. A second mesh holds the glass. The light is
@@ -28,12 +29,12 @@ ${list('vec4',`make_[${stuff.length}]=vec4[${stuff.length}](${stuff.map(([,...v]
 ${list('vec4',`plan[4]=vec4[4](${sheet.views.map(v=>`vec4(${[...v.at,...v.low].map(n)})`)});`)}`
 
 const common=`
-varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen;
+varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen,scarred;
 uniform sampler2D spray,flecks,crustMap,yardMap;uniform highp sampler2DArray shutMap;
 uniform float layer,day,skyGain;uniform vec4 wear,frame;uniform vec2 turn;
 uniform vec3 lampTint,shopTint,coldTint;uniform vec4 lampSpot[${LAMPS}],lampWay[${LAMPS}];
 ${tables}
-${siteGLSL}${skyLightGLSL}${keyGLSL}${carLightGLSL}${localLights}
+${siteGLSL}${skyLightGLSL}${keyGLSL}${carLightGLSL}${localLights}${creaseGLSL}${shatterGLSL}
 vec3 toLocal(vec3 v){return vec3(turn.x*v.x-turn.y*v.z,v.y,turn.x*v.z+turn.y*v.x);}
 vec3 toWorld(vec3 v){return vec3(turn.x*v.x+turn.y*v.z,v.y,turn.x*v.z-turn.y*v.x);}
 // Place on the view that this triangle belongs to, and how far away the
@@ -103,8 +104,8 @@ function lampUniforms(spots){
   lampWay:{value:Array.from({length:LAMPS},(_,i)=>{const s=spots[i];return new T.Vector4(+(s?.[4]===0),+(s?.[4]===1),+(s?.[4]===2),+!!s?.[5])})}}
 }
 const vertex=shader=>{
- shader.vertexShader='attribute vec4 mark;varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen;\n'+shader.vertexShader
-  .replace('#include <begin_vertex>','#include <begin_vertex>\nmade=mark.xy;skySeen=mark.z/255.;localPos=position;localNor=normal;kitAt=(modelMatrix*vec4(position,1.)).xyz;')
+ shader.vertexShader=dentShift+'attribute vec4 mark;varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen,scarred;\n'+shader.vertexShader
+  .replace('#include <begin_vertex>','#include <begin_vertex>\nmade=mark.xy;skySeen=mark.z/255.;localPos=position-shift.xyz;scarred=1.-shift.w;localNor=normal;kitAt=(modelMatrix*vec4(position,1.)).xyz;')
 }
 
 // uniforms: what the whole yard shares. own: values for this car.
@@ -159,6 +160,8 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
  float cavity=(1.-smoothstep(.0,.011,seam.x))*(kind<4?1.:0.);
  film=clamp(film+cavity*.30*wear.x*(.4+.6*crust.b)*(1.-smoothstep(.5,1.1,h)),0.,.95);
  float ledge=smoothstep(.66,.90,N0.y)*smoothstep(.62-.55*wear.z,.86-.55*wear.z,crust.b*.62+broad*.5)*smoothstep(.02,.2,wear.z)*smoothstep(.30,.62,open)*step(.05,cling);
+ // What has been hit has no frost or snow left on it.
+ float scar=clamp(scarred,0.,1.),loose=smoothstep(.05,.4,scar);frost*=1.-loose;ledge*=1.-loose;
  float covered=max(max(film,frost),ledge);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.365,.38),haze);
  diffuseColor.rgb=mix(diffuseColor.rgb,slush,film);
@@ -180,6 +183,8 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
   vec2 tilt=(fine.rg-.505)*(.75*frost+.55*ledge+.35*film)*(1.-smoothstep(.003,.02,pixel));
   normal=normalize(normal+(viewMatrix*vec4(toWorld(lid?vec3(tilt.x,0.,tilt.y):flat_.x>flat_.z?vec3(0.,tilt.y,tilt.x):vec3(tilt,0.)),0.)).xyz);
  }
+ vec3 crinkle=vec3(0.);
+ if(scar>.002&&kind<4&&!lining){vec2 d=creases(q,scar,pixel);crinkle=(viewMatrix*vec4(toWorld(lid?vec3(d.x,0.,d.y):flat_.x>flat_.z?vec3(0.,d.y,d.x):vec3(d,0.)),0.)).xyz;normal=normalize(normal+crinkle);}
  vec3 calmNormal=normal;
  if(kind==0&&pigment.y>0.&&!lining){
   // Aluminium flakes, always about a pixel wide.
@@ -190,7 +195,7 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
  {
   clearcoatNormal=calmNormal;
   vec3 w=localPos*vec3(17.,21.,15.),wave=vec3(sin(w.y+1.7*sin(w.z*.63)),sin(w.z+1.3*sin(w.x*.71)),sin(w.x+1.9*sin(w.y*.57)))*.0017;
-  clearcoatNormal=normalize(clearcoatNormal+(viewMatrix*vec4(toWorld(wave),0.)).xyz*step(float(kind),.5));
+  clearcoatNormal=normalize(clearcoatNormal+(viewMatrix*vec4(toWorld(wave),0.)).xyz*step(float(kind),.5)+crinkle);
  }`)
    .replace('#include <lights_physical_fragment>',`
  #include <lights_physical_fragment>
@@ -225,7 +230,8 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
  else if(kind==8)outgoingLight+=vec3(.95,.030,.020)*back*(.25+1.1*ribs);
  else if(kind==9)outgoingLight+=vec3(.75,.21,.012)*back*(.2+.7*ribs);
  else if(kind==17||kind==11||kind==20)outgoingLight+=vec3(.5,.48,.44)*back*.5;
- if(awake>0.){
+ if(scar>.35&&(kind==8||kind==9||kind==15||kind==17||kind==20||kind==11))outgoingLight=shatter(outgoingLight,q*vec2(38.,34.));
+ else if(awake>0.){
   if(kind==8)outgoingLight+=vec3(1.5,.024,.010)*awake*(.34*ribs+2.2*guide+.10)*(1.-.8*covered);
   else if(kind==15)outgoingLight+=vec3(2.6,2.75,3.)*awake;
   else if((kind==20||kind==11)&&localPos.z>frame.x)outgoingLight+=vec3(1.5,1.3,1.)*awake*(kind==20?2.6:.5);
