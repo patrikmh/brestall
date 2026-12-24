@@ -38,13 +38,13 @@ for(const model of [940,945,850,855]){
 // Enter at 35 km/h. Power alone should widen the turn. The handbrake
 // swings the tail around, and the front wheels pull the car out again.
 function entry(model,trim,grip,hand,gas){
- const car=new Chassis(model,nineties[model]),unit=new Driveline()
+ const car=new Chassis(model,nineties[model]),unit=new Driveline(model)
  let u=35/3.6,v=0,heading=0,angle,speed
  for(let i=0;i<360;i++){
   const turning=i<108,lever=turning&&hand,pedal=turning?gas:.65
   car.rack(dt,turning?.65:0,false,true,u)
-  const torque=unit.step(dt,!!pedal,lever,car.rpm,pedal,trim)
-  car.step(dt,u,v,0,0,0,1,()=>grip,pedal,torque,trim,0,lever,false,0)
+  const spool=unit.step(dt,!!pedal,lever,car.rpm,pedal,trim)
+  car.step(dt,u,v,0,0,0,1,()=>grip,pedal,spool,trim,0,lever,false,0)
   const d=car.omega*dt,dx=u+dt*car.ax,dy=v+dt*car.ay
   u=Math.cos(d)*dx-Math.sin(d)*dy;v=Math.sin(d)*dx+Math.cos(d)*dy
   if(turning){heading+=d;angle=car.slip;speed=Math.hypot(u,v)}

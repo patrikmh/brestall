@@ -22,7 +22,8 @@ function open(){
  globalThis.document={getElementById:get,querySelector(){},createElement:element}
  const cars=models.map(id=>classicSpecs[id]||nineties[id]?null:build())
  let i=0
- const garage=openGarage({cars,choice:()=>i,pick:visit,onPause(){},onSky(){},onCamera(){},onMotion(){},setPigment(p,m){p.metallic=m}})
+ const tunes=models.map(()=>0)
+ const garage=openGarage({cars,trimFor:n=>tunes[n],choice:()=>i,pick:visit,onPause(){},onSky(){},onCamera(){},onMotion(){},setPigment(p,m){p.metallic=m}})
  assert.equal(get('hud').dataset.mode,'rpm')
  function visit(n){
   i=n;cars[i]??=build();garage.sync()
@@ -35,7 +36,7 @@ function open(){
   assert(Number.isFinite(cars[i].paint.metallic))
   return cars[i].paint.color.hex
  }
- return {get,visit}
+ return {get,visit,tunes,garage}
 }
 const first=open()
 assert.deepEqual([0,1,2,3].map(first.visit),[0x247988,0xe43224,0x12161a,0xbb5421])
@@ -61,5 +62,18 @@ for(const i of [7,8,9,10]){
  menu.get('paintList').children[i].onclick()
 }
 assert.deepEqual(JSON.parse(saved).colors,[11,8,7,9,2,5,4,7,8,9,10])
+// The selected tune controls both the data on the card and the driving tip.
+menu.visit(models.indexOf(850))
+const sedan=list.children[2]
+assert.equal(sedan.lastChild.textContent,'170 hk · 220 Nm')
+menu.tunes[models.indexOf(850)]=1
+menu.garage.sync()
+assert.equal(sedan.lastChild.textContent,'225 hk · 300 Nm')
+assert.equal(list.children[3].lastChild.textContent,'170 hk · 220 Nm')
+assert.match(menu.get('driftModel').textContent,/B5234T.*AW50-42.*1459 kg/)
+menu.tunes[models.indexOf(850)]=2
+menu.garage.sync()
+assert.equal(sedan.lastChild.textContent,'Busbygge')
+assert(!menu.get('driftModel').textContent.includes('225 hk'))
 assert.deepEqual([7,8,9,10].map(open().visit),[0x12161a,0xe43224,0xbb5421,0xb59b75])
 console.log('PASS classic garage, lazy car selection, saved paint and instrument settings')

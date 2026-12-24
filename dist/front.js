@@ -208,11 +208,11 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    driving.color.set(beam>.5?0xfef1ae:0x92979c)
   }
   for(let i=0;i<2;i++){
-   const lit=Number(indicator===i*2-1)
-   turns[i].value=lit;side[i].emissiveIntensity=lit?2.54:.056
+   const lit=Math.max(0,indicator*(i*2-1))
+   turns[i].value=lit;side[i].emissiveIntensity=.056+2.484*lit
    if(!gpu)for(const l of lenses)l[2+i*2].color.set(lit?0xffdb69:0xe37b14)
   }
-  for(const [sprite,s] of repeaters)sprite.userData.level=s===indicator?.62:0
+  for(const [sprite,s] of repeaters)sprite.userData.level=.62*Math.max(0,s*indicator)
   for(let [sprite,fog] of hot){
    sprite.userData.level=(fog?.84*beam:.31+.43*beam)*(1.-.49*day.value)
    sprite.scale.x=(fog?.685:.93)+beam*.41
@@ -283,6 +283,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    const {lx,mid,bottom,face,section}=lensesAtWing({body,loft,old,fw,s,gw,main,amber,white,gpu,powerBeam,blink:turns[id],
     paint,gap:shadowTrim,rubber,mould,bright,alloy,chrome,graphite})
    const hotSpot=lensFlare(body,s*lx,mid,-2.511,.93,.42,0xffdeb7,.244)
+   if(s>0)body.userData.rear.head=hotSpot.position
    hot.push([hotSpot,false])
    if(gpu){
     const mount=section(old?.776:.774,.001)[2]
@@ -307,7 +308,6 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
    repeaters.push([lensFlare(body,s*.797,old?.59:.583,-2.467,.406,.297,0xff7211,0,s*.47,-1),s])
    repeaters.push([lensFlare(body,s*(x+.043),h,z,.34,.211,0xff7111,0,s,0),s])
-   repeaters.push([lensFlare(body,s*(model%10===5?.793:.706),model%10===5?.671:.69,2.415,.43,.324,0xff7306,0,s*.13,1),s])
    if(!gpu&&model===745){
     const x=s*.278
     box(body,x,.531,-2.486,.049,.097,.065,graphite)

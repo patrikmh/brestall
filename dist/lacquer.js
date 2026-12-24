@@ -5,8 +5,53 @@
 //
 // Everything is evaluated in the coordinates of the body. Nothing swims when
 // the car moves and no unwrapped texture is needed.
-import {waistDrop} from './coachwork.js'
+import {variants,waistDrop} from './coachwork.js'
+import {classicSpecs} from './classics.js'
+import {nineties} from './nineties.js'
 import {masts,doorways,station} from './site.js'
+
+// All panels on one car share the same history, even after changing paint.
+// The four channels are loose powder, bonded frost, heat and meltwater.
+const patina=body=>body.userData.patina??={value:[0,0,0,0]}
+const clamp01=x=>Math.min(1,Math.max(0,x))
+// Lip of the rear pressing, in local body coordinates. The rounded PV
+// sheds its snow at the shoulder before the roof slopes into the glass.
+const lips={144:1.19,145:2.25,544:.82,940:1.14,945:2.25,850:1.17,855:2.10}
+const roofs={}
+export function roofEdge(model){
+ const spec=variants[model]||classicSpecs[model]||nineties[model]
+ return roofs[model]??={z:spec.roofEnd??lips[model],y:spec.height-(model===544?.064:.02),half:model===544?.41:spec.width*.36}
+}
+function exposure(x,z,cx,cz,w,d){
+ // Smooth the canopy edge over roughly one car width.
+ return clamp01(.5+.5*Math.max(Math.abs(x-cx)-w,Math.abs(z-cz)-d))
+}
+// Deposition fills the bare patches, wind and warmth remove a fraction of
+// the existing layer. Solve both rates together, independently of frame rate.
+function settle(q,dt,deposit,loss){
+ const k=deposit+loss
+ return k?q+(deposit/k-q)*(1-Math.exp(-dt*k)):q
+}
+export function updatePatina(body,dt,mode,speed,playing,x,z){
+ const p=patina(body).value
+ const sky=exposure(x,z,station.x,station.z,5.5,10.9)*exposure(x,z,station.truck[0],station.truck[1],2.7,7.5)
+ const rush=clamp01((Math.abs(speed)-1.2)/14)
+ const fall=sky*(mode===3?1:mode===2?.5:0)*(1-rush)**3
+ const heat=settle(p[2],dt,playing?.27:0,playing?0:.092)
+ const warm=(heat+p[2])*.5
+ const wind=1.57*rush*rush,loss=.009+wind+.013*warm,deposit=.126*fall
+ const loose=settle(p[0],dt,deposit,loss)
+ const bound=settle(p[1],dt,.036*fall,.004+.047*rush+.024*warm)
+ const thaw=warm*(loose+p[0]+bound+p[1])*.25
+ // Integrate wind * loose(t) over this frame. Melt and sublimation
+ // never turn into airborne flakes.
+ const shed=wind*(p[0]-loose+deposit*dt)/(deposit+loss)
+ p[0]=loose
+ p[1]=bound
+ p[2]=heat
+ p[3]=settle(p[3],dt,.86*thaw,.117+.39*rush)
+ return Math.max(0,shed)
+}
 
 // Texture coordinates in metres on the panel that is actually being shaded.
 // Horizontal pressings use the plan view, the ends use the front view.
@@ -57,11 +102,13 @@ vec3 yardLights(vec3 at,vec3 ray){
 const declare=`
 uniform sampler2D spray,flecks,crustMap;
 uniform float stationWagon,earlyCar,noon,midnight,overcast,noseSign,axle,panelDrop;
-uniform vec4 residue;
+uniform vec4 residue,patina,wireGrid;
 uniform vec2 pigment,opening,glassFeatures;
 uniform vec4 rearOptics;
 uniform vec2 brakeOptics;
-uniform vec2 plateDatum;
+uniform vec2 plateDatum,plateLight;
+uniform vec3 flasher;
+uniform float turnLevel;
 varying vec3 localPos,localNor;
 ${panelMapping}${localLights}
 `
@@ -95,15 +142,32 @@ const layers=`
  float roofLine=h-opening.y;
  // Diffuse sky on the horizontal lacquer, with a tighter highlight
  // on the rolled edges and on the vertical faces beside the glass.
- float roofFilm=smoothstep(-.046,.034,roofLine)*smoothstep(.48,.96,localNor.y);
+ // Lofted panels are double sided, with opposite winding on the boot
+ // and roof. Use their inclination and reject low or vertical surfaces.
+ float upward=abs(localNor.y);
+ float roofFilm=smoothstep(-.046,.034,roofLine)*smoothstep(.48,.96,upward);
  float seat=smoothstep(-.054,.02,roofLine)*smoothstep(.46,.72,across)
   +smoothstep(-.022,.043,roofLine)*smoothstep(0.,.16,along-mix(1.0,1.96,stationWagon))
   +exp(-abs(along-mix(1.63,2.33,stationWagon))*20.)*smoothstep(.858,.938,h)*(1.-smoothstep(.96,1.036,h));
- float frost=smoothstep(.43,.71,fineCrust.b*.62+crust.b*.45-.05*grain)*clamp(seat,0.,1.);
+ float pocket=clamp(seat,0.,1.);
+ float frost=smoothstep(.43,.71,fineCrust.b*.62+crust.b*.45-.05*grain)*pocket;
+ // Flakes catch first in creases. The warm centre of the bonnet thaws
+ // faster than the shoulders and the sheltered strip below the screen.
+ float ledge=smoothstep(.68,.81,h)*smoothstep(.52,.96,upward);
+ float bonnet=smoothstep(.76,1.14,-along)*(1.-smoothstep(.32,.68,across));
+ float heat=bonnet*patina.z*patina.z;
+ float tooth=.58*crust.b+.31*fineCrust.b+.31*(broad-.36)+.18*grain;
+ float loose=patina.x*(1.-.86*heat);
+ float fresh=loose*(.06+.34*smoothstep(.68,.85,tooth+.23*loose+.09*pocket));
+ float hoar=patina.y*(.14+.62*pocket)*smoothstep(.48,.76,tooth)*(1.-heat);
+ float dusting=ledge*(fresh+hoar*(1.-fresh));
+ frost+=dusting*(1.-frost);
  float covered=max(film,frost);
  diffuseColor.rgb=mix(diffuseColor.rgb,slushTone,film);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.69,.79),frost);
  roughnessFactor=clamp(mix(roughnessFactor,.88,covered)+.05*(grain-.4)+.04*roofFilm,.08,.96);
+ float beads=ledge*heat*patina.w*smoothstep(.09,.47,speck)*(1.-covered);
+ roughnessFactor=mix(roughnessFactor,.09,beads);
 `
 const reflections=`
  vec3 eyeRay=normalize(vViewPosition);
@@ -152,10 +216,16 @@ const spill=`
   reversing=rearOptics.zw;
  }
  vec2 panel=vec2(across,panelY);
- vec3 lit=vec3(.108,.065,.022)*exp(-15.*abs(across-.124)-21.*abs(plate.y+.043))
+ vec3 lit=vec3(.108,.065,.022)*exp(-15.*abs(across-plateLight.x)-21.*abs(plate.y-plateLight.y*.68))
   +vec3(.199,.003,.001)*exp(-12.4*length(panel-running))
   +vec3(.576,.008,.001)*residue.z*exp(-13.6*length(panel-brake))
   +vec3(.56,.468,.321)*residue.w*exp(-13.*length(panel-reversing));
+ // A short amber reflection on the lip beside the lit lens. The PV
+ // has ruby glass over its rear indicators.
+ if(turnLevel*localPos.x>0.){
+  float turn=abs(turnLevel)*exp(-14.6*distance(vec2(across,h),flasher.xy));
+  lit+=vec3(.39,flasher.z,.002)*turn;
+ }
  outgoingLight+=lit*tailMask*(1.-.86*noon)*(.42+diffuseColor.rgb);
 `
 
@@ -181,12 +251,17 @@ const varyings=shader=>{
 
 export function lacquer(material,options){
  const {body,metallic=0}=options,own=surroundings(options)
+ own.patina=patina(body)
  material.userData.shared=true;material.userData.pigment=own.pigment
  setPigment(material,metallic)
  material.customProgramCacheKey=()=>'lacquer'
  material.onBeforeCompile=shader=>{
   // The actual lamp and plate positions are known once the shell is built.
-  const lamps=body?.userData.classicLights
+  const lamps=body?.userData.classicLights,cluster=body?.userData.rear
+  const turn=cluster?.turns?.[1]?.position
+  own.turnLevel=cluster?.bus?.signalSide??{value:0}
+  own.flasher={value:[turn?.x??0,turn?.y??0,body?.userData.model===544?.014:.105]}
+  own.plateLight={value:body?.userData.plateLight??[.125,.084]}
   own.plateDatum={value:lamps?[body.userData.plateY,lamps.rear[2]-.064]:[0,2.305]}
   own.brakeOptics={value:lamps?(lamps.brake??lamps.rear).slice(0,2):[0,0]}
   own.rearOptics={value:lamps?[...lamps.rear.slice(0,2),...lamps.reverse.slice(0,2)]:[0,0,0,0]}
@@ -215,7 +290,8 @@ export function lacquer(material,options){
   vec3 wave=vec3(sin(w.y+1.7*sin(w.z*.63)),sin(w.z+1.3*sin(w.x*.71)),sin(w.x+1.9*sin(w.y*.57)))*.0019;
   vec2 dimple=(texture2D(crustMap,co*5.3).rg-.505)*.021*(1.-smoothstep(.0009,.0046,pixel));
   vec3 peel=lid?vec3(dimple.x,0.,dimple.y):flatness.x>flatness.z?vec3(0.,dimple.y,dimple.x):vec3(dimple.xy,0.);
-  clearcoatNormal=normalize(clearcoatNormal+(viewMatrix*vec4(wave+peel,0.)).xyz);
+  vec3 beadNormal=vec3(dFdx(speck),dFdy(speck),0.)*beads;
+  clearcoatNormal=normalize(clearcoatNormal+(viewMatrix*vec4(wave+peel,0.)).xyz-.64*beadNormal);
  }
  #endif`)
    .replace('#include <lights_physical_fragment>',`
@@ -299,11 +375,28 @@ export function trimFinish(material,options){
 // from the wipers decide how much of the inside is hidden.
 export function glazing(material,options){
  const own=surroundings(options)
+ own.patina=patina(options.body)
+ // Height and span of the wire grid after calibrate(), followed by
+ // offsets at its outer ends from the crown of the window (metres).
+ const {body,old,wagon}=options,[sill,header]=own.opening.value
+ const grid=body.userData.classic?[sill+.028,header-sill-.043,0,0]
+  :wagon?old?[.941,.395,.008,-.009]:[.914,.426,.001,-.010]
+  :old?[.932,.410,0,0]:[.885,.435,0,0]
+ own.wireGrid={value:grid}
+ const car=options.body?.userData.classic
+ const series=car?.year===1995
+ // Origin and height of the demister grid, followed by the centre of
+ // the high stop lamp. The 850 carries its lamp in the spoiler.
+ const pane=series?(car.fwd?
+  (options.wagon?[.989,.358,1.399,1]:[1.018,.289,1.044,1]):
+  (options.wagon?[.928,.413,.959,1]:[1.028,.304,1.058,1])):[0,0,0,0]
+ own.rearGrid={value:pane}
+ if(series)own.wireGrid.value=[pane[0],pane[1],0,0]
  material.userData.shared=true;material.premultipliedAlpha=true
  material.customProgramCacheKey=()=>'glazing'
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,own);varyings(shader)
-  shader.fragmentShader=declare+shader.fragmentShader
+  shader.fragmentShader='uniform vec4 rearGrid;\n'+declare+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
  float h=localPos.y,along=localPos.z*noseSign,across=abs(localPos.x);
@@ -314,7 +407,7 @@ export function glazing(material,options){
  float speck=texture2D(flecks,co*vec2(1.47,2.9)+.4).r;
  float ends=smoothstep(.3,.5,abs(localNor.z)),rearPane=ends*step(.5,along),windscreen=ends*step(along,.5);
  float edgeBase=mix(.916,.9,stationWagon)-panelDrop;
- float sill=mix(opening.x,mix(.905,.914,earlyCar),rearPane*stationWagon)-panelDrop;
+ float sill=mix(opening.x,mix(.905,.914,earlyCar),rearPane*stationWagon*glassFeatures.y)-panelDrop;
  float top=min(h-sill,opening.y-h);
  float side=mix(1.,mix(.79-.1*clamp((h-.92)*2.2,0.,1.),.76-.11*clamp((h-.92)*2.2,0.,1.),rearPane)-across,ends);
  float rim=min(top,side);
@@ -330,14 +423,36 @@ export function glazing(material,options){
  float line=wiped*(1.-smoothstep(.003,.017,abs(sweep)))*(.35+.65*grain);
  float clean=wiped*(1.-smoothstep(-.012,.004,sweep));
  float dried=(.09+.34*smoothstep(.12,.7,speck)*(1.-.6*rearPane)+.2*(grain-.33))*(1.-.93*clean);
- // Thirteen heater wires melt narrow bands across the rear window.
- vec2 heating=mix(vec2(.018*earlyCar,.465-.069*earlyCar),mix(vec2(.021,.48),vec2(.036,.409),earlyCar),stationWagon);
- float heater=(h-edgeBase-heating.x)*14./heating.y;
- float wire=.5+.5*cos(6.283185*heater);
- haze+=glassFeatures.x*rearPane*.09*(1.-wire*(1.-smoothstep(.2,.9,fwidth(heater))));
- float cover=clamp(max(ice*.9,haze*(1.-.8*clean)+.42*dried+(.3-.196*stationWagon*rearPane)*line),0.,.93);
+ // The thirteen clear bands grow outward from the heater wires. Average
+ // them when their spacing gets close to a pixel to avoid moire in motion.
+ float rise=(h-wireGrid.x)/wireGrid.y;
+ float bow=mix(wireGrid.z,wireGrid.w,rise)*across*across*1.72;
+ float bend=.034*rise*(1.-rise)*(1.-rise)*(1.-stationWagon)*(1.-earlyCar)*glassFeatures.y;
+ float heater=(rise+(bend-bow)/wireGrid.y)*14.;
+ float widthAA=fwidth(heater);
+ float distanceToWire=abs(fract(heater+.5)-.5);
+ float widthHot=patina.z*(.54+.12*grain);
+ float blur=.05+.44*widthAA;
+ float stripe=1.-smoothstep(widthHot-blur,widthHot+blur,distanceToWire);
+ float heatGrid=glassFeatures.x*rearPane*smoothstep(.22,.85,min(heater,14.-heater))*smoothstep(.004,.045,side);
+ float cleared=heatGrid*min(1.,7.*patina.z)*mix(stripe,min(1.,2.*widthHot),smoothstep(.25,.78,widthAA));
+ // A rim of crystalline ice survives beside the seals. Snow on sloped
+ // screens is heaviest outside the wiper arcs and along the lower edge.
+ float coldRim=1.-smoothstep(.008,.113,rim);
+ float catchment=.16+.64*abs(localNor.y)+.4*(1.-smoothstep(.0,.081,h-sill));
+ float dust=patina.x*catchment*(.09+.35*smoothstep(.44,.77,lace))*(1.-.82*clean*patina.z);
+ float rime=patina.y*(.07+.45*coldRim)*smoothstep(.35,.73,lace+.12*grain);
+ ice=clamp(ice+rime,0.,1.)*(1.-.83*cleared);
+ float fogged=(haze*(1.-.8*clean)+dust+.05*patina.y)*(1.-.9*cleared);
+ haze=(haze+dust+.05*patina.y)*(1.-.9*cleared);
+ float beads=patina.w*smoothstep(.045,.31,speck)*max(cleared,windscreen*(1.-.8*clean));
+ float cover=clamp(max(ice*.9,fogged+.42*dried+(.3-.196*stationWagon*rearPane)*line),0.,.93);
  diffuseColor.rgb=mix(vec3(.31,.32,.335),vec3(.56,.655,.77),clamp(ice+haze*2.2,0.,1.));
- roughnessFactor=mix(.06,.7,cover);`)
+ roughnessFactor=mix(.06,.7,cover)*(1.-.48*beads);`)
+   .replace('#include <normal_fragment_maps>',`
+ #include <normal_fragment_maps>
+ // A drop bends the same sky and lamp reflections as the pane below it.
+ normal=normalize(normal-vec3(dFdx(speck),dFdy(speck),0.)*(.74*beads));`)
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=0.;')
    .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\nradiance=getIBLRadiance(geometryViewDir,geometryNormal,.05+.4*cover)*mix(2.1,1.35,noon);\n#endif')
    .replace('#include <opaque_fragment>',`
@@ -347,10 +462,16 @@ export function glazing(material,options){
  #endif
  vec3 ray=inverseTransformDirection(reflect(-eyeRay,normal),viewMatrix);
  float facing=1.-clamp(abs(dot(normal,eyeRay)),0.,1.),f=facing*facing;
- float mirror=clamp(.075+.93*f*f*facing,0.,1.);
+ float mirror=clamp(.075+.93*f*f*facing+.17*beads,0.,1.);
  vec3 gloss=(radiance*openRay+min(yardLights(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
  vec3 crystals=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*cover;
  crystals+=vec3(.248,.003,.001)*glassFeatures.y*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
+ float traceWidth=max(.021,fwidth(heater));
+ float copper=rearGrid.w*rearPane*(1.-smoothstep(.0,.032+.46*traceWidth,abs(fract(heater+.5)-.5)));
+ copper*=step(.5,heater)*step(heater,13.5)*min(1.,.07/traceWidth)*(1.-smoothstep(.43,1.,traceWidth));
+ crystals+=vec3(.23,.005,.002)*rearGrid.w*rearPane*residue.z*exp(-across*10.-abs(h-rearGrid.z)*32.);
+ crystals+=copper*vec3(.091,.042,.016);
+ cover+=copper*.36*(1.-cover);
  // The long side lights and tailgate pick up the blue horizon above
  // the car. Keep the centre brake light visible through the heated pane.
  float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
