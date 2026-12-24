@@ -52,8 +52,9 @@ export function dentField(hit,size){
  }}
 }
 // Long triangles cannot bend. Split every edge that is longer than most, the
-// same way from both sides, until none is left.
-export function refine(g,most){
+// same way from both sides, until none is left. Stops for breath now and then,
+// so that it can be spread over many pictures.
+function* cutting(g,most){
  const names=Object.keys(g.attributes),data=names.map(n=>Array.from(g.attributes[n].array)),size=names.map(n=>g.attributes[n].itemSize),P=data[names.indexOf('position')],start=P.length/3
  let faces=g.index?Array.from(g.index.array):Array.from({length:start},(_,i)=>i)
  const long2=most*most,far=(a,b)=>(P[a*3]-P[b*3])**2+(P[a*3+1]-P[b*3+1])**2+(P[a*3+2]-P[b*3+2])**2
@@ -65,22 +66,27 @@ export function refine(g,most){
    if(m===undefined){m=P.length/3;data.forEach((d,i)=>{const w=size[i];for(let j=0;j<w;j++)d.push((d[a*w+j]+d[b*w+j])/2)});cut.set(k,m)}
    return m
   }
-  for(let i=0;i<faces.length;i+=3){
-   const a=faces[i],b=faces[i+1],c=faces[i+2],ab=mid(a,b),bc=mid(b,c),ca=mid(c,a),n=(ab>=0)+(bc>=0)+(ca>=0)
-   if(!n){next.push(a,b,c);continue}
-   any=true
-   if(n===3)next.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca)
-   else if(n===1)ab>=0?next.push(a,ab,c,ab,b,c):bc>=0?next.push(b,bc,a,bc,c,a):next.push(c,ca,b,ca,a,b)
-   else ab<0?next.push(c,ca,bc,ca,a,b,ca,b,bc):bc<0?next.push(a,ab,ca,ab,b,c,ab,c,ca):next.push(b,bc,ab,bc,c,a,bc,a,ab)
+  const some=(from,to)=>{
+   for(let i=from;i<to;i+=3){
+    const a=faces[i],b=faces[i+1],c=faces[i+2],ab=mid(a,b),bc=mid(b,c),ca=mid(c,a),n=(ab>=0)+(bc>=0)+(ca>=0)
+    if(!n){next.push(a,b,c);continue}
+    any=true
+    if(n===3)next.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca)
+    else if(n===1)ab>=0?next.push(a,ab,c,ab,b,c):bc>=0?next.push(b,bc,a,bc,c,a):next.push(c,ca,b,ca,a,b)
+    else ab<0?next.push(c,ca,bc,ca,a,b,ca,b,bc):bc<0?next.push(a,ab,ca,ab,b,c,ab,c,ca):next.push(b,bc,ab,bc,c,a,bc,a,ab)
+   }
   }
+  for(let i=0;i<faces.length;i+=6000){yield;some(i,min(faces.length,i+6000))}
   faces=next;if(!any)break
  }
+ yield
  const out=new T.BufferGeometry
  names.forEach((n,i)=>{const q=g.attributes[n],A=q.array.constructor;out.setAttribute(n,new T.BufferAttribute(new A(data[i]),size[i],q.normalized))})
  out.setIndex(P.length/3>65535?new T.Uint32BufferAttribute(faces,1):new T.Uint16BufferAttribute(faces,1))
  for(const q of g.groups)out.addGroup(q.start,q.count,q.materialIndex)
  return out
 }
+export function refine(g,most){const work=cutting(g,most);let step;while(!(step=work.next()).done);return step.value}
 
 // Keeps the damage of every car. fits(mesh): how finely a mesh has to be cut to
 // bend well, as cell, and whether it is the glass of a lamp, as lens.
@@ -102,20 +108,31 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    // Plates and lenses lie on top of something else, and have to stay there.
    parts.push({mesh,cell,lens,lamps:[],proud:cell<.13&&mesh.geometry.attributes.position.count<600?.012:0,whole:mesh.geometry,bent:null,place:new T.Matrix4().multiplyMatrices(inv,mesh.matrixWorld)})
   })
-  const own={body,parts,ready:0,hurt:false,hits:0,most:0};kept.set(body,own);return own
+  const own={body,parts,ready:0,work:null,hurt:false,hits:0,most:0};kept.set(body,own);return own
  }
- // Cut the parts finely ahead of time, one for every call.
- function prepare(body){
-  const own=survey(body),p=own.parts[own.ready];if(!p)return true
-  own.ready++
+ // Cut the parts finely ahead of time, for so many milliseconds. Says whether
+ // all of the car is ready.
+ function prepare(body,time=Infinity){
+  const own=survey(body),end=time<Infinity?performance.now()+time:Infinity
+  while(own.ready<own.parts.length){
+   own.work??=shaping(own.parts[own.ready])
+   if(own.work.next().done){own.work=null;own.ready++}
+   if(end<Infinity&&performance.now()>end)break
+  }
+  return own.ready>=own.parts.length
+ }
+ function* shaping(p){
   const g=p.whole;let b
-  if(p.cell<9)b=refine(g,p.cell)
+  if(p.cell<9)b=yield*cutting(g,p.cell)
   else{b=new T.BufferGeometry;for(const [n,a] of Object.entries(g.attributes))b.setAttribute(n,n==='position'||n==='normal'?a.clone():a);b.setIndex(g.index);for(const q of g.groups)b.addGroup(q.start,q.count,q.materialIndex);b.setDrawRange(g.drawRange.start,g.drawRange.count)}
-  const n=b.attributes.position.count,m=p.place,rest=new Float32Array(n*3)
+  yield
+  const n=b.attributes.position.count,m=p.place,rest=new Float32Array(n*3),box=[1e9,-1e9,1e9,-1e9,1e9,-1e9]
   p.rows=new T.Matrix3().setFromMatrix4(m);p.back=p.rows.clone().invert()
-  p.box=[1e9,-1e9,1e9,-1e9,1e9,-1e9]
-  for(let i=0;i<n;i++){v.fromBufferAttribute(b.attributes.position,i).applyMatrix4(m);rest[i*3]=v.x;rest[i*3+1]=v.y;rest[i*3+2]=v.z;[v.x,v.y,v.z].forEach((q,k)=>{p.box[k*2]=min(p.box[k*2],q);p.box[k*2+1]=max(p.box[k*2+1],q)})}
-  p.rest=rest;p.moved=new Float32Array(n*3);p.first=b.attributes.normal.array.slice();p.flat=facing(b.index?.array,rest,p.moved,n)
+  for(let i=0;i<n;i++){v.fromBufferAttribute(b.attributes.position,i).applyMatrix4(m);rest[i*3]=v.x;rest[i*3+1]=v.y;rest[i*3+2]=v.z;box[0]=min(box[0],v.x);box[1]=max(box[1],v.x);box[2]=min(box[2],v.y);box[3]=max(box[3],v.y);box[4]=min(box[4],v.z);box[5]=max(box[5],v.z)}
+  p.box=box;p.rest=rest;p.moved=new Float32Array(n*3);p.first=b.attributes.normal.array.slice()
+  yield
+  p.flat=facing(b.index?.array,rest,p.moved,n)
+  yield
   // The normals that it was drawn with, as the body sees them.
   p.smooth=new Float32Array(n*3);const B=p.back.elements,N=b.attributes.normal
   for(let i=0;i<n;i++){const x=N.getX(i),y=N.getY(i),z=N.getZ(i),a=B[0]*x+B[1]*y+B[2]*z,c=B[3]*x+B[4]*y+B[5]*z,d=B[6]*x+B[7]*y+B[8]*z,l=1/(hypot(a,c,d)||1);p.smooth[i*3]=a*l;p.smooth[i*3+1]=c*l;p.smooth[i*3+2]=d*l}
@@ -127,23 +144,24 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    if(!k)continue
    const kind=p.mesh.material.uniforms?.kind?.value;p.lamps.push({side,x:sum[0]/k,y:sum[1]/k,z:sum[2]/k,main:kind===undefined||kind===0||kind===1.25,broken:false})
   }
-  b.setAttribute('shift',p.shift);p.bent=b;p.gone=new Uint8Array(n)
+  b.setAttribute('shift',p.shift);p.gone=new Uint8Array(n)
+  yield
   // The pieces that a mesh was put together from still hang together only
   // through their triangles. That is how a bumper is found among the trim.
   if(p.cell<9){
    const root=new Int32Array(n).map((_,i)=>i),find=i=>{while(root[i]!==i)i=root[i]=root[root[i]];return i},index=b.index?.array,count=index?index.length:n
    for(let k=0;k<count;k+=3){const a=find(index?index[k]:k);for(const j of [1,2]){const c=find(index?index[k+j]:k+j);if(c!==a)root[c]=a}}
-   const seen=new Map;for(let i=0;i<n;i++){const a=root[i]=find(i);let q=seen.get(a);if(!q)seen.set(a,q={id:a,x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9,gone:false});const [x,y,z]=[rest[i*3],rest[i*3+1],rest[i*3+2]];q.x0=min(q.x0,x);q.x1=max(q.x1,x);q.y0=min(q.y0,y);q.y1=max(q.y1,y);q.z0=min(q.z0,z);q.z1=max(q.z1,z)}
+   const seen=new Map;for(let i=0;i<n;i++){const a=root[i]=find(i);let q=seen.get(a);if(!q)seen.set(a,q={id:a,x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9,gone:false});const x=rest[i*3],y=rest[i*3+1],z=rest[i*3+2];q.x0=min(q.x0,x);q.x1=max(q.x1,x);q.y0=min(q.y0,y);q.y1=max(q.y1,y);q.z0=min(q.z0,z);q.z1=max(q.z1,z)}
    p.root=root;p.pieces=[...seen.values()]
   }
-  return own.ready>=own.parts.length
+  p.bent=b
  }
  const pick=(own,inside)=>own.parts.filter(p=>p.pieces&&!p.lens).map(p=>({p,ids:new Set(p.pieces.filter(q=>!q.gone&&inside(q)).map(q=>q.id))})).filter(q=>q.ids.size)
  const wear=p=>{if(p.mesh.geometry!==p.bent){p.mesh.geometry=p.bent;p.bent.boundingSphere=p.whole.boundingSphere;p.mesh.frustumCulled=false}p.hurt=true}
  // Something has come loose at one end and hangs: move(x,y,z) gives how far a
  // place on the pieces that inside points out goes.
  function hang(body,inside,move){
-  const own=survey(body);while(!prepare(body));own.hurt=true
+  const own=survey(body);prepare(body);own.hurt=true
   for(const {p,ids} of pick(own,inside)){
    const P=p.bent.attributes.position,B=p.back.elements,S=p.shift.array,m=p.moved
    for(let i=0;i<P.count;i++)if(ids.has(p.root[i])){
@@ -156,7 +174,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
  // Something falls off. Gives it back as meshes of its own, still in the
  // coordinates of the body, with the box around them.
  function tear(body,inside){
-  const own=survey(body);while(!prepare(body));const meshes=[],box=new T.Box3
+  const own=survey(body);prepare(body);const meshes=[],box=new T.Box3
   for(const {p,ids} of pick(own,inside)){
    const g=p.bent,index=g.index?.array,n=g.attributes.position.count,count=index?index.length:n,map=new Map,faces=[],use=i=>{let k=map.get(i);if(k===undefined)map.set(i,k=map.size);return k}
    for(let k=0;k<count;k+=3){const a=index?index[k]:k;if(ids.has(p.root[a]))for(let j=0;j<3;j++)faces.push(use(index?index[k+j]:k+j))}
@@ -187,7 +205,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
  }
  // One crash. size: the measures of the car. Gives back how deep it went.
  function dent(body,hit,size){
-  const own=survey(body);while(!prepare(body));
+  const own=survey(body);prepare(body);
   const field=dentField(hit,size);field.broken=[];if(field.deep<.004)return field
   own.hurt=true;own.hits++;own.most=max(own.most,field.deep);now=own
   for(const p of own.parts){

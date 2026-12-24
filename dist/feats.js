@@ -32,7 +32,7 @@ export const feats=[
  {id:'norrsken',group:2,name:'Norrsken',how:'Sladda ett helt varv under norrskenet. Det syns på natten när vädret är klart.'},
  {id:'strike',group:3,name:'Strike',how:'Välta alla tio på kägelbanan i ett svep. Den ligger vid lastbilarna, och snögubbarna reser sig igen när du kör därifrån.'},
  {id:'tovader',group:3,name:'Töväder',how:'Kör på tjugo olika snögubbar. De står lite överallt, även ute på fälten.'},
- {id:'vagnar',group:3,name:'Vagnsamlaren',how:'Kör loss tjugo kundvagnar på en runda.'},
+ {id:'vagnar',group:3,name:'Vagnsamlaren',how:'Kör loss femtio kundvagnar på en runda.'},
  {id:'rivning',group:3,name:'Rivningskontoret',how:'Riv alla sex väderskydden för kundvagnar på en runda.'},
  {id:'skrotbilen',group:3,name:'Skrotbilen',how:'Buckla till bilen fram, bak och på båda sidorna. En omstart lagar den.'},
  {id:'familjen',group:4,name:'Hela familjen',how:'Sladda ett helt varv med var och en av de sju bilarna.'},
@@ -43,7 +43,7 @@ export const feats=[
 export const featNamed=id=>feats.find(f=>f.id===id)
 // How many different snowmen it takes, out of all that stand about, and how
 // much of the other things there is to knock down.
-export const MEN=20,CROWD=26,PINS=10,CARTS=20,SHELTERS=6,CARS=7
+export const MEN=20,CROWD=26,PINS=10,CARTS=50,SHELTERS=6,CARS=7
 // Where the trees are sold, where they are wanted and where the pumps stand,
 // as centre and half size.
 const depot=halls.depot,sale=[50,-66,5.5,4.6],yard=[180,61,32,25]
@@ -177,7 +177,7 @@ export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=
   const {carts=0,torn=0,sides=0}=car,[a,b,c]=wrecked
   if(carts!==a||torn!==b||sides!==c){
    wrecked=[carts,torn,sides]
-   if(carts>=CARTS)win('vagnar');else if(floor(carts/5)>floor(a/5))tell('vagnar',carts+' av '+CARTS+' kundvagnar',carts/CARTS)
+   if(carts>=CARTS)win('vagnar');else if(floor(carts/10)>floor(a/10))tell('vagnar',carts+' av '+CARTS+' kundvagnar',carts/CARTS)
    if(torn>=SHELTERS)win('rivning');else if(torn>b)tell('rivning',torn+' av '+SHELTERS+' väderskydd',torn/SHELTERS)
    if(sides>=4)win('skrotbilen');else if(sides>c&&sides>1)tell('skrotbilen',sides+' av 4 sidor',sides/4)
   }

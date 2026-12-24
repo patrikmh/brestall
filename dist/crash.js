@@ -107,7 +107,7 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
  function settle(dt,car,form,cam){
   slide(dt)
   if(!loose)return none
-  pose(car,form);me.low=ground(car.x,car.z)*.7
+  pose(car,form);me.low=ground(car.x,car.z)*.7;me.jx=me.jz=me.jt=0
   const list=loose.update(dt,me,cam)
   if(me.jx||me.jz||me.jt){
    car.vx+=me.jx/me.mass;car.vz+=me.jz/me.mass
