@@ -160,3 +160,44 @@ export function ninetiesScreens(canvas,model){
  }
  return {front:screen(true),rear:screen(false)}
 }
+
+// Both nineties shells use one metric side projection, even for the
+// shrinking quarter glass. A seat and the far B-pillar should stay put
+// when the near door frame tapers towards the roof.
+export function ninetiesSideGlass(canvas,spec){
+ return canvas(896,144,(c,w,h)=>{
+  const p=spec.fwd,X=z=>(1+z)*w/3.5,Y=y=>(1.425-y)*h/.56
+  const sky=c.createLinearGradient(0,0,0,h)
+  for(const [u,col] of [[0,'#1c2936'],[.46,'#3b5166'],[.87,'#334756'],[1,'#182431']])sky.addColorStop(u,col)
+  c.fillStyle=sky;c.fillRect(0,0,w,h)
+  // Geometry on the opposite side shows through with low contrast.
+  c.strokeStyle='#121c286b'
+  for(const [z,t,width] of [[spec.bPost,p?.345:.343,.091],[p?1.122:1.198,p?1.006:1.106,.084]]){
+   c.lineWidth=width*w/3.5
+   c.beginPath();c.moveTo(X(z),Y(.91));c.lineTo(X(t),Y(spec.height-.039));c.stroke()
+  }
+  function pad(z,y,d,a,r,col){
+   c.fillStyle=col;c.beginPath();c.roundRect(X(z-d*.5),Y(y+a*.5),w*d/3.5,h*a/.56,r);c.fill()
+  }
+  for(const [z,y] of p?[[.305,1.205],[1.227,1.105]]:[[.306,1.197],[1.217,1.09]]){
+   const f=z<1
+   c.save();c.translate(X(z),Y(y));c.rotate(-.223);c.translate(-X(z),-Y(y))
+   pad(z,y-.12,.018,.142,1,'#647280')
+   pad(z,(f?1.1:1.02)-.175,.135,.35,10,'#182636')
+   pad(z,y,p?.127:.092,.164,p?12:5,'#152230')
+   if(!p)for(const k of [-1,0,1])pad(z,y+k*.034,.078,.014,1,'#304151')
+   c.restore()
+  }
+  pad(-.635,.826,.347,.204,14,'#182431')
+  pad(-.516,.925,.165,.112,10,'#1a2834')
+  c.lineWidth=4;c.strokeStyle='#172334'
+  c.beginPath();c.moveTo(X(-.44),Y(1.161));c.lineTo(X(-.298),Y(.886));c.stroke()
+  c.fillStyle='#cef0ff14'
+  c.beginPath();c.moveTo(0,34);c.lineTo(w,6);c.lineTo(w,51);c.lineTo(0,95);c.fill()
+  c.fillStyle='#ccdceb1f'
+  for(let i=0;i<3200;i++){
+   const x=(i*41.52421)%w,y=33*((i*.17386)%1)**5
+   c.fillRect(x,i%2?h-y:y,1.1,1.3)
+  }
+ })
+}

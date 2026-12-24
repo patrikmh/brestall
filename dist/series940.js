@@ -17,13 +17,19 @@ export function series940(ctx){
   const o=cyl(body,x,y,z,r,h,m,n);o.rotation.x=pi/2;return o
  }
  const front=-2.305,back=front+spec.length,nose=front+.116,tail=back-.124
- // Profile stations follow the 1995 side elevations, scaled by the
- // 2770 mm between hubs. The 944 boot rises behind the quarter light.
+ // Volvo 940 NL, p.21. Scale the two drawings separately to the 2770 mm
+ // between hubs. The leading and trailing edges bow in plan, so the
+ // centre of the windscreen sits 68 mm ahead of the A-post at its base.
  const belt=.889,roof=spec.height-.039,fw=-.82,b=spec.bPost,c=1.198
- const screen=t=>mix(fw,-.247,t)-.013*sin(t*pi)
- const rear=t=>estate?tail-.055*t-.086*t*t:1.77-.55*t-.018*t*t
- const shoulder=z=>sat((z-1.446)/.232)
- const lift=z=>estate?0:.095*shoulder(z)**2*(3-2*shoulder(z))
+ const screen=t=>mix(fw,-.241,t)-.008*sin(t*pi)-.005*(t-t**10)
+ const rear=t=>estate?tail-.127*t-.072*t*t:1.733-.47*t-.056*t*t-.012*t**9
+ // Identical windscreen and A-post pressing on both bodies. The estate
+ // roof gains its additional height behind the screen.
+ const eave=z=>roof-(estate?.025*sat((screen(1)+.92-z)/.92)**2:0)
+  -.018*sat((screen(1)+.242-z)/.242)**2
+  -(estate?.008:.015)*sat((z-rear(1)+.251)/.251)**2
+ const shoulder=z=>sat((z-1.485)/.154)
+ const lift=z=>estate?0:.112*shoulder(z)**2*(3-2*shoulder(z))
  const chrome=std(0xd0d5d9,.25,.72,{side:T.DoubleSide})
  const graphite=std(0x282c30,.5,.08,{side:T.DoubleSide})
  const clear=std(0xd6d9db,.22,.35,{side:T.DoubleSide})
@@ -50,8 +56,10 @@ export function series940(ctx){
  for(const a of [-ax,ax]){
   stations.push(a-.4,a-.386,...range(n,t=>a-ar*cos(t*pi)),a+.386,a+.4)
   if(a<0)stations.push(-.92,fw,-.61,-.33,0,b,.48,.743,.926)
+  else if(!estate)stations.push(1.485,1.52,1.605,1.639,rear(0))
  }
  stations.push(1.81,1.922,2.126,2.241,...[.151,.11,.07,.042,.024,.01,0].map(h=>tail-h))
+ stations.sort((a,b)=>a-b)
  const cut=z=>{
   const d=abs(abs(z)-ax)
   if(d<=ar+.00001)return spec.rolling+(z<0?.36:.338)*arch(d/ar,z)
@@ -204,17 +212,18 @@ export function series940(ctx){
  // placing a dark opaque shell inside the glazed area.
  const width=t=>flank(belt,fw)-.092*t-.046*t*t
  const edgeZ=(z,t)=>(flank(belt,fw)-flank(beltY(z),z))*(1-t)
- const sideWindow=(s,z,t,d=0)=>[s*(width(t)+d-edgeZ(z,t)),mix(belt+lift(z),roof,t),z]
+ const sideWindow=(s,z,t,d=0)=>[s*(width(t)+d-edgeZ(z,t)),mix(belt+lift(z),eave(z),t),z]
  const endWindow=(forward,u,t,d=0)=>{
   const z=forward?screen(t):rear(t)
   const bow=mix(!forward&&estate?0:.023,.019,t)
-  return [u*(width(t)-(forward?0:edgeZ(z,t))),mix(belt+(forward?0:lift(rear(0))),roof,t)+bow*(1-u*u),
+  return [u*(width(t)-(forward?0:edgeZ(z,t))),mix(belt+(forward?0:lift(rear(0))),eave(z),t)+bow*(1-u*u),
    z+curve(u,t,forward)+(forward?-d:d)]
  }
+ const breaks=[.1,.24,.4,.6,.76,.9,.972]
  function windowPanel(fn,[left,right,bottom,top],lateral=false,frit=false){
   const ring=(f,d)=>{
-   const a=left*f,b=1-right*f,y=bottom*f,h=1-top*f
-   const rx=(lateral?.022:.014)*f,ry=.048*f,pts=[]
+   const a=lateral?0:left*f,b=lateral?1:1-right*f,y=bottom*f,h=1-top*f
+   const rx=(lateral?.025:.014)*f,ry=.041*f,pts=[]
    const knots=[[b-rx,h-ry],[a+rx,h-ry],[a+rx,y+ry],[b-rx,y+ry]]
    for(let j=0;j<4;j++){
     const [x,v]=knots[j],[x1,v1]=knots[(j+1)%4]
@@ -223,7 +232,18 @@ export function series940(ctx){
      pts.push([x+rx*cos(angle),v+ry*sin(angle)])
     }
     const angle=pi*.5*(j+1)
-    for(const k of [.1,.24,.4,.6,.76,.9,.972])pts.push([mix(x,x1,k)+rx*cos(angle),mix(v,v1,k)+ry*sin(angle)])
+    for(const k of breaks)pts.push([mix(x,x1,k)+rx*cos(angle),mix(v,v1,k)+ry*sin(angle)])
+   }
+   // The pillar faces have a fixed width in metres, independent of how
+   // much shorter the opening gets near the roof. Only the tapered tip
+   // of the little 944 quarter needs to pinch in.
+   if(lateral){
+    const inset=m=>f<1?m*f:1.34*m-min(m,.046)*(1.34-f)
+    for(const p of pts){
+     const reveal=typeof left==='function'?left(p[1]):left
+     const span=max(lateral(p[1]),(reveal+right)*1.58)
+     p[0]=mix(inset(reveal)/span,1-inset(right)/span,p[0])
+    }
    }
    pts.push(pts[0])
    return d===undefined?pts:pts.map(([u,t])=>fn(u,t,d))
@@ -251,29 +271,34 @@ export function series940(ctx){
    if(!lateral&&ctx.screens)pane.material=new T.MeshBasicMaterial({map:fn(.5,.5,0)[2]<0?ctx.screens.front:ctx.screens.rear})
    for(let i=0;i<p.count;i++){
     const t=sat((p.getY(i)-belt)/(roof-belt))
-    uv.setXY(i,sat(lateral?(p.getZ(i)-screen(t))/(rear(t)-screen(t)):.5+.5*p.getX(i)/width(t)),t)
+    if(lateral)uv.setXY(i,(p.getZ(i)+1)/3.5,(p.getY(i)-.865)/.56)
+    else uv.setXY(i,sat(.5+.5*p.getX(i)/width(t)),t)
    }
   }
  }
- const B=t=>b+.089*t,C=t=>c-(estate?.031:.081)*t
+ const B=t=>b+.101*t,C=t=>c-.092*t
  for(const s of sides){
-  const pane=(a,z,margin)=>windowPanel((u,t,d)=>sideWindow(s,mix(a(t),z(t),u),t,d),margin,true)
-  pane(screen,B,[.048,.043,.039,.058])
-  pane(B,C,[.042,.037,.039,.058])
+  const pane=(a,z,margin)=>windowPanel((u,t,d)=>sideWindow(s,mix(a(t),z(t),u),t,d),margin,t=>z(t)-a(t))
+  pane(screen,B,[t=>.046+.023*t,.038,.045,.063])
+  pane(B,C,[.039,.031,.045,.063])
   // The rear door glass ends ahead of the C-pillar. A separate narrow
   // fixed light and a vertical division bar follow it on both bodies.
-  const division=t=>.939-.004*t
+  const division=t=>.928+.006*t
   skin(range(10,t=>[sideWindow(s,division(t)-.015,t,.004),sideWindow(s,division(t)+.015,t,.004)]),graphite)
   bead(range(9,t=>sideWindow(s,division(t)-.011,t,.005)),.002,alloy)
   // A fixed quarter in the sloping C post. The wagon instead has a
   // long straight cargo aperture.
-  if(estate)pane(C,rear,[.032,.069,.037,.058])
+  if(estate)pane(C,rear,[.044,.134,.045,.065])
   else{
-   const edge=t=>1.47-.308*sat((t-.241)/.759)
-   pane(C,edge,[.055,.084,.043,.083])
-   skin(range(16,t=>range(12,u=>{
+   const edge=t=>1.483-.32*sat((t-.224)/.776)
+   pane(C,edge,[.016,.031,.046,.069])
+   // Stitch the C-post to the exact samples of the quarter and rising
+   // shoulder. Different tessellations leave slits in the curved corner.
+   const base=[edge(0),...stations.filter(z=>z>edge(0)&&z<rear(0)),rear(0)]
+   skin([0,...breaks,1].map(t=>base.map(z=>{
+    const u=(z-edge(0))/(rear(0)-edge(0))
     const p=sideWindow(s,mix(edge(t),rear(t),u),t)
-    p[1]+=u*(1-t)*(lift(rear(0))-lift(rear(t)))
+    p[1]=mix(belt+mix(lift(z),u*lift(rear(0)),t),eave(p[2]),t)
     return p
    })))
    bead(range(15,t=>endWindow(false,s,t,.002)),.005,mould)
@@ -281,7 +306,7 @@ export function series940(ctx){
   for(const z of [B,C]){
    bead(range(10,t=>sideWindow(s,z(t),t,.003)),.0035)
   }
-  const end=estate?tail-.1:1.462
+  const end=estate?tail-.137:1.477
   bead(range(16,t=>sideWindow(s,mix(fw+.031,end,t),.011,.005)),.011,mould)
   bead(range(16,t=>sideWindow(s,mix(fw+.031,end,t),.01,.015)),.003,chrome)
   skin(range(7,k=>{
@@ -295,11 +320,12 @@ export function series940(ctx){
  }
  windowPanel((u,t,d)=>endWindow(true,u*2-1,t,d),[.042,.042,.046,.059])
  windowPanel((u,t,d)=>endWindow(false,u*2-1,t,d),estate?[.049,.049,.054,.072]:[.057,.057,.05,.067],false,estate)
- const crown=(u,t)=>[u*width(1),roof+.019*(1-u*u)+.02*sin(t*pi)*(1-u**6),
+ const crown=(u,t)=>[u*width(1),eave(mix(screen(1),rear(1),t))+.019*(1-u*u)+.02*sin(t*pi)*(1-u**6),
   mix(screen(1)+curve(u,1,true),rear(1)+curve(u,1,false),t)]
  skin(range(14,t=>range(26,v=>crown(2*v-1,t))))
  for(const s of sides){
   bead(range(16,t=>crown(s*.987,t)),.008,mould)
+  bead(range(24,k=>sideWindow(s,mix(screen(.975),estate?rear(.975)-.054:C(.975)+.036,k),.975,.002)),.0055,mould)
   bead(range(9,t=>sideWindow(s,screen(t),t,.002)),.005)
   const pivot=s<0?-.134:.783
   const w=t=>endWindow(true,pivot-.42+t,.082+(s<0?.038:0)-.025*t,.023)
@@ -311,7 +337,7 @@ export function series940(ctx){
    bead(range(22,t=>rail(.029+.942*t)),.016,graphite)
    for(const t of [.064,.5,.936]){
     const [x,y,z]=crown(.839*s,t)
-    block(x,y+.019,z,.052,.066,.148,graphite,.018,2)
+    block(x,y+.022,z,.052,.078,.148,graphite,.018,2)
    }
   }
  }

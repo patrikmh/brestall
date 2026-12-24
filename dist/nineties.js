@@ -1,6 +1,6 @@
 // Nominal dimensions in metres. Ride height and tyre radii are tuned
 // for the snow surface, with both axles centred around the origin.
-const p80={fwd:true,base:2.665,width:1.760,frontTrack:1.52,rearTrack:1.47,rolling:.31,year:1995,engine:'B5254',bPost:.252,tyre:.205}
+const p80={fwd:true,base:2.665,width:1.760,frontTrack:1.52,rearTrack:1.47,rolling:.31,year:1995,engine:'B5254',bPost:.28,tyre:.205}
 const nine={fwd:false,base:2.77,width:1.75,frontTrack:1.471,rearTrack:1.46,rolling:.317,year:1995,engine:'B230',bPost:.242,tyre:.195}
 export const nineties={
  940:{...nine,length:4.871,height:1.41,opening:[.889,1.36],paint:14,km:276940,

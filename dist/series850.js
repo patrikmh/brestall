@@ -14,7 +14,7 @@ export function series850(ctx){
  const block=(...v)=>rounded(body,...v),sides=[-1,1]
  const estate=model===855,ax=spec.base/2,width=spec.width/2
  const front=-2.277,back=front+spec.length,nose=front+.101,tail=back-.136
- const roof=spec.height-.039,fw=-.792,b=.252,c=1.134
+ const roof=spec.height-.039,fw=-.76,b=spec.bPost,c=1.122
  const sideRub=std(0x252730,.57,.07,{side:T.DoubleSide})
  const mirror=std(0xc3cfdb,.14,.76),cloth=std(estate?0x343338:0x433d38,.87,.01)
  const leather=std(estate?0x23252a:0x62574a,.52,.02)
@@ -23,16 +23,19 @@ export function series850(ctx){
 
  // The crease rises a little along the doors. The sill rolls under the
  // waist and a flatter section holds the rubbing strip at bumper height.
- const waist=z=>.909+.014*(z-fw)-.139*clip((fw-z)/(fw-nose))**1.53+
-  (estate?0:.063*ease((z-1.355)/.438))
+ const waist=z=>.906+.017*min(z-fw,2.77)-.132*clip((fw-z)/(fw-nose))**1.53+
+  (estate?0:.062*ease((z-1.37)/.285))
  const taper=z=>.082*clip((nose+.141-z)/.141)**3+.076*clip((z-tail+.121)/.121)**3
  const section=(z,h)=>width-.009-.015*((h-.577)/.355)**2-.046*ease((.411-h)/.194)
   -.037*ease((h-waist(z)+.049)/.049)-.004*ease((h-waist(z)+.075)/.035)-taper(z)
  const side=(s,z,h,d=0)=>[s*(section(z,h)+d),h,z]
  const lip=.358,steps=gpu?28:18
+ // Flatten the arch crowns without opening the joints between the
+ // pressed lip, the wing and the black return into the wheel housing.
+ const riseAt=u=>max(0,1-abs(u)**2.46)**(1/2.46)
  const cut=z=>{
   const k=abs(abs(z)-ax)
-  if(k<=lip+1e-6)return .309+(z>0?.339:.358)*sqrt(max(0,1-(k/lip)**2))
+  if(k<=lip+1e-6)return .309+(z>0?.339:.358)*riseAt(k/lip)
   return abs(z)>ax?.258:.212
  }
  const stations=[0,.004,.012,.024,.048,.077,.102,.141,.205].map(d=>nose+d)
@@ -48,7 +51,7 @@ export function series850(ctx){
     h-.055,h-.048,h-.041,h-.024,h-.009,h-.003,h].map(y=>side(s,z,y))
   }))
   for(const z of [-ax,ax]){
-   const arc=(t,r,d)=>side(s,z+r*cos(t*pi),.309+(r-(z>0?.019:0))*sin(t*pi),d)
+   const arc=(t,r,d)=>side(s,z+r*cos(t*pi),.309+(r-(z>0?.019:0))*riseAt(cos(t*pi)),d)
    skin(seq(steps,t=>[[.351,-.011],[.351,.002],[.355,.008],[.364,.009],
     [.375,.008],[.392,.001],[.399,-.004]].map(([r,d])=>arc(t,r,d))))
    skin(seq(steps,t=>[arc(t,.352,.001),arc(t,.352,-.048),arc(t,.352,-.352)]),gap)
@@ -65,22 +68,23 @@ export function series850(ctx){
   bead(seq(9,t=>side(s,mix(-.963,.955,t),.388,.002)),.004,paint)
   // Door shut lines and the notch where the rear door meets the arch.
   for(const z of [fw,b,c]){
-   const path=z===c?[[.934,.304],[.939,.387],[.96,.471],[1.015,.554],[1.103,.629],[c,.68]]:
-    [[z,.288],[z,.383],[z,.467],[z,.574],[z,.68]]
+   const path=z===c?[[.924,.304],[.931,.387],[.948,.471],[.983,.554],[1.034,.622],[1.093,.661],[c,.684]]:
+    [[z-.018,.288],[z-.024,.383],[z-.025,.467],[z-.021,.574],[z-.014,.684]]
    bead([...path.map(([p,h])=>side(s,p,h,.002)),
-    ...[.21,.43,.67,.78,.85,.89,.93,.97,1].map(t=>side(s,z,mix(.68,waist(z),t),.002))])
+    ...[.21,.43,.67,.78,.85,.89,.93,.97,1].map(t=>
+     side(s,z-(z===c?0:.014)*(1-t),mix(.684,waist(z),t),.002))])
   }
-  const rubZ=[-.962,fw,b,.955]
+  const rubZ=[-.962,fw-.024,b-.023,.978]
   for(let i=1;i<rubZ.length;i++){
    const a=rubZ[i-1]+.004,q=rubZ[i]-.004
    skin([a,a+.006,a+.023,q-.023,q-.006,q].map((z,j)=>{
-    const y=.51+.019*z,d=j===0||j===5?-.008:0
+    const y=.511+.018*z,d=j===0||j===5?-.008:0
     return [[-.036,-.006],[-.033,.008],[-.027,.014],[.021,.014],[.032,.009],[.034,-.006]]
      .map(([h,w])=>side(s,z,y+h,d+w))
    }),sideRub)
   }
-  for(const z of [b-.145,c-.143]){
-   const y=waist(z)-.108,x=section(z,y)
+  for(const z of [b-.125,c-.133]){
+   const y=waist(z)-.093,x=section(z,y)
    block(s*x,y-.008,z,.014,.062,.141,sideRub,.007)
    block(s*(x+.006),y-.005,z,.012,.042,.129,gap,.006)
    block(s*(x+.011),y+.008,z,.017,.028,.204,sideRub,.008)
@@ -97,9 +101,9 @@ export function series850(ctx){
   if(s>0){
    bead(seq(32,t=>{
     const oval=n=>Math.sign(n)*abs(n)**.29
-    return side(s,1.694+.093*oval(cos(pi*2*t)),.789+.081*oval(sin(pi*2*t)),.002)
+    return side(s,1.614+.093*oval(cos(pi*2*t)),.823+.081*oval(sin(pi*2*t)),.002)
    }).slice(1),.003,gap,true)
-   bead(seq(6,t=>side(s,1.784-.007*sin(t*pi),.764+.05*t,.002)),.0025,mould)
+   bead(seq(6,t=>side(s,1.704-.007*sin(t*pi),.798+.05*t,.002)),.0025,mould)
   }
  }
  block(0,.307,.03,1.165,.197,3.98,gap,.05)
@@ -194,15 +198,23 @@ export function series850(ctx){
 
  // A single curved windshield, flowing roof crown, then a short boot
  // or a nearly vertical tailgate. Screen and deck edges share a function.
- const start=t=>fw+.642*t-.018*sin(pi*t)
- const end=t=>estate?tail-.199*t+.019*sin(pi*t):1.739-.569*t+.024*sin(pi*t)
- const B=t=>b+.067*t,C=t=>c-.129*t
+ // Wheel-centre datum. Volvo's estate side elevation (1993 press kit,
+ // p. 39) shows the screen extending ahead of the front door and the
+ // top of the tailgate curving in much faster than the lamp base.
+ const start=t=>fw+.537*t+.053*ease((t-.815)/.185)
+ const end=t=>estate?tail-.073*t-.108*t*t-.024*ease((t-.87)/.13):
+  1.647-.445*t-.045*ease((t-.826)/.174)
+ const B=t=>mix(b,.345,t),C=t=>mix(c,1.006,t)
+ const fall=u=>.037*ease(1-u/.28)+.018*ease((u-.73)/.27)+(estate?.03*ease(1-u/.49):0)
  const wall=(s,z,t,d=0)=>{
-  const low=waist(z),belt=section(z,low),u=(z-start(t))/(end(t)-start(t))
+  const shoulder=waist(z),belt=section(z,shoulder),u=(z-start(t))/(end(t)-start(t))
+  // The door beltline climbs up to the saloon deck. The glass itself
+  // rises from a single sill, so that climb must not bend the screen.
+  const low=estate?shoulder:mix(shoulder,waist(end(0)),ease(t/.18)*ease(1-(end(t)-z)/.16))
   const x=mix(belt,.688,t)+.089*t*(1-t)-.034*ease((t-.895)/.105)
-  return [s*(x+d),mix(low,roof,t)+.01*sin(pi*u)*t,z]
+  return [s*(x+d),mix(low,roof+.01*sin(pi*u)-fall(u),t),z]
  }
- const bow=(u,t,dir)=>dir*(1-u*u)*(dir<0?.088-.053*t:estate?.012*t:.054-.025*t)
+ const bow=(u,t,dir)=>dir*(1-u*u)*(dir<0?.196-.101*t:estate?.012*t:.054-.025*t)
  const screen=(dir,u,t,d=0)=>{
   const z=dir<0?start(t):end(t),[x,h]=wall(1,z,t)
   return [u*x,h+(1-u*u)*mix(dir>0&&estate?0:.023,.022,t),z+bow(u,t,dir)+d*dir]
@@ -227,7 +239,7 @@ export function series850(ctx){
  }
  const cap=(u,v)=>{
   const a=screen(-1,u,1),b=screen(1,u,1)
-  return [mix(a[0],b[0],v),mix(a[1],b[1],v)+sin(pi*v)*(.017-.007*u**6),mix(a[2],b[2],v)]
+  return [mix(a[0],b[0],v),roof+.022*(1-u*u)+sin(pi*v)*(.017-.007*u**6)-fall(v),mix(a[2],b[2],v)]
  }
  skin(seq(18,v=>seq(28,t=>cap(2*t-1,v))))
 
@@ -235,7 +247,7 @@ export function series850(ctx){
  // glass and the roll at the roof. Split the dark gasket from the paint.
  function window(fn,[left,right,lo,hi],lateral=false){
   const ring=(inset,d,k=1)=>{
-   const knot=(u,t)=>fn(.5+(u-.5)*k,.5+(t-.5)*k,d)
+   const knot=(u,t)=>fn(.5+(u-.5)*k,.5+(t-.5)*k,d,inset/1.11)
    const corners=[]
    const rx=.039*inset,ry=.094*inset
    const x0=left*inset+rx,x1=1-right*inset-rx
@@ -264,22 +276,36 @@ export function series850(ctx){
    const {position,uv}=open.geometry.attributes
    if(!lateral&&ctx.screens)open.material=new T.MeshBasicMaterial({map:fn(.5,.5,0)[2]<0?ctx.screens.front:ctx.screens.rear})
    for(let i=0;i<position.count;i++){
-    const t=clip((position.getY(i)-.916)/(roof-.916))
-    const u=lateral?(position.getZ(i)-start(t))/(end(t)-start(t)):.5+position.getX(i)/1.62
-    uv.setXY(i,clip(u),t)
+    const v=lateral?(position.getY(i)-.865)/.56:(position.getY(i)-.916)/(roof-.916)
+    const u=lateral?(position.getZ(i)+1)/3.5:.5+position.getX(i)/1.62
+    uv.setXY(i,clip(u),clip(v))
    }
   }
  }
  for(const s of sides){
-  const opening=(left,right,margin)=>window((u,t,d)=>wall(s,mix(left(t),right(t),u),t,d),margin,true)
-  opening(start,B,[.072,.061,.045,.093])
-  opening(B,C,[.067,.061,.043,.095])
-  opening(C,end,estate?[.066,.194,.051,.098]:[.092,.339,.059,.12])
-  for(const z of [B,C])bead(seq(12,t=>wall(s,z(t),t,.002)))
-  bead(seq(18,t=>wall(s,mix(fw+.025,estate?tail-.137:1.55,t),.027,.001)),.01,mould)
+  // Define the cut glass in metres, independently of the adjacent door
+  // cuts. This preserves the slender B and rear-door frames even where
+  // the glass becomes much narrower at the roof.
+  const opening=(left,right,first,last,lo,hi)=>window((u,t,d,inset)=>{
+   const frame=mix(left(t),right(t),u),glass=mix(first(t),last(t),u)
+   return wall(s,mix(frame,glass,1-(1-inset)**1.63),t,d)
+  },[0,0,lo,hi],true)
+  opening(start,B,t=>-.694+.629*t+.035*ease((t-.747)/.155),
+   t=>.2+.088*t,.046,.078)
+  opening(B,C,t=>.348+.047*t,t=>1.046-.072*t,.044,.078)
+  if(estate){
+   opening(C,end,t=>1.183-.132*t,t=>2.033-.019*t-.063*t*t,.042,.083)
+  }else{
+   // The saloon's small fixed light first rises vertically off the
+   // beltline, then turns into the diagonal below the rear screen.
+   const quarter=t=>1.397-.412*max(0,t-.16)-.008*ease((t-.091)/.151)
+   opening(C,end,t=>1.16-.129*t,quarter,.044,.101)
+  }
+  for(const z of [B,C])bead(seq(12,t=>wall(s,z(t*.974),t*.974,.003)))
+  bead(seq(22,t=>wall(s,mix(fw+.025,estate?tail-.196:1.414,t),.027,.003)),.009,mould)
   bead(seq(14,t=>wall(s,start(t),t,.005)),.006,rubber)
   bead(seq(22,t=>wall(s,mix(start(.974),C(.974),t),.974,.002)),.003,gap)
-  if(estate)bead(seq(16,t=>wall(s,end(t)-.173,t,.001)),.0035,gap)
+  if(estate)bead(seq(16,t=>wall(s,end(t)-.195+.044*t,t,.003)),.0035,gap)
   bead(seq(16,t=>cap(s*.948,t)),.009,sideRub)
   // Painted mirror shell with its black plinth and recessed mirror.
   skin(seq(6,t=>[wall(s,start(t*.27)+.013,t*.27,.011),
@@ -290,12 +316,12 @@ export function series850(ctx){
   block(s*.943,.985,-.501,.168,.088,.013,mirror,.006).rotation.y=.32*s
   if(estate){
    // Slim, elevated roof rails and the rubber feet at each mounting.
-   for(const v of [.074,.525,.868]){
+   for(const v of [.112,.529,.865]){
     const [x,y,z]=cap(s*.854,v)
     block(x,y+.019,z,.052,.059,.156,sideRub,.02,2)
    }
    bead(seq(22,t=>{
-    const v=.034+.876*t,[x,y,z]=cap(s*.854,v)
+    const v=.064+.859*t,[x,y,z]=cap(s*.854,v)
     return [x,y+.055*ease(min(t,1-t)/.107),z]
    }),.019,mould)
   }
@@ -587,22 +613,27 @@ export function series850(ctx){
  // The 850 had thick wraparound seat bolsters, tall padded restraints
  // and a large, squared-off steering wheel centre. Keep the steering
  // assembly separate so it can turn with the driver's hands.
- block(0,.419,.101,1.485,.157,2.526,mould,.025)
+ // Keep the rear cushion and the door cards ahead of the wheel wells.
+ // The centre of the floor runs between them and the seat back sits
+ // over their crowns. Otherwise leather shows in the gap above a tyre.
+ block(0,.419,0,1.485,.157,1.93,mould,.025)
+ block(0,.47,1.113,.978,.365,.36,mould,.024)
  block(0,.694,1.612,1.429,.092,.962,mould,.023)
  if(!estate)block(0,.898,1.457,1.492,.071,.55,sideRub,.02)
- block(0,.531,.785,1.375,.168,.505,leather,.056,2)
- block(0,.801,1.113,1.405,.467,.157,leather,.055,2).rotation.x=.219
+ block(0,.531,.748,1.375,.168,.431,leather,.056,2)
+ block(0,.847,1.123,1.405,.371,.157,leather,.055,2).rotation.x=.219
  block(0,.822,-.634,1.477,.199,.351,sideRub,.057,2)
  block(-.381,.945,-.562,.458,.094,.141,mould,.042,2)
- block(0,roof-.082,-.212,.221,.067,.039,mould,.016)
- block(0,roof-.031,-.216,.026,.089,.038,mould,.012)
+ const mount=cap(0,.036)
+ block(0,mount[1]-.103,mount[2],.221,.067,.039,mould,.016)
+ block(0,mount[1]-.048,mount[2]-.004,.026,.089,.038,mould,.012)
  block(0,.659,.073,.193,.191,.464,cloth,.039)
  for(const s of sides){
   const x=s*.387
   block(x,.521,-.046,.525,.179,.517,leather,.074,2)
   block(x,.821,.224,.506,.568,.14,leather,.065,2).rotation.x=.226
   block(x,.823,.157,.321,.489,.064,cloth,.031).rotation.x=.226
-  block(s*.767,.721,.158,.085,.393,1.837,sideRub,.023)
+  block(s*.767,.721,.102,.085,.393,1.724,sideRub,.023)
   block(s*.723,.703,.156,.061,.084,1.283,leather,.027)
   for(const [y,z] of [[1.205,.305],[1.105,1.227]]){
    for(const k of sides)cyl(body,x+.081*k,y-.108,z,.006,.121,alloy,8)
@@ -610,7 +641,7 @@ export function series850(ctx){
    block(x,y+.008,z-.046,.23,.123,.048,cloth,.023)
    if(gpu)for(const k of [-1,0,1])block(x,y+.032*k,z+.058,.219,.006,.005,cloth,.002)
   }
-  bead(seq(11,t=>wall(s,B(t),t,-.034)),.026,sideRub)
+  bead(seq(11,t=>wall(s,B(.922*t),.922*t,-.04)),.026,sideRub)
   if(estate)bead([[s*.646,.774,tail-.129],[s*.601,roof-.078,tail-.247]],.008,rubber)
  }
  const column=new T.Group(),rs=new T.Group()

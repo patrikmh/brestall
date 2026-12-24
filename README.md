@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 33 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 34 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,9 +12,11 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Volvo 940, 945, 850 och 855 i version 33
+## Volvo 940, 945, 850 och 855 i version 34
 
-[Jämför fronterna](docs/volvo-fronter-v33.webp) · [Se alla karosser i tre vyer](docs/volvo-v33.webp) · [Öppna referensbiblioteket](docs/volvo-referenser-v33.md)
+[Se stolparnas vinklar](docs/volvo-stolpar-v34.webp) · [Ritningar och sprängskisser](docs/volvo-ritningar-v34.md) · [Tre vyer per bil](docs/volvo-v34.webp) · [Fronter](docs/volvo-fronter-v33.webp) · [Referensbibliotek](docs/volvo-referenser-v33.md)
+
+Version 34 justerar takbågar, vindrutor, dörröppningar, stolpar och fasta sidorutor. Jämför särskilt lastutrymmets sidoruta på 945 och 855. Bakkanten är brantare på 855. I ritningsbladet anges vinklarna från lodlinjen, mätta i spelmodellen.
 
 I startvyn kan du dra för att rotera bilen och nypa med två fingrar för att zooma. Tryck på helljusknappen eller **H** för att vända fram fronten från startläget. Tryck igen för att se halvljuset i samma vinkel.
 

@@ -12,6 +12,7 @@ import {series940} from '../dist/series940.js'
 import {series850} from '../dist/series850.js'
 import {pv544} from '../dist/pv544.js'
 import {ninetiesCabin} from '../dist/cabin.js'
+import {pillarProfile} from './pillarProfile.mjs'
 import {halfTrack} from '../dist/coachwork.js'
 
 const powerBeam={value:0}
@@ -65,12 +66,46 @@ function build(model,gpu){
  return ctx
 }
 
+// Optical landmarks in side elevation. The technical plates give
+// wheelbase and height, but not angles. Allow for line width, scan skew
+// and lens perspective when comparing to the drawings and photographs.
+// Signed degrees from vertical, then station in metres at y=1.025 m.
+// A/front glass, B & C/window gaps, rear edge of the final side glass.
+const elevations={
+ 940:[[53,11,-11,-42],[-.58,.27,1.17,1.40]],
+ 945:[[53,10,-11,-21],[-.58,.27,1.17,2.18]],
+ 850:[[55,8,-13,-45],[-.54,.29,1.09,1.38]],
+ 855:[[55,8,-13,-9],[-.54,.29,1.10,2.03]]
+}
+const profiles=new Map()
 for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
  const ctx=build(model,gpu),{body,spec,paint}=ctx
  const paintedWidth=new T.Box3()
  const tag=model+(gpu?' GPU':' CPU')
  const near=(value,target,tolerance,name)=>assert.ok(Math.abs(value-target)<=tolerance,
   tag+' '+name+': '+value+' expected '+target+' ± '+tolerance)
+ if(nineties[model]){
+  const side=pillarProfile(ctx),opposite=pillarProfile(ctx,-1)
+  const [angles,stations]=elevations[model]
+  for(const [i,point] of side.entries()){
+   const name=['A','B','C',model%10===5?'D':'quarter'][i]
+   near(point.angle,angles[i],3.5,name+' angle from vertical')
+   near(point.base,stations[i],.046,name+' lower station')
+   near(point.top,opposite[i].top,.0002,name+' upper symmetry')
+   near(point.base,opposite[i].base,.0002,name+' lower symmetry')
+   if(gpu)near(point.angle,profiles.get(model)[i].angle,.1,name+' CPU/GPU mismatch')
+  }
+  profiles.set(model,side)
+  if(!gpu)for(const o of body.children){
+   if(o.material!==ctx.sidePane)continue
+   const {position,uv}=o.geometry.attributes
+   if(Math.abs(position.getX(0))<.55||new T.Box3().setFromObject(o).getSize(new T.Vector3()).x>.5)continue
+   for(let j=0;j<position.count;j++){
+    near(uv.getX(j)*3.5-1,position.getZ(j),.0001,'glass along body')
+    near(uv.getY(j)*.56+.865,position.getY(j),.0001,'glass above ground')
+   }
+  }
+ }
  const skin=new T.Box3(),rearDeck=new T.Box3(),blades=new T.Box3(),p=new T.Vector3()
  // Sample the outer painted wing at each axle, ignoring the inner lining.
  const arches=[-1,1].flatMap(side=>[-1,1].map(end=>({
@@ -198,6 +233,12 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
   }),tag+' indicator on side '+s+' end '+end)
  }
 }
+for(const id of [940,850]){
+ const [saloon,estate]=[profiles.get(id),profiles.get(id+5)]
+ assert.ok(Math.abs(saloon[0].angle-estate[0].angle)<2.5,'windscreens differ within the '+id+' family')
+ assert.ok(Math.abs(saloon[3].angle)>Math.abs(estate[3].angle)+15,'quarter or D pillar on '+id)
+}
+console.log('PASS 940/945/850/855 side openings, A/B/C and rear edge angles, symmetry, side UVs')
 console.log('PASS 144/145/PV544/940/945/850/855 · CPU and GPU shell dimensions, arches, plates and lamp positions')
 
 // Independent millimetre targets from Volvo Section 0 (see docs). Don't

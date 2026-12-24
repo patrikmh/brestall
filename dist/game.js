@@ -1,4 +1,4 @@
-import {backlight,coldSky,sideGlass,glWheelCover,ninetiesScreens} from './glasslite.js'
+import {backlight,coldSky,sideGlass,ninetiesSideGlass,glWheelCover,ninetiesScreens} from './glasslite.js'
 import {carShade,casterMesh} from './occlusion.js'
 import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
 import {cabin,seatDriver,ninetiesCabin} from './cabin.js'
@@ -392,7 +392,7 @@ function build(model,color){
  glass.forceSinglePass=true
  // The 244's rain channel sweeps into a rounded quarter light. The
  // backlight and side opening share one measured C-pillar profile.
- const sidePane=R.isWebGLRenderer?glass:new T.MeshBasicMaterial({map:sideGlass(canvas,wagon,old,modern?.fwd)})
+ const sidePane=R.isWebGLRenderer?glass:new T.MeshBasicMaterial({map:modern?ninetiesSideGlass(canvas,spec):sideGlass(canvas,wagon,old)})
  const screens=modern&&!R.isWebGLRenderer?ninetiesScreens(canvas,model):null
  const sedan240=model===244
  const width=old?.884:.895,top=old?1.423:1.408
@@ -2431,18 +2431,21 @@ if(exhaustFlash.energy>0){
  spot(p.x+axis.x*.38,max(.018,p.y-.18),p.z+axis.z*.38,.59,'#ff6d164d')
  c.globalAlpha=1
 }
+// A distant lamp behind a solid pillar or a door should not shine
+// through the silhouette in the software inspection view.
+const maskGlare=!!modernLamps&&!playing
 for(let p of poles){
  c.globalAlpha=1-climate.day.value*.91
- spot(p.x,10.48,p.y,10,'#ff912a32');spot(p.x,15.7,p.y,6,'#ff912adb')}c.globalAlpha=1
+ spot(p.x,10.48,p.y,10,'#ff912a32',maskGlare);spot(p.x,15.7,p.y,6,'#ff912adb',maskGlare)}c.globalAlpha=1
 // Soft spill around the entrance, pumps and the closed supermarket.
 if(z<0||abs(z)<30){
  c.globalAlpha=.73*(1.-climate.day.value*.84)
- for(const sx of [-64,30])spot(sx,4.27,-71.66,6.1,'#f8964045')
- for(const sx of [-35,4])spot(sx,1.81,-54.23,3.8,'#ffe7c42e')
- spot(-43,6.09,-74.26,14.7,'#ffb74225')
+ for(const sx of [-64,30])spot(sx,4.27,-71.66,6.1,'#f8964045',maskGlare)
+ for(const sx of [-35,4])spot(sx,1.81,-54.23,3.8,'#ffe7c42e',maskGlare)
+ spot(-43,6.09,-74.26,14.7,'#ffb74225',maskGlare)
  c.globalAlpha=1
 }
-for(let a of [...tails,...body.userData.rear.stops,...body.userData.rear.backs]){if(!a.material.opacity)continue;let p=a.getWorldPosition(new V);if(e[8]*fx+e[10]*fz<.1){spot(p.x,p.y,p.z,.109+.197*a.material.opacity,body.userData.rear.backs.includes(a)?'#fff5d84b':'#ff12004a')}}
+for(let a of [...tails,...body.userData.rear.stops,...body.userData.rear.backs]){if(!a.material.opacity)continue;let p=a.getWorldPosition(new V);if(e[8]*fx+e[10]*fz<.1){spot(p.x,p.y,p.z,.109+.197*a.material.opacity,body.userData.rear.backs.includes(a)?'#fff5d84b':'#ff12004a',maskGlare)}}
 // The CPU renderer draws no sprites. Place the two halos exactly on
 // each pair of bowls, and test the centre against the car's depth.
 if(modernLamps){
