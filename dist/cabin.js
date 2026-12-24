@@ -209,7 +209,7 @@ export function seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b,
  // when the round starts and is left out of the garage view.
  const driver=group(body),person=new T.Group()
  {
-  const coat=std({244:0x3c4a35,245:0x27435c,744:0x5a2f2c,745:0x2b2d33,144:0x273b50,145:0x483927,544:0x32473e}[model],.95,0),knit=std(0xb23a2c,.97,0),cuff=std(0xd8d2c4,.97,0),glove=std(0x15161a,.7,.01),skin=std(0xb98768,.62,0)
+  const coat=std({244:0x3c4a35,245:0x27435c,744:0x5a2f2c,745:0x2b2d33,144:0x273b50,145:0x483927,544:0x32473e,940:0x2d3e56,945:0x582832,850:0x253644,855:0x303934}[model],.95,0),knit=std(0xb23a2c,.97,0),cuff=std(0xd8d2c4,.97,0),glove=std(0x15161a,.7,.01),skin=std(0xb98768,.62,0)
   woven.add(coat).add(knit).add(cuff)
   const x=-.387,ringOf=(stations,m,n=20)=>loft(person,stations.map(([y,z,w,d,cx=x])=>Array.from({length:n+1},(_,i)=>{const a=2*Math.PI*i/n+Math.PI/2;return [cx+w*swell(Math.cos(a),.82),y,z+d*swell(Math.sin(a),.9)]})),m)
   ringOf([[.56,.02,.17,.13],[.66,.035,.175,.135],[.8,.06,.178,.13],[.93,.075,.2,.125],[1.02,.085,.208,.108],[1.066,.09,.18,.092],[1.092,.092,.12,.078],[1.112,.09,.078,.07],[1.15,.084,.07,.066],[1.158,.083,.058,.055]],coat)

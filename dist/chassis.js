@@ -6,7 +6,11 @@
 const chassis={
  144:[1265,.53,1.203],145:[1350,.50,1.267],544:[1060,.54,1.106],
  244:[1347,.53,1.235],245:[1391,.51,1.308],
- 744:[1339,.56,1.285],745:[1397,.53,1.366]
+ 744:[1339,.56,1.285],745:[1397,.53,1.366],
+ // MY94 press kit, UK. Masses approximate, balance and inertia tuned
+ // for the saloon and the longer, heavier rear of the estate.
+ 940:[1458,.55,1.311],945:[1536,.52,1.391],
+ 850:[1440,.61,1.233],855:[1485,.59,1.298]
 }
 // Gameplay tuning, separate from the dimensional data above. Bite is the
 // extra longitudinal capacity of the driven tyres on packed snow. Turn
@@ -19,7 +23,11 @@ const setup={
  244:{bite:.156,turn:1.10,tail:1.19,spring:1.03,coast:1.12,brake:1.03},
  245:{bite:.058,turn:.94,tail:.90,spring:1.11,coast:.92,brake:.995},
  744:{bite:.268,turn:1.14,tail:.98,spring:.81,coast:.98,brake:1.13},
- 745:{bite:.131,turn:.89,tail:1.05,spring:.94,coast:.77,brake:1.065}
+ 745:{bite:.131,turn:.89,tail:1.05,spring:.94,coast:.77,brake:1.065},
+ 940:{bite:.211,turn:1.05,tail:1.10,spring:.87,coast:1.04,brake:1.15},
+ 945:{bite:.146,turn:.96,tail:.99,spring:1.03,coast:.86,brake:1.09},
+ 850:{bite:.095,turn:1.14,tail:1.06,spring:.78,coast:1.11,brake:1.19},
+ 855:{bite:.073,turn:1.01,tail:.98,spring:.92,coast:.97,brake:1.14}
 }
 const {sin,cos,abs,min,max,sign,atan,atan2,tan,sqrt,exp,PI}=Math
 const clip=(v,l=0,h=1)=>max(l,min(h,v))
@@ -28,6 +36,11 @@ const clip=(v,l=0,h=1)=>max(l,min(h,v))
 // B18A and M40: solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf
 // B20A and BW35: Volvo MY71 handbook and 240.se/litteratur/tp11470.pdf
 const aw=[2.22,2.45,1.45,1,.69],bw35=[2.09,2.39,1.45,1],m40=[3.25,3.13,1.99,1.36,1]
+// 850 GLT and 940 2.3i, volvoclub.org.uk/press/pdf/presskits/1994MY-PressKit.pdf.
+// AW50-42 LE reductions: Volvo 850 MY95 handbook, specifications.
+const aw50=[3.95,3.61,2.06,1.37,.98]
+const b5254={peak:220,at:3300,fall:3220,idle:810,stall:2410,shift:5600}
+const b230fb={peak:185,at:2950,fall:2820,idle:840,stall:2250,shift:5100}
 const b230={peak:184,at:3030,fall:2940,idle:840,stall:2220,shift:5000}
 const b20={peak:157,at:2300,fall:2170,idle:735,stall:2200,shift:4700}
 const b18={peak:137,at:3000,fall:1650,idle:770,stall:1840,shift:4650}
@@ -46,21 +59,22 @@ export class Chassis{
   this.model=model
   const [kg,share,radius]=chassis[model],old=model<500
   const {base,frontTrack,rearTrack,rolling}=spec
+  this.fwd=!!spec.fwd
   this.mass=kg;this.share=share;this.inertia=radius*radius
   this.base=base;this.offset=(share-.5)*base;this.rolling=rolling
-  const pv=model===544,series140=model===144||model===145
-  this.engine=pv?b18:series140?b20:b230
-  this.gears=pv?m40:series140?bw35:aw
+  const pv=model===544,series140=model===144||model===145,series900=model===940||model===945
+  this.engine=pv?b18:series140?b20:this.fwd?b5254:series900?b230fb:b230
+  this.gears=pv?m40:series140?bw35:this.fwd?aw50:aw
   this.cgHeight=pv?.55:series140?.526:old?.518:.506
-  this.track=pv||series140?(frontTrack+rearTrack)/2:1.43
+  this.track=pv||series140||this.fwd||series900?(frontTrack+rearTrack)/2:1.43
   this.tune=setup[model]
-  this.steeringRatio=pv?16.5:series140?18.4:old?17.3:16.9
-  const turnRadius=pv?4.9:series140?4.625:old?4.9:4.95
+  this.steeringRatio=pv?16.5:series140?18.4:old?17.3:this.fwd?16.1:16.9
+  const turnRadius=pv?4.9:series140?4.625:old?4.9:this.fwd?5.1:4.95
   this.lock=atan(base/(sqrt((turnRadius-.0925)**2-base**2)-frontTrack/2))
-  this.final=pv||series140?4.1:old?3.73:3.91
+  this.final=pv||series140?4.1:old?3.73:this.fwd?2.74:3.91
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
-   this.contacts.push({front,s,x:s*(front?frontTrack:rearTrack)*.5,
+   this.contacts.push({front,driven:front===this.fwd,s,x:s*(front?frontTrack:rearTrack)*.5,
     arm:(front?1:-1)*base*.5-this.offset,angle:0,velocity:0,grip:.5,weight:.25,bank:0,alpha:0})
   }
   this.reset()
@@ -127,6 +141,9 @@ export class Chassis{
  // velocities at the CG. Positive steer and yaw rate turn to the left.
  step(dt,u,v,x,z,sn,cs,surface,gas,mult,trim,brake,hand,reverse,plough){
   const V=abs(u),speed=Math.hypot(u,v),tune=this.tune
+  // The handbrake locks the rear axle, even on a front-drive car.
+  // The 850 can still pull and turn on the throttle with the lever up.
+  const driveLocked=hand&&!this.fwd,cut=brake||driveLocked
   // Extra traction is strongest on packed snow, tapering on the faster
   // access road. Preserve reverse and handbrake lock-up behaviour.
   const bite=reverse?0:(tune.bite+.033*trim)*(1-.68*clip((V-12)/10))
@@ -136,9 +153,9 @@ export class Chassis{
   const frontShare=clip(this.share-this.surge*this.cgHeight/(9.81*this.base),.34,.69)
   // Spinning rear wheels with the steering turned count as movement. Otherwise
   // the rolling constraint below holds the car still in the middle of a doughnut.
-  const churn=hand||reverse||brake?0:this.spin*abs(this.steer)
+  const churn=this.fwd||hand||reverse||brake?0:this.spin*abs(this.steer)
   const live=clip((speed+.45*churn-.65)/2.5),dynamic=live*live*(3-2*live)
-  let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0
+  let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0,driveSnow=0
   for(const t of this.contacts){
    const zOff=t.front?-fwd:fwd
    let patch=surface(x+cs*t.x+sn*zOff,z-sn*t.x+cs*zOff)
@@ -150,17 +167,22 @@ export class Chassis{
    t.cap=9.81*weight*(.258+.295*t.grip)*(1-.235*(weight-.25))
    // Studs find something to hold on to even on glassy ice, best at low
    // speed and with a light foot.
-   t.driveCap=t.front?t.cap:t.cap*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
+   t.driveCap=!t.driven?t.cap:t.cap*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
    if(t.front)frontCap+=t.cap
+   else rearCap+=t.cap
    // Studs and a sharper edge help the car along, but the wheels break loose
    // as easily as they would on ordinary winter tyres.
-   else{rearCap+=t.cap;driveCap+=t.driveCap;hold+=t.cap*(.218+.335*t.grip)/(.258+.295*t.grip)*(1+bite*(.68+.32*t.grip))}
+   if(t.driven){
+    driveCap+=t.driveCap
+    driveSnow+=t.grip*.5
+    hold+=t.cap*(.218+.335*t.grip)/(.258+.295*t.grip)*(1+bite*(.68+.32*t.grip))
+   }
    snow+=t.grip
   }
   this.grip=snow*.25;this.mu=(frontCap+rearCap)/9.81
   this.shift=max(0,this.shift-dt);this.lockout=max(0,this.lockout-dt)
   const {engine,gears}=this
-  const final=trim?3.73:this.final
+  const final=trim?(this.fwd?2.54:3.73):this.final
   const ratio=gears[reverse?0:this.gear]*final
   const crank=ratio*30/(PI*this.rolling)
   // The older pushrod fours lose torque sooner at high revs. Keep
@@ -170,28 +192,28 @@ export class Chassis{
   // A little more torque at the wheels up to second gear, without
   // raising the limiter, changing the dial or speeding up the clock.
   const conversion=(gears===m40?1:1+.32*clip(1-V/6))*(1+bite*.8)
-  const demand=brake||hand?0:gas*mult*torque*ratio*.89*conversion/(this.rolling*this.mass)*
+  const demand=cut?0:gas*mult*torque*ratio*.89*conversion/(this.rolling*this.mass)*
    (reverse?.61*clip(1-V/8):1)*(1-.63*clip(this.shift/.13))*clip((6320-this.rpm)/380)
-  // Excess wheel torque feeds rear tyre slip, engine speed and snow spray.
+  // Excess wheel torque feeds tyre slip, engine speed and snow spray.
   const overload=max(0,demand/hold-.88)
   // Wheel overspeed in m/s. Unloading the driven axle onto ice lets
   // it run away faster. The gearing and rev limiter bound that flare.
-  const rearSnow=(this.contacts[1].grip+this.contacts[3].grip)*.5
-  const freeSpin=reverse?1.8:(10.1+trim*2.67)*(1+.17*(1-rearSnow))
+  const freeSpin=reverse?1.8:(10.1+trim*2.67)*(1+.17*(1-driveSnow))
   const targetSpin=min(max(0,6140/crank-V),freeSpin*(1-exp(-1.35*overload)))
-  this.spin=approach(this.spin,targetSpin,hand||brake?47:targetSpin>this.spin?26:14,dt)
+  this.spin=approach(this.spin,targetSpin,cut?47:targetSpin>this.spin?26:14,dt)
   // Use only driven wheel overspeed for the telltale and rooster tails.
   // Neither sideways speed nor a locked axle can switch them on.
-  this.powerSlip=hand||brake?0:clip((this.spin-.72)/(5.3+.095*V))
+  this.powerSlip=cut?0:clip((this.spin-.72)/(5.3+.095*V))
   const breakaway=clip(this.spin/(7.1+trim*2))
   // A tyre takes a moment to find clean snow again after a sudden lift.
   // Restoring all cornering force in one simulation tick makes the rear
   // axle snap straight, particularly between two throttle applications.
-  this.driveUtil=approach(this.driveUtil,hand?1:breakaway,hand?31:breakaway>this.driveUtil?26:7.6,dt)
+  this.driveUtil=approach(this.driveUtil,driveLocked?1:breakaway,driveLocked?31:breakaway>this.driveUtil?26:7.6,dt)
   // A stab at the throttle throws the tail out at once, towards the side the
   // car is already turning to. The throw is over in a third of a second and
   // fades as the car comes round, so a long slide is still up to the driver.
   const free=reverse||hand||brake?0:1
+  const tailDrive=this.fwd?0:free
   this.settled=approach(this.settled,breakaway,breakaway>this.settled?4.2:9,dt)
   // Hold the wheel straight for a moment and the car goes straight, also with
   // full throttle over patches of ice. A slide takes a movement of the wheel.
@@ -199,16 +221,16 @@ export class Chassis{
   this.straight=approach(this.straight,centred,centred>this.straight?rear.settle:24,dt)
   const loosened=1-this.straight
   const side=loosened*clip(this.slip*6+(this.steer*3.2+this.omega*1.3)*clip(1-5*abs(this.slip)),-1,1)
-  const thrown=free*rear.kick*max(0,breakaway-this.settled)*clip((V-1)/4)*clip(1.35-2.7*abs(this.slip))*side
+  const thrown=tailDrive*rear.kick*max(0,breakaway-this.settled)*clip((V-1)/4)*clip(1.35-2.7*abs(this.slip))*side
   // With the wheel straight and the tail in line, the tyres keep their hold
   // sideways.
   const asked=loosened*free*clip(abs(this.steer)*5+abs(this.slip)*4)
   // Full lock and spinning wheels at walking pace: the tail walks round the nose.
-  const ring=free*clip((this.spin-2)/4)*clip(abs(this.steer)*1.8-.5)*clip(1.5-V/5.5)
+  const ring=tailDrive*clip((this.spin-2)/4)*clip(abs(this.steer)*1.8-.5)*clip(1.5-V/5.5)
   // On glassy ice a small amount of slip pulls harder than spinning
   // freely. Scale the driven ellipse, so spinning doesn't buy lateral
   // grip. Packed snow keeps its launch traction as the tread digs in.
-  const ice=reverse?0:clip(1-2*rearSnow)
+  const ice=reverse?0:clip(1-2*driveSnow)
   const biteOnIce=1+ice*(.145-.19*clip((this.spin-1.6)/(5+.13*V)))
   const dragPedal=clip(1-gas*(1+3.2*ice))
   const yaw=this.omega,engineDrag=(.08+.39*clip(V/9))*dragPedal*tune.coast
@@ -227,11 +249,14 @@ export class Chassis{
    let fx=0
    // A friction ellipse keeps the lateral budget tied to the fraction
    // of longitudinal grip in use, even on mixed surfaces.
-   const longitudinal=locked?t.cap:brake?t.cap*tune.brake:t.front?t.cap:t.driveCap*biteOnIce
+   const longitudinal=locked?t.cap:brake?t.cap*tune.brake:t.driven?t.driveCap*biteOnIce:t.cap
    if(locked)fx=-.83*t.cap*clip(along*1.8,-1,1)
    else if(brake)fx=-(t.front?.94:.81)*longitudinal*clip(along*3,-1,1)*brake
-   else if(!t.front){
-    const limit=(.865+.061*breakaway+.015*trim)*longitudinal
+   else if(t.driven){
+    // Let a spinning front tyre scrub off some forward pull at high
+    // slip angles. Keep enough side force to steer out of a skid.
+    const scrub=t.front?.15*norm*breakaway:0
+    const limit=(.865+.061*breakaway+.015*trim-scrub)*longitudinal
     // An open axle shares torque. Added preload on the tuned cars allows
     // the tyre with better grip to take more on a split ice/snow surface.
     const split=.5+(.21+.29*trim)*(t.driveCap/driveCap-.5)
@@ -239,21 +264,22 @@ export class Chassis{
     fx=clip(fx,-limit,limit)
    }
    let budget=t.cap*sqrt(max(0,1-(fx/longitudinal)**2))
-   if(!t.front&&asked){
+   if(t.driven&&asked){
     // A spinning tyre mostly slides backwards, so little of its friction is
     // left across the car until the axle itself moves sideways.
     const lateral=abs(across)+.5
-    budget*=1-asked*(1-lateral/Math.hypot(lateral,rear.scrub*this.spin))
+    const spinDrag=(t.front?.23:rear.scrub)*this.spin
+    budget*=1-asked*(1-lateral/Math.hypot(lateral,spinDrag))
    }
    // Loose snow thrown backwards pushes the car on. It keeps the speed up in
    // a slide and gives a quicker start. There is nothing to throw on ice.
-   if(!t.front&&free)fx+=9.81*t.weight*rear.dig*breakaway*t.grip*(1-.65*clip((speed-7)/9))
+   if(t.driven&&free)fx+=9.81*t.weight*rear.dig*breakaway*t.grip*(1-.65*clip((speed-7)/9))
    const loose=clip(this.driveUtil-breakaway)
-   const fy=-sign(t.alpha)*brush*budget*(locked?.138:t.front?1:1-.47*loose)
+   const fy=-sign(t.alpha)*brush*budget*(locked?.138:t.driven?1-.47*loose:1)
    const F=fx*c+fy*s,B=fy*c-fx*s
    const shove=t.bank*min(1.34,.085*speed)
    ax+=F;ay+=B;moment+=F*t.x-B*t.arm-shove*t.x*sign(u)
-   t.velocity=locked?0:along+(t.front?0:(reverse?-1:1)*this.spin)
+   t.velocity=locked?0:along+(t.driven?(reverse?-1:1)*this.spin:0)
    skid=max(skid,a*(t.front?.53:1))
   }
   // Oppose translational motion without reversing a nearly stopped car.
@@ -301,18 +327,18 @@ export class Chassis{
   this.roll+=dt*this.dRoll;this.pitch+=dt*this.dPitch
   // Both the tachometer and the audio use the same crank speed. At low
   // speed the usual converter stall floor used to swallow the first part
-  // of the flare. Blend between stall and coupled speed as the rear tyres
+  // of the flare. Blend between stall and coupled speed as the driven tyres
   // spin up. Do not count spin twice or rev from lateral sliding alone.
   const coupled=(V+this.spin)*crank
   const stall=engine.idle+gas*(engine.stall-engine.idle+130*trim)
   const rollingRPM=coupled+(gears===m40?0:gas*max(115,410-13*V))
-  const flare=hand||brake||reverse?0:clip(this.spin/5)*gas
+  const flare=cut||reverse?0:clip(this.spin/5)*gas
   const window=flare*1580
   const transition=window>0?clip(1-abs(stall-rollingRPM)/window):0
   const converter=max(stall,rollingRPM)+.25*window*transition*transition
-  // Don't skip gears when the back wheels light up on ice.
+  // Don't skip gears when the driven wheels light up on ice.
   if(reverse)this.gear=1
-  else if(!this.lockout&&!hand){
+  else if(!this.lockout&&!driveLocked){
    let g=this.gear
    // The short M40 first gear would otherwise upshift on wheelspin at
    // suburban speeds. Wait for the road speed to catch up with the crank.
@@ -325,6 +351,6 @@ export class Chassis{
   // Unloaded revs rise quickly. Catching grip couples the driveline
   // again faster than an ordinary lift, independent of display FPS.
   const response=(gas>.48?12:7.8)+(converter>this.rpm?15*flare:9*this.driveUtil)
-  this.rpm=approach(this.rpm,clip(hand?stall:converter,engine.idle-30,6200),response,dt)
+  this.rpm=approach(this.rpm,clip(driveLocked?stall:converter,engine.idle-30,6200),response,dt)
  }
 }

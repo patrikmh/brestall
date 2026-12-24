@@ -114,9 +114,9 @@ export class DriveFeedback {
   const moving=sat((speed-.65)/6)
   const gear=reverse?-1:chassis.gear
   const changed=this.gear!==null&&this.gear!==gear
-  // Excess rear tread speed can be large even with the car at rest. A
+  // Excess driven tread speed can be large even with the car at rest. A
   // sideways slide can continue after that excess speed has disappeared.
-  const driven=!hand&&!brake&&!reverse&&!changed&&!(chassis.shift>0)
+  const driven=(!hand||chassis.fwd)&&!brake&&!reverse&&!changed&&!(chassis.shift>0)
   const spinning=driven&&chassis.spin>(this.spinning ? .9 : 2.1)
   const spin=sat((chassis.spin-.9)/8.5)
   const slip=sat((chassis.slide-.08)*1.3)*moving

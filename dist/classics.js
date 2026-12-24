@@ -1,3 +1,4 @@
+import {nineties} from './nineties.js'
 // Swedish Volvo sales drawings. Distances in metres from the midpoint
 // between axles. RSP50058 (1971) p. 19, RSP50154_2 p. 6 and
 // solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf (B18) p. 11.
@@ -9,6 +10,6 @@ export const classicSpecs={
  544:{width:1.59,length:4.45,height:1.56,base:2.60,frontTrack:1.295,rearTrack:1.315,rolling:.32,engine:'B18',year:1964,opening:[1.055,1.405],plainGlass:true}
 }
 
-// The first four indices also identify saved paint and odometer settings.
-export const models=[745,244,245,744,144,145,544]
-export const modelName=id=>'Volvo '+(id===544?'PV544':classicSpecs[id]?id:id+' GL')
+// The first seven indices also identify saved paint and odometer settings.
+export const models=[745,244,245,744,144,145,544,940,945,850,855]
+export const modelName=id=>'Volvo '+(id===544?'PV544':classicSpecs[id]||nineties[id]?id:id+' GL')

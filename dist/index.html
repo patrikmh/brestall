@@ -5,7 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#111a24">
 <title>Bre’ställ · Depot Mantorp</title>
-<link rel="modulepreload" href="game.js">
+<!-- Keep cached modules from earlier releases out of the v32 drivetrain and garage. -->
+<script type="importmap">
+{
+  "imports": {
+    "./cabin.js": "./cabin.js?v=32",
+    "./chassis.js": "./chassis.js?v=32",
+    "./classicTrim.js": "./classicTrim.js?v=32",
+    "./classics.js": "./classics.js?v=32",
+    "./dials.js": "./dials.js?v=32",
+    "./feats.js": "./feats.js?v=32",
+    "./front.js": "./front.js?v=32",
+    "./garage.js": "./garage.js?v=32",
+    "./haptics.js": "./haptics.js?v=32",
+    "./lacquer.js": "./lacquer.js?v=32.1",
+    "./nineties.js": "./nineties.js?v=32",
+    "./road-audio.js": "./road-audio.js?v=32",
+    "./series850.js": "./series850.js?v=32.1",
+    "./series940.js": "./series940.js?v=32.1",
+    "./snowfield.js": "./snowfield.js?v=32.1"
+  }
+}
+</script>
+<link rel="modulepreload" href="game.js?v=32.1">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
@@ -35,7 +57,17 @@ h1:after{content:"";display:block;width:1.55em;height:.063em;margin:.115em 0 0 .
 #cars{display:flex;align-items:center;gap:10px}
 #prev,#next{display:grid;place-items:center;background:#0b152a5c;width:40px;height:42px;border-radius:4px;border:1px solid #fff4}
 #model{font:italic 800 clamp(23px,2.4vw,42px)/1 Turbo,Impact,sans-serif;text-transform:uppercase;min-width:5.2em;text-align:center}
-#carName{display:grid;gap:4px;text-align:center}
+#carName{display:grid;gap:4px;text-align:center;padding:3px 0;text-shadow:var(--glow)}
+#model:after{content:"";display:inline-block;width:.27em;height:.27em;margin:0 0 .24em .4em;transform:rotate(45deg);border:solid var(--accent);border-width:0 .085em .085em 0}
+#carList{margin-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#carList button{padding:9px 2px;border-radius:4px;background:#ffffff10;font:italic 800 18px/1.05 Turbo,Impact,sans-serif}
+#carList button span{display:block;color:#cedbeb;font:600 13px/1.1 Barlow,Arial,sans-serif;margin-top:4px}
+#carList [aria-pressed=true]{color:#ffcf80;background:#ffbf4a1f;box-shadow:inset 0 0 0 1px #ffbf4ab5}
+@media(min-width:650px) and (max-height:510px){
+ #panel:has(#carList:not([hidden])){width:min(660px,94vw)}
+ #carList{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+ #carList button{padding:8px 2px}
+}
 #manners{font-size:clamp(13px,1.07vw,18px);color:#ffd69a;line-height:1.04;white-space:nowrap;letter-spacing:.018em}
 @media(max-width:670px){#manners{font-size:12px;letter-spacing:0}}
 @media(max-width:365px){#manners{white-space:normal}}
@@ -102,7 +134,7 @@ h1{text-transform:none}
 @media(max-width:860px){#select{gap:10px}#finish{padding:7px 10px;gap:6px}#tune{padding:7px 10px}#go{padding-inline:1.15em}}
 @media(max-width:700px){#finish span{display:none}#tune{gap:5px}}
 @media(max-width:550px){#select{grid-template-columns:1fr auto auto;gap:14px 6px}#go{grid-column:span 3}#tune svg{display:none}#finish{padding:7px}#tune{padding:7px 6px}#model{font-size:clamp(17px,5vw,25px)}header{top:max(10vh,70px)}}
-@media(orientation:portrait){#glass{align-items:flex-end;justify-content:center;padding-bottom:max(15px,env(safe-area-inset-bottom))}#colours #paintList{grid-template-columns:repeat(6,1fr);gap:10px}#panel{width:min(95vw,400px)}}
+@media(orientation:portrait){#glass{align-items:flex-end;justify-content:center;padding-bottom:max(15px,env(safe-area-inset-bottom))}#colours #paintList{gap:10px}#panel{width:min(95vw,400px)}}
 @media(max-width:360px){#retrySound{top:68px}#cars{gap:1px}#prev,#next{width:29px;padding:0}}
 
 #glass,#glass *{touch-action:pan-y}#timeOfDay{touch-action:none}
@@ -161,7 +193,7 @@ h1{text-transform:none}
 <button id="lastTest" hidden>Senaste test</button>
 <header><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13z"/><circle cx="12" cy="9" r="2.7"/></svg><span id="tag">Depot Mantorp <i></i> −6 °C</span></small><h1>Bre’ställ</h1></header>
 <div id="select">
-<div id="cars"><button id="prev" aria-label="Föregående bil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span id="carName" aria-live="polite"><b id="model">Volvo 745 GL</b><span id="manners"></span></span><button id="next" aria-label="Nästa bil"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div id="cars"><button id="prev" aria-label="Föregående bil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="carName" aria-live="polite" aria-haspopup="dialog" title="Välj bil (G)"><b id="model">Volvo 745 GL</b><span id="manners"></span></button><button id="next" aria-label="Nästa bil"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <button id="tune" title="Byt trimnivå (T)"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span id="trimName">Original</span></button>
 <button id="finish" title="Välj lack (F)" aria-label="Välj lack"><i id="swatch"></i><span>Lack</span></button>
 <button id="go"><span>KÖR</span></button></div>
@@ -172,6 +204,7 @@ h1{text-transform:none}
 <div id="glass" hidden>
 <section id="panel" role="dialog" aria-modal="true" aria-labelledby="caption">
 <div class="line"><strong id="caption">Vinterkväll</strong><button id="accept">Klar ✓</button></div>
+<div id="carList" role="group" aria-label="Bilmodeller" hidden></div>
 <div id="conditions">
 <div class="line"><b>Tid på dygnet</b><output id="hour"></output></div>
 <input id="timeOfDay" type="range" min="0" max="23.5" step=".5" aria-label="Tid på dygnet">
@@ -188,12 +221,12 @@ h1{text-transform:none}
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
 <summary>Spakar, handkontroll och körtips</summary>
-<p>Den gula bilen med sladdspår visar hjulspinn. Ju fler streck som lyser, desto fortare snurrar bakhjulen i förhållande till marken. Lätta på gasen tills lampan slocknar för att hitta grepp igen.</p>
+<p>Den gula bilen med sladdspår visar hjulspinn. Ju fler streck som lyser, desto fortare snurrar drivhjulen i förhållande till marken. Lätta på gasen tills lampan slocknar för att hitta grepp igen.</p>
 <p>Styr åt sidorna med vänster spak. För höger spak uppåt för gas, nedåt för broms. Håll kvar nedåt när bilen stannat för att backa.</p>
 <p>Tryck på HAND eller dra höger tumme direkt till knappen. Släpp när bakänden går ut. Båda spakarna fjädrar tillbaka när du lyfter tummarna.</p>
 <p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den.</p>
 <p id="driftModel"></p>
-<p>Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
+<p id="rwdTip">Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
 <p>Gula skyltar på parkeringen visar fyra utmaningar. Kör fram till en så står det högst upp vad du ska göra. Omstart börjar om samma utmaning.</p>
 <p>Du kan också låsa upp märken medan du kör fritt, till exempel genom att sladda en åtta. Tryck på B för att se alla.</p>
 <p>Tryck på C för att byta kamera.</p>
@@ -262,4 +295,4 @@ h1{text-transform:none}
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js"></script></body></html>
+<script type="module" src="game.js?v=32.1"></script></body></html>

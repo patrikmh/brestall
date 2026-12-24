@@ -13,7 +13,7 @@ export function surroundings(chassis,wheels,x,z,view){
  return {
   spin:chassis.spin,slide:chassis.slide,spinRate:chassis.omega,shifting:chassis.shift>0,
   gripL:(lf.grip+lr.grip)*.5,gripR:(rf.grip+rr.grip)*.5,
-  rearGripL:lr.grip,rearGripR:rr.grip,
+  fwd:chassis.fwd,driveGripL:(chassis.fwd?lf:lr).grip,driveGripR:(chassis.fwd?rf:rr).grip,
   powderL:(wheels[0].powder+wheels[1].powder)*.5,
   powderR:(wheels[2].powder+wheels[3].powder)*.5,
   ridgeL:Math.max(wheels[0].bank,wheels[1].bank),
@@ -54,12 +54,13 @@ class Track{
   const grip=(right?s.gripR:s.gripL)??s.grip
   // Excess tread speed in m/s comes from the driven axle. A broadside
   // slide, high road speed or engine revs alone cannot start this layer.
-  const spin=s.hand||s.brake?0:s.spin
+  const locked=(s.hand&&!s.fwd)||s.brake
+  const spin=locked?0:s.spin
   this.driveTarget=clip((spin-.9)/8.5)**.66
-  this.driveRate=s.hand||s.brake?this.lock:this.spinAttack
+  this.driveRate=locked?this.lock:this.spinAttack
   this.advance=spin*this.dt
-  const rear=(right?s.rearGripR:s.rearGripL)??grip
-  this.packTarget=clip(rear+.64*powder)
+  const driven=(right?s.driveGripR:s.driveGripL)??grip
+  this.packTarget=clip(driven+.64*powder)
   const speed=s.speed
   const movement=clip(speed*.31+spin*.21)
   const turning=Math.max(s.slide,Math.abs(s.slip)*1.13)
@@ -152,7 +153,7 @@ export class Road{
    if(s.brake&&!prev.brake)this.brakeTick=.38
    // Match the haptic release and recovery thresholds. A short axle
    // shudder on regaining grip varies with the peak excess tread speed.
-   if(s.hand||s.brake||s.shifting||s.gear!==prev.gear||s.gear<0)this.spinPeak=0
+   if((s.hand&&!s.fwd)||s.brake||s.shifting||s.gear!==prev.gear||s.gear<0)this.spinPeak=0
    else if(s.spin>2.1&&s.throttle>.35)this.spinPeak=Math.max(s.spin,this.spinPeak)
    else if(this.spinPeak&&s.spin<=.9){
     if(s.speed>1.6)this.catch=.37+.63*clip(this.spinPeak/8)

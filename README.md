@@ -1,16 +1,29 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer.
+Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744, 745, 940, 945, 850 eller 855, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer.
 
 ## Starta spelet
 
-Version 31 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 32 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Volvo 940, 945, 850 och 855 i version 32
+
+Tryck på bilnamnet i startvyn eller använd **G** för att välja direkt bland elva bilar. Du kan också bläddra med vänster och höger pil. Varje bil har egen lack och kan köras med Original, Turbo eller Busbygge.
+
+| Modell | Kaross | Drivning | Prova på parkeringen |
+| --- | --- | --- | --- |
+| 940 | Sedan | Bak | Styr in och ge ett kort gaspådrag för att få ut bakänden. |
+| 945 | Kombi | Bak | Ta med lite mer fart in i svängen och börja motstyra tidigt. |
+| 850 | Sedan | Fram | Lätta på gasen, sväng och dra handbromsen kort. Släpp och gasa mjukt för att räta upp bilen. |
+| 855 | Kombi | Fram | Ge bakänden tid att rotera och styr sedan mot utgången med lite gas. |
+
+På 850 och 855 drar framhjulen även när handbromsen låser bakhjulen. Hjulspinn, spår, snösprut och vibrationer följer den drivande axeln. Kombibilarna har 945 respektive 855 på registreringsskylten och 940 respektive 850 på bakluckan. Karosser, viktfördelning och fjädring är tolkningar för spelet.
 
 ## Märken i version 31
 
@@ -193,6 +206,7 @@ Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-place
 
 | Tangent | Funktion |
 | --- | --- |
+| G | Öppna listan över bilar i startvyn |
 | W A S D eller piltangenter | Gas, styrning, broms och back |
 | Mellanslag | Handbroms |
 | C | Byt mellan Nära, Följ och Överblick |
@@ -225,6 +239,7 @@ Bilarna är uppdelade i flera moduler.
 
 | Modul | Innehåll |
 | --- | --- |
+| `nineties.js`, `series940.js`, `series850.js` | Mått, hjul, karosser och inredning till 940, 945, 850 och 855 |
 | `coachwork.js` | Mått, stolpar och hjulhus |
 | `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
 | `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |

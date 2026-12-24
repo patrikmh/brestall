@@ -1,3 +1,4 @@
+import {models} from './classics.js'
 import {halls,masts,station,streetLamps} from './site.js'
 
 // Badges to win while driving about. Nothing has to be started and nothing can
@@ -31,13 +32,13 @@ export const feats=[
  {id:'tovader',group:2,name:'Töväder',how:'Hitta de fem snögubbarna och kör på dem.'},
  {id:'busvader',group:2,name:'Busväder',how:'Sladda ett helt varv på natten i snöyra.'},
  {id:'norrsken',group:2,name:'Norrsken',how:'Sladda ett helt varv under norrskenet. Det syns på natten när vädret är klart.'},
- {id:'familjen',group:3,name:'Hela familjen',how:'Sladda ett helt varv med var och en av de sju bilarna.'},
+ {id:'familjen',group:3,name:'Hela familjen',how:'Sladda ett helt varv med varje bil i garaget.'},
  {id:'guldet',group:3,name:'Fyra guld',how:'Ta guld i alla fyra utmaningarna.'},
  {id:'stolpskott',group:4,name:'Stolpskott',how:'Du körde på en lyktstolpe i minst 30 km/h.',secret:'Den här brukar lösa sig av misstag.'},
  {id:'fikapaus',group:4,name:'Fikapaus',how:'Du stod still i en minut med motorn i gång.',secret:'Ta det lugnt en stund.'}
 ]
 export const featNamed=id=>feats.find(f=>f.id===id)
-export const MEN=5,CARS=7
+export const MEN=5,CARS=models.length
 // Where the trees are sold, where they are wanted and where the pumps stand,
 // as centre and half size.
 const depot=halls.depot,sale=[50,-66,5.5,4.6],yard=[180,61,32,25]

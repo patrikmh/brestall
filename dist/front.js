@@ -151,7 +151,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  round.userData.shared=driving.userData.shared=true
  function addRound(body,[x,y,z],aux){
   if(gpu)for(const lens of body.children){
-   if(lens.material!==round&&lens.material!==driving)continue
+   if(lens.material!==round&&lens.material!==driving&&lens.material!==rectangular)continue
    const g=lens.geometry,p=new T.Vector3(),{position,uv}=g.attributes
    lens.updateMatrix()
    const bounds=new T.Box3()
@@ -173,6 +173,8 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  silver.userData.shared=true
  const insert=(kind,old,id=0)=>gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{day,kind:{value:kind},early:{value:old?1:0},powerBeam,turnSignal:turns[id]},side:T.DoubleSide}):flat([0xffe6be,0x939493,0xef7918,0xcacdd3][kind])
  const lenses=[false,true].map(old=>[0,1,2,3,2,3].map((n,i)=>insert(n,old,i>3?1:0)))
+ const rectangular=lenses[0][0]
+ rectangular.userData.shared=true
  // Limit flare to the visible side of the car, with a continuous fade in
  // grazing views. Depth testing remains on for poles and other foreground objects.
  const hot=[],repeaters=[],flares=new WeakMap()
@@ -201,6 +203,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  function update(beam,indicator=0){
   powerBeam.value=beam
   if(!gpu){
+   rectangular.color.set(beam>.5?0xfffee7:0xffe6be)
    round.color.set(beam>.5?0xfffee7:0xffdcab)
    driving.color.set(beam>.5?0xfef1ae:0x92979c)
   }
@@ -328,5 +331,5 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
   }
  }
- return {fit,update,powerBeam,aim,round,driving,addRound}
+ return {fit,update,powerBeam,aim,round,rectangular,driving,addRound}
 }
