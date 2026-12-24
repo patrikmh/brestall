@@ -129,11 +129,19 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
    assert.ok(body.userData.outlet.z>spec.base/2)
    assert.ok(body.userData.stop&&body.userData.rs)
   }
-  for(const [name,material] of [['front',ctx.headlamp],['rear',ctx.brakeChamber],['reverse',ctx.backChamber]]){
+  const lamps=[['front',ctx.headlamp],['reverse',ctx.backChamber]]
+  if(nineties[model])lamps.push(['rear',ctx.red],['brake',ctx.brakeChamber])
+  else lamps.push(['rear',ctx.brakeChamber])
+  for(const [name,material] of lamps){
    const [x,y,z]=body.userData.classicLights[name]
    p.set(s*x,y,z)
    assert.ok((name==='front'?-z:z)>spec.base/2&&x>.2,tag+' '+name+' light location')
    assert.ok(bounds.get(material)?.some(b=>b.distanceToPoint(p)<.065),tag+' '+name+' glow near lens')
+   // The white and red lenses sit closer together than the bounds tolerance.
+   if(nineties[model]&&name!=='front'){
+    const ray=new T.Raycaster(new T.Vector3(s*x,y,3),new T.Vector3(0,0,-1))
+    assert.ok(ray.intersectObject(body,true)[0]?.object.material===material,tag+' '+name+' glow on wrong lens')
+   }
   }
   const blinkers=bounds.get(ctx.indicators[s<0?0:1])
   for(const end of [-1,1])assert.ok(blinkers?.some(b=>{

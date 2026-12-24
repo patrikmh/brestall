@@ -389,7 +389,8 @@ export function series940(ctx){
  stop.rotation.x=tilt;stop.userData.noBatch=true;body.userData.stop=stop
  body.userData.classicLights={
   front:[.553,fy,nose-.032],
-  rear:[estate?.779:.586,estate?.794:.747,tail+.024],
+  rear:[estate?.779:.586,estate?.603:.65,tail+.024],
+  brake:[estate?.779:.586,estate?.871:.797,tail+.024],
   reverse:[estate?.779:.509,estate?.783:.725,tail+.024]
  }
 

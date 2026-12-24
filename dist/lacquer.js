@@ -60,6 +60,7 @@ uniform float stationWagon,earlyCar,noon,midnight,overcast,noseSign,axle,panelDr
 uniform vec4 residue;
 uniform vec2 pigment,opening,glassFeatures;
 uniform vec4 rearOptics;
+uniform vec2 brakeOptics;
 uniform vec2 plateDatum;
 varying vec3 localPos,localNor;
 ${panelMapping}${localLights}
@@ -146,7 +147,8 @@ const spill=`
  vec2 reversing=vec2(mix(mix(.515,.59,earlyCar),.792,stationWagon),mix(.692,.743,stationWagon));
  vec2 running=vec2(mix(mix(.643,.501,earlyCar),.78,stationWagon),.575);
  if(plateDatum.x>0.){
-  brake=running=rearOptics.xy;
+  running=rearOptics.xy;
+  brake=brakeOptics;
   reversing=rearOptics.zw;
  }
  vec2 panel=vec2(across,panelY);
@@ -186,6 +188,7 @@ export function lacquer(material,options){
   // The actual lamp and plate positions are known once the shell is built.
   const lamps=body?.userData.classicLights
   own.plateDatum={value:lamps?[body.userData.plateY,lamps.rear[2]-.064]:[0,2.305]}
+  own.brakeOptics={value:lamps?(lamps.brake??lamps.rear).slice(0,2):[0,0]}
   own.rearOptics={value:lamps?[...lamps.rear.slice(0,2),...lamps.reverse.slice(0,2)]:[0,0,0,0]}
   Object.assign(shader.uniforms,own);varyings(shader)
   shader.fragmentShader=declare+shader.fragmentShader

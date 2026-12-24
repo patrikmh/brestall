@@ -351,7 +351,8 @@ export function series850(ctx){
  }
  body.userData.classicLights={
   front:[.515,.641,nose-.03],
-  rear:estate?[.747,.803,tail+.022]:[.622,.659,tail+.024],
+  rear:estate?[.778,.891,tail+.022]:[.622,.659,tail+.024],
+  brake:estate?[.778,.733,tail+.022]:[.485,.715,tail+.024],
   reverse:estate?[.75,.809,tail+.022]:[.669,.73,tail+.023]
  }
 

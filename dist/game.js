@@ -400,16 +400,16 @@ function build(model,color){
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
    unlitRed,indicators:rearIndicators,headlamp:modern?frontUnit.rectangular:frontUnit.round,driving:frontUnit.driving,shield,...fittings})
   body.userData.rear.bus={stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0}}
-  const {front,rear,reverse}=body.userData.classicLights
+  const {front,rear,brake=rear,reverse}=body.userData.classicLights
   frontUnit.addRound(body,front,body.userData.classicLights.aux)
   if(R.isWebGLRenderer){
    seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b:modern?.bPost??(model===544?.514:.194),dark:gap})
    if(body.userData.rs)fuse(body.userData.rs)
   }
   for(const s of [-1,1]){
-   const [x,y,z]=rear,[u,v,w]=reverse
+   const [x,y,z]=rear,[bx,by,bz]=brake,[u,v,w]=reverse
    tails.push(glow(body,s*x,y,z+.016,.37,.31,0xff2605,.51))
-   stops.push(glow(body,s*x,y,z+.022,.48,.41,0xff1708,0))
+   stops.push(glow(body,s*bx,by,bz+.022,.48,.41,0xff1708,0))
    backs.push(glow(body,s*u,v,w+.013,.31,.26,0xfff3d9,0))
   }
  }else buildLaterBody()
@@ -1758,7 +1758,7 @@ footBrake=!!brake
 const open=(gas||reverse)&&!brake
 throttle=approach(throttle,open?(reverse?pressure:pedal):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
-const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake,rpm,throttle,trim,partial)
+const torque=driveUnit.step(dt,gas,reverse||stop||(hand&&!chassis.fwd)||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
 chassis.step(dt,u,l,x,z,-fx,rx,snow,throttle,torque,trim,brake,hand,reverse,plough)
 grip=chassis.grip
