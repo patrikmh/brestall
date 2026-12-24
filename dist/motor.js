@@ -2,6 +2,7 @@
 // and in the deterministic PCM tests. An optional bank adds real textures.
 import {Band,Redblock,clip,readBank} from './redblock.js'
 import {Road} from './road-audio.js'
+import {Crash} from './crash-audio.js'
 
 const defaults={
  session:0,model:745,trim:0,rpm:850,throttle:0,boost:0,gear:1,hand:false,brake:false,
@@ -22,6 +23,7 @@ export class Motor{
   this.controls={...defaults}
   this.engine=new Redblock(rate)
   this.road=new Road(rate)
+  this.crash=new Crash(rate)
   this.road.update(defaults,defaults,true)
   this.seed=85241
   this.crack=new Band(1790,.72,rate)
@@ -57,11 +59,13 @@ export class Motor{
  }
  set(data){
   const prev=this.controls
-  const s={...prev,impact:0,pop:0,chime:0,ignition:false,...data}
+  const s={...prev,impact:0,pop:0,chime:0,ignition:false,crash:null,alarm:0,...data}
+  if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
+  this.crash.alarm=s.alarm
   if(s.chime>0)this.notes=(chimes[s.chime-1]??[]).map(([wait,hz,gain,fade])=>({t:-wait,hz,gain,fade}))
   const changed=s.session!==prev.session||s.trim!==prev.trim||s.model!==prev.model
   if(changed){
-   this.echo.fill(0);this.bang=0;this.popTime=1
+   this.echo.fill(0);this.bang=0;this.popTime=1;this.crash.list.length=0
    this.wall=s.wall;this.roof=s.roof;this.wallDelay=s.wallDelay*this.rate
   }
   // A paused or muted interval is not a pedal edge or a gear change.
@@ -113,12 +117,14 @@ export class Motor{
    if(near<0)near+=len
    if(far<0)far+=len
    const roof=.31*this.roof*echo[near],lot=.082*echo[far]
+   // Only a crash needs its own noise, so that the rest sounds the same.
+   const crash=this.crash;if(crash.busy)crash.step();else crash.l=crash.r=0
    const source=motor+bang
-   echo[this.idx]=source+.21*(road.l+road.r)
+   echo[this.idx]=source+.21*(road.l+road.r)+.30*(crash.l+crash.r)
    if(++this.idx===len)this.idx=0
    const centre=source*this.proximity+wall+roof+lot+(this.notes.length?this.bell():0)
    const side=wall*this.wallPan*.69+tail*source+.13*roof-.19*lot
-   const l=centre+road.l-side,r=centre+road.r+side
+   const l=centre+road.l-side+crash.l,r=centre+road.r+side+crash.r
    // A bounded soft knee gives the pop headroom even on a mono phone.
    // Remove the DC component of the asymmetric cylinder pulses after
    // waveshaping. A 16 Hz corner retains the fundamental at idle.
@@ -303,7 +309,7 @@ export function createMotor(report=()=>{}){
  }
  return {
   set(d){
-   latest={...d,pop:0,impact:0,chime:0,ignition:false}
+   latest={...d,pop:0,impact:0,chime:0,crash:null,ignition:false}
    if(d.ignition)pendingStart=true
    if(!audible())return
    if(primary||queued){

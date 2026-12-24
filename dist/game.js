@@ -1514,9 +1514,9 @@ function updateMotor(ignition=false,now){
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
   rpm,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
-  storm:climate.storm.value,camera:rig.view,chime
+  storm:climate.storm.value,camera:rig.view,chime,crash:noises.length?noises:null,alarm:wailing
  })
- impact=chime=pat=0
+ impact=chime=pat=wailing=0;noises=[]
 }
 function clear(){
  controller.reset();feedback.stop();keys={};axis=0
@@ -1744,6 +1744,7 @@ function strike(h){
   }
  }
  const some=isTouch?.6:1
+ if(d.broken.length)hear('lamp',5+h.force*.4)
  for(const l of d.broken){const n=Math.round(some*(l.main?16:7));l.z<0?out(l.main?'lens':'amber',l.x,l.y,l.z,n,1.4+h.force*.16):(out('red',l.x,l.y,l.z,n,1.4+h.force*.14),out('amber',l.x,l.y,l.z,n>>1,1.4+h.force*.14))}
  if(d.deep>.03){const flakes=Math.round(some*min(14,4+d.deep*40));out(cars[choice].paint.color.toArray(),h.u/wide,min(.9,(h.low+min(h.top,1))/2+.1),h.v,flakes,1.2+h.force*.14);out('black',h.u/wide,.45,h.v,flakes>>1,1.2+h.force*.14)}
  if(d.broken.length)darken()
@@ -1767,13 +1768,20 @@ const peek={angle:0,want:0,still:9,seen(h){if(h.v<.9&&h.force>4)this.still=0},re
 // some of them have an alarm.
 function wreck(p){
  const h=p.hit,c=p.car,s=-sin(p.yaw),k=-cos(p.yaw),dx=h.x-c.x,dz=h.z-c.z
+ if(p.struck>1.6)hear('metal',p.struck,h.x,h.z)
  if(p.struck>3.2)p.shed(true,(a,b,e,r)=>burstSnow(a,b,e,r,{vx:p.vx,vz:p.vz,speed:p.struck*.5}))
  if(p.alarmed&&p.struck>1.2&&!(p.alarm>0))p.alarm=24
  if(p.struck<1.6)return
  const d=damage.dent(c.group,{u:dx*k-dz*s,v:dx*s+dz*k,nu:h.nx*k-h.nz*s,nv:h.nx*s+h.nz*k,wide:h.wide,low:.28,top:1.05,force:p.struck*.72},p.size)
  if(d.deep>.03)for(let i=0;i<(isTouch?8:16);i++)shards.fling(i%3?'red':'lens',h.x+(rnd()-.5)*.8,.55+.3*rnd(),h.z+(rnd()-.5)*.8,(rnd()-.5)*4,1+2*rnd(),(rnd()-.5)*4)
 }
-let wailing=0
+let wailing=0,noises=[]
+// What can be heard of something at this place: how loud and from which side.
+function hear(kind,force,px=x,pz=z){
+ const dx=px-x,dz=pz-z,d=hypot(dx,dz),f=force/(1+d*.10);if(f<.35)return
+ const same=noises.find(q=>q[0]===kind);if(same){same[1]=min(16,hypot(same[1],f));return}
+ if(noises.length<6)noises.push([kind,f,d>2?(cos(view)*dx-sin(view)*dz)/d:0])
+}
 function wail(p,dt){
  p.alarm-=dt;const on=p.alarm>0&&p.alarm%.74>.37;p.car.own.awake.value=on?1.3:p.car.awake
  if(p.alarm>0)wailing=max(wailing,1/(1+hypot(p.x-x,p.z-z)*.09))
@@ -1786,6 +1794,8 @@ function crashed(dt){
  for(const k of flew)impact=max(impact,min(k.mass<60?1.1:3,k.force*heft(k.mass)))
  for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw()}if(p.struck>.8)wreck(p);p.struck=0;if(p.alarm>0)wail(p,dt)}
  shards?.update(dt)
+ for(const h of met)if(h.speed>.35)hear(h.made,h.speed*(h.made==='snow'?.8:1),h.x,h.z)
+ for(const e of loose?.listen()??[])hear(e.kind,e.force,e.x,e.z)
  met.sort((a,b)=>b.force-a.force)
  if(met[0]?.force>1){rig.jolt(met[0].force,cl(-met[0].nu+(rnd()-.5)*.4,-1,1));peek.seen(met[0])}
  for(const h of met.slice(0,2))if(h.force>1.5)strike(h)
