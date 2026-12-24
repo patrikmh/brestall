@@ -1,9 +1,9 @@
-import {backlight,coldSky,sideGlass,glWheelCover} from './glasslite.js'
+import {backlight,coldSky,sideGlass,ninetiesSideGlass,glWheelCover,ninetiesScreens} from './glasslite.js'
 import {carShade,casterMesh} from './occlusion.js'
 import {lacquer,setPigment,trimFinish,glazing,roofEdge,updatePatina} from './lacquer.js'
 import {makeLampRig,rearLens} from './lamps.js'
 import {finishRegistration} from './registration.js'
-import {cabin,seatDriver} from './cabin.js'
+import {cabin,seatDriver,ninetiesCabin} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
 import {windSheets} from './spindrift.js'
 import {createTrials,trials} from './trials.js'
@@ -49,6 +49,7 @@ import {groundMesh} from './groundmesh.js'
 import {buildWorld} from './scenery.js'
 import {reserveScenery} from './reserve.js'
 import {createFront} from './front.js'
+import {createNinetiesOptics} from './optics90.js'
 import {cluster} from './dials.js'
 import {classicSpecs,models,modelName} from './classics.js'
 import {pv544} from './pv544.js'
@@ -367,8 +368,11 @@ if(steeringFace)steeringFace.map.colorSpace=T.SRGBColorSpace
 const rearIndicators=[lensMat(0xff7108,.15),lensMat(0xff7108,.15)]
 for(let m of rearIndicators){m.userData.shared=true;m.emissive.set(0xff9215)}
 const shield=canvas(384,384,makeMedallion)
+const shield90=canvas(384,384,(c,w,h)=>makeMedallion(c,w,h,true))
+shield90.anisotropy=4
 shield.anisotropy=4
 const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day})
+const optics90=createNinetiesOptics({gpu:!!R.isWebGLRenderer,day:climate.day,powerBeam:frontUnit.powerBeam})
 function build(model,color){
  const vintage=classicSpecs[model],modern=nineties[model],direct=vintage||modern,spec=direct||variants[model]
  const wagon=model%10===5,old=model<500||model===544,ax=spec.base*.5
@@ -392,7 +396,8 @@ function build(model,color){
  glass.forceSinglePass=true
  // The 244's rain channel sweeps into a rounded quarter light. The
  // backlight and side opening share one measured C-pillar profile.
- const sidePane=R.isWebGLRenderer?glass:new T.MeshBasicMaterial({map:sideGlass(canvas,wagon,old)})
+ const sidePane=R.isWebGLRenderer?glass:new T.MeshBasicMaterial({map:modern?ninetiesSideGlass(canvas,spec):sideGlass(canvas,wagon,old)})
+ const screens=modern&&!R.isWebGLRenderer?ninetiesScreens(canvas,model):null
  const sedan240=model===244
  const width=old?.884:.895,top=old?1.423:1.408
  const gap=std(0x090a0d,.38,.12,{side:T.DoubleSide})
@@ -400,16 +405,19 @@ function build(model,color){
  if(direct){
   const fittings=classicTrim({T,model,body,box,rounded,gpu:R.isWebGLRenderer,mesh,canvas,std,gap,bright,mould})
   const make=modern?(modern.fwd?series850:series940):model===544?pv544:series140
-  make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,
+  const lamps=modern?optics90.get(modern.fwd):{headlamp:frontUnit.round,driving:frontUnit.driving}
+  make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,screens,
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
-   unlitRed,indicators:rearIndicators,headlamp:modern?frontUnit.rectangular:frontUnit.round,driving:frontUnit.driving,shield,...fittings})
+   unlitRed,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
   body.userData.rear.bus={stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0}}
   const {front,rear,brake,reverse}=body.userData.classicLights
   const stop=brake||rearLens(body,brakeChamber)||rear
   const turn=rearLens(body,rearIndicators[1])||rear
   body.userData.rear.head=new V(...front)
-  frontUnit.addRound(body,front,body.userData.classicLights.aux)
+  if(modern)optics90.fit(body,lamps)
+  frontUnit.addRound(body,front,body.userData.classicLights.high??body.userData.classicLights.aux)
   if(R.isWebGLRenderer){
+   if(modern)ninetiesCabin({body,spec,box,rounded,cyl,loft,std,dark:gap,alloy,mould})
    seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b:modern?.bPost??(model===544?.514:.194),dark:gap})
    if(body.userData.rs)fuse(body.userData.rs)
   }
@@ -1021,7 +1029,7 @@ function build(model,color){
    }
   }
   stamp('VINTER  •  NORD',0,.116,23,213)
-  stamp(modern?.fwd?'205/50 R16  •  M+S':model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
+  stamp(modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
   for(let k of [-1,1])for(let i=-5;i<=5;i++){
    c.save();c.rotate(k*pi*.5+.068*i);c.fillStyle=i%2?'#333741':'#1c1c21';c.fillRect(-2,-236,4,19);c.restore()
   }
@@ -1046,7 +1054,7 @@ function build(model,color){
  const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
-  wheel.scale.set(modern?.fwd ? .886 : vintage ? .785 : old ? .896 : .932,spec.rolling/.323,spec.rolling/.323)
+  wheel.scale.set(modern ? modern.tyre/.2234 : vintage ? .785 : old ? .896 : .932,spec.rolling/.323,spec.rolling/.323)
   const pickup={value:.058,radius:spec.rolling,hub:model===544?.123:vintage?.096:0}
   wheels.push({pivot,wheel,z,radius:spec.rolling,pickup})
   let N=R.isWebGLRenderer?(isTouch?28:40):24
@@ -1054,12 +1062,12 @@ function build(model,color){
   let tor=(r,d,m,q)=>{let a=mesh(wheel,new T.TorusGeometry(r,d,isTouch?4:6,N),m,s*q,0,0);a.rotation.y=pi/2}
   if(tyreShape)mesh(wheel,tyreShape,rubber).rotation.x=s*.13+z
   else{
-   rim(.322,.145,rubber)
+   rim(.322,modern?.082:.145,rubber)
    for(let i of [-1,1])tor(.283,.039,rubber,i*.064)
-   rim(.269,.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
+   rim(.269,modern?.092:.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
   }
   let stamped=model===745||model===244,classic=model===244
-  if(!vintage){
+  if(!vintage&&!modern){
    rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
    tor(.199,.008,bright,.105)
   }
@@ -1068,7 +1076,7 @@ function build(model,color){
   if(vintage){
    classicWheel({model,s,wheel,loft,tor,rim,T,gpu:R.isWebGLRenderer,bright,mould,shadowTrim,std,coat})
   }else if(modern){
-   alloyWheel({fwd:modern.fwd,s,wheel,loft,tor,rim,bright,mould,alloy,std})
+   alloyWheel({T,fwd:modern.fwd,s,wheel,loft,tor,rim,bright,mould,std,mesh,cyl,canvas,gpu:R.isWebGLRenderer,rear:z>0})
   }else if(glCap&&!R.isWebGLRenderer){
    mesh(wheel,new T.CircleGeometry(.196,N),glCap,s*.131,0,0).rotation.y=s*pi*.5
   }else if(glCap){
@@ -1141,7 +1149,7 @@ function build(model,color){
    rim(.031,.01,0x243044,.146)
    box(wheel,s*.153,0,0,.003,.008,.057,bright)
   }
-  if(!vintage&&R.isWebGLRenderer){
+  if(!vintage&&!modern&&R.isWebGLRenderer){
    if(classic||!old){
     const x0=classic?.165:stamped?.165:.155
     let disc=mesh(wheel,new T.PlaneGeometry(.049,.049),new T.MeshBasicMaterial({map:shield,transparent:true,color:0x9ca5ab}),s*x0,0,0)
@@ -1154,7 +1162,7 @@ function build(model,color){
    }
   }
   if(glCap)cyl(wheel,s*.126,.16,.026,.0048,.033,rubber,8).rotation.z=pi/2
-  else cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
+  else if(!modern)cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
   if(sidewall){
    mesh(wheel,band,sidewall).rotation.y=s*pi*.5
    box(wheel,s*.125,-.198,0,.014,.013,.052,alloy)
@@ -1606,6 +1614,7 @@ function updateBeams(dt){
   m.color.set(!R.isWebGLRenderer&&lit?0xffe379:vintage?0xb54b09:R.isWebGLRenderer?0xff7108:0xdd6e09)
  }
  frontUnit.update(beam,blink)
+ optics90.update(blink)
 }
 
 function toggleLights(){
@@ -2411,11 +2420,15 @@ for(let i=max(0,mark-450);i<mark;i++){
  draw(marks,print)
 }
 c.putImageData(img,0,0);speedFilter()
-function spot(x,y,z,size,color){
+const modernLamps=body.userData.classicLights?.high
+function hidden(u,v,q){
+ return u>=0&&u<W&&v>=0&&v<H&&q+.0008<depth[(v|0)*W+(u|0)]
+}
+function spot(x,y,z,size,color,checkDepth=false){
  const p=temp.set(x,y,z).applyMatrix4(mat)
  if(p.z>-.08)return
  const k=-f/p.z,u=W*.5+p.x*k,v=H*.5-p.y*k,r=size*k
- if(u+r<0||v+r<0||u-r>W||v-r>H)return
+ if(u+r<0||v+r<0||u-r>W||v-r>H||(checkDepth&&hidden(u,v,-1/p.z)))return
  const grad=c.createRadialGradient(u,v,0,u,v,r)
  // Preserve each puff's hue as its alpha falls. Blending towards
  // transparent black gives overlapping snow clouds a sooty rim.
@@ -2439,22 +2452,42 @@ if(exhaustFlash.energy>0){
  spot(p.x+axis.x*.38,max(.018,p.y-.18),p.z+axis.z*.38,.59,'#ff6d164d')
  c.globalAlpha=1
 }
+// A distant lamp behind a solid pillar or a door should not shine
+// through the silhouette in the software inspection view.
+const maskGlare=!!modernLamps&&!playing
 for(let p of poles){
  c.globalAlpha=1-climate.day.value*.91
- spot(p.x,10.48,p.y,10,'#ff912a32');spot(p.x,15.7,p.y,6,'#ff912adb')}c.globalAlpha=1
+ spot(p.x,10.48,p.y,10,'#ff912a32',maskGlare);spot(p.x,15.7,p.y,6,'#ff912adb',maskGlare)}c.globalAlpha=1
 // Soft spill around the entrance, pumps and the closed supermarket.
 if(z<0||abs(z)<30){
  c.globalAlpha=.73*(1.-climate.day.value*.84)
- for(const sx of [-64,30])spot(sx,4.27,-71.66,6.1,'#f8964045')
- for(const sx of [-35,4])spot(sx,1.81,-54.23,3.8,'#ffe7c42e')
- spot(-43,6.09,-74.26,14.7,'#ffb74225')
+ for(const sx of [-64,30])spot(sx,4.27,-71.66,6.1,'#f8964045',maskGlare)
+ for(const sx of [-35,4])spot(sx,1.81,-54.23,3.8,'#ffe7c42e',maskGlare)
+ spot(-43,6.09,-74.26,14.7,'#ffb74225',maskGlare)
  c.globalAlpha=1
 }
-for(let a of [...tails,...body.userData.rear.stops,...body.userData.rear.backs]){if(!a.material.opacity)continue;let p=a.getWorldPosition(new V);if(e[8]*fx+e[10]*fz<.1){spot(p.x,p.y,p.z,.109+.197*a.material.opacity,body.userData.rear.backs.includes(a)?'#fff5d84b':'#ff12004a')}}
+for(let a of [...tails,...body.userData.rear.stops,...body.userData.rear.backs]){if(!a.material.opacity)continue;let p=a.getWorldPosition(new V);if(e[8]*fx+e[10]*fz<.1){spot(p.x,p.y,p.z,.109+.197*a.material.opacity,body.userData.rear.backs.includes(a)?'#fff5d84b':'#ff12004a',maskGlare)}}
+// The CPU renderer draws no sprites. Place the two halos exactly on
+// each pair of bowls, and test the centre against the car's depth.
+if(modernLamps){
+ const weight=T.MathUtils.smoothstep(e[8]*fx+e[10]*fz,.35,.92)
+ if(weight>0){
+  const lights=body.userData.classicLights
+  c.globalAlpha=weight*(1-.56*climate.day.value)
+  for(const s of [-1,1])for(const point of [lights.front,lights.high]){
+   const high=point===lights.high
+   if(high&&beam<.01)continue
+   const p=temp.fromArray(point)
+   p.x*=s;p.z-=.02;p.applyMatrix4(body.matrixWorld)
+   spot(p.x,p.y,p.z,high?.21*beam:.17+.08*beam,high?'#ffcd803c':'#ffdc8636',true)
+  }
+  c.globalAlpha=1
+ }
+}
 c.globalCompositeOperation='source-over'
 for(let puff of mist.pool)if(puff.life>0){
  let p=puff.position;c.globalAlpha=puff.alpha*(puff.steam?.29:.24)
- spot(p.x,p.y,p.z,puff.radius*.5,puff.shade||'#d7e1ef')}
+ spot(p.x,p.y,p.z,puff.radius*.5,puff.shade||'#d7e1ef',modernLamps&&puff.steam)}
 {
  c.globalAlpha=.78;c.fillStyle='#e2edfa'
  for(let i=0;i<grainPos.length;i+=6)if(grainPos[i+1]>0){

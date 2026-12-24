@@ -27,7 +27,8 @@ function makeCar(id){
  assert.equal(glass.uniforms.patina,paint.uniforms.patina)
  assert.equal(glass.uniforms.glassFeatures.value[0],id===544?0:1)
  const [base,span]=glass.uniforms.wireGrid.value
- assert.ok(base>.86&&base+span<1.46&&span>.29)
+ if(id===850)assert.deepEqual([base,span],[1.018,.289])
+ else assert.ok(base>.86&&base+span<1.46&&span>.29)
  const {z,y,half}=roofEdge(id)
  assert.ok(z>.7&&z<2.35&&y>1.3&&y<1.55&&half>.4&&half<.72)
  assert.equal(z>2,opts.wagon)

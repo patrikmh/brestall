@@ -30,7 +30,17 @@ Prova först en 144 och sedan en 850 med Original. B20-motorn drar bäst på lå
 
 [Alla specifikationer, källor och uppmätta tider på packad snö](docs/drivlinor.md) finns samlade för elva originalbilar och sex fabriksbaserade turbovarianter. Övriga turbobyggen och Busbygge är egna trimningar. Kör `node tests/specifications.mjs` för att jämföra dem.
 
-## Volvo 940, 945, 850 och 855 i version 32
+## Volvo 940, 945, 850 och 855 i version 34
+
+[Se stolparnas vinklar](docs/volvo-stolpar-v34.webp) · [Ritningar och sprängskisser](docs/volvo-ritningar-v34.md) · [Tre vyer per bil](docs/volvo-v34.webp) · [Fronter](docs/volvo-fronter-v33.webp) · [Referensbibliotek](docs/volvo-referenser-v33.md)
+
+Version 34 justerar takbågar, vindrutor, dörröppningar, stolpar och fasta sidorutor. Jämför särskilt lastutrymmets sidoruta på 945 och 855. Bakkanten är brantare på 855. I ritningsbladet anges vinklarna från lodlinjen, mätta i spelmodellen.
+
+I startvyn kan du dra för att rotera bilen och nypa med två fingrar för att zooma. Tryck på helljusknappen eller **H** för att vända fram fronten från startläget. Tryck igen för att se halvljuset i samma vinkel.
+
+På 940 sitter en svart rutgrill. På 945 sitter en grill med stående kromribbor. Båda har den europeiska lyktan med inbyggt dimljus och delade hörnglas. 850 och 855 har den senare, lägre strålkastaren med två reflektorer bakom ett glas. De har också klara blinkersglas och en lackad spoiler med runda dimljus.
+
+De fyra karosserna följer Volvos längd, bredd, höjd, hjulbas och spårvidder. Detaljer mellan dessa mått bygger på foton och reservdelskataloger. Grillarna och fälgarna är valda exempel på tidstypisk utrustning.
 
 Tryck på bilnamnet i startvyn eller använd **G** för att välja direkt bland elva bilar. Du kan också bläddra med vänster och höger pil. Varje bil har egen lack och kan köras med Original, Turbo eller Busbygge.
 

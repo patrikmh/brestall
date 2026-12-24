@@ -43,11 +43,12 @@ export function makeLampRig(){
   const blink=flash.value=gpu?filament(flash.value,signal,dt):signal
   r.bus.stopLamp.value=stop;r.bus.reverseLamp.value=back;r.bus.signalSide.value=blink
   body.userData.residue.value.z=stop;body.userData.residue.value.w=back
-  r.red.emissiveIntensity=1.06+4.74*stop
+  const sharedStop=model!==940&&model!==850&&model!==855?stop:0
+  r.red.emissiveIntensity=1.06+4.74*sharedStop
   r.brakeChamber.emissiveIntensity=.037+7.163*stop
   r.backChamber.emissiveIntensity=.048+4.752*back
   if(!gpu){
-   r.red.color.set(braking?0xff5843:0xf7231b)
+   r.red.color.set(sharedStop?0xff5843:0xf7231b)
    r.backChamber.color.set(reverse?0xfffced:0x9f9e9c)
    r.brakeChamber.color.set(braking?0xff3722:0x760611)
   }
@@ -69,7 +70,7 @@ export function makeLampRig(){
    // illuminating the ground even when the lens itself is out of sight.
    const u=cam.x-b.x,w=cam.z-b.z
    const facing=(u*sn+w*cs)/Math.sqrt(.01+u*u+w*w)
-   const level=group===0?.51+.42*stop:group===1?stop:group===2?.85*back:.62*Math.max(0,blink*(side?1:-1))
+   const level=group===0?.51+.42*sharedStop:group===1?stop:group===2?.85*back:.62*Math.max(0,blink*(side?1:-1))
    sprite.material.opacity=level*MathUtils.smoothstep(facing,-.12,.62)
    sprite.visible=sprite.material.opacity>.001
   }

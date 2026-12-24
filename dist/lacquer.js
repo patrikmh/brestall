@@ -383,11 +383,20 @@ export function glazing(material,options){
   :wagon?old?[.941,.395,.008,-.009]:[.914,.426,.001,-.010]
   :old?[.932,.410,0,0]:[.885,.435,0,0]
  own.wireGrid={value:grid}
+ const car=options.body?.userData.classic
+ const series=car?.year===1995
+ // Origin and height of the demister grid, followed by the centre of
+ // the high stop lamp. The 850 carries its lamp in the spoiler.
+ const pane=series?(car.fwd?
+  (options.wagon?[.989,.358,1.399,1]:[1.018,.289,1.044,1]):
+  (options.wagon?[.928,.413,.959,1]:[1.028,.304,1.058,1])):[0,0,0,0]
+ own.rearGrid={value:pane}
+ if(series)own.wireGrid.value=[pane[0],pane[1],0,0]
  material.userData.shared=true;material.premultipliedAlpha=true
  material.customProgramCacheKey=()=>'glazing'
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,own);varyings(shader)
-  shader.fragmentShader=declare+shader.fragmentShader
+  shader.fragmentShader='uniform vec4 rearGrid;\n'+declare+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
  float h=localPos.y,along=localPos.z*noseSign,across=abs(localPos.x);
@@ -457,6 +466,12 @@ export function glazing(material,options){
  vec3 gloss=(radiance*openRay+min(yardLights(at,ray)*2.6,vec3(4.))*openRay*(1.-.92*noon))*mirror*(1.-.86*cover);
  vec3 crystals=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*cover;
  crystals+=vec3(.248,.003,.001)*glassFeatures.y*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
+ float traceWidth=max(.021,fwidth(heater));
+ float copper=rearGrid.w*rearPane*(1.-smoothstep(.0,.032+.46*traceWidth,abs(fract(heater+.5)-.5)));
+ copper*=step(.5,heater)*step(heater,13.5)*min(1.,.07/traceWidth)*(1.-smoothstep(.43,1.,traceWidth));
+ crystals+=vec3(.23,.005,.002)*rearGrid.w*rearPane*residue.z*exp(-across*10.-abs(h-rearGrid.z)*32.);
+ crystals+=copper*vec3(.091,.042,.016);
+ cover+=copper*.36*(1.-cover);
  // The long side lights and tailgate pick up the blue horizon above
  // the car. Keep the centre brake light visible through the heated pane.
  float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
