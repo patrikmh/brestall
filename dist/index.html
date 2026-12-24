@@ -5,10 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#111a24">
 <title>Bre’ställ · Depot Mantorp</title>
-<!-- Keep cached modules from earlier releases out of the v33 drivetrain and garage. -->
+<!-- Keep cached modules from earlier releases out of the v34 car materials and lighting. -->
 <script type="importmap">
 {
   "imports": {
+    "./tail.js": "./tail.js?v=34",
+    "./registration.js": "./registration.js?v=34",
+    "./lamps.js": "./lamps.js?v=34",
+    "./badges.js": "./badges.js?v=34",
     "./cabin.js": "./cabin.js?v=32",
     "./chassis.js": "./chassis.js?v=33",
     "./classicTrim.js": "./classicTrim.js?v=32",
@@ -18,19 +22,19 @@
     "./redblock.js": "./redblock.js?v=33",
     "./dials.js": "./dials.js?v=32",
     "./feats.js": "./feats.js?v=32",
-    "./front.js": "./front.js?v=32",
+    "./front.js": "./front.js?v=34",
     "./garage.js": "./garage.js?v=33",
     "./haptics.js": "./haptics.js?v=32",
-    "./lacquer.js": "./lacquer.js?v=32.1",
+    "./lacquer.js": "./lacquer.js?v=34",
     "./nineties.js": "./nineties.js?v=33",
     "./road-audio.js": "./road-audio.js?v=32",
     "./series850.js": "./series850.js?v=32.1",
     "./series940.js": "./series940.js?v=32.1",
-    "./snowfield.js": "./snowfield.js?v=32.1"
+    "./snowfield.js": "./snowfield.js?v=34"
   }
 }
 </script>
-<link rel="modulepreload" href="game.js?v=33">
+<link rel="modulepreload" href="game.js?v=34">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
@@ -301,4 +305,4 @@ h1{text-transform:none}
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js?v=33"></script></body></html>
+<script type="module" src="game.js?v=34"></script></body></html>
