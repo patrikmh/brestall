@@ -47,7 +47,7 @@ import {pv544} from './pv544.js'
 import {series140} from './series140.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
 import {Chassis,travel,pedalRate} from './chassis.js'
-import {Driveline} from './driveline.js'
+import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
 import {surroundings} from './road-audio.js'
@@ -1739,7 +1739,7 @@ else if(!reverse){
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
 footBrake=!!brake
 const open=(gas||reverse)&&!brake
-throttle=approach(throttle,open?(reverse?pressure:pedal):0,pedalRate(open),dt)
+throttle=approach(throttle,open?(reverse?pressure:opening(pedal,chassis.cruise)):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
 const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
@@ -2123,7 +2123,7 @@ if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)driv
 updateMotor(false,now)}
 if(!playing&&showFront)orbit+=angle(2.23-orbit)*(1-Math.exp(-7*dt))
 let a=playing?view:yaw+orbit+.59+(inspect.active?0:.064*sin(time*.27))
-rig.pose(cam,dt,playing,x,z,a,speed,omega,slip,heave,roll,plough,time,isTouch||innerWidth<=950||innerHeight<=550,yaw-a)
+rig.pose(cam,dt,playing,x,z,a,speed,omega,slip,heave,roll,plough,time,isTouch||innerWidth<=950||innerHeight<=550,yaw-a,playing?chassis.jab:0)
 if(!playing&&(inspect.lift!==0||inspect.zoom!==1)){
  cam.position.y+=inspect.lift
  cam.lookAt(x,.786+inspect.lift*.078,z)

@@ -5,8 +5,9 @@ function step(a,b,t){const p=clamp((t-a)/(b-a),0,1);return p*p*(3-2*p)}
 const smooth=(a,b,k,dt)=>a+(b-a)*-Math.expm1(-k*dt)
 // The follow camera: distance at rest, how far it falls back and climbs at
 // speed, how much the lens opens (landscape and portrait) and what a shove in
-// the back does to the distance and the lens, per m/s².
-const follow={rest:7.25,back:1.1,rise:.54,flat:20,tall:15,pull:.17,open:.9}
+// the back does to the distance and the lens, per m/s². Jab is what a stab at the
+// pedal counts for in the same measure, before the car has had time to move.
+const follow={rest:7.25,back:1.1,rise:.54,flat:20,tall:15,pull:.17,open:.9,jab:2.6}
 
 // The moving camera and shutter share a filtered speed. Exposure is a fraction
 // of a second, independent of how fast the phone is rendering the scene.
@@ -22,7 +23,7 @@ export function chase(){
  let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null
  const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
  const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=0;previousSpeed=null;U.shutter.value=U.softness.value=0}
- function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip){
+ function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip,jab=0){
   const k=live?level:0
   // Slides happen at 30–40 km/h, so most of the travel is used up by then.
   // The last quarter is left for the faster road beyond the forecourt.
@@ -36,8 +37,8 @@ export function chase(){
   previousSpeed=live?speed:null
   // The car leaves the camera behind the moment the throttle opens, and the
   // camera catches up slowly. That is felt long before the needle has moved.
-  const shove=k*accel*(accel>0?step(-.6,1.2,speed):step(.6,5,speed))
-  kick=smooth(kick,shove,Math.abs(shove)>Math.abs(kick)?9.5:3.4,dt)
+  const shove=k*(accel*(accel>0?step(-.6,1.2,speed):step(.6,5,speed))+follow.jab*jab)
+  kick=smooth(kick,shove,Math.abs(shove)>Math.abs(kick)?jab>.1?17:9.5:3.4,dt)
   bounce=smooth(bounce,k*(heave*.52+rough*.014*Math.sin(clock*20.36)),10,dt)
   // Packed snow is never quite flat. The ripples follow the distance driven,
   // so they come faster with the speed and stop when the car does.
