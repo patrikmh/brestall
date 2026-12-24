@@ -55,7 +55,8 @@ import {nineties,alloyWheel} from './nineties.js'
 import {series940} from './series940.js'
 import {series850} from './series850.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
-import {Chassis,travel,pedalRate} from './chassis.js'
+import {engineLabel} from './specifications.js'
+import {Chassis,pedalRate} from './chassis.js'
 import {Driveline} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
@@ -1203,7 +1204,7 @@ function select(n){
  ;({car,body,red,wheels,tails}=cars[choice])
  $('model').textContent=modelName(models[choice])
  $('manners').textContent=manners[models[choice]]
- reset();tune();garage?.sync();if(garage)decorate()
+ tune();reset();garage?.sync();if(garage)decorate()
 }
 const poles=masts.map(([x,z])=>new T.Vector2(x,z))
 let size=512,data=new Uint8Array(size*size)
@@ -1456,8 +1457,12 @@ R.domElement.onwheel=e=>{
 R.domElement.ondblclick=()=>{if(!playing&&!overlay)homeView()}
 let playing=false,keys={},axis=0,muted=false,motor=null,impact=0
 const tunes=models.map(()=>0)
-function tune(){trim=tunes[choice];$('trimName').textContent=['Original','Turbo','Busbygge'][trim]}
-$('tune').onclick=()=>{tunes[choice]=(trim+1)%3;tune()}
+function tune(){
+ trim=tunes[choice]
+ $('trimName').textContent=['Original','Turbo','Busbygge'][trim]
+ $('powertrain').textContent=engineLabel(models[choice],trim)
+}
+$('tune').onclick=()=>{tunes[choice]=(trim+1)%3;tune();garage?.sync()}
 $('prev').onclick=()=>select(choice-1)
 $('next').onclick=()=>select(choice+1)
 let blocked=false,overlay=false,garage
@@ -1510,7 +1515,7 @@ function updateMotor(ignition=false,now){
  if(motor&&!muted)motor.set({
   ...surroundings(chassis,wheels,x,z,view),
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
-  rpm,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
+  rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
   storm:climate.storm.value,camera:rig.view,chime
  })
@@ -1719,7 +1724,7 @@ function jumpTo(at){
  ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=0}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
@@ -1758,9 +1763,9 @@ footBrake=!!brake
 const open=(gas||reverse)&&!brake
 throttle=approach(throttle,open?(reverse?pressure:pedal):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
-const torque=driveUnit.step(dt,gas,reverse||stop||(hand&&!chassis.fwd)||brake,rpm,throttle,trim,partial)
+const spool=driveUnit.step(dt,gas,reverse||stop||(hand&&!chassis.fwd)||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
-chassis.step(dt,u,l,x,z,-fx,rx,snow,throttle,torque,trim,brake,hand,reverse,plough)
+chassis.step(dt,u,l,x,z,-fx,rx,snow,throttle,spool,trim,brake,hand,reverse,plough)
 grip=chassis.grip
 omega=chassis.omega
 vx+=dt*(fx*chassis.ax+rx*chassis.ay);vz+=dt*(fz*chassis.ax+rz*chassis.ay)
@@ -1799,10 +1804,10 @@ followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);car.position.s
 for(let j=0;j<4;j++){
  const w=wheels[j],t=chassis.contacts[j]
  w.pivot.rotation.y=t.angle
- w.turning=t.velocity/w.radius;w.wheel.rotation.x-=dt*w.turning
+ w.turning=t.velocity/chassis.rolling;w.wheel.rotation.x-=dt*w.turning
 }
 rearLights(footBrake||hand,reverse)
-if(body.userData.rs)body.userData.rs.rotation.z=steer*travel
+if(body.userData.rs)body.userData.rs.rotation.z=steer*chassis.travel
 // Follow the path through a drift. Anticipate a turn while the tyres
 // grip, then release the lead so countersteering doesn't jerk the camera.
 const forward=cl(u/4,0,1),sliding=cl((abs(slip)-.04)*2.4,0,1)
@@ -2088,7 +2093,7 @@ function drawFrame(dt){
 }
 
 select(0)
-garage=openGarage({cars,feedback,pick:select,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause:rest})
+garage=openGarage({cars,feedback,pick:select,setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause:rest})
 $('albumLink').onclick=album.open;decorate()
 // Optional local readout. Use unmodified frame timestamps, not the clamped
 // physics delta. The gauge is inactive by default and sends no measurements.

@@ -1,6 +1,6 @@
 // Run from the repository root with node tests/chassis.mjs (Node 24).
 import assert from 'node:assert/strict'
-import {Chassis,pedalRate,travel} from '../dist/chassis.js'
+import {Chassis,pedalRate} from '../dist/chassis.js'
 import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs,models} from '../dist/classics.js'
 import {nineties} from '../dist/nineties.js'
@@ -11,15 +11,15 @@ const variants={...later,...classicSpecs,...nineties}
 const {abs,sin,cos,max,min,hypot}=Math
 const close=(a,b,tol=1e-6)=>assert(abs(a-b)<=tol,`Expected ${b}, measured ${a}`)
 const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
- const car=new Chassis(model,variants[model]),engine=new Driveline()
+ const car=new Chassis(model,variants[model]),engine=new Driveline(model)
  let u=start,v=0,s=0,dt=1/hz,pedal=0,lastG=1,changes=0
  let peak=0,pops=0,lock=-1,pressure=-1,maxRpm=0,t40=Infinity,peakRoll=0,maxPowerSlip=0
  for(let i=0;i<seconds*hz;i++){
   const t=i/hz,[turn,gas,hand=false,brake=false,back=false]=control(t,engine,car)
   car.rack(dt,turn,false,analogue,u)
   pedal+=(gas-pedal)*(1-Math.exp(-dt*pedalRate(gas)))
-  const factor=engine.step(dt,!!gas,hand||brake||back||gas>0&&gas<.87,car.rpm,pedal,trim)
-  car.step(dt,u,v,0,-s,0,1,patch,pedal,factor,trim,brake,hand,back,0)
+  const spool=engine.step(dt,!!gas,hand||brake||back||gas>0&&gas<.87,car.rpm,pedal,trim)
+  car.step(dt,u,v,0,-s,0,1,patch,pedal,spool,trim,brake,hand,back,0)
   const d=car.omega*dt,dx=u+dt*car.ax,dy=v+dt*car.ay
   u=cos(d)*dx-sin(d)*dy;v=sin(d)*dx+cos(d)*dy
   s+=hypot(u,v)*dt
@@ -31,14 +31,14 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
   pressure=max(pressure,engine.pressure)
   if(car.gear!==lastG){assert(t-lock>=.57);changes++;lastG=car.gear;lock=t}
   assert(Number.isFinite(u+v+car.omega+car.rpm+car.roll+car.pitch))
-  assert(abs(car.omega)<=2.36&&car.gear>0&&car.gear<car.gears.length&&car.rpm<=6200)
+  assert(abs(car.omega)<=2.36&&car.gear>0&&car.gear<car.gears.length&&car.rpm<=car.engine.limit)
   peak=max(peak,abs(car.slip))
  }
  return {u,v,peak,final:car.slip,s,pops,changes,pressure,maxRpm,t40,peakRoll,maxPowerSlip,spin:car.powerSlip,rpm:car.rpm}
 }
 
 const ice=()=>0,snow=()=>1
-close(travel/Math.PI,3.5)
+close(new Chassis(745,variants[745]).travel/Math.PI,3.5)
 // At full stick the rack reaches the original parking lock. At speed,
 // small thumb movements should be precise but still allow a fast catch.
 const roadSpeed=40/3.6
@@ -72,7 +72,7 @@ for(const m of models){
  for(let i=0;i<78;i++)keys.rack(1/120,-1,false,false,0)
  assert(keys.steer<-.9,'keyboard reversal '+m)
  const wheel=rack.contacts[2]
- const diameter=2*(rack.base/Math.sin(wheel.angle)+.0925)
+ const diameter=2*(rack.base/Math.sin(wheel.angle)+rack.spec.width/2)
  const early=m===144||m===145
  const fwd=!!variants[m].fwd
  close(diameter,early?9.25:(m===544||m<500)?9.8:fwd?10.2:9.9)

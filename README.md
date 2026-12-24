@@ -4,13 +4,21 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 32 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 33 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Motorer och körkänsla i version 33
+
+Öppna bilvalet med **G** eller tryck på bilnamnet för att jämföra effekt och vridmoment. Byt trim med **T**. Under **V → Spakar, handkontroll och körtips** ser du också motor, växellåda och vikt med förare.
+
+Prova först en 144 och sedan en 850 med Original. B20-motorn drar bäst på låga varv och har tre växlar. Femman i 850 fortsätter dra över 6 000 varv. Prova därefter 850 med Turbo. T-5 begränsar vridmomentet på ettan och släpper fram hela vridet på tvåan.
+
+[Alla specifikationer, källor och uppmätta tider på packad snö](docs/drivlinor.md) finns samlade för elva originalbilar och sex fabriksbaserade turbovarianter. Övriga turbobyggen och Busbygge är egna trimningar. Kör `node tests/specifications.mjs` för att jämföra dem.
 
 ## Volvo 940, 945, 850 och 855 i version 32
 
