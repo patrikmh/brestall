@@ -2099,7 +2099,7 @@ if(!playing)beam=approach(beam,high?1:0,26,dt)
 pack.flush(R)
 if(!film)R.launchFloor(cam)
 uni.pos.value.set(x,z);uni.dir.value.set(-sin(yaw),-cos(yaw));seconds.value=time
-if(daylight)daylight.look.cloudTurn.value=(daylight.look.cloudTurn.value+dt*(.00006+.0007*climate.storm.value))%1
+if(daylight){daylight.look.cloudTurn.value=(daylight.look.cloudTurn.value+dt*(.00006+.0007*climate.storm.value))%1;daylight.shimmer(time)}
 // The two lamps that give most light here become real ones for the car.
 let best=0,next=0,first=lampSites[0],runner=first
 for(const l of lampSites){
