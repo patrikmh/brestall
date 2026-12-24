@@ -36,7 +36,9 @@ export function makePowder({R,air,coarse,light,ground,loader}){
    void main(){vec2 at=vec2(vUV.x,clamp(vUV.y,.0005,.9995)/3.);gl_FragColor=vec4(texture2D(sheet,at+vec2(0.,(2.-part)/3.)).rgb,texture2D(sheet,at).g);}`})
   pass(R,m,A);m.uniforms.part.value=1;pass(R,m,B);m.dispose();sheet.dispose()
  })
- const batch=new T.Mesh(geo,new T.ShaderMaterial({...overlay,uniforms:{...light,...ground,sceneDepth:air.depth,threads:air.threads,subject:air.subject,lightA:{value:A.texture},lightB:{value:B.texture}},
+ // Mirrored clouds and jets travelling left have reversed triangle winding.
+ const batch=new T.Mesh(geo,new T.ShaderMaterial({...overlay,side:T.DoubleSide,forceSinglePass:true,
+  uniforms:{...light,...ground,sceneDepth:air.depth,threads:air.threads,subject:air.subject,lightA:{value:A.texture},lightB:{value:B.texture}},
   vertexShader:snowRadiance+cloudLight+`uniform sampler2D field,relief;attribute vec4 born,sent,made;
    varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay,skyA,skyB,skyC;varying vec3 skyD,skyE,skyF,sunWay;
    vec2 cell(float n){return vec2(mod(n,8.),7.-floor(n/8.));}

@@ -23,6 +23,8 @@ export function makeFlash(scene,glow,puff){
   axis.set(0,0,1).applyEuler(body.rotation).applyEuler(car.rotation)
   if(!puff)return
   halo.visible=true;halo.position.copy(p).addScaledVector(axis,.24);halo.material.opacity=.55*flash.energy
+  // The scene skips its full transform update while driving.
+  halo.updateMatrixWorld(true)
   if(!burst)return
   burst=false
   // Two tongues out of the pipe, then what is left of them rolls upwards.
