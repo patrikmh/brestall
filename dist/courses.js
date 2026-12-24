@@ -2,6 +2,7 @@ import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {snowRadiance} from './snowlight.js'
 import {trials,poles} from './trials.js'
+import {alley,skittles} from './snowmen.js'
 
 // What can be seen of the four challenges: signs, poles that give way when the
 // car hits them, and lines sprayed on the snow.
@@ -30,7 +31,9 @@ const pictures={
  stolpen:icon(c=>{c.beginPath();c.arc(50,50,7,0,7);c.fill();arrow(c,arc(50,50,32,40,-218));body(c,77,64,-.28,.92)}),
  portar:icon(c=>{for(const [x,y] of [[30,76],[58,50],[30,24]])for(const s of [0,1]){c.beginPath();c.arc(x+s*22-4,y,4.4,0,7);c.fill()}arrow(c,[[52,92],[44,84],[38,76],[42,66],[58,56],[65,48],[60,39],[44,31],[37,24],[39,13],[43,6.5]],8)}),
  rutan:icon(c=>{c.lineWidth=5;c.setLineDash([9,8]);c.strokeRect(32,12,30,46);c.setLineDash([]);body(c,47,35,PI,1.05);arrow(c,[...arc(66,66,22,98,20,10),...arc(66,66,22,10,-42,10)],8)}),
- vallen:icon(c=>{c.lineWidth=9;c.setLineDash([12,4]);c.beginPath();c.arc(12,96,80,-1.5,-.02);c.stroke();c.setLineDash([]);body(c,58,56,.1,.95);arrow(c,arc(12,96,50,-84,-14),8)})
+ vallen:icon(c=>{c.lineWidth=9;c.setLineDash([12,4]);c.beginPath();c.arc(12,96,80,-1.5,-.02);c.stroke();c.setLineDash([]);body(c,58,56,.1,.95);arrow(c,arc(12,96,50,-84,-14),8)}),
+ // Three snowmen as skittles and what comes rolling towards them.
+ kaglor:icon(c=>{for(const [x,y,k] of [[33,33,.8],[67,33,.8],[50,47,1]]){for(const [v,r] of [[0,12],[-16,8]]){c.beginPath();c.arc(x,y+v*k,r*k,0,7);c.fill()}c.fillStyle='#ffc23c';slab(c,x-7*k,y-11.4*k,14*k,2.6*k,1);c.fillStyle='#15181c'}body(c,50,82,PI/2,.86);c.lineWidth=3;for(const s of [-1,1]){c.beginPath();c.moveTo(50+s*30,92);c.lineTo(50+s*30,58);c.stroke()}})
 }
 const word=(text)=>(c,W,H)=>{
  c.fillStyle='#15181c';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.textAlign='center';c.font='800 '+H*.6+'px Arial';c.fillText(text,W/2,H*.71,W-H*.6)
@@ -40,7 +43,8 @@ const word=(text)=>(c,W,H)=>{
 // in the same meshes and on the same printed sheet as all others.
 export function courses({kit,at}){
  const names={}
- for(const t of trials)for(const [x,z,turn] of t.signs){
+ const signs=[...trials.flatMap(t=>t.signs.map(s=>({at:s,id:t.id,name:t.name}))),{at:[alley.x+alley.start+5,alley.z+6.6,PI/2-.25],id:'kaglor',name:'Kägelbanan'}]
+ for(const {at:[x,z,turn],id,name} of signs){
   const place=kit.at(x,at(x,z)*.3,z,turn),black=paint(0x15181c,.5),size=1.12
   place.at(0,0,0).fine().cap(0,.02,0,.4,.36,.11,{nx:4,nz:4})
   place.loose({kind:'sign',mass:18,hold:2.4,metal:1,boxes:[[0,1.5,-.04,.036,1.55,.036],[0,2.5,0,size/2,size/2,.018],[0,1.76,0,size/2,.145,.018]]},g=>{
@@ -48,8 +52,8 @@ export function courses({kit,at}){
   g.box(0,2.5,0,size,size,.03,black,{r:.01}).box(0,1.76,0,size,.29,.03,black,{r:.01})
   g.cap(0,3.05,0,size*.94,.06,.07,{nx:6,nz:2,over:.02})
   for(const [z0,ry] of [[.019,0],[-.019,PI]]){
-   g.print(0,2.5,z0,size-.02,size-.02,256,pictures[t.id],{ry,glow:.07,night:.3})
-   g.print(0,1.76,z0,size-.02,.27,320,names[t.id]??=word(t.name.toUpperCase()),{ry,glow:.05,night:.25})
+   g.print(0,2.5,z0,size-.02,size-.02,256,pictures[id],{ry,glow:.07,night:.3})
+   g.print(0,1.76,z0,size-.02,.27,320,names[id]??=word(name.toUpperCase()),{ry,glow:.05,night:.25})
   }
   g.at(0,0,0).fine().cyl(0,.9,-.04,.039,.14,P.reflex,{n:8})
   })
@@ -121,6 +125,15 @@ export function sprayedLines({scene,light,field,relief,coarse}){
    for(const [p,q] of [[[-w,-l],[w,-l]],[[w,-l],[w,l]],[[w,l],[-w,l]],[[-w,l],[-w,-l]]])line(between(at(...p),at(...q)),.15,'orange')
    for(const k of [-1,1])for(let i=-4;i<4;i++)line(between(at(i*1.5+.2,k*b.run),at(i*1.5+1.1,k*b.run)),.16,'orange')
   }
+ }
+ // The skittle alley: a lane, a line where the throw begins and a ring for
+ // every skittle.
+ {
+  const {x,z,start,side}=alley,end=x-9.4
+  for(const s of [-1,1])line(between([x+start,z+s*side],[end,z+s*side]),.17,'blue')
+  line(between([x+start,z-side],[x+start,z+side]),.24,'red')
+  for(let i=0;i<4;i++)for(const s of [-1,1])line(between([x+start-6-i*4.6,z+s*1.1],[x+start-7.2-i*4.6,z]),.16,'orange')
+  for(const [a,b] of skittles)line(Array.from({length:13},(_,k)=>[a+.62*sin(k*PI/6),b+.62*cos(k*PI/6)]),.10,'red')
  }
  const geo=new T.BufferGeometry
  geo.setAttribute('position',new T.Float32BufferAttribute(place,3));geo.setAttribute('shade',new T.Float32BufferAttribute(tint,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(index)

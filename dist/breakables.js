@@ -32,6 +32,8 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
  const things=kit?.things??[],forms=new Map,squares=new Map,none=[],groups=new Map
  const world=createBodies({ground:at,walls}),moved=new Set
  let heard=[],changed=false,still=0
+ // How much has been knocked down since everything was put back.
+ const tally={carts:0,shelters:0}
  const formOf=t=>{const k=JSON.stringify([t.mass,t.boxes,t.middle,t.grip,t.slick,t.bounce,t.drag,t.round]);if(!forms.has(k))forms.set(k,shape(t));return forms.get(k)}
  for(const t of things){
   t.form=formOf(t);footing(t)
@@ -142,7 +144,7 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
  const tell=(kind,force,x,z)=>{if(force>.4)heard.push({kind,force,x,z})}
  function loosen(t,car,start={}){
   if(t.loose)return null
-  t.loose=true;changed=true;still=0;moved.add(t)
+  t.loose=true;changed=true;still=0;moved.add(t);if(t.kind==='cart')tally.carts++
   const snow=lift(t)
   if(t.kind==='cart'){
    for(const {mesh,i} of t.copies){mesh.setMatrixAt(i,gone);touch(mesh,i)}
@@ -177,7 +179,7 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
  }}
  function fell(g,car){
   if(g.down)return
-  g.down=true;if(g.obstacle)g.obstacle.off=true
+  g.down=true;tally.shelters++;if(g.obstacle)g.obstacle.off=true
   for(const {l} of g.lights)l[3]=0
   tell('glass',9,g.box.x,g.box.z);tell('metal',11,g.box.x,g.box.z)
   for(const t of g.parts){
@@ -258,7 +260,7 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   }
   for(const g of groups.values()){g.down=false;if(g.obstacle)g.obstacle.off=false;for(const {l,power} of g.lights)l[3]=power}
   slots.fill(null);for(const m of pool){m.visible=false;for(let i=0;i<spare;i++)m.setMatrixAt(i,gone);m.instanceMatrix.needsUpdate=true}
-  moved.clear();world.clear();still=0;changed=true;return true
+  tally.carts=tally.shelters=0;moved.clear();world.clear();still=0;changed=true;return true
  }
  // The ground whose shadows are no longer true: where things stood and where
  // they lie now, with some room for the shadows. Small things have none to
@@ -273,7 +275,7 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   return out
  }
  const dark=(x,z)=>{for(const g of groups.values())if(g.down&&abs(x-g.box.x)<2.6&&abs(z-g.box.z)<1.5)return true;return false}
- return {things,groups,world,scars,dark,meet,update,reset,loosen,adopt,near,moved,
+ return {things,groups,world,tally,scars,dark,meet,update,reset,loosen,adopt,near,moved,
   // What has been said since last time, for the sound.
   listen(){const h=heard;heard=[];return h},
   // True once, when something has moved and lies still again.

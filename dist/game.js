@@ -1344,7 +1344,7 @@ const air=film&&createAir({R,coarse:isTouch,film,rig,light:lightField,ground:sno
 if(film)windSheets(air,lightField,firn,pack.texture,isTouch)
 if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
 const swayPoles=world?springPoles(world.course):null
-const snowmen=createSnowmen({kit:world?.kit,at:world?above:(x,z)=>pack.sample(x,z),scene,uniforms:shared,burst:burstSnow,simple(m,balls){
+const snowmen=createSnowmen({kit:world?.kit,at:world?above:(x,z)=>pack.sample(x,z),scene,uniforms:shared,burst:burstSnow,coarse:isTouch,simple(m,balls){
  const g=group(scene);g.position.set(m.x,m.y,m.z);for(const [y,r] of balls)mesh(g,new T.SphereGeometry(r,12,9),std(0xe9eef4,.9),0,y,0);return g
 }})
 if(world)rig.ground=above
@@ -1678,7 +1678,7 @@ const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
 let chime=0,bang=0,pat=0
 const before=[0,0]
 // Badges to win at any time while driving about, and their page.
-const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>around(a,b),parked:obstacles.slice(standing),men:snowmen.men,
+const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>around(a,b),parked:obstacles.slice(standing),men:snowmen.men.filter(m=>!m.pin),
  saved:(()=>{try{return JSON.parse(localStorage.getItem(BADGES))}catch{return null}})(),keep:saved=>{try{localStorage.setItem(BADGES,JSON.stringify(saved))}catch{}}})
 // They also sit as stickers on the rear window of the car.
 const vinyl=film?rearStickers({scene,coarse:isTouch,material:map=>{const m=std(0xffffff,.42,0,{map,alphaTest:.4,alphaToCoverage:true});shade.attach(m);return m}}):null
@@ -1704,7 +1704,7 @@ function darken(){
 }
 // The bumpers and the mirrors first hang by one end and then fall off. Which
 // pieces they are is told by where they sit on the body.
-const fallen={front:0,rear:0},steam={left:0,due:0}
+const fallen={front:0,rear:0},steam={left:0,due:0},dented=new Set
 const bumperAt=front=>{const f=forms[choice];return q=>q.y0>.16&&q.y1>.36&&q.y1<.668&&(front?q.z1<.8-f.nose&&q.z0<.3-f.nose:q.z0>f.tail-.85&&q.z1>f.tail-.35)}
 const mirrorAt=side=>q=>q.x0*side>.70&&q.x1*side>.70&&q.y0>.80&&q.y1<1.2&&q.z0>-1.1&&q.z1<-.35
 function drop(inside,kind,mass,push){
@@ -1749,6 +1749,7 @@ function strike(h){
  if(d.deep>.03){const flakes=Math.round(some*min(14,4+d.deep*40));out(cars[choice].paint.color.toArray(),h.u/wide,min(.9,(h.low+min(h.top,1))/2+.1),h.v,flakes,1.2+h.force*.14);out('black',h.u/wide,.45,h.v,flakes>>1,1.2+h.force*.14)}
  if(d.broken.length)darken()
  if(d.deep>.02)comeLoose(h,d)
+ if(d.deep>.03)dented.add(d.part==='nose'||d.part==='rear'?d.part:abs(h.nu)>.5?h.u<0?'left':'right':h.v<0?'nose':'rear')
  return d
 }
 // The camera stands behind the car and never sees a broken nose. When the car
@@ -1812,11 +1813,14 @@ function judge(dt){
  for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  board.draw(referee.view())
- const man=snowmen.update(dt,me)
- if(man!==null){impact=max(impact,1.6);vx*=.93;vz*=.93}
+ const {man,felled,score}=snowmen.update(dt,me)
+ if(man!==null){impact=max(impact,1.6);vx*=.93;vz*=.93;hear('snow',7)}
+ // The skittles are small. A slide goes on right through them.
+ if(felled){impact=max(impact,.9);vx*=.985**felled;vz*=.985**felled;hear('snow',4+felled)}
+ if(score===snowmen.pins.length&&badges.got('strike'))chime=6
  // Untouched snow in front of the car, off the roads and the yards.
  const ahead=reverse?-3:3,ax=x-sin(yaw)*ahead,az=z-cos(yaw)*ahead
- Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
+ Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man,score,carts:loose?.tally.carts,torn:loose?.tally.shelters,sides:dented.size,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
   night:climate.night.value>.9,storm:mode===3,clear:mode===0,golds:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
  for(const e of badges.update(dt,me)){
   if(e.kind==='won'){album.won(e.id);chime=7;pat=.8;decorate();if(e.id==='granen'){spruce?.clear();spruce?.stand()}}
@@ -1839,7 +1843,7 @@ function jumpTo(at){
  ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){met.length=0;crash?.reset();for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();if(damage?.repair(body))darken();fallen.front=fallen.rear=steam.left=0;peek.reset();feedback.stop();referee.reset();badges.reset();album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){met.length=0;crash?.reset();for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();if(damage?.repair(body))darken();fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=0}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
@@ -2210,7 +2214,7 @@ function drawFrame(dt){
  scene.userData.bake()
  reflect()
  frontUnit.aim(cam,body)
- world.update(cam);fleet?.update(cam)
+ world.update(cam);fleet?.update(cam);snowmen.view(cam.position)
  land.prepare(cam)
  film.resize()
  // Build every shader while the menu shows. The first push on the throttle
