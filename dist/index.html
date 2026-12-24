@@ -5,7 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#111a24">
 <title>Bre’ställ · Depot Mantorp</title>
-<link rel="modulepreload" href="game.js">
+<!-- Keep cached modules from earlier releases out of the v32 drivetrain and garage. -->
+<script type="importmap">
+{
+  "imports": {
+    "./cabin.js": "./cabin.js?v=32",
+    "./chassis.js": "./chassis.js?v=32",
+    "./classicTrim.js": "./classicTrim.js?v=32",
+    "./classics.js": "./classics.js?v=32",
+    "./dials.js": "./dials.js?v=32",
+    "./feats.js": "./feats.js?v=32",
+    "./front.js": "./front.js?v=32",
+    "./garage.js": "./garage.js?v=32",
+    "./haptics.js": "./haptics.js?v=32",
+    "./nineties.js": "./nineties.js?v=32",
+    "./road-audio.js": "./road-audio.js?v=32",
+    "./series850.js": "./series850.js?v=32",
+    "./series940.js": "./series940.js?v=32"
+  }
+}
+</script>
+<link rel="modulepreload" href="game.js?v=32">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
@@ -273,4 +293,4 @@ h1{text-transform:none}
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js"></script></body></html>
+<script type="module" src="game.js?v=32"></script></body></html>
