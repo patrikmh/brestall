@@ -11,7 +11,7 @@ const PLATE=14,SCRIPT=21
 // Layer for the light copies that only stand in for a car in the ice and in
 // the pictures that polished things mirror.
 export const MIRROR=2
-const loaded=fetch(new URL('./art/fleet.bin',import.meta.url)).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&read(new Uint8Array(b))).catch(e=>{console.warn('The parked cars could not be loaded',e);return null})
+const loaded=fetch(new URL('./art/fleet.bin?v=39',import.meta.url)).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&read(new Uint8Array(b))).catch(e=>{console.warn('The parked cars could not be loaded',e);return null})
 
 // ---- The file: a list of contents, then columns of differences.
 export function read(packed){

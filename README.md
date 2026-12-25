@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 35 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 39 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,9 +12,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Skog, sjö, snöiga bilar och påskägg i version 35
+## Skog, sjö, snöiga bilar och påskägg i version 39
 
-[Se de parkerade bilarna i version 34 och 35](docs/parkerade-v35.webp) och [utkanterna i version 34 och 35](docs/utkanter-v35.webp). Bilderna i varje par är tagna från samma plats en klar eftermiddag. Vill du leta själv ska du vänta med [bilderna på påskäggen](docs/paskagg-v35.webp).
+[Se de parkerade bilarna i version 34 och 39](docs/parkerade-v39.webp) och [utkanterna i version 34 och 39](docs/utkanter-v39.webp). Bilderna i varje par är tagna från samma plats en klar eftermiddag. Vill du leta själv ska du vänta med [bilderna på påskäggen](docs/paskagg-v39.webp).
 
 **De parkerade bilarna**
 

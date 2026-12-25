@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#111a24">
 <title>Bre’ställ · Depot Mantorp</title>
-<!-- Keep cached modules from earlier releases out of the v34 car materials and lighting. -->
+<!-- Keep cached modules from earlier releases out of the v39 release. -->
 <script type="importmap">
 {
   "imports": {
@@ -25,23 +25,39 @@
     "./dials.js": "./dials.js?v=35",
     "./feats.js": "./feats.js?v=35",
     "./front.js": "./front.js?v=35",
-    "./garage.js": "./garage.js?v=35",
+    "./garage.js": "./garage.js?v=39",
     "./haptics.js": "./haptics.js?v=35",
     "./lacquer.js": "./lacquer.js?v=35",
     "./nineties.js": "./nineties.js?v=35",
     "./road-audio.js": "./road-audio.js?v=35",
     "./series850.js": "./series850.js?v=35",
     "./series940.js": "./series940.js?v=35",
-    "./snowfield.js": "./snowfield.js?v=35"
+    "./snowfield.js": "./snowfield.js?v=39",
+    "./fleet.js": "./fleet.js?v=39",
+    "./fleetcoat.js": "./fleetcoat.js?v=39",
+    "./forest.js": "./forest.js?v=39",
+    "./outskirts.js": "./outskirts.js?v=39",
+    "./reserve.js": "./reserve.js?v=39",
+    "./scenery.js": "./scenery.js?v=39",
+    "./scoreboard.js": "./scoreboard.js?v=39",
+    "./sightline.js": "./sightline.js?v=39",
+    "./site.js": "./site.js?v=39",
+    "./snowlight.js": "./snowlight.js?v=39",
+    "./surprises.js": "./surprises.js?v=39",
+    "./surroundings.js": "./surroundings.js?v=39",
+    "./wild.js": "./wild.js?v=39",
+    "./winter.js": "./winter.js?v=39",
+    "./yardkit.js": "./yardkit.js?v=39",
+    "./yardlight.js": "./yardlight.js?v=39"
   }
 }
 </script>
-<link rel="modulepreload" href="game.js?v=35">
+<link rel="modulepreload" href="game.js?v=39">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
-<link rel="modulepreload" href="fleet.js">
-<link rel="preload" href="art/fleet.bin" as="fetch" crossorigin>
+<link rel="modulepreload" href="fleet.js?v=39">
+<link rel="preload" href="art/fleet.bin?v=39" as="fetch" crossorigin>
 <link rel="preload" href="art/wild.bin" as="fetch" crossorigin>
 <link rel="preload" as="image" href="art/dusk.jpg" crossorigin>
 <link rel="preload" as="image" href="art/snow_01_Diffuse.jpg" crossorigin>
@@ -197,7 +213,7 @@ h1{text-transform:none}
 #conditions .line:first-child{position:static;background:none}
 </style>
 <link rel="stylesheet" href="thumbsticks.css">
-<link rel="stylesheet" href="trials.css">
+<link rel="stylesheet" href="trials.css?v=39">
 <link rel="stylesheet" href="feats.css">
 </head>
 <body>
@@ -309,4 +325,4 @@ h1{text-transform:none}
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js?v=35"></script></body></html>
+<script type="module" src="game.js?v=39"></script></body></html>
