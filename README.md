@@ -4,13 +4,26 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 41 är spelklar i `dist/`. Den har ett eget ljud för varje motor och en 240 med diesel, tillsammans med skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 40. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 42 är spelklar i `dist/`. Den har nya ljud för motorer, däck, krockar och omgivning, tillsammans med dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Ljud i version 42
+
+Nästan allt som hörs har nu tagningar från ElevenLabs i botten. De är AI-genererade och alltså inte inspelade på riktiga Volvo, utom tomgången på 240. Av 363 tagningar är 182 med i spelet. [Läs hur ljuden är gjorda och hur du ändrar dem](docs/ljud.md).
+
+- **Motorerna** – den räknade motorn från version 41 bestämmer fortfarande varv, styrka och klang för varje bil. Nu vävs tagningarna in i den, en tändning i taget, och ger de ojämnheter som en riktig motor har. PV och 140, 240 till 940, Busbygge, femman och dieseln har egna tagningar och varsin startmotor.
+- **Däcken** – packad snö knastrar när du kryper och brusar när du kör. Dubbarna hörs på is, en sladd låter olika på snö och is, och snöklumpar slår i hjulhusen när hjulen spinner.
+- **Krockarna** – en lätt knuff och en hård smäll är olika ljud. Stolpe, träd, skylt, väderskydd, kundvagn, glas och snögubbe låter var för sig. Plåt som skrapar längs en vägg hörs så länge det varar. En del av de parkerade bilarna tutar och andra har siren.
+- **I bilen** – handbroms, växelspak, blinkers, helljus, dumpventil och avgassmällar.
+- **Platsen** – parkeringen, butiken, macken, skogen och sjön har egna ljud. Isen sjunger, linorna slår mot flaggstängerna, korpen hörs på dagen och ugglan på natten. Hunden finns vid gården och hästen vid stallet. Älgen, tomten, abborren och julbocken hörs också.
+- **Krockar bryter inte sönder motorn** – mixen sänks av sin egen styrka i stället för att klippas.
+
+Spelet hämtar ungefär 1,6 MB ljud innan första körningen och resten efter hand. Tills en fil är framme hörs det räknade ljudet.
 
 ## Motorljud och diesel i version 41
 
@@ -360,11 +373,11 @@ Kör `node native/audio.mjs prov.wav` från projektets rot för att höra tio mo
 - Vid 7,6 sekunder släpps gasen. Laddtrycket styr ventilens pys.
 - Vid 8,7 sekunder kommer en sladd, och sedan bromsar bilen till stopp.
 
-Ljudet räknas fram cylinder för cylinder, se [docs/motorljud.md](docs/motorljud.md). På 240, 740 och 940 blandas det med korta, bearbetade [inspelningar från en Volvo 240 DL](dist/art/credits.txt). Turbo och Busbygge har andra avgassystem, turbinljud och avlastning. Kaross och kameravstånd påverkar klangen. Profilerna är tolkningar för spelet.
+Motorn räknas fram cylinder för cylinder, se [docs/motorljud.md](docs/motorljud.md), och vävs ihop med inspelningar, se [docs/ljud.md](docs/ljud.md). Turbo och Busbygge har andra avgassystem, turbinljud och avlastning. Kaross och kameravstånd påverkar klangen. Profilerna är tolkningar för spelet.
 
-`dist/art/vinter.pcm` är 16-bitars little-endian mono i 16 kHz. Den innehåller startmotor (1,00 s), tomgång (3,20 s), insug (1,14 s) och däck i snö (3,32 s). Web Audio fortsätter med enbart syntes om filen saknas. Om AudioWorklet saknas schemaläggs samma stereomix i korta buffertar. Utan Web Audio spelas en enklare varvtalsstyrd slinga för motorns typ. `node native/audio.mjs --loops` återskapar dessa sex WAV-filer.
+Ljudfilerna är sju MP3-filer i `dist/art/`, och `soundbank.js` säger var i dem allting ligger. Saknas en fil spelar Web Audio vidare med bara det räknade ljudet. Om AudioWorklet saknas schemaläggs samma stereomix i korta buffertar. Utan Web Audio spelas en enklare varvtalsstyrd slinga för motorns typ. `node native/audio.mjs --loops` återskapar dessa sex WAV-filer. Skripten behöver ffmpeg.
 
-Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och hjulspinn.
+Kör `npm test` för hela testsviten, `node tests/audio.mjs` för mixern och hjulspinn eller `node tests/recordings.mjs` för inspelningarna.
 
 ## Utveckling
 
@@ -394,7 +407,10 @@ Bilarna är uppdelade i flera moduler.
 | `inflate.js` | Packar upp modellerna i `art/fleet.bin` och `art/wild.bin` |
 | `specifications.js`, `chassis.js`, `driveline.js` | Motorkurvor, vikter och växellådor, däck och fjädring, turbo och avgassmällar |
 | `engine.js`, `voices.js` | Motorljudet, och måtten som gör varje motor till sig själv |
-| `motor.js`, `road-audio.js`, `redblock.js` | Mixern i ljudtråden, däck och vind, filter och inspelningar |
+| `weave.js`, `cycles.js` | Väver in den inspelade motorn och väljer bitar ur inspelningarna, en tändning i taget |
+| `motor.js`, `road-audio.js`, `redblock.js` | Mixern i ljudtråden, däck och vind, filter |
+| `sampler.js`, `around.js` | Slingor och enstaka ljud, och hur platsen låter där bilen står |
+| `sounds.js`, `soundbank.js` | Hämtar och packar upp ljudfilerna, och tabellen över vad som finns i dem |
 | `soot.js` | Hur svart dieseln ryker, och sotet på snön |
 
 Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.

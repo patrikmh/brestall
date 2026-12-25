@@ -78,6 +78,7 @@ import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {Soot,sootMarks} from './soot.js'
 import {createMotor,preloadMotor} from './motor.js'
+import {createAround} from './around.js'
 import {surroundings} from './road-audio.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
 import {makeSnowpack} from './winter.js'
@@ -1476,8 +1477,11 @@ const tunes=models.map(()=>0)
 // The car and the tunes are the same as last time.
 const parked=(()=>{try{return testing?{}:JSON.parse(localStorage.getItem('brestall-car-1'))??{}}catch{return {}}})()
 models.forEach((id,i)=>{const t=parked.trims?.[id];if(trimsOf(id).includes(t))tunes[i]=t})
+let fetching=0
 function tune(){
  trim=tunes[choice]
+ // Fetch the sound of its engine, unless he is only leafing through.
+ if(typeof fetch==='function'&&!testing){clearTimeout(fetching);fetching=setTimeout(()=>preloadMotor(models[choice],trim),700)}
  $('trimName').textContent=trims[trim]
  for(const o of body.userData.diesel??[])o.visible=trim===DIESEL
  menu.car(models[choice],trim)
@@ -1538,9 +1542,12 @@ function sound(ignition=false){
 const driveUnit=new Driveline()
 let trip=0,footBrake=false
 const indicatorPhase=()=>signal&&(time-signalStart)%.733<.37?signal:0
-if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor()
+if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor(models[choice],trim)
+// The place he is in, as it sounds.
+const place=createAround();let listened=0
 function updateMotor(ignition=false,now){
  if(stage?.leads)return
+ place.step(cl(time-listened,0,.1),{x,z,view,speed,night:climate.night.value,storm:climate.storm.value,fire:secrets?.by.goat?.heat??0});listened=time
  const pop=driveUnit.takePop()
  if(pop){exhaustFlash.fire(pop);bang=pop}
  if(now!==undefined&&!testing&&!unfocused&&!document.hidden)
@@ -1550,9 +1557,9 @@ function updateMotor(ignition=false,now){
   session:trip,model:models[choice],ignition,trim,boost:charged(trim)?driveUnit.spool:0,
   rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
-  storm:climate.storm.value,camera:rig.view,chime,crash:noises.length?noises:null,alarm:wailing
+  storm:climate.storm.value,camera:rig.view,chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,air:place.air,calls:place.take()
  })
- impact=chime=pat=wailing=0;noises=[]
+ impact=chime=pat=wailing=howling=0;noises=[]
 }
 function clear(){
  controller.reset();feedback.stop();keys={};axis=0
@@ -1824,7 +1831,7 @@ function shower(h){
  for(let i=0;i<n;i++){const t=rnd(),a=rnd()*2*pi,r=(.35+.9*rnd())*(1.3-t)*tall*.17;loads.push({at:.04+.95*rnd()*t+.12*t,x:tree[0]+sin(a)*r,y:above(tree[0],tree[1])+low+deep*t,z:tree[1]+cos(a)*r,r:.16+.3*rnd()})}
 }
 function unload(dt){for(let i=loads.length-1;i>=0;i--){const l=loads[i];if((l.at-=dt)>0)continue;loads.splice(i,1);burstSnow(l.x,l.y,l.z,l.r,{vx:0,vz:0,speed:0});hear('snow',2.5,l.x,l.z)}}
-let wailing=0,noises=[],shoved=false
+let wailing=0,howling=0,noises=[],shoved=false,rubbed=0
 // What can be heard of something at this place: how loud and from which side.
 function hear(kind,force,px=x,pz=z){
  const dx=px-x,dz=pz-z,d=hypot(dx,dz),f=force/(1+d*.10);if(f<.35)return
@@ -1833,7 +1840,7 @@ function hear(kind,force,px=x,pz=z){
 }
 function wail(p,dt){
  p.alarm-=dt;const on=p.alarm>0&&p.alarm%.74>.37;p.car.own.awake.value=on?1.3:p.car.awake
- if(p.alarm>0)wailing=max(wailing,1/(1+hypot(p.x-x,p.z-z)*.09))
+ if(p.alarm>0){const near=1/(1+hypot(p.x-x,p.z-z)*.09);if(sleds.indexOf(p)%2)howling=max(howling,near);else wailing=max(wailing,near)}
 }
 // Once a picture: what has come loose moves on, and what the car hit shows.
 function crashed(dt){
@@ -1849,6 +1856,8 @@ function crashed(dt){
   shoved=false;yard?.retrace(list,loose.dark)
  }
  for(const h of met)if(h.speed>.35)hear(h.made,h.speed*(h.made==='snow'?.8:1),h.x,h.z)
+ // Metal that is dragged along something hard, for as long as it lasts.
+ if((rubbed-=dt)<0){const h=met.find(h=>h.along>2.4&&(h.made==='metal'||h.made==='pole'));if(h){rubbed=.42+.2*rnd();hear('scrape',min(9,h.along*.6),h.x,h.z)}}
  for(const e of loose?.listen()??[])hear(e.kind,e.force,e.x,e.z)
  met.sort((a,b)=>b.force-a.force)
  if(met[0]?.force>1){rig.jolt(met[0].force,cl(-met[0].nu+(rnd()-.5)*.4,-1,1));peek.seen(met[0])}
@@ -2296,7 +2305,7 @@ function plume(dt){
 // What the small pictures around the car are taken of, and what is left out.
 const outside=()=>({scene,sky,land,car,layer:MIRROR})
 // What the ones out there need to know about the car and about who is looking.
-const aimed=new V,passer={eye:cam.position,ahead:aimed,flame:{},spawn:(...a)=>mist.spawn(true,...a),shows:p=>{p.project(cam);return p.z<1&&abs(p.x)<.92&&abs(p.y)<1}}
+const aimed=new V,passer={say:(...a)=>place.say(...a),eye:cam.position,ahead:aimed,flame:{},spawn:(...a)=>mist.spawn(true,...a),shows:p=>{p.project(cam);return p.z<1&&abs(p.x)<.92&&abs(p.y)<1}}
 function wake(dt){
  if(!secrets)return
  cam.getWorldDirection(aimed);const half=Math.tan(cam.fov*pi/360),{p,energy}=exhaustFlash

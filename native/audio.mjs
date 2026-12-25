@@ -1,10 +1,9 @@
-// Run from the project root. Node 24, no third-party packages.
+// Run from the project root. Node 24 and ffmpeg, no third-party packages.
 // node native/audio.mjs path.wav           every kind of engine, 12 s each
 // node native/audio.mjs path.wav 244:3 850  only these, as model or model:trim
 // node native/audio.mjs --loops            regenerate the HTMLAudio-only loops
-import {readFileSync,writeFileSync} from 'node:fs'
+import {writeFileSync} from 'node:fs'
 import {Motor,loopFor,loopSpeed} from '../dist/motor.js'
-import {readBank,clip} from '../dist/redblock.js'
 import {Chassis} from '../dist/chassis.js'
 import {Driveline,opening} from '../dist/driveline.js'
 import {pedalRate} from '../dist/chassis.js'
@@ -14,10 +13,9 @@ import {nineties} from '../dist/nineties.js'
 import {specification,charged} from '../dist/specifications.js'
 import {surroundings} from '../dist/road-audio.js'
 import {trims} from '../dist/menu.js'
+import {recordings} from './sound/unpack.mjs'
 
-const raw=readFileSync('dist/art/vinter.pcm'),bodies={...later,...classicSpecs,...nineties}
-const bank=readBank(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
-if(!bank)throw Error('Missing PCM bank')
+const bodies={...later,...classicSpecs,...nineties},banks=recordings()
 function wav(path,rate,channels,replace=false){
  const n=channels.length,bytes=channels[0].length*n*2
  const b=Buffer.alloc(44+bytes)
@@ -37,7 +35,7 @@ function wav(path,rate,channels,replace=false){
 // Two seconds are a whole number of turns at this speed, so the ends meet.
 function fallback(model,trim){
  const rate=24000,n=2*rate,fade=2400
- const motor=new Motor(rate,bank),l=new Float32Array(n+fade)
+ const motor=new Motor(rate,banks),l=new Float32Array(n+fade)
  motor.set({model,trim,rpm:loopSpeed,throttle:charged(trim)?.49+.12*trim:.49,boost:charged(trim)?.64:0})
  motor.write(new Float32Array(rate));motor.write(l)
  for(let i=0;i<fade;i++){
@@ -53,7 +51,7 @@ function demonstrate(path,list){
  const rate=48000,span=12*rate,size=rate/60,dt=1/120
  const out=[new Float32Array(list.length*span),new Float32Array(list.length*span)]
  for(const [index,[model,trim]] of list.entries()){
-  const motor=new Motor(rate,bank),unit=new Driveline(model),c=new Chassis(model,bodies[model])
+  const motor=new Motor(rate,banks),unit=new Driveline(model),c=new Chassis(model,bodies[model])
   const wheels=c.contacts.map(()=>({bank:0,powder:0}))
   c.reset(trim)
   let u=0,v=0,pedal=0,peak=0

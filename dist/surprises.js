@@ -34,7 +34,8 @@ export function createHunt({saved,keep=()=>{}}={}){
 export function leg(p,front,k=1){const s=max(0,-sin(p)),c=cos(p);return front?[-.10-.44*c*k,-.42*s*k,1.25*s*k,.55*s*k]:[.02-.40*c*k-.12*s*k,.62*s*k,-.95*s*k,.75*s*k]}
 
 // me: where the car is, how fast it goes, the eye and where that looks, what
-// the picture shows, and the flame from the exhaust. spawn lets out vapour.
+// the picture shows, and the flame from the exhaust. spawn lets out vapour and
+// say makes a sound: what, where, how loud and how far it carries.
 export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstacles,models,hunt,random=Math.random}){
  const things=[],V=new T.Vector3,note=id=>hunt.find(id)
  const sees=(me,x,y,z,far,wide=.88)=>{V.set(x,y,z).sub(me.eye);const d=V.length();return d<far&&(me.shows?me.shows(V.set(x,y,z)):V.dot(me.ahead)>wide*d)}
@@ -86,13 +87,13 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
      const free=mooseSpots.map((s,i)=>i).filter(i=>i!==spot&&hypot(mooseSpots[i][0]-me.x,mooseSpots[i][1]-me.z)>105);if(free.length)put(free[floor(random()*free.length)%free.length]);return
     }
     const bang=me.flame.energy>.5&&hypot(me.flame.x-x,me.flame.z-z)<46
-    if(mode==='idle'&&(d<10+1.35*closing||bang)&&me.playing){mode='run';v=max(v,.8)}
+    if(mode==='idle'&&(d<10+1.35*closing||bang)&&me.playing){mode='run';v=max(v,.8);me.say?.('moose',x,z,.9,22)}
     if(mode==='run'){
      // He never gets hit. If the car comes too close he throws himself aside.
      const want=way(x,z,outward(x,z,me,d<20?.7:1.2),1.1),diff=bend(want-yaw);nx=go(nx,cl(diff*2.6,-2.8,2.8),7,dt);yaw+=nx*dt
      v=go(v,d>46?3.2:9.4*(1-.45*min(1,abs(diff))),d>46?.8:1.7,dt);x+=sin(yaw)*v*dt;z+=cos(yaw)*v*dt
      if(d<4){const k=(4-d)/max(.1,d);x-=dx*k;z-=dz*k}
-     const old=phase;phase+=dt*(4.2+v*.92);if(floor(phase/PI)!==floor(old/PI)){const s=floor(phase/PI)%2?.17:-.17,q=.35;prints(x+cos(yaw)*s+sin(yaw)*q,z-sin(yaw)*s+cos(yaw)*q,yaw,.34);prints(x-cos(yaw)*s-sin(yaw)*.8,z+sin(yaw)*s-cos(yaw)*.8,yaw,.34)}
+     const old=phase;phase+=dt*(4.2+v*.92);if(floor(phase/PI)!==floor(old/PI)){const s=floor(phase/PI)%2?.17:-.17,q=.35;me.say?.('hoof',x,z,.34,13);prints(x+cos(yaw)*s+sin(yaw)*q,z-sin(yaw)*s+cos(yaw)*q,yaw,.34);prints(x-cos(yaw)*s-sin(yaw)*.8,z+sin(yaw)*s-cos(yaw)*.8,yaw,.34)}
      if(d>74||d>50&&plan.inside(x,z)<-9&&!sees(me,x,1.6,z,300,.7)||x<site.x0-26||z<site.z0-26||z>site.z0+site.h+26){mode='away';away=16+14*random();m.root.visible=false;return}
     }else nx=go(nx,0,5,dt)
     y=go(y,ground(x,z),mode==='run'?7:20,dt)
@@ -116,13 +117,13 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
  const glow=(colour,size)=>{const s=new T.Sprite(new T.SpriteMaterial({map:halo,color:colour,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));s.scale.setScalar(size);s.layers.set(1);s.userData.noBatch=true;s.renderOrder=3;scene.add(s);return s}
  if(models.gnome){
   const m=puppet({model:models.gnome,scene,uniforms,coarse,streak:170,frosted:.25,shadow:[.75,.65],canvas}),[tx,tz]=gnome,R=1.32,light=glow(0xffa04a,.62),blaze=uniforms.bonfire.value
-  let a=PI/2,still=0,side=1,clock=0,face=0,pace=0,seen=0
+  let a=PI/2,still=0,side=1,clock=0,face=0,pace=0,seen=0,told=false
   things.push({name:'gnome',get at(){return [tx+sin(a)*R,0,tz+cos(a)*R]},m,
    step(dt,me){
     const d=hypot(me.x-tx,me.z-tz);m.root.visible=light.visible=d<130;if(d>130){if(blaze.w<0)blaze.w=0;return}
     clock+=dt;const back=atan2(tx-me.x,tz-me.z)
     // When it has been quiet for a while he cannot help having a look.
-    if(me.speed<1&&d<34){still+=dt;if(still>7.6){still=0;side=-side}}else still=0
+    if(me.speed<1&&d<34){still+=dt;if(still>2.6&&!told){told=true;me.say?.('giggle',tx,tz,.42,16)}if(still>7.6){still=0;side=-side;told=false}}else{still=0;told=false}
     const peek=soft(cl((still-2.6)*2))*(1-soft(cl((still-5.6)*3))),diff=bend(back+side*peek*.95-a),w=cl(diff*5,-1.75,1.75);a+=w*dt;pace=go(pace,cl(abs(w)),9,dt)
     const x=tx+sin(a)*R,z=tz+cos(a)*R,y=max(0,at(x,z)-.05),to=atan2(me.x-x,me.z-z),walk=a+Math.sign(w)*PI/2,want=pace>.25?walk:to;face+=bend(want-face)*(1-exp(-8*dt))
     const q=clock*11,rel=cl(bend(to-face),-1.2,1.2);m.lift.set(0,pace*.045*abs(sin(q)),0);m.at('body').set(.10*pace,0,pace*.10*sin(q));m.at('head').set(-.05+.10*pace,rel*(1-pace*.7),.18*side*peek);m.at('cap').set(.06*sin(q*2)*pace,0,-.10*sin(q)*pace);m.at('arm').set(-.25-.12*sin(q)*pace,0,-.14*peek)
@@ -149,7 +150,7 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
     const dx=me.x-x,dz=me.z-z,d=hypot(dx,dz);clock+=dt;if(d>150)return
     quiet=me.playing&&me.speed<1.6&&d<32?quiet+dt:0
     // He waves to those who stop, and with some patience they see him get one.
-    wave=go(wave,quiet>1.2&&quiet<4.4||me.speed>9&&d<15?1:0,6,dt);if(quiet>11&&bite<-1)bite=0;if(bite>=0){bite+=dt;if(bite>1.6&&sees(me,x,.6,z,40,.84))note('napp');if(bite>8.5)bite=-9}
+    wave=go(wave,quiet>1.2&&quiet<4.4||me.speed>9&&d<15?1:0,6,dt);if(quiet>11&&bite<-1)bite=0;if(bite>=0){if(bite<.9&&bite+dt>=.9)me.say?.('fish',hole[0],hole[1],.55,16);bite+=dt;if(bite>1.6&&sees(me,x,.6,z,40,.84))note('napp');if(bite>8.5)bite=-9}
     const up=bite>=0?soft(cl(bite*.8))*(1-soft(cl((bite-7.4)*1.2))):0,rel=cl(bend(atan2(dx,dz)-yaw),-1.3,1.3)*cl(2-d/22)*(1-up)
     const jig=max(0,sin(clock*2.1))**6*.13*(1-wave)*(1-up)+.02*sin(clock*.8);twitch=bite>=0&&bite<1.1?.16*sin(clock*34):0
     m.at('arm').set(-jig-.85*up-twitch-.9*wave,.1*up,-(1.25+.38*sin(clock*8.4))*wave);m.at('rod').set(-.12*wave,0,0);m.at('head').set(.16*(1-cl(2-d/22))-.05+.10*up,rel*.9,.04*sin(clock*.7));m.at('body').set(.03*sin(clock*1.3)*.3-.05*up,rel*.10,0);m.lift.set(0,0,0)
@@ -245,10 +246,11 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
    void main(){float t=fract(time*(.24+.22*own.x)+own.y),r=.3+1.2*own.z;vec3 p=spot+vec3((own.w-.5)*2.4,1.2+own.z,(own.x-.5)*2.4)+vec3(sin(t*7.+own.w*40.)*.35*t+t*t*2.6,t*(5.5+5.*own.z),cos(t*6.+own.x*37.)*.35*t);
    a=heat*(1.-t)*smoothstep(0.,.08,t)*(.5+.5*sin(time*30.+own.y*60.));vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(tall*.024*r/max(.5,-q.z),1.,7.);}`,
    fragmentShader:'varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(5.,1.9,.35)*a*(1.-smoothstep(.1,.5,d)),1.);}'}));spark.frustumCulled=false;spark.userData.noBatch=true;spark.layers.set(1);spark.renderOrder=6;spark.visible=false;scene.add(spark)
-  things.push({name:'goat',at:[gx,gy,gz],light(){if(burn<0)burn=0},get burn(){return burn},
+  things.push({name:'goat',at:[gx,gy,gz],light(){if(burn<0)burn=0},get burn(){return burn},get heat(){return heat.value},
    step(dt,me){
     const d=hypot(me.x-gx,me.z-gz),f=me.flame;clock+=dt
     if(burn<0){if(f.energy>.3&&hypot(f.x-gx,f.z-gz)<4.4&&me.playing)burn=0;else return}
+    if(!burn)me.say?.('whoosh',gx,gz,.85,24)
     burn+=dt;if(burn>64)return
     if(burn<26)shape(burn)
     const flicker=.88+.12*sin(clock*13)*sin(clock*7.3)+.06*sin(clock*29),was=heat.value;heat.value=soft(cl(burn/5))*(1-soft(cl((burn-17)/26)))

@@ -1,4 +1,5 @@
-import {Band,clip,sample} from './redblock.js'
+import {Band,clip} from './redblock.js'
+import {Texture} from './sampler.js'
 import {halls,station} from './site.js'
 
 // Evaluate the four tyre contacts on the game thread, in wheel order
@@ -25,6 +26,9 @@ export function surroundings(chassis,wheels,x,z,view){
 }
 
 const tau=Math.PI*2
+// The recorded textures under a tyre: packed snow, fast and slow, studs on ice,
+// sliding on either and spinning on either.
+const kinds=['roll','crunch','studs','slide','scratch','dig','whirr']
 class Track{
  constructor(rate,side){
   this.side=side
@@ -40,8 +44,14 @@ class Track{
   this.spinAttack=1-Math.exp(-76/rate)
   this.lock=1-Math.exp(-265/rate)
   this.dt=1/rate
-  this.offset=side?29873:0
+  this.rate=rate
+  this.textures=null;this.heard=0
+  this.gain=new Float32Array(kinds.length);this.pace=new Float32Array(kinds.length).fill(1);this.wait=0
   this.resetSpin()
+ }
+ use(bank){
+  // The two sides start in different places and never go quite as fast.
+  this.textures=bank?kinds.map((k,i)=>new Texture(bank,k,this.rate,this.side?.53+.03*i:.02*i)):null;this.heard=0
  }
  resetSpin(){
   this.drive=this.pack=this.pulse=this.travel=0
@@ -70,12 +80,14 @@ class Track{
   this.scrapeTarget=slip
   this.snowTarget=clip(.43*grip*this.rollTarget+
     (1.22*powder+.67*ridge)*movement+.48*grip*slip)
-  this.speed=(.52+.57*clip(speed/15)+.37*clip(spin/11))*(right?1.041:.964)
+  this.ground=speed;this.spun=spin;this.loose=clip(powder)
+  // How fast lumps of snow are thrown into the wheel arch.
+  this.lumps=clip(spin/9)*(.35+.65*clip(driven+powder))+.55*clip(powder+ridge)*movement*clip(speed/9)+.22*slip*grip*clip(speed/10)
   // Contact spike followed by smaller pieces falling back into the arch.
   this.hit=Math.max(this.hit,clip((ridge-(this.previous??0))*1.18)*movement)
   this.previous=ridge
  }
- step(n,v,bank){
+ step(n,v){
   const a=this.attack
   this.roll+=a*(this.rollTarget-this.roll)
   this.scrape+=a*(this.scrapeTarget-this.scrape)
@@ -107,14 +119,31 @@ class Track{
   const crunch=this.crust.step(v)*(.064*roll+.86*pace+.088*scrape+.143*snow+.26*this.hit+.25*churn+.13*spray)
   const skitter=this.skate.step(n)*(.019*roll*ice+.46*pace+(.10+.217*ice)*scrape+.37*rasp)
   let sound=bass+crunch+skitter+pattern*(.09*roll+.36*pace+.11*scrape+.09*this.hit+.33*rasp+.11*spray)
-  if(bank){
-   const foley=sample(bank.snow,this.offset)
-   this.offset+=16000*this.dt*this.speed
-   if(this.offset>=bank.snow.length)this.offset-=bank.snow.length
-   sound+=foley*(.247*snow+.205*this.hit+.27*spray)
+  if(this.textures){
+   if(this.heard<1)this.heard=Math.min(1,this.heard+this.dt*3)
+   if(--this.wait<=0){this.wait=16;this.blend()}
+   let real=0;const g=this.gain,p=this.pace
+   for(let i=0;i<g.length;i++)if(g[i]>.0015)real+=g[i]*this.textures[i].step(p[i])
+   // The noise that is worked out only keeps the edge, which a phone needs.
+   sound=sound*(1-.60*this.heard)+1.28*real*this.heard
   }
   this.hit*=this.letGo
   return sound
+ }
+ // How much is heard of each texture, and how fast it goes by.
+ blend(){
+  const {roll,scrape,ice,snow,drive,pack,ground=0,spun=0,loose=0,gain,pace}=this,soft=1-ice,quick=clip(ground/17),side=this.side?1.03:.97
+  const slow=clip(ground*1.3)*(1-clip((ground-4.5)/8)),rolls=roll*(1-.45*scrape)
+  gain[0]=soft*rolls*(.08+.70*quick)+.18*loose*roll
+  gain[1]=(.30*soft+.55*loose)*slow*(1-.5*scrape)
+  gain[2]=ice*roll*(.14+.56*quick)*(1-.35*scrape)
+  gain[3]=scrape*soft*(.20+1.05*quick)+.26*snow*loose*quick
+  gain[4]=scrape*ice*(.24+.95*quick)
+  gain[5]=drive*(.16+.84*pack)*.42
+  gain[6]=drive*(1-pack)*.40
+  pace[0]=(.74+.46*quick)*side;pace[1]=(.70+.055*Math.min(ground,9))*side;pace[2]=(.72+.62*quick)*side
+  pace[3]=(.80+.38*quick)*side;pace[4]=(.82+.40*quick)*side
+  const turning=clip(spun/12);pace[5]=(.74+.58*turning+.05*this.pulse)*side;pace[6]=(.80+.66*turning)*side
  }
 }
 
@@ -135,8 +164,12 @@ export class Road{
   this.gust=this.windMix=this.squall=this.speed=this.pan=0
   this.reverse=this.gearAngle=this.braking=0
   this.l=this.r=0;this.reset()
+  this.rate=rate;this.air=null
  }
+ use(bank){this.left.use(bank);this.right.use(bank);this.air=bank?[new Texture(bank,'wind',this.rate,0),new Texture(bank,'wind',this.rate,.47)]:null}
  reset(){
+  // What happened just now, for the sounds that Motor plays.
+  this.news={pull:0,drop:0,gear:0,press:0,tick:0,tock:0,click:0,bump:0,bank:0}
   this.hand=this.hit=this.clutch=this.clack=this.brakeTick=this.bump=this.catch=0
   this.spinPeak=0
   this.left.resetSpin();this.right.resetSpin()
@@ -148,9 +181,10 @@ export class Road{
  update(s,prev,changed){
   if(changed||s.resume)this.reset()
   else{
-   if(s.gear!==prev.gear)this.clutch=s.gear===-1||prev.gear===-1?.79:.61
-   if(s.hand!==prev.hand)this.hand=s.hand?1:.62
-   if(s.brake&&!prev.brake)this.brakeTick=.38
+   const news=this.news
+   if(s.gear!==prev.gear){this.clutch=s.gear===-1||prev.gear===-1?.79:.61;news.gear=this.clutch}
+   if(s.hand!==prev.hand){this.hand=s.hand?1:.62;if(s.hand)news.pull=1;else news.drop=1}
+   if(s.brake&&!prev.brake){this.brakeTick=.38;news.press=1}
    // Match the haptic release and recovery thresholds. A short axle
    // shudder on regaining grip varies with the peak excess tread speed.
    if((s.hand&&!s.fwd)||s.brake||s.shifting||s.gear!==prev.gear||s.gear<0)this.spinPeak=0
@@ -159,10 +193,15 @@ export class Road{
     if(s.speed>1.6)this.catch=.37+.63*clip(this.spinPeak/8)
     this.spinPeak=0
    }
-   if(s.flash!==prev.flash)this.clack=s.flash?.76:.44
-   if(s.high!==prev.high)this.clack=.94
+   if(s.flash!==prev.flash){this.clack=s.flash?.76:.44;if(s.flash)news.tick=1;else news.tock=1}
+   if(s.high!==prev.high){this.clack=.94;news.click=1}
    // The sprung body lands on its bump stops when it crests a snowbank.
-   this.bump=Math.max(this.bump,clip(Math.abs(s.heave-prev.heave)*9)*clip(s.speed/4))
+   const jolt=clip(Math.abs(s.heave-prev.heave)*9)*clip(s.speed/4)
+   if(jolt>.18&&this.bump<.12)news.bump=jolt
+   this.bump=Math.max(this.bump,jolt)
+   // One wheel or two that go into a bank.
+   const before=Math.max(this.left.previous??0,this.right.previous??0),wall=Math.max(s.ridgeL??0,s.ridgeR??0)
+   if(wall-before>.10&&s.speed>2)news.bank=Math.max(news.bank,clip((wall-before)*2.2)*clip(s.speed/9))
   }
   if(s.impact>0)this.hit=Math.max(this.hit,clip(s.impact/8))
   this.left.update(s);this.right.update(s)
@@ -180,8 +219,8 @@ export class Road{
   this.panTarget=.29*Math.max(-1,Math.min(1,s.slip*1.03+s.spinRate*.13))
   this.brakeTarget=s.brake&&!s.hand?clip(s.speed*.7)*clip(1.37-s.speed*.16):0
  }
- step(s,n,v,w,q,bank){
-  const l=this.left.step(n,v,bank),r=this.right.step(w,q,bank)
+ step(s,n,v,w,q){
+  const l=this.left.step(n,v),r=this.right.step(w,q)
   const a=this.relax
   this.pan+=a*(this.panTarget-this.pan)
   this.windMix+=a*(this.windTarget-this.windMix)
@@ -212,9 +251,12 @@ export class Road{
   const bottom=this.thud.step(n)*(.4*s.plough+2.6*this.hit+shift+1.6*this.bump+1.4*this.catch)
   const click=this.latch.step(v)*(.87*this.hand+.68*this.hit+.41*this.brakeTick+.23*this.catch*this.catch)
   const relay=this.relay.step(n)*this.clack
-  const common=wind+hiss+grit+whine+bottom+click+relay
+  // Recorded clicks and thuds take over from these when they are there.
+  const real=this.air?.3:1,common=wind+hiss+grit+whine+bottom*real+(click+relay)*real*(this.air?.35:1)
+  let airL=0,airR=0
+  if(this.air&&this.windMix>.002){const g=this.windMix*(.24+.34*this.windMix),p=.78+.40*this.windMix;airL=g*this.air[0].step(p);airR=g*this.air[1].step(p*1.02)}
   const cross=l*.31+r*.31,side=(r+l+rush)*this.pan+.16*frame*(glass-.29*edge)
-  this.l=common+cross+.67*l-side
-  this.r=common+cross+.67*r+side
+  this.l=common+cross+.67*l-side+airL
+  this.r=common+cross+.67*r+side+airR
  }
 }

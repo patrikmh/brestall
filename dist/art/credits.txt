@@ -13,10 +13,15 @@ Adapted glTF assets, optimised geometry and packed textures for real-time render
 
 Snörök, avgaser och lågor i powder.webp kommer från spelets egen strömningssimulering i native/powder.
 
-Ljud i vinter.pcm, motor.wav, turbo.wav och busbygge.wav
-(stotstang.wav, femman.wav och diesel.wav är helt simulerade)
+Ljud
 
-Två inspelningar av j_soundeffects från Freesound används under CC BY 4.0
+Motorer, däck, krockar, reglage och omgivning är gjorda med ElevenLabs
+https://elevenlabs.io
+Vilken beställning varje ljud kommer från står i native/sound/takes.json.
+Ljuden har klippts, filtrerats, nivåjusterats och satts ihop av native/sound.
+
+Tomgången i b230.mp3 kommer från två inspelningar av j_soundeffects på Freesound,
+som används under CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
 
 Engine Start Idle Rev Shut Off (From Outside Hood Open) on 1990 Volvo 240 DL
@@ -24,8 +29,7 @@ https://freesound.org/people/j_soundeffects/sounds/639226/
 Engine Start Idle Rev Shut Off (From Outside Hood Closed) on 1990 Volvo 240 DL
 https://freesound.org/people/j_soundeffects/sounds/639227/
 
-Korta utdrag har klippts, filtrerats, nivåjusterats, samplats om och loopats
-för startmotor, tomgång och insug. Reservljuden kombinerar dessa ljud med
-den simulerade motorn. Turboljudet är simulerat.
+Ett kort utdrag har klippts, filtrerats, nivåjusterats, samplats om och loopats.
 
-Däck mot snö använder också en bearbetad, genererad ljudeffekt från OpenAI.
+Reservljuden motor.wav, turbo.wav, busbygge.wav, stotstang.wav, femman.wav och
+diesel.wav är korta slingor ur spelets egen mixer.

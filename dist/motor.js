@@ -1,16 +1,19 @@
 // The same stereo renderer runs in AudioWorklet, in the queued fallback
-// and in the deterministic PCM tests. An optional bank adds real textures.
-import {Band,clip,readBank} from './redblock.js'
+// and in the deterministic PCM tests. The recordings come one file at a time,
+// and until then everything is worked out from noise and pulses.
+import {Band,clip} from './redblock.js'
 import {Engine} from './engine.js'
-import {engines} from './voices.js'
+import {engines,tapeOf} from './voices.js'
 import {specification} from './specifications.js'
 import {Road} from './road-audio.js'
 import {Crash} from './crash-audio.js'
+import {Around} from './around.js'
+import {Shots,Texture} from './sampler.js'
 
 const defaults={
  session:0,model:745,trim:0,rpm:850,throttle:0,boost:0,gear:1,hand:false,brake:false,
  speed:0,spin:0,slide:0,slip:0,spinRate:0,grip:.5,plough:0,heave:0,ridgeL:0,ridgeR:0,
- impact:0,pop:0,chime:0,ignition:false,flash:0,high:false,wall:0,wallDelay:.08,wallPan:0,roof:0,storm:0,camera:1
+ impact:0,pop:0,chime:0,ignition:false,flash:0,high:false,air:null,wall:0,wallDelay:.08,wallPan:0,roof:0,storm:0,camera:1
 }
 // What a browser without Web Audio plays instead, and what everyone hears until
 // the first samples are ready. One short loop for each kind of engine, rendered
@@ -27,14 +30,23 @@ const chimes=[
  [[0,587,.17,8],[.11,880,.19,5]],[[0,587,.17,8],[.1,740,.18,7],[.2,1109,.2,4.5]],[[0,587,.17,8],[.09,740,.18,8],[.18,880,.19,7],[.3,1175,.24,3.2]],
  [[0,196,.2,30],[.04,1047,.16,9],[.12,1319,.17,8],[.2,1568,.19,7],[.32,2093,.2,4]]
 ]
+// The notes are played on a vibraphone, which was recorded at this pitch.
+const struck=1058.3
+// How strong the mix is where it is held back the most.
+const makeup=1.5
+// And how high it may reach, with room for the filter after it.
+const peak=.9,bend=4/(27*peak*peak)
 export class Motor{
- constructor(rate,bank=null){
+ // banks: the files that have arrived, see give().
+ constructor(rate,banks=[]){
   this.rate=rate
-  this.bank=bank
   this.controls={...defaults}
   this.engine=new Engine(rate)
   this.road=new Road(rate)
   this.crash=new Crash(rate)
+  this.shots=new Shots(rate)
+  this.around=new Around(rate)
+  this.winter=null;this.sowing=0
   this.road.update(defaults,defaults,true)
   this.seed=85241
   this.crack=new Band(1790,.72,rate)
@@ -51,6 +63,15 @@ export class Motor{
   this.proximity=1
   this.dcL=this.dcR=0
   this.dcLag=1-Math.exp(-2*Math.PI*16/rate)
+  this.held=0
+  this.grab=1-Math.exp(-700/rate);this.ease=1-Math.exp(-7/rate)
+  for(const b of banks)this.give(b)
+ }
+ give(bank){
+  if(!bank)return
+  if(bank.kind==='engine'){this.engine.banks[bank.name]=bank;if(tapeOf(this.engine.model,this.engine.trim)===bank.name)this.engine.use()}
+  else if(bank.kind==='around')this.around.use(bank)
+  else{this.winter=bank;this.road.use(bank);this.crash.use(bank,this.shots);this.engine.whistle=new Texture(bank,'turbo',this.rate)}
  }
  rand(){
   this.seed=(Math.imul(this.seed,1664525)+1013904223)|0
@@ -70,13 +91,20 @@ export class Motor{
  }
  set(data){
   const prev=this.controls
-  const s={...prev,impact:0,pop:0,chime:0,ignition:false,crash:null,alarm:0,...data}
+  const s={...prev,impact:0,pop:0,chime:0,ignition:false,crash:null,alarm:0,siren:0,calls:null,...data}
+  // The game may lose count for a moment. Then the last number goes on.
+  for(const k in s)if(s[k]!==s[k])s[k]=prev[k]
   if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
-  this.crash.alarm=s.alarm
-  if(s.chime>0)this.notes=(chimes[s.chime-1]??[]).map(([wait,hz,gain,fade])=>({t:-wait,hz,gain,fade}))
+  this.crash.alarm=s.alarm;this.crash.siren=s.siren
+  if(s.calls)for(const [name,gain,pan,dull] of s.calls)this.shots.play(this.around.bank?.shots[name]?this.around.bank:this.winter,name,gain,{pan,dull})
+  if(s.chime>0){
+   const notes=chimes[s.chime-1]??[],real=this.winter
+   this.notes=notes.map(([wait,hz,gain,fade])=>({t:-wait,hz,gain:real?gain*.30:gain,fade}))
+   if(real)for(const [wait,hz,gain,fade] of notes)this.shots.play(real,'note',gain*2.5,{pitch:hz/struck,wait,fade:Math.max(2.9,fade*.55),spread:0})
+  }
   const changed=s.session!==prev.session||s.trim!==prev.trim||s.model!==prev.model
   if(changed){
-   this.echo.fill(0);this.bang=0;this.popTime=1;this.crash.list.length=0
+   this.echo.fill(0);this.bang=0;this.popTime=1;this.crash.list.length=0;this.shots.clear()
    this.wall=s.wall;this.roof=s.roof;this.wallDelay=s.wallDelay*this.rate
   }
   // A paused or muted interval is not a pedal edge or a gear change.
@@ -84,7 +112,39 @@ export class Motor{
   this.engine.update(s,before,changed)
   this.road.update(s,before,changed)
   if(data.pop>0){this.bang=Math.min(1.1,data.pop);this.popTime=0}
+  if(this.winter)this.mechanics(s);this.forget()
   this.controls=s
+ }
+ // Everything in the car that clicks, thuds and hisses, as it happens.
+ mechanics(s){
+  const {engine,road,shots,winter}=this,news=road.news,play=(name,gain,more)=>shots.play(winter,name,gain,more)
+  if(news.pull)play('pull',.62)
+  if(news.drop)play('drop',.46)
+  // An automatic changes by itself with a soft nudge. The lever is only heard
+  // where there is one to move.
+  if(news.gear)news.gear>.7||specification(s.model,s.trim).manual?play('gear',.40*news.gear,{dull:.15}):play('bump',.16,{dull:.3,pitch:.9})
+  if(news.press)play('soft',.10,{dull:.5,pitch:1.4})
+  if(news.tick)play('tick',.24,{spread:.01})
+  if(news.tock)play('tock',.20,{spread:.01})
+  if(news.click)play('switch',.34)
+  if(news.bump)play('bump',.35+.75*news.bump,{pitch:1.05-.15*news.bump})
+  if(news.bank)play('bank',.30+.85*news.bank,{pan:.45*Math.sign(road.right.previous-road.left.previous),pitch:1.08-.2*news.bank})
+  if(s.trim===2){
+   if(engine.blew){play('flutter',.62*engine.blew,{pitch:1.05});play('dump',.34*engine.blew,{take:0,pitch:1.1})}
+   // What is left in the pipes goes off when he lets go.
+   else if(engine.lifted>.35)play('bangs',.30*engine.lifted,{dull:.25,pitch:1.1,wait:.05})
+  }else if(engine.blew)play('dump',.40*engine.blew,{take:1,pitch:.95})
+  if(s.pop>0)play('bang',(s.trim===2?1.05:s.trim===1?.85:.62)*Math.min(1.1,s.pop),{pitch:s.trim===2?.92:1.04})
+ }
+ // All of it is news only once, also when there was nothing to play it with.
+ forget(){const {engine,road}=this;for(const k in road.news)road.news[k]=0;engine.blew=engine.lifted=0}
+ // Lumps of snow that the tyres throw into the wheel arches.
+ sow(){
+  for(const [t,side] of [[this.road.left,-1],[this.road.right,1]]){
+   const k=t.lumps??0;if(k<.02||Math.abs(this.shots.rand())>k*6*.005)continue
+   const size=Math.abs(this.shots.rand())
+   this.shots.play(this.winter,size>.86?'spray':'clod',(.05+.30*size*size)*(.5+.7*k),{pan:.7*side,dull:.30,pitch:1.15-.3*size,spread:.14})
+  }
  }
  combustion(n,v){
   if(this.popTime>=.32)return 0
@@ -98,10 +158,10 @@ export class Motor{
   const trim=this.controls.trim
   const snap=this.crack.step(n*(edge*2+slap))*(trim===2?1.13:trim===1?.86:.48)
   const shell=this.shell.step(v*(env+slap)+kick*.56)
-  return this.bang*(kick*.78+shell+.54*snap+(.16+.11*trim)*n*(edge+slap))*(1-Math.exp(-t*5300))
+  return (this.winter?.5:1)*this.bang*(kick*.78+shell+.54*snap+(.16+.11*trim)*n*(edge+slap))*(1-Math.exp(-t*5300))
  }
  write(L,R){
-  const s=this.controls,road=this.road,engine=this.engine,bank=this.bank
+  const s=this.controls,{road,engine,shots,around}=this,every=Math.round(this.rate*.005)
   const echo=this.echo,len=echo.length
   const delay=Math.max(2,Math.min(len-2,s.wallDelay*this.rate))
   const gain=s.camera===0?1.13:s.camera===2?.79:1
@@ -109,8 +169,8 @@ export class Motor{
   const tail=s.model===544?-.03:s.model<500?-.047:.047
   for(let i=0;i<L.length;i++){
    const n=this.rand(),v=this.rand()
-   const motor=engine.step(s,n,v,bank)
-   road.step(s,this.rand(),this.rand(),this.rand(),this.rand(),bank)
+   const motor=engine.step(s,n,v)
+   road.step(s,this.rand(),this.rand(),this.rand(),this.rand())
    const bang=this.combustion(n,v)
    this.proximity+=this.sceneLag*(gain-this.proximity)
    this.wall+=this.envLag*(s.wall-this.wall)
@@ -130,31 +190,46 @@ export class Motor{
    const roof=.31*this.roof*echo[near],lot=.082*echo[far]
    // Only a crash needs its own noise, so that the rest sounds the same.
    const crash=this.crash;if(crash.busy)crash.step();else crash.l=crash.r=0
+   if(this.winter&&--this.sowing<=0){this.sowing=every;this.sow()}
+   if(shots.busy)shots.step();else shots.l=shots.r=0
+   if(around.bank)around.step(s.air)
    const source=motor+bang
-   echo[this.idx]=source+.21*(road.l+road.r)+.30*(crash.l+crash.r)
+   echo[this.idx]=source+.21*(road.l+road.r)+.30*(crash.l+crash.r)+.24*(shots.l+shots.r)
    if(++this.idx===len)this.idx=0
    const centre=source*this.proximity+wall+roof+lot+(this.notes.length?this.bell():0)
    const side=wall*this.wallPan*.69+tail*source+.13*roof-.19*lot
-   const l=centre+road.l-side+crash.l,r=centre+road.r+side+crash.r
-   // A bounded soft knee gives the pop headroom even on a mono phone.
-   // Remove the DC component of the asymmetric cylinder pulses after
-   // waveshaping. A 16 Hz corner retains the fundamental at idle.
-   const a=l/(.819+Math.abs(l)),b=r/(.819+Math.abs(r))
-   this.dcL+=this.dcLag*(a-this.dcL)
-   this.dcR+=this.dcLag*(b-this.dcR)
-   L[i]=a-this.dcL
-   if(R)R[i]=b-this.dcR
+   let l=centre+road.l-side+crash.l+shots.l+around.l,r=centre+road.r+side+crash.r+shots.r+around.r
+   // The cylinder pulses are not the same up and down. Take the constant part
+   // away with a corner at 16 Hz, which leaves the fundamental at idle.
+   this.dcL+=this.dcLag*(l-this.dcL);l-=this.dcL
+   this.dcR+=this.dcLag*(r-this.dcR);r-=this.dcR
+   // The mix is turned down by its own strength, both sides alike. That keeps
+   // quiet things audible and makes room for a crash without breaking up the
+   // engine. Only what is left over the top is rounded off.
+   const top=Math.max(Math.abs(l),Math.abs(r));this.held+=(top>this.held?this.grab:this.ease)*(top-this.held)
+   const down=makeup/(1.15+this.held),a=l*down,b=r*down
+   L[i]=Math.abs(a)<1.5*peak?a-a*a*a*bend:Math.sign(a)*peak
+   if(R)R[i]=Math.abs(b)<1.5*peak?b-b*b*b*bend:Math.sign(b)*peak
   }
+  // One bad number would stay in the filters for the rest of the drive.
+  if(!Number.isFinite(this.dcL+this.dcR+this.held)){L.fill(0);R?.fill(0);this.mend()}
+ }
+ mend(){
+  const given=[...Object.values(this.engine.banks),this.winter,this.around.bank],s=this.controls
+  this.engine=new Engine(this.rate);this.road=new Road(this.rate);this.crash=new Crash(this.rate)
+  this.shots.clear();this.echo.fill(0);this.dcL=this.dcR=this.held=this.reflection=0
+  for(const b of given)this.give(b)
+  this.engine.update(s,s,true);this.road.update(s,s,true)
  }
 }
 if(typeof registerProcessor==='function'){
  registerProcessor('snow-motor',class extends AudioWorkletProcessor{
-  constructor(options){
+  constructor(){
    super()
-   this.unit=new Motor(sampleRate,options?.processorOptions?.samples)
+   this.unit=new Motor(sampleRate)
    this.sent=false
    this.port.onmessage=e=>{
-    if(e.data.samples)this.unit.bank=e.data.samples
+    if(e.data.bank)this.unit.give(e.data.bank)
     else this.unit.set(e.data)
    }
   }
@@ -166,13 +241,11 @@ if(typeof registerProcessor==='function'){
  })
 }
 
-let bankPromise,loaded
-export function preloadMotor(){
- if(!bankPromise)bankPromise=fetch(new URL('./art/vinter.pcm',import.meta.url))
-  .then(r=>r.ok?r.arrayBuffer():null)
-  .then(buf=>loaded=readBank(buf))
-  .catch(()=>null)
- return bankPromise
+// Only the page can fetch and unpack the recordings, see sounds.js.
+const sounds=()=>import('./sounds.js')
+// Begin with what the car that stands there needs, long before it is started.
+export function preloadMotor(model,trim){
+ return sounds().then(m=>Promise.all([m.fetchSound('winter'),m.fetchSound(tapeOf(model,trim))])).catch(()=>null)
 }
 // The media player starts on the actual tap. It keeps playing if an embedded
 // browser cannot run Web Audio. Switch only after its audio clock advances.
@@ -183,12 +256,18 @@ export function createMotor(report=()=>{}){
  const mediaOK=!!media?.play
  let mediaLoop='motor',pendingStart=false
  const scheduled=new Set()
- // Never stall the graph waiting for an optional texture download.
- if(!loaded&&typeof fetch==='function')preloadMotor().then(samples=>{
-  if(!samples)return
-  if(queued)queued.bank=samples
-  if(primary)primary.port.postMessage({samples})
- })
+ // Which files the mixer has got, or is about to get. Nothing waits for them:
+ // it plays what it has. One that failed is asked for again with the next car.
+ const asked=new Set
+ async function supply(name){
+  if(asked.has(name)||!primary&&!queued)return
+  asked.add(name)
+  const bank=await sounds().then(m=>m.takeSound(name)).catch(()=>null)
+  if(!bank)asked.delete(name)
+  else if(primary)primary.port.postMessage({bank},[bank.data.buffer])
+  else queued?.give(bank)
+ }
+ const stock=()=>Promise.all([supply('winter'),supply(tapeOf(latest?.model??745,latest?.trim??0))]).then(()=>supply('around'))
  function prime(){
   const initial={...latest,ignition:pendingStart,resume:true}
   pendingStart=false
@@ -216,9 +295,10 @@ export function createMotor(report=()=>{}){
  function makeQueue(){
   if(!ctx||queued)return
   if(primary){primary.disconnect();primary=null}
-  queued=new Motor(ctx.sampleRate,loaded)
+  queued=new Motor(ctx.sampleRate)
   prime()
   next=0
+  asked.clear();stock()
  }
  function pump(){
   if(!audible())return
@@ -251,12 +331,13 @@ export function createMotor(report=()=>{}){
     // The import map does not reach the audio thread, so take the version along.
     await ctx.audioWorklet.addModule(new URL('./motor.js'+new URL(import.meta.url).search,import.meta.url))
     if(queued)return
-    const node=new AudioWorkletNode(ctx,'snow-motor',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{samples:loaded}})
+    const node=new AudioWorkletNode(ctx,'snow-motor',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]})
     primary=node
     node.port.onmessage=()=>{if(primary===node){started=true;status()}}
     node.onprocessorerror=()=>{started=false;makeQueue()}
     prime()
     node.connect(master)
+    asked.clear();stock()
     return
    }catch{}
   }
@@ -320,7 +401,9 @@ export function createMotor(report=()=>{}){
  }
  return {
   set(d){
-   latest={...d,pop:0,impact:0,chime:0,crash:null,ignition:false}
+   const other=d.model!==latest?.model||d.trim!==latest?.trim
+   latest={...d,pop:0,impact:0,chime:0,crash:null,calls:null,ignition:false}
+   if(other)stock()
    if(d.ignition)pendingStart=true
    if(!audible())return
    if(primary||queued){
