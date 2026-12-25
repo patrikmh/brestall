@@ -2,6 +2,8 @@ import {specification,engineLabel} from './specifications.js'
 import {nineties} from './nineties.js'
 import {zones} from './site.js'
 import {trials,shown} from './trials.js'
+import {icons} from './scoreboard.js'
+import {paintCard} from './cards.js'
 import {models,modelName,classicSpecs} from './classics.js'
 // Name, pigment and the share of aluminium flake in the base coat.
 const palette=[
@@ -14,7 +16,7 @@ const defaults=models.map((id,i)=>nineties[id]?.paint??[0,1,2,3,8,5,4][i])
 export const factoryPaint=defaults.map(index=>palette[index][1])
 // Group the two body styles together without moving a saved garage slot.
 const displayOrder=[940,945,850,855,744,745,244,245,144,145,544]
-export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),onPause}){
+export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),onPause,onResults=()=>{}}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -40,10 +42,13 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
   if(slot!==choice())pick(slot)
   close()
  })
+ const pictures=[]
  const ratings=choices.map((b,i)=>{
-  const id=displayOrder[i],detail=document.createElement('span')
+  const id=displayOrder[i],detail=document.createElement('span'),picture=document.createElement('canvas')
   const type=id===544?'Tvådörrars':id%10===5?'Kombi':'Sedan'
-  detail.textContent=type+' · '+(nineties[id]?.fwd?'Framhjulsdrift':'Bakhjulsdrift')
+  b.appendChild(picture);pictures.push(picture)
+  detail.className='kind'
+  detail.textContent=type+(nineties[id]?.fwd?', framhjulsdrift':'')
   b.appendChild(detail)
   const rating=document.createElement('span')
   b.appendChild(rating)
@@ -84,7 +89,14 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  buttons('scales',['Stor','Liten','Dold'],i=>{size=i;change()})
  buttons('zones',zones.map(z=>z.name),i=>{close();jump(zones[i].at)})
  buttons('trialList',trials.map(t=>t.short??t.name),i=>{close();jump(trials[i].at)}).forEach(b=>b.appendChild(document.createElement('small')))
+ // The same four as cards, for the button in the menu.
+ const contests=trials.map((t,i)=>{
+  const b=document.createElement('button');b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[t.id]}</svg><strong>${t.name}</strong><span></span><em>${t.rule}</em>`
+  b.onclick=()=>{close();jump(trials[i].at)};$('trialCards').appendChild(b);return b
+ })
  function results(){
+  onResults()
+  contests.forEach((b,i)=>{const r=best()[trials[i].id],label=b.querySelector?.('span');b.dataset.medal=r?.medal??0;if(label)label.textContent=r?shown(trials[i].id,r.score):''})
   const saved=best();Array.from($('trialList').children).forEach((b,i)=>{
    const r=saved[trials[i].id];b.lastChild.textContent=r?shown(trials[i].id,r.score):'–';b.dataset.medal=r?.medal??0
   })
@@ -121,8 +133,11 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
   ][choice()])
   let i=colors[choice()]
   $('swatch').style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))
-  $('tone').textContent=palette[i][0];select('paintList',i)
+  $('tone').textContent=$('paintName').textContent=palette[i][0];select('paintList',i)
+  if(!$('carList').hidden)portraits()
  }
+ // The car on each card wears its own colour.
+ function portraits(){pictures.forEach((c,i)=>{const id=displayOrder[i],n=models.indexOf(id);paintCard(c,id,palette[colors[n]??defaults[n]][1])})}
  let appliedHour,appliedMode
  function change(){
   $('timeOfDay').value=hour;
@@ -139,13 +154,15 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
   save()
  }
  function openCars(){
-  open(false,true)
+  open(false,true);portraits()
  }
- function open(colors,choosing=false){
+ function openTrials(){open(false,false,true)}
+ function open(colors,choosing=false,trying=false){
   onPause(true);syncFeedback();results();$('glass').hidden=false
   $('carList').hidden=!choosing
-  $('caption').textContent=choosing?'Välj bil':colors?'Välj lack':'Körmiljö'
-  $('conditions').hidden=colors||choosing;$('colours').hidden=!colors
+  $('caption').textContent=choosing?'Välj bil':colors?'Välj lack':trying?'Utmaningar':'Körmiljö'
+  $('conditions').hidden=colors||choosing||trying;$('colours').hidden=!colors;$('trialCards').hidden=!trying
+  $('panel').classList?.toggle('wide',choosing)
   $('panel').scrollTop=0;$('accept').focus()
   $('menu').inert=$('hud').inert=true
  }
@@ -158,5 +175,5 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  $('timeOfDay').oninput=e=>{hour=+e.target.value;change()}
  $('glass').onclick=e=>{if(e.target===$('glass'))close()}
  $('accept').onclick=close
- onMotion(motion);select('motion',motion);sync();change();return {sync,open,openCars,close,syncFeedback,cycleCamera:()=>changeCamera((camera+1)%3),toggleDials:()=>dialView(!tach)}
+ onMotion(motion);select('motion',motion);sync();change();return {sync,open,openCars,openTrials,results,close,syncFeedback,cycleCamera:()=>changeCamera((camera+1)%3),toggleDials:()=>dialView(!tach)}
 }
