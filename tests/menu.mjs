@@ -5,9 +5,9 @@ import * as T from '../dist/three.module.js'
 import * as S from '../dist/site.js'
 import * as men from '../dist/snowmen.js'
 import {models,modelName} from '../dist/classics.js'
-import {specification} from '../dist/specifications.js'
+import {specification,trimsOf,DIESEL} from '../dist/specifications.js'
 import {letters,height,size,page} from '../dist/logotype.js'
-import {manners,trims,about,figures,scales,share,conditions} from '../dist/menu.js'
+import {manner,manners,trims,about,figures,scales,share,conditions} from '../dist/menu.js'
 import {order,W,H} from '../dist/cards.js'
 import {ring,slide,shots,createStage} from '../dist/stage.js'
 
@@ -30,15 +30,18 @@ assert.equal(lamps,2,'the two dots of the Ä are lamps');assert.equal(height,100
 for(const model of models){
  assert.ok(manners[model],modelName(model)+' has no words of its own')
  let before=0
- for(const trim of trims.keys()){
+ for(const trim of trimsOf(model)){
   const f=figures(model,trim),spec=specification(model,trim)
   for(const k of Object.keys(scales)){const s=share(k,f[k]);assert.ok(Number.isInteger(f[k])&&s>.02&&s<.99,`${model} ${trims[trim]}: ${f[k]} ${k} is off the scale`)}
-  assert.ok(f.hk>before,`${model}: ${trims[trim]} is no stronger`);before=f.hk
-  if(!trim)assert.equal(f.hk,spec.engine.hk)
+  if(trim===DIESEL)assert.ok(f.hk<before&&f.kg>figures(model).kg&&manner(model,trim)!==manner(model),'the diesel is weaker and heavier')
+  else{assert.ok(f.hk>before,`${model}: ${trims[trim]} is no stronger`);before=f.hk}
+  if(!trim||trim===DIESEL)assert.equal(f.hk,spec.engine.hk)
   assert.match(about(model,trim),/^(Kombi|Sedan|Tvådörrars) från 19\d\d, (fram|bak)hjulsdrift$/)
  }
 }
 assert.equal(about(745),'Kombi från 1987, bakhjulsdrift')
+// One button for each tune that any car has, in the order that the key takes.
+assert.deepEqual([...html.matchAll(/data-trim="(\d)"[^>]*><span>([^<]+)/g)].map(m=>[+m[1],m[2]]),trimsOf(244).map(t=>[t,trims[t]]))
 assert.deepEqual(conditions(16.5,2),{part:'Kväll',sky:'snöfall',degrees:-6})
 for(let h=0;h<24;h+=.5)for(const m of [0,1,2,3]){const c=conditions(h,m);assert.ok(c.degrees<0&&c.part&&c.sky)}
 

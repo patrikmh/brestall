@@ -67,6 +67,7 @@ import {nineties,alloyWheel} from './nineties.js'
 import {series940} from './series940.js'
 import {series850} from './series850.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
+import {trimsOf,charged,DIESEL} from './specifications.js'
 import {Chassis,pedalRate} from './chassis.js'
 import {createCrash,formOf,crumpled,heft} from './crash.js'
 import {createBreakables} from './breakables.js'
@@ -75,6 +76,7 @@ import {createDamage} from './damage.js'
 import {free,watch} from './sightline.js'
 import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
+import {Soot,sootMarks} from './soot.js'
 import {createMotor,preloadMotor} from './motor.js'
 import {surroundings} from './road-audio.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
@@ -903,6 +905,12 @@ function build(model,color){
    const shadow=mesh(body,geo.clone(),gap,x,hy-(wagon?.0039:.0027),hz-.0009)
    shadow.scale.set(1.015,wagon?1.24:1.126,1)
   }
+  if(old){
+   // The diesel says so on the boot lid.
+   const geo=badgeGeometry('D6',.074,.035),at=(wagon?.539:.61)-.208
+   body.userData.diesel=[mesh(body,geo,chrome,at,hy,hz+.0025),mesh(body,geo.clone(),gap,at,hy-(wagon?.0039:.0027),hz-.0009)]
+   for(const o of body.userData.diesel){o.userData.noBatch=true;o.visible=false}
+  }
  }else{
  label(body,-.49,hy,hz,.336,.087,'VOLVO','#f6f5f0')
  label(body,.485,hy,hz,.295,.084,old?'240 GL':'740 GLE','#eee5d9')}
@@ -1467,15 +1475,16 @@ let playing=false,keys={},axis=0,muted=false,motor=null,impact=0
 const tunes=models.map(()=>0)
 // The car and the tunes are the same as last time.
 const parked=(()=>{try{return testing?{}:JSON.parse(localStorage.getItem('brestall-car-1'))??{}}catch{return {}}})()
-models.forEach((id,i)=>{const t=parked.trims?.[id];if(t===1||t===2)tunes[i]=t})
+models.forEach((id,i)=>{const t=parked.trims?.[id];if(trimsOf(id).includes(t))tunes[i]=t})
 function tune(){
  trim=tunes[choice]
  $('trimName').textContent=trims[trim]
+ for(const o of body.userData.diesel??[])o.visible=trim===DIESEL
  menu.car(models[choice],trim)
  if(!testing)try{localStorage.setItem('brestall-car-1',JSON.stringify({model:models[choice],trims:Object.fromEntries(models.map((id,i)=>[id,tunes[i]]).filter(([,t])=>t))}))}catch{}
 }
 const menu=createMenu({get:$,best:()=>referee.saved})
-$('tune').onclick=e=>{const pick=e.target.closest?.('[data-trim]');tunes[choice]=pick?+pick.dataset.trim:(trim+1)%3;tune();garage?.sync()}
+$('tune').onclick=e=>{const pick=e.target.closest?.('[data-trim]'),list=trimsOf(models[choice]);tunes[choice]=pick?+pick.dataset.trim:list[(list.indexOf(trim)+1)%list.length];tune();garage?.sync()}
 // The camera loses its focus, and finds the next car. Quick taps add up.
 let ahead=0
 const browse=d=>{ahead+=d;stage.refocus(()=>{const n=choice+ahead;ahead=0;select(n)})}
@@ -1538,7 +1547,7 @@ function updateMotor(ignition=false,now){
   feedback.update(now,chassis,speed,heavy,plough,impact,pop||pat,handbrake(),reverse,footBrake)
  if(motor&&!muted)motor.set({
   ...surroundings(chassis,wheels,x,z,view),
-  session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
+  session:trip,model:models[choice],ignition,trim,boost:charged(trim)?driveUnit.spool:0,
   rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
   storm:climate.storm.value,camera:rig.view,chime,crash:noises.length?noises:null,alarm:wailing
@@ -1886,7 +1895,7 @@ function jumpTo(at){
  car.position.set(x,0,z);car.rotation.y=yaw
 }
 function reset(){met.length=0;crash?.reset();crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
-function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0}
+function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0;soot.reset();reek=sooty=0;stains?.clear()}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
 const squares=new Map(),none=[]
@@ -2022,7 +2031,7 @@ function gauge(){
  }
  if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake())
  if($('hud').dataset?.size==='2')return
- instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':'D'+gear,handbrake(),high,kilometres[choice],flash,trim?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm')
+ instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim)?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0)
 }
 const tread=canvas(128,192,(c,w,h)=>{
  let g=c.createLinearGradient(0,0,w,0)
@@ -2227,6 +2236,24 @@ function roofWake(shed){
  }
 }
 const outlet=new V
+// The diesel, see soot.js. How black it is just now, the clouds that are due,
+// and what has fallen on the snow.
+const soot=new Soot,stains=film&&world?sootMarks({scene,at:above,coarse:isTouch}):null
+let reek=0,sooty=0
+function smoke(dt,ox,oz,sn,cs){
+ reek=playing?soot.step(dt,{throttle,rpm,limit:chassis.engine.limit,shift:chassis.shift>0&&chassis.spec.manual}):0
+ if(reek<.015)return
+ sooty+=dt*(3+(isTouch?29:38)*reek)
+ while(sooty>=1){
+  sooty--
+  const jet=.8+1.1*rnd()+reek*1.9,across=(rnd()-.5)*(.5+1.5*reek)
+  mist.spawn(true,ox+sn*jet*dt*rnd(),outlet.y+.03*rnd(),oz+cs*jet*dt*rnd(),
+   sn*jet+cs*across+vx*.88+climate.storm.value*1.5,.25+rnd()*.9+reek*.65,cs*jet-sn*across+vz*.88,
+   2.2+1.6*rnd()+1.2*reek,min(.94,(.30+.80*reek)*(.74+.42*rnd())),1.2+1.2*rnd()+1.6*reek,16+(rnd()<.5))
+ }
+ // Most of what is heavy enough to fall lands about a metre behind the car.
+ const reach=.35+reek*(.5+.9*rnd());stains?.fall(dt/(1+speed*speed*.6),ox+sn*reach,oz+cs*reach,yaw,reek,rnd)
+}
 function plume(dt){
  let sn=sin(yaw),cs=cos(yaw)
  powder(dt,sn,cs)
@@ -2238,6 +2265,9 @@ function plume(dt){
  let revs=cl((rpm-820)/4500,0,1),load=throttle*.73+revs*.27
  let pulse=sin(time*13.4+sin(time*3.1)*.52)
  let flow=(24+load*23+revs*9)*(1+.22*pulse+.12*sin(time*6.2))
+ // A diesel burns with air to spare, so there is less water in what it breathes
+ // out, and none that can be seen through the soot.
+ const oily=trim===DIESEL;if(oily)flow*=.8*(1-.85*reek)
  // Simulated clouds have more to them than round ones, so fewer are needed,
  // and in the garage only a thin veil, which leaves the car in view.
  if(film)flow*=.46
@@ -2258,6 +2288,7 @@ function plume(dt){
    const u=(rnd()-.5)*.9,v=-f.nose+.34+.25*rnd();mist.spawn(true,x+u*cs+v*sn,.74+.1*rnd(),z-u*sn+v*cs,vx*.55+(rnd()-.5)*.5+climate.storm.value*1.4,.75+.7*rnd(),vz*.55+(rnd()-.5)*.5,1.5+.9*rnd(),.34+.2*rnd(),.9+.7*rnd())
   }
  }
+ if(oily)smoke(dt,ox,oz,sn,cs)
  fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
  wake(dt)
  film?mist.update(time):mist.update(dt,x,z,sn,cs,uni.br.value)
@@ -2708,7 +2739,7 @@ if(modernLamps){
 }
 c.globalCompositeOperation='source-over'
 for(let puff of mist.pool)if(puff.life>0){
- let p=puff.position;c.globalAlpha=puff.alpha*(puff.steam?.29:.24)
+ let p=puff.position;c.globalAlpha=puff.alpha*(puff.soot?.62:puff.steam?.29:.24)
  spot(p.x,p.y,p.z,puff.radius*.5,puff.shade||'#d7e1ef',modernLamps&&puff.steam)}
 {
  c.globalAlpha=.78;c.fillStyle='#e2edfa'

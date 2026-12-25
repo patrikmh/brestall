@@ -108,12 +108,19 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
  #card{width:clamp(240px,34vw,310px)}
  #figures strong{font-size:19px}
 }
-@media(max-width:760px) and (min-aspect-ratio:1/1){#finish #paintName{display:none}#tune button{padding-inline:10px}#go{min-width:140px}}
+@media(max-width:760px) and (min-aspect-ratio:1/1){
+ #finish #paintName{display:none}#tune button{padding-inline:10px}#go{min-width:140px}
+ /* The 240 has a tune more than the others. */
+ #setup:has([data-trim="3"]:not([hidden])) #tune button{padding-inline:6px}
+}
 /* The smallest ones, and a browser that keeps its bars. */
 @media(max-width:660px) and (min-aspect-ratio:1/1){
  #menu h1{width:26vw}#card{width:212px}#sky i{display:none}
  #cars button{width:38px}#tune button{padding-inline:8px;font-size:14px}#finish{padding:0 10px}
  #go{min-width:0;font-size:28px}#contests{padding:0 12px}
+ #setup:has([data-trim="3"]:not([hidden])){gap:6px}
+ #setup:has([data-trim="3"]:not([hidden])) #cars button{width:34px}
+ #setup:has([data-trim="3"]:not([hidden])) #tune button{padding-inline:4px;font-size:13px}
 }
 @media(max-height:300px) and (min-aspect-ratio:1/1){#figures,#menu header small{display:none}}
 /* Phones standing up: the car above, everything about it below. */
@@ -128,6 +135,13 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
  #cars button{width:42px}
  #tune{flex:1}#tune button{flex:1;padding:0 4px;font-size:15px}
  #finish{padding:0 11px}#paintName{display:none}
+ /* Four tunes get a row of their own, above the arrows, which stay put. */
+ #setup:has([data-trim="3"]:not([hidden])){height:auto;flex-wrap:wrap}
+ #setup:has([data-trim="3"]:not([hidden])) #tune{order:-1;flex:1 0 100%}
+ #setup:has([data-trim="3"]:not([hidden]))>*{height:46px}
+ #setup:has([data-trim="3"]:not([hidden])) #finish{flex:1}
+ #setup:has([data-trim="3"]:not([hidden])) #paintName{display:inline}
+ #setup:has([data-trim="3"]:not([hidden])) #finish>span{justify-content:center}
  #start{grid-template-columns:auto 1fr;justify-items:stretch;align-items:stretch;margin-inline:.45em}
  #go{min-width:0;font-size:36px}#contests{height:auto;padding:0 12px}#contests>span{display:grid;justify-items:start;gap:6px}
 }

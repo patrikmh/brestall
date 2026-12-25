@@ -18,14 +18,7 @@ const lerp=(x,y,t)=>x+(y-x)*t
 // has dissolved is worked out on the graphics card from its age.
 const CLOUD=12
 export function makePowder({R,air,coarse,light,ground,loader}){
- const most=coarse?560:900,store=new T.InstancedInterleavedBuffer(new Float32Array(most*CLOUD),CLOUD,1).setUsage(T.DynamicDrawUsage),data=store.array
- const quad=new T.PlaneGeometry(1,1),geo=new T.InstancedBufferGeometry()
- geo.index=quad.index;geo.setAttribute('position',quad.attributes.position)
- // Place and time of birth. Speed and length of life. Size, strength, picture
- // (0 and 1 billow, 2 and 3 shoot, 8 more for vapour, 16 more for fire) and a
- // number of its own.
- for(const [i,name] of ['born','sent','made'].entries())geo.setAttribute(name,new T.InterleavedBufferAttribute(store,4,i*4))
- geo.instanceCount=most
+ const quad=new T.PlaneGeometry(1,1)
  // One file holds three pictures above each other. Two textures come out of it.
  const make=()=>new T.WebGLRenderTarget(1024,1024,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:1}),A=make(),B=make()
  for(const t of [A,B]){R.setRenderTarget(t);const c=R.getClearAlpha();R.setClearAlpha(0);R.clear();R.setClearAlpha(c)}R.setRenderTarget(null)
@@ -37,25 +30,25 @@ export function makePowder({R,air,coarse,light,ground,loader}){
   pass(R,m,A);m.uniforms.part.value=1;pass(R,m,B);m.dispose();sheet.dispose()
  })
  // Mirrored clouds and jets travelling left have reversed triangle winding.
- const batch=new T.Mesh(geo,new T.ShaderMaterial({...overlay,side:T.DoubleSide,forceSinglePass:true,
+ const material=new T.ShaderMaterial({...overlay,side:T.DoubleSide,forceSinglePass:true,
   uniforms:{...light,...ground,sceneDepth:air.depth,threads:air.threads,subject:air.subject,lightA:{value:A.texture},lightB:{value:B.texture}},
   vertexShader:snowRadiance+cloudLight+`uniform sampler2D field,relief;attribute vec4 born,sent,made;
    varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay,skyA,skyB,skyC;varying vec3 skyD,skyE,skyF,sunWay;
    vec2 cell(float n){return vec2(mod(n,8.),7.-floor(n/8.));}
    void main(){
-    float age=seconds-born.w,t=age/sent.w,fire=step(15.5,made.z),vapour=step(7.5,made.z)*(1.-fire),kind=mod(made.z,8.),shoots=step(1.5,kind)*(1.-vapour),own=made.w;
+    float age=seconds-born.w,t=age/sent.w,soot=step(23.5,made.z),fire=step(15.5,made.z)*(1.-soot),vapour=step(7.5,made.z)*(1.-fire),kind=mod(made.z,8.),shoots=step(1.5,kind)*(1.-vapour),own=made.w;
     if(age<0.||t<0.||t>=1.){gl_Position=vec4(0.,2.,0.,1.);return;}
     // The air slows it down, then the wind takes over.
-    float k=mix(2.5,2.16,vapour),e=(1.-exp(-k*age))/k;
+    float k=mix(2.5,2.16,vapour)-.76*soot,e=(1.-exp(-k*age))/k;
     vec3 wind=vec3(.61+storm*3.63,0.,.21-storm),p=born.xyz+(wind*(age-e)+sent.xyz*e)*mix(1.,.34,shoots*(1.-fire));
-    p.y=born.y+sent.y*e*mix(1.,.4,shoots)+mix(-.16,.47,vapour)*(age-e);
+    p.y=born.y+sent.y*e*mix(1.,.4,shoots)+(mix(-.16,.47,vapour)+.52*soot)*(age-e);
     p.xz+=(1.-shoots)*min(1.,age)*.26*vec2(sin(age*2.7+own*40.)+.5*sin(p.y*3.+own*9.),cos(age*2.2-own*31.));
     float floor_=.714*textureLod(field,fieldUV(p.xz),0.).r+textureLod(relief,siteUV(p.xz),0.).x;p.y=max(p.y,.05)+floor_;
     vec3 middle=(viewMatrix*vec4(p,1.)).xyz;
     // A thin puff is an old one from the start, and lies flat on the ground.
     float thin=clamp(.70-made.y,.11,.58)*(1.-shoots)*(1.-vapour)*(1.-fire);
     // Billows turn slowly. Jets lie along their own way through the picture.
-    float grown=mix(.36+.42*sqrt(t),.16+.40*pow(t,.75),vapour),turn=own*6.283+(own-.5)*age*.9,side=fract(own*7.3)<.5?-1.:1.,half_=made.x*mix(grown,.3,shoots);
+    float grown=mix(.36+.42*sqrt(t),.16+.40*pow(t,.75-.2*soot),vapour),turn=own*6.283+(own-.5)*age*.9,side=fract(own*7.3)<.5?-1.:1.,half_=made.x*mix(grown,.3,shoots);
     vec2 u=vec2(cos(turn),sin(turn)),v=vec2(-u.y,u.x)*side,corner=(u*position.x+v*position.y)*2.*half_*vec2(1.+.55*thin,1.-.6*thin);
     if(shoots>.5){
      vec3 go=(viewMatrix*vec4(fire>.5?vec3(-forward.x,.05,-forward.y):sent.xyz,0.)).xyz;float seen=length(go.xy)/max(.01,length(go));
@@ -79,7 +72,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     sunWay=LOCAL(keyDir);
     // With the way to the masts goes how much the cloud gives way for the car,
     // and with the way to the lamps of the car how far away the car is.
-    lampWay=vec4(LOCAL(lampsFrom),fire>.5?0.:vapour>.5?.55:.88);
+    lampWay=vec4(LOCAL(lampsFrom),fire>.5?0.:vapour>.5?.55+.17*soot:.88);
     beamWay=vec4(LOCAL(beamsFrom),-(viewMatrix*vec4(center.x,.874,center.y,1.)).z);
     // Close to the ground there is more snow smoke above, and less light.
     float open=mix(.60+.26*day,1.12,smoothstep(0.,2.,q.y-floor_))*(.94+.12*fract(own*17.));
@@ -89,7 +82,8 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     sun=vec4(keyLight*open,fire*pow(1.-t,1.4));lamps=vec4(mastLight*open,(q.y-floor_)/max(.10,made.x*.09)+.25);
     // With the lamps of the car goes how crumbly the cloud is. Young snow smoke
     // is full of grains, later only the finest dust is left.
-    beams=vec4(carLight,(1.-vapour)*(1.-fire)*(1.-t)*(1.-t)*smoothstep(.05,.45,made.y));
+    // Below zero means that it is soot.
+    beams=vec4(carLight,soot>.5?-1.:(1.-vapour)*(1.-fire)*(1.-t)*(1.-t)*smoothstep(.05,.45,made.y));
     // Where in the threads this spot lies, in metres, so that they are as fine
     // in a large cloud as in a small one. Jets draw them out along their way.
     // It rides along with three of the colours: fifteen is all a phone has to
@@ -113,7 +107,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     vec3 b=mix(texture2D(lightB,tile.xy+push).rgb,texture2D(lightB,tile.zw+push).rgb,info.x);
     // It bulges towards the viewer in the middle and fades where it meets the
     // ground, a wall or the car.
-    float room=sceneZ()-info.z+info.w*(.8*a.a-.1),soft=clamp(room/info.w,0.,1.)*clamp(lamps.w,0.,1.),cover,heat=sun.w;
+    float soot=step(beams.w,-.5),crumbs=max(0.,beams.w),room=sceneZ()-info.z+info.w*(.8*a.a-.1),soft=clamp(room/info.w,0.,1.)*clamp(lamps.w,0.,1.),cover,heat=sun.w;
     // The driver must be able to see the car, so what lies in front of it is
     // thinned out. subject is the frame around the car in the picture.
     vec2 off=(gl_FragCoord.xy*2./vec2(textureSize(sceneDepth,0))-subject.xy)/(subject.zw+.012);off*=off;
@@ -126,33 +120,56 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     c=mix(c,vec3(dot(c,vec3(.24,.69,.07))),.22)*vec3(.96,1.,1.046);
     // Powder makes the young snow smoke uneven.
     float dust=texture2D(threads,fine.xy*1.25,.7).g-.5,torn=(1.-(.62*fold.x+.38*fold.y))*1.4*fine.z,thick=clamp((a.a-torn*(1.-a.a)*.9)/(1.-.35*fine.z),0.,1.);thick*=.35+thick*(1.3-.65*thick);
-    cover=min(1.,thick*info.y*soft*(1.+(.35+beams.w)*dust*1.15))*(1.-lampWay.w*(1.-smoothstep(.45,1.7,dot(off,off)))*smoothstep(-.5,.9,beamWay.w-info.z));
-    c*=1.+(fold.x-.55)*.30*fine.z+(.25+beams.w)*dust*.34;
+    cover=min(1.,thick*info.y*soft*(1.+(.35+crumbs)*dust*1.15))*(1.-lampWay.w*(1.-smoothstep(.45,1.7,dot(off,off)))*smoothstep(-.5,.9,beamWay.w-info.z));
+    c*=1.+(fold.x-.55)*.30*fine.z+(.25+crumbs)*dust*.34;
+    // Soot swallows nearly all light, and most of it where it is dense. What is
+    // left shows the folds.
+    c*=mix(vec3(1.),vec3(.118,.108,.097)*(1.3-.8*a.a)*(.42+1.15*fold.x),soot);
     // Burning petrol: white where it is dense and young, then orange, then soot.
     if(heat>0.){float hot=heat*a.a*a.a*clamp(1.75-1.5*mean,.25,1.);gl_FragColor=vec4(vec3(17.,8.,3.)*pow(vec3(hot),vec3(1.25,1.9,3.))*info.y*soft,cover*.30*(1.-heat));return;}
     gl_FragColor=vec4(c*cover,cover);
-   }`}))
- batch.frustumCulled=false;batch.renderOrder=2;air.scene.add(batch)
- let head=0,fresh=0,until=-1,now=0,shot=0
- // Only what has been born since the last picture is sent over.
- store.onUpload(()=>{fresh=0})
- // Old clouds lie nearest to the camera behind the car, so new ones are filled
- // in from the end and drawn first.
- function spawn(vapour,x,y,z,vx,vy,vz,life,strength,size,kind=shot&1){
-  shot++
-  head=(head+most-1)%most;const i=head*CLOUD;fresh=min(most,fresh+1);until=max(until,now+life)
-  data[i]=x;data[i+1]=y;data[i+2]=z;data[i+3]=now;data[i+4]=vx;data[i+5]=vy;data[i+6]=vz;data[i+7]=life
-  data[i+8]=size;data[i+9]=strength;data[i+10]=kind+(vapour?8:0);data[i+11]=(shot*.618034)%1
+   }`})
+ let now=0,shot=0
+ function shelf(most,order){
+  const store=new T.InstancedInterleavedBuffer(new Float32Array(most*CLOUD),CLOUD,1).setUsage(T.DynamicDrawUsage),data=store.array,geo=new T.InstancedBufferGeometry()
+  geo.index=quad.index;geo.setAttribute('position',quad.attributes.position)
+  // Place and time of birth. Speed and length of life. Size, strength, picture
+  // (0 and 1 billow, 2 and 3 shoot, 8 more for vapour, 16 more for fire, 24 more
+  // for soot) and a number of its own.
+  for(const [i,name] of ['born','sent','made'].entries())geo.setAttribute(name,new T.InterleavedBufferAttribute(store,4,i*4))
+  geo.instanceCount=most
+  const batch=new T.Mesh(geo,material);batch.frustumCulled=false;batch.renderOrder=order;air.scene.add(batch)
+  let head=0,fresh=0,until=-1
+  // Only what has been born since the last picture is sent over.
+  store.onUpload(()=>{fresh=0})
+  function clear(){data.fill(-1e6);head=0;fresh=most;until=-1;batch.visible=false}
+  clear()
+  return {clear,
+   // Old clouds lie nearest to the camera behind the car, so new ones are filled
+   // in from the end and drawn first.
+   add(x,y,z,vx,vy,vz,life,strength,size,kind){
+    head=(head+most-1)%most;const i=head*CLOUD;fresh=min(most,fresh+1);until=max(until,now+life)
+    data[i]=x;data[i+1]=y;data[i+2]=z;data[i+3]=now;data[i+4]=vx;data[i+5]=vy;data[i+6]=vz;data[i+7]=life
+    data[i+8]=size;data[i+9]=strength;data[i+10]=kind;data[i+11]=(shot*.618034)%1
+   },
+   send(){
+    batch.visible=until>now
+    if(!fresh)return
+    store.clearUpdateRanges();const n=min(fresh,most-head);store.addUpdateRange(head*CLOUD,n*CLOUD);if(fresh>n)store.addUpdateRange(0,(fresh-n)*CLOUD)
+    store.needsUpdate=true
+   }
+  }
  }
- function update(time){
-  now=time;batch.visible=until>now
-  if(!fresh)return
-  store.clearUpdateRanges();const n=min(fresh,most-head);store.addUpdateRange(head*CLOUD,n*CLOUD);if(fresh>n)store.addUpdateRange(0,(fresh-n)*CLOUD)
-  store.needsUpdate=true
+ // Soot is drawn after all the white, or a diesel that slides would hide its
+ // own smoke behind the snow that the wheels throw up.
+ const white=shelf(coarse?560:900,2),black=shelf(coarse?170:260,2.5),both=[white,black]
+ return {
+  spawn(vapour,x,y,z,vx,vy,vz,life,strength,size,kind=shot&1){
+   shot++;(vapour&&kind>15?black:white).add(x,y,z,vx,vy,vz,life,strength,size,kind+(vapour?8:0))
+  },
+  update(time){now=time;for(const s of both)s.send()},
+  clear(){for(const s of both)s.clear()}
  }
- function clear(){data.fill(-1e6);head=0;fresh=most;until=-1;batch.visible=false}
- clear()
- return {spawn,update,clear}
 }
 
 // The same for the processor, which draws plain round clouds.
@@ -160,9 +177,9 @@ export function makeMist(light){
  const count=310;let seed=910,random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
  const pool=Array.from({length:count},()=>({position:new T.Vector3(),v:new T.Vector3(),life:0}))
  let head=0
- function spawn(steam,x,y,z,vx,vy,vz,lifetime,strength,span){
+ function spawn(steam,x,y,z,vx,vy,vz,lifetime,strength,span,kind=0){
   const p=pool[head++%count]
-  p.position.set(x,y,z);p.v.set(vx,vy,vz);p.life=p.total=lifetime;p.steam=steam;p.base=strength;p.size=span;p.angle=random()*6.28
+  p.position.set(x,y,z);p.v.set(vx,vy,vz);p.life=p.total=lifetime;p.steam=steam;p.soot=steam&&kind>15;p.base=strength;p.size=span;p.angle=random()*6.28
  }
  function update(dt,x,z,sn,cs,brake){
   for(const p of pool){
@@ -175,7 +192,7 @@ export function makeMist(light){
    p.radius=p.size*(steam?.075+.82*t**.7:.15+1.0*sqrt(t))
    p.alpha=p.base*(1-t)**(steam?1.82:1.4)*min(1,.32+age*18)
    const fx=(r.x-x)*cs-(r.z-z)*sn,fz=(r.x-x)*sn+(r.z-z)*cs,warm=masts.some(([a,b])=>hypot(r.x-a,r.z-b)<13),tail=fz>2&&fz<4.2&&abs(fx)<1.64&&r.y<1.4
-   p.shade=tail&&brake?'#ff5a37':tail&&light.back.value?'#fffbd8':warm?'#ffd3a0':fz< -2&&abs(fx)<2.1?'#fff3c9':'#c6daed'
+   p.shade=p.soot?'#1b1916':tail&&brake?'#ff5a37':tail&&light.back.value?'#fffbd8':warm?'#ffd3a0':fz< -2&&abs(fx)<2.1?'#fff3c9':'#c6daed'
   }
  }
  return {pool,spawn,update,clear(){for(const p of pool)p.life=0;head=0}}

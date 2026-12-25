@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Motor} from '../dist/motor.js'
+import {Motor,loopFor} from '../dist/motor.js'
+import {Engine} from '../dist/engine.js'
+import {engines,voice as voicing} from '../dist/voices.js'
+import {specification,trimsOf,charged,DIESEL} from '../dist/specifications.js'
 import {readBank} from '../dist/redblock.js'
 import {surroundings} from '../dist/road-audio.js'
 import {variants as later} from '../dist/coachwork.js'
@@ -155,29 +158,91 @@ assert.equal(scene(84,-90).wallPan<0,true)
 
 // Fixed ground speed and pedal. Only the driven wheels cross the ice.
 // Check the actual wheel and crank velocities, plus the audio follower.
-for(const model of models)for(const trim of [0,1,2]){
+let drives=0
+for(const model of models)for(const trim of trimsOf(model)){
+ drives++
  const c=new Chassis(model,variants[model]),unit=new Driveline(model)
- const m=new Motor(rate,samples),gas=.46,dt=1/120
+ // The diesel would change up at the speed that suits the others.
+ const m=new Motor(rate,samples),gas=.46,dt=1/120,going=trim===DIESEL?6:8
  const history=[]
  for(let i=0;i<3;i++){
   // Let the torque converter and charge settle before comparing both snowy patches.
   for(let j=0;j<240;j++){
    const k=unit.step(dt,true,false,c.rpm,gas,trim)
-   c.rack(dt,0,false,false,8)
-   c.step(dt,8,0,0,0,0,1,(_x,z)=>(c.fwd?z<0:z>0)&&i===1?0:1,gas,k,trim,false,false,false,0)
+   c.rack(dt,0,false,false,going)
+   c.step(dt,going,0,0,0,0,1,(_x,z)=>(c.fwd?z<0:z>0)&&i===1?0:1,gas,k,trim,false,false,false,0)
    if(j%2===1){
-    m.set({model,trim,throttle:gas,speed:8,rpm:c.rpm,boost:unit.spool,spin:c.spin})
+    m.set({model,trim,throttle:gas,speed:going,rpm:c.rpm,boost:unit.spool,spin:c.spin})
     m.write(new Float32Array(800))
    }
   }
   assert(Math.abs(c.rpm-m.engine.rpm)<18)
-  assert(Math.abs(c.contacts[c.fwd?0:1].velocity-8-c.spin)<1e-5)
-  assert.equal(c.contacts[c.fwd?1:0].velocity,8)
+  assert(Math.abs(c.contacts[c.fwd?0:1].velocity-going-c.spin)<1e-5)
+  assert.equal(c.contacts[c.fwd?1:0].velocity,going)
   history.push(c.rpm)
  }
  assert(history[1]>history[0]+700,[model,trim,history])
  assert(Math.abs(history[0]-history[2])<115,[model,trim,history])
 }
+// The engine alone, at a held speed, without the road and the yard around it.
+function engine(model,trim,rpm,throttle,secs=1.4,bank=null){
+ const e=new Engine(rate),s={model,trim,rpm,rpmLimit:specification(model,trim).engine.limit,throttle,boost:charged(trim)?throttle:0,gear:1,speed:0}
+ let seed=1;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return seed/2147483648}
+ e.update(s,s,true);for(let i=0;i<rate*.6;i++)e.step(s,rand(),rand(),bank)
+ return Float32Array.from({length:rate*secs},()=>e.step(s,rand(),rand(),bank))
+}
+// How strong one frequency is, looked at through a smooth window.
+function tone(a,hz){
+ let re=0,im=0;const n=a.length,w=2*Math.PI*hz/rate
+ for(let i=0;i<n;i++){const h=(.5-.5*Math.cos(2*Math.PI*i/n))*a[i];re+=h*Math.cos(w*i);im+=h*Math.sin(w*i)}
+ return Math.hypot(re,im)/n*4
+}
+// Every cylinder is heard, in the order of the real engine: two bursts a turn
+// from a four, two and a half from a five and three from a six.
+const cylinders={544:4,144:4,145:4,244:4,245:4,744:4,745:4,940:4,945:4,850:5,855:5}
+for(const model of models)for(const trim of trimsOf(model)){
+ const code=specification(model,trim).engine.code,n=trim===DIESEL?6:cylinders[model],e=engines[code],id=model+' '+code
+ assert.equal(e.order.length,n);assert.deepEqual([...e.order].sort(),Array.from({length:n},(_,i)=>i+1),id);assert.equal(e.branch.length,n)
+ assert(Math.abs(voicing(model,trim).litre*1000-{B18A:1778,B20A:1986,B230F:2316,B230FB:2316,B230FT:2316,B5254F:2435,B5234T:2319,D24:2383}[code])<4,id)
+ const a=engine(model,trim,3000,1),orders=[1,1.5,2,2.5,3,3.5].map(o=>[o,tone(a,o*50)]).sort((p,q)=>q[1]-p[1])
+ assert.equal(orders[0][0],n/2,id+' '+orders.map(o=>o[0]+': '+o[1].toFixed(3)))
+ assert(orders[0][1]>1.35*orders[1][1],id)
+}
+// Nobody has to look to know which car it is. The spectrum in third octaves,
+// without its level, differs between all the engines and hardly at all between
+// a saloon and an estate with the same one.
+const thirds=Array.from({length:22},(_,i)=>63*2**(i/3))
+function spectrum(a){
+ const n=8192,sums=new Float64Array(thirds.length)
+ for(let at=0;at+n<=a.length;at+=n)thirds.forEach((hz,k)=>{
+  // A pair of filters over the band is enough here, and quicker than a transform.
+  const w=2*Math.PI*hz/rate,q=4.3,s=Math.sin(w)/(2*q),b=s/(1+s),c=2*Math.cos(w)/(1+s),d=(s-1)/(1+s);let x1=0,x2=0,y1=0,y2=0,sum=0
+  for(let i=at;i<at+n;i++){const x=a[i],y=b*(x-x2)+c*y1+d*y2;x2=x1;x1=x;y2=y1;y1=y;sum+=y*y}
+  sums[k]+=sum
+ })
+ const db=[...sums].map(v=>10*Math.log10(v+1e-12)),mean=db.reduce((p,q)=>p+q)/db.length;return db.map(v=>v-mean)
+}
+const heard=(model,trim=0)=>[[specification(model,trim).engine.idle,0],[2100,.4],[3000,1],[4600,1]].flatMap(([rpm,gas])=>spectrum(engine(model,trim,rpm,gas,.6,samples)))
+const voices=[[544,0],[144,0],[244,0],[244,DIESEL],[744,0],[940,0],[850,0]].map(([m,t])=>[m+(t?' diesel':''),heard(m,t)]),apart=(a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i]),0)/a.length
+let nearest=[99]
+for(const [i,[one,a]] of voices.entries())for(const [other,b] of voices.slice(0,i)){const d=apart(a,b);if(d<nearest[0])nearest=[d,other,one];assert(d>1.2,`${other} and ${one} are only ${d.toFixed(2)} dB apart`)}
+for(const [sedan,estate] of [[144,145],[244,245],[744,745],[940,945],[850,855]]){const d=apart(heard(sedan),heard(estate));assert(d>.2&&d<1.4,sedan+' '+estate+' '+d.toFixed(2))}
+// A cold diesel knocks. It is by far the loudest at idle, most of all in the
+// range that a phone can play, and it has neither a whistle nor a valve.
+{
+ const high=a=>{let low=0,sum=0;const k=1-Math.exp(-2*Math.PI*700/rate);for(const x of a){low+=k*(x-low);sum+=(x-low)**2}return 10*Math.log10(sum/a.length)}
+ for(const model of [244,245]){const gain=high(engine(model,DIESEL,750,0))-high(engine(model,0,830,0));assert(gain>8,'knock '+gain.toFixed(1)+' dB')}
+ const m=new Motor(rate,samples),d={model:244,trim:DIESEL,rpm:750};m.set({...d,ignition:true});const cold=high(render(m,2.6)[0].slice(2*rate))
+ render(m,24);assert(cold>high(render(m,.6)[0])+1,'it gets quieter as it warms up')
+ m.set({...d,rpm:4400,throttle:1,boost:0});render(m,.5);m.set({...d,rpm:4300,throttle:0});assert(m.engine.vent===0&&m.engine.turbo===0)
+}
+// The idle of a petrol engine is a steady sound, without a tick for each stroke.
+for(const model of models){const a=engine(model,0,specification(model).engine.idle,0),p=power(a);assert(a.reduce((s,x)=>s+x**4,0)/a.length/p/p<9,'idle '+model)}
+// What plays until the first samples are ready is of the right kind.
+for(const model of models)for(const trim of trimsOf(model)){
+ const b=readFileSync(new URL('../dist/art/'+loopFor(model,trim)+'.wav',import.meta.url));assert.equal(b.length,96044);assert.equal(b.readUInt32LE(24),24000)
+}
+assert.deepEqual([[544,0],[745,0],[745,1],[745,2],[850,1],[245,DIESEL]].map(a=>loopFor(...a)),['stotstang','motor','turbo','busbygge','femman','diesel'])
 // Six short chimes for the challenges, each heard over full throttle and gone
 // again within three seconds.
 for(const chime of [1,2,3,4,5,6]){
@@ -201,4 +266,5 @@ for(const rate of [44100,48000]){
  }
  assert(diff>.3)
 }
-console.log('PASS',models.length*3,'drivetrains on split grip, turbo lift, stereo, weather, PCM transients and fallback')
+console.log(`PASS ${voices.length} engines with a sound of their own, ${nearest[1]} and ${nearest[2]} are the closest with ${nearest[0].toFixed(1)} dB per third octave`)
+console.log('PASS',drives,'drivetrains on split grip, turbo lift, stereo, weather, PCM transients and fallback')

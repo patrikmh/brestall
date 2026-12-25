@@ -38,6 +38,13 @@ const T5={
  curve:[[800,128],[1400,192],[2000,300],[5200,300],[5800,266],[6500,209]]
 }
 
+// The straight six diesel of the 240, a Volkswagen engine with a Bosch VE pump.
+// The pump stops the revs softly just above rated power.
+const D24={
+ code:'D24',diesel:true,hk:82,kw:60,powerAt:4800,peak:140,at:2800,idle:750,limit:5300,shift:4720,
+ curve:[[750,97],[1500,126],[2100,136],[2800,140],[3700,134],atPower(60,4800),[5000,109],[5300,58]]
+}
+
 export function torqueAt(engine,rpm){
  const {curve,kw}=engine
  if(rpm<=curve[0][0])return curve[0][1]
@@ -57,6 +64,7 @@ export function torqueAt(engine,rpm){
 // Multiplication is the converter torque ratio at stall.
 const auto={efficiency:.89,inertia:.09,multiplication:2}
 const m40={efficiency:.93,inertia:.20,multiplication:1,box:'M40',gears:[3.25,3.13,1.99,1.36,1],final:4.10,stall:1840,manual:true}
+const m46={efficiency:.93,inertia:.23,multiplication:1,box:'M46',gears:[3.68,4.03,2.16,1.37,1,.80],final:3.54,stall:1700,manual:true}
 const bw={efficiency:.84,inertia:.245,multiplication:2,box:'BW35',gears:[2.09,2.39,1.45,1],final:4.10,stall:2200,up:[60,95]}
 const aw70={...auto,box:'AW70',gears:[2.22,2.45,1.45,1,.69],final:3.73,stall:2000}
 const aw70l={...aw70,box:'AW70L',gears:[2.21,2.45,1.45,1,.69],final:3.91}
@@ -99,10 +107,21 @@ const turbo={
  855:{...t5,mass:1511,share:.60}
 }
 
+// 240 GL D6. The six weighs more than the four and sits over the front axle.
+const six={...two,...m46,year:1985,engine:D24}
+const diesel={
+ 244:{...six,mass:1462,share:.555},
+ 245:{...six,mass:1506,share:.535,rolling:.319}
+}
+
 // Busbygge and turbo conversions on the older cars are fictional builds.
 // Retain the original transmission and avoid stacking boost on a factory turbo.
+export const DIESEL=3
+// In the order that the button goes through them.
+export const trimsOf=model=>diesel[model]?[0,DIESEL,1,2]:[0,1,2]
+export const charged=trim=>trim===1||trim===2
 export function specification(model,trim=0){
- return trim===1 && turbo[model] ? turbo[model] : stock[model]
+ return trim===DIESEL&&diesel[model]||trim===1&&turbo[model]||stock[model]
 }
 export function engineLabel(model,trim){
  const {engine}=specification(model,trim)
@@ -113,7 +132,7 @@ export function engineLabel(model,trim){
 export function crankTorque(spec,rpm,gear,trim,spool){
  const {engine}=spec
  const full=torqueAt(engine,rpm)
- if(!trim)return full
+ if(!charged(trim))return full
  if(trim===2)return full*(1.47+.47*spool)
  if(!engine.boosted)return full*(1.16+.26*spool)
  const torque=full*(.68+.32*spool)

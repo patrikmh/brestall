@@ -1,16 +1,43 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744, 745, 940, 945, 850 eller 855, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer.
+Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744, 745, 940, 945, 850 eller 855, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer, och 244 och 245 finns också med diesel.
 
 ## Starta spelet
 
-Version 40 är spelklar i `dist/`. Den har skogen, sjön och påskäggen, tillsammans med krockarna, de nya butikerna, gasresponsen och menyn från version 36 till 39. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 41 är spelklar i `dist/`. Den har ett eget ljud för varje motor och en 240 med diesel, tillsammans med skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 40. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Motorljud och diesel i version 41
+
+[Se dieseln i menyn, vid start, i en sladd och på natten](docs/diesel-v41.webp). Bilderna är tagna i mobilformat, med spelets egen grafik.
+
+**Motorljuden**
+
+Alla bilar delade tidigare en simulerad fyra. Nu har varje motor ett eget ljud, som räknas fram ur cylindrar, tändföljd, borrning, slag, kompression, ventiler och rör.
+
+- **PV544, 144 och 145** – stötstänger som slamrar, förgasare som suger och enkla ljuddämpare.
+- **240, 740 och 940** – samma röda motor. 240 har mest fläktbrus, 740 ligger bakom längre rör och 940 är tystast.
+- **850 och 855** – en femma med två och en halv tändning per varv. T-5 visslar ljusare än de andra turbobilarna.
+- **Gaspådraget** – de första slagen hugger fortfarande innan varven har stigit, på varje motors eget sätt.
+
+Tre av motorerna är jämförda med inspelningar av en Volvo S60, en 240 DL och en Golf diesel. Medelfelet mot dem är 3 till 5 dB per tredjedelsoktav, mot 7 till 12 i version 40. Till B18 och B20 hittades inget klipp som gick att mäta, så de bygger på 240-motorn och det som skiljer. [Läs hur ljuden är gjorda, vilka klipp som finns och vad som är uppskattat](docs/motorljud.md).
+
+**Dieseln**
+
+Välj 244 eller 245 och tryck på Diesel, eller bläddra med T. Motorn är den raka sexan D24 på 82 hk, med fyrväxlad låda och överväxel.
+
+- **Röken** – är svart. Den kommer som en puff när du trycker ner gasen, blir tätast när motorn får dra från låga varv och ligger kvar så länge du ger full gas. När lådan växlar blir det ett hål i den. På tomgång syns bara vanlig vit ånga.
+- **Snön** – svartnar bakom avgasröret där bilen står och gasar. Omstart gör den ren.
+- **Ljudet** – knackar, hårdast de första sekunderna efter start.
+- **Körningen** – bilen är trögare och tyngre i nosen. Den röda delen på varvräknaren börjar vid 5 000. Dieseln har varken turbo eller avgassmäll.
+- **Märket** – D6 på bakluckan.
+
+Röken ställer du in i `soot.js`. Kör `node tests/soot.mjs` när du har ändrat något där.
 
 ## Skog, sjö, snöiga bilar och påskägg i version 40
 
@@ -107,7 +134,7 @@ WebGL 2 visar hela effekten. Reservrenderaren använder enklare belysning och fa
 
 Prova först en 144 och sedan en 850 med Original. B20-motorn drar bäst på låga varv och har tre växlar. Femman i 850 fortsätter dra över 6 000 varv. Prova därefter 850 med Turbo. T-5 begränsar vridmomentet på ettan och släpper fram hela vridet på tvåan.
 
-[Alla specifikationer, källor och uppmätta tider på packad snö](docs/drivlinor.md) finns samlade för elva originalbilar och sex fabriksbaserade turbovarianter. Övriga turbobyggen och Busbygge är egna trimningar. Kör `node tests/specifications.mjs` för att jämföra dem.
+[Alla specifikationer, källor och uppmätta tider på packad snö](docs/drivlinor.md) finns samlade för elva originalbilar, två dieslar och sex fabriksbaserade turbovarianter. Övriga turbobyggen och Busbygge är egna trimningar. Kör `node tests/specifications.mjs` för att jämföra dem.
 
 ## Volvo 940, 945, 850 och 855 i version 34
 
@@ -326,15 +353,16 @@ Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-place
 
 ## Motorljud och vinterväglag
 
-Kör `node native/audio.mjs prov.wav` från projektets rot för att jämföra samma 745 och samma pedalrörelser med Original, Turbo och Busbygge. Varje körning är 15 sekunder. Använd ett nytt filnamn varje gång.
+Kör `node native/audio.mjs prov.wav` från projektets rot för att höra tio motorer efter varandra med samma pedalrörelser, tolv sekunder var. Lägg till modell och trim för att välja själv, till exempel `node native/audio.mjs prov.wav 244 244:3 850:1`. Trim 0 är Original, 1 Turbo, 2 Busbygge och 3 Diesel.
 
-- Vid 5 sekunder går bakhjulen ut på is. Bakhjulens hastighet påverkar motorvarv, mätare och ljud.
-- Vid 6,65 sekunder släpper föraren gasen i 200 ms. Laddtrycket styr ventilens pys. Drivlinan avgör om återpådraget ger en avgassmäll.
-- Vid 10 sekunder träffar vänster och höger hjul snövallen vid olika tidpunkter.
+- Vid 2,1 sekunder gasar föraren kort på tomgång.
+- Vid 3 sekunder börjar en körning med full gas genom växlarna. Vid 4,6 sekunder går bilen över en isfläck, och drivhjulens hastighet hörs i motorn.
+- Vid 7,6 sekunder släpps gasen. Laddtrycket styr ventilens pys.
+- Vid 8,7 sekunder kommer en sladd, och sedan bromsar bilen till stopp.
 
-Ljudmotorn blandar en simulerad rak fyra med korta, bearbetade [inspelningar från en Volvo 240 DL](dist/art/credits.txt). Original har dämpat avgasljud. Turbo och Busbygge har olika avgassystem, turbinljud och avlastning. Kaross och kameravstånd påverkar klangen. Profilerna är tolkningar för spelet.
+Ljudet räknas fram cylinder för cylinder, se [docs/motorljud.md](docs/motorljud.md). På 240, 740 och 940 blandas det med korta, bearbetade [inspelningar från en Volvo 240 DL](dist/art/credits.txt). Turbo och Busbygge har andra avgassystem, turbinljud och avlastning. Kaross och kameravstånd påverkar klangen. Profilerna är tolkningar för spelet.
 
-`dist/art/vinter.pcm` är 16-bitars little-endian mono i 16 kHz. Den innehåller startmotor (1,00 s), tomgång (3,20 s), insug (1,14 s) och däck i snö (3,32 s). Web Audio fortsätter med enbart syntes om filen saknas. Om AudioWorklet saknas schemaläggs samma stereomix i korta buffertar. Utan Web Audio spelas en enklare varvtalsstyrd slinga per trimnivå. `node native/audio.mjs --loops` återskapar dessa tre WAV-filer.
+`dist/art/vinter.pcm` är 16-bitars little-endian mono i 16 kHz. Den innehåller startmotor (1,00 s), tomgång (3,20 s), insug (1,14 s) och däck i snö (3,32 s). Web Audio fortsätter med enbart syntes om filen saknas. Om AudioWorklet saknas schemaläggs samma stereomix i korta buffertar. Utan Web Audio spelas en enklare varvtalsstyrd slinga för motorns typ. `node native/audio.mjs --loops` återskapar dessa sex WAV-filer.
 
 Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och hjulspinn.
 
@@ -364,6 +392,10 @@ Bilarna är uppdelade i flera moduler.
 | `coachfinish.js` | Fälgar och slask |
 | `fleet.js`, `fleetcoat.js` | De parkerade bilarna: placering, lack, glas, frost och smuts |
 | `inflate.js` | Packar upp modellerna i `art/fleet.bin` och `art/wild.bin` |
+| `specifications.js`, `chassis.js`, `driveline.js` | Motorkurvor, vikter och växellådor, däck och fjädring, turbo och avgassmällar |
+| `engine.js`, `voices.js` | Motorljudet, och måtten som gör varje motor till sig själv |
+| `motor.js`, `road-audio.js`, `redblock.js` | Mixern i ljudtråden, däck och vind, filter och inspelningar |
+| `soot.js` | Hur svart dieseln ryker, och sotet på snön |
 
 Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.
 

@@ -1,4 +1,4 @@
-import {specification,crankTorque} from './specifications.js'
+import {specification,crankTorque,charged} from './specifications.js'
 
 // Estimated yaw radii of gyration (m). All forces below are per kg.
 const yawRadius={144:1.203,145:1.267,544:1.106,244:1.235,245:1.308,
@@ -57,6 +57,8 @@ export class Chassis{
  }
  configure(trim){
   this.trim=trim
+  // A tuned car also has better tyres, a tighter axle and stiffer springs.
+  this.tuned=charged(trim)?trim:0
   const spec=this.spec=specification(this.model,trim)
   const {mass,share,rolling,engine,gears,final,steeringRatio,turns,circle,width}=spec
   this.mass=mass;this.share=share;this.rolling=rolling
@@ -131,13 +133,13 @@ export class Chassis{
  // velocities at the CG. Positive steer and yaw rate turn to the left.
  step(dt,u,v,x,z,sn,cs,surface,gas,spool,trim,brake,hand,reverse,plough){
   if(trim!==this.trim)this.configure(trim)
-  const V=abs(u),speed=Math.hypot(u,v),tune=this.tune
+  const V=abs(u),speed=Math.hypot(u,v),tune=this.tune,tuned=this.tuned
   // The handbrake locks the rear axle, even on a front-drive car.
   // The 850 can still pull and turn on the throttle with the lever up.
   const driveLocked=hand&&!this.fwd,cut=brake||driveLocked
   // Extra traction is strongest on packed snow, tapering on the faster
   // access road. Preserve reverse and handbrake lock-up behaviour.
-  const bite=reverse?0:(tune.bite+.033*trim)*(1-.68*clip((V-12)/10))
+  const bite=reverse?0:(tune.bite+.033*tuned)*(1-.68*clip((V-12)/10))
   const studs=reverse?0:rear.studs*clip(1.25-V/8)*(1-.36*clip((this.spin-1.6)/5))
   this.slip=atan2(v,max(1.6,V))
   const fwd=this.base*.5,latTransfer=clip(this.sway*this.cgHeight/(9.81*this.track),-.19,.19)
@@ -217,14 +219,14 @@ export class Chassis{
   const shove=hand?0:answer.jab*this.jab*(.5+.5*driveSnow)*(1-clip(1.4*abs(left.grip-right.grip)))
   // Wheel overspeed in m/s. Unloading the driven axle onto ice lets
   // it run away faster. The gearing and rev limiter bound that flare.
-  const freeSpin=reverse?1.8:(10.1+trim*2.67)*(1+.17*(1-driveSnow))*(.50+.50*gas)
+  const freeSpin=reverse?1.8:(10.1+tuned*2.67)*(1+.17*(1-driveSnow))*(.50+.50*gas)
   const converterSlip=spec.manual?0:gas*max(0,410-16*V)
   const targetSpin=min(max(0,(engine.limit-230-converterSlip)/crank-V),freeSpin*(1-exp(-1.35*overload)))
   this.spin=approach(this.spin,targetSpin,cut?47:targetSpin>this.spin?answer.spin:14,dt)
   // Use only driven wheel overspeed for the telltale and rooster tails.
   // Neither sideways speed nor a locked axle can switch them on.
   this.powerSlip=cut?0:clip((this.spin-.72)/(5.3+.095*V))
-  const breakaway=clip(this.spin/(7.1+trim*2))
+  const breakaway=clip(this.spin/(7.1+tuned*2))
   // A tyre takes a moment to find clean snow again after a sudden lift.
   // Restoring all cornering force in one simulation tick makes the rear
   // axle snap straight, particularly between two throttle applications.
@@ -279,10 +281,10 @@ export class Chassis{
     // Let a spinning front tyre scrub off some forward pull at high
     // slip angles. Keep enough side force to steer out of a skid.
     const scrub=t.front?.15*norm*breakaway:0
-    const limit=(.865+.061*breakaway+.015*trim-scrub+shove)*longitudinal
+    const limit=(.865+.061*breakaway+.015*tuned-scrub+shove)*longitudinal
     // An open axle shares torque. Added preload on the tuned cars allows
     // the tyre with better grip to take more on a split ice/snow surface.
-    const split=.5+(.21+.29*trim)*(t.driveCap/driveCap-.5)
+    const split=.5+(.21+.29*tuned)*(t.driveCap/driveCap-.5)
     fx=(reverse?-1:1)*min(demand*split,limit)-engineDrag*clip(along,-1,1)*.5
     fx=clip(fx,-limit,limit)
    }
@@ -353,11 +355,11 @@ export class Chassis{
   this.sway=approach(this.sway,clip(ay,-6,6),10,dt)
   // Body movement follows actual tyre forces. Tuned cars settle
   // sooner, even when accelerating harder than their stock counterpart.
-  const compliance=tune.spring*(1-.073*trim)
+  const compliance=tune.spring*(1-.073*tuned)
   // An engine that lies lengthways twists the body on its springs, so the car
   // rocks to one side when the pedal goes down, before it has begun to move.
   // One that lies across lifts the nose instead.
-  const twist=this.jab*(.0062+.0021*trim)
+  const twist=this.jab*(.0062+.0021*tuned)
   this.dRoll+=dt*((this.sway*.0138*compliance+(this.fwd?0:twist)-this.roll)*105-12.4*this.dRoll)/compliance
   this.dPitch+=dt*((this.surge*.0137*compliance+(this.fwd?.6*twist:0)-this.pitch)*124-14*this.dPitch)/compliance
   this.roll+=dt*this.dRoll;this.pitch+=dt*this.dPitch
@@ -366,7 +368,7 @@ export class Chassis{
   // of the flare. Blend between stall and coupled speed as the driven tyres
   // spin up. Do not count spin twice or rev from lateral sliding alone.
   const coupled=(V+this.spin)*crank
-  const stall=engine.idle+gas*(spec.stall-engine.idle+130*trim)
+  const stall=engine.idle+gas*(spec.stall-engine.idle+130*tuned)
   const rollingRPM=coupled+converterSlip+(spec.manual?260:780)*this.jab
   const flare=cut||reverse?0:clip(this.spin/5)*gas
   const window=flare*1580

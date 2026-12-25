@@ -1,6 +1,9 @@
 // The same stereo renderer runs in AudioWorklet, in the queued fallback
 // and in the deterministic PCM tests. An optional bank adds real textures.
-import {Band,Redblock,clip,readBank} from './redblock.js'
+import {Band,clip,readBank} from './redblock.js'
+import {Engine} from './engine.js'
+import {engines} from './voices.js'
+import {specification} from './specifications.js'
 import {Road} from './road-audio.js'
 import {Crash} from './crash-audio.js'
 
@@ -8,6 +11,14 @@ const defaults={
  session:0,model:745,trim:0,rpm:850,throttle:0,boost:0,gear:1,hand:false,brake:false,
  speed:0,spin:0,slide:0,slip:0,spinRate:0,grip:.5,plough:0,heave:0,ridgeL:0,ridgeR:0,
  impact:0,pop:0,chime:0,ignition:false,flash:0,high:false,wall:0,wallDelay:.08,wallPan:0,roof:0,storm:0,camera:1
+}
+// What a browser without Web Audio plays instead, and what everyone hears until
+// the first samples are ready. One short loop for each kind of engine, rendered
+// at a fixed speed by native/audio.mjs and played faster and slower.
+export const loopSpeed=1620
+export function loopFor(model,trim=0){
+ const {kind}=engines[specification(model,trim).engine.code]
+ return kind==='oil'?'diesel':kind==='white'?'femman':trim===0&&kind==='rods'?'stotstang':['motor','turbo','busbygge'][trim]
 }
 // Short bell notes for the challenges, as delay, pitch, strength and decay:
 // start, point, end without a medal, bronze, silver, gold and a new badge.
@@ -21,7 +32,7 @@ export class Motor{
   this.rate=rate
   this.bank=bank
   this.controls={...defaults}
-  this.engine=new Redblock(rate)
+  this.engine=new Engine(rate)
   this.road=new Road(rate)
   this.crash=new Crash(rate)
   this.road.update(defaults,defaults,true)
@@ -170,8 +181,7 @@ export function createMotor(report=()=>{}){
  let wakeTime=0,lastHeard=0,clock=0,usingMedia=false,failed=false,attempt=0
  const media=document.getElementById('backupEngine')
  const mediaOK=!!media?.play
- let mediaTrim=0,pendingStart=false
- const loops=['motor','turbo','busbygge']
+ let mediaLoop='motor',pendingStart=false
  const scheduled=new Set()
  // Never stall the graph waiting for an optional texture download.
  if(!loaded&&typeof fetch==='function')preloadMotor().then(samples=>{
@@ -272,10 +282,10 @@ export function createMotor(report=()=>{}){
   if(mediaOK&&(!started||failed||ctx?.state!=='running')){
    usingMedia=true
    try{
-    const trim=latest?.trim??0
-    if(trim!==mediaTrim){
-     media.src=new URL('./art/'+loops[trim]+'.wav',import.meta.url).href
-     mediaTrim=trim
+    const loop=latest?loopFor(latest.model,latest.trim):mediaLoop
+    if(loop!==mediaLoop){
+     media.src=new URL('./art/'+loop+'.wav',import.meta.url).href
+     mediaLoop=loop
     }
     media.loop=true;media.preservesPitch=false
     media.playbackRate=.68
@@ -319,7 +329,7 @@ export function createMotor(report=()=>{}){
     pendingStart=false
    }
    if(usingMedia)try{
-    media.playbackRate=Math.max(.58,Math.min(3.6,d.rpm/1610))
+    media.playbackRate=Math.max(.5,Math.min(3.6,d.rpm/loopSpeed))
     if(failed||performance.now()-wakeTime>520)media.volume=.56+.37*d.throttle
    }catch{}
   },
