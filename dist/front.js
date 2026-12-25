@@ -1,14 +1,15 @@
 import {softwarePane,flankWidth} from './corners.js'
 import {lensesAtWing} from './nose.js'
 import * as T from './three.module.js'
+import {dentShift,shatterGLSL} from './occlusion.js'
 
 // Optical inserts. Molded ribs distort the parabolic reflector behind the glass.
 // At a distance each group of prisms fades into its average to avoid shimmer.
-const vertexShader=`
-varying vec2 coord;
+const vertexShader=`${dentShift}
+varying vec2 coord;varying float broken;
 varying vec3 eye,faceNormal;
 void main(){
- coord=uv;
+ coord=uv;broken=1.-shift.w;
  vec4 v=modelViewMatrix*vec4(position,1.);
  eye=-v.xyz;
  faceNormal=normalMatrix*normal;
@@ -16,7 +17,8 @@ void main(){
 }`
 const fragmentShader=`
 uniform float day,powerBeam,kind,early,turnSignal;
-varying vec2 coord;
+varying vec2 coord;varying float broken;
+${shatterGLSL}
 varying vec3 eye,faceNormal;
 float ribs(float u){
  float f=1.-smoothstep(.24,.81,fwidth(u));
@@ -62,6 +64,7 @@ void main(){
   float reflector=(.17+.8*filament+.27*abs(sin(bowl*6.4)))*(1.-.53*cove);
   float watts=fog?powerBeam*2.88:(.79-.52*day)+powerBeam*1.78;
   if(kind>1.1)watts=.66-.42*day+powerBeam*1.83;
+  if(broken>.5)watts=0.;
   float segment=line(abs(p.y)-.445,.012)+line(abs(p.x)-.605,.009);
   float caustic=(1.-smoothstep(.24,.76,abs(p.x)))*exp(-abs(q.y-.056)*13.);
   steel+=vec3(.69,.78,.85)*(.14*segment+.36*caustic+.064*rx+.15*line(rim-.128,.018));
@@ -110,8 +113,9 @@ void main(){
   reflector+=reflection+.121*cos(28.*uv.x)*returnGlass;
   vec3 tint=mix(vec3(1.,.165,.002),vec3(.61,.71,.79),clear);
   col=tint*cell*(reflector*.61+.31*lens+.16*lamp);
-  col+=vec3(1.,.218,.007)*turnSignal*(1.-clear)*(.24+cell*1.52+lamp*1.16);
-  col+=vec3(1.,.31,.048)*turnSignal*clear*exp(-uv.y*8.)*.61;
+  float blink=broken>.5?0.:turnSignal;
+  col+=vec3(1.,.218,.007)*blink*(1.-clear)*(.24+cell*1.52+lamp*1.16);
+  col+=vec3(1.,.31,.048)*blink*clear*exp(-uv.y*8.)*.61;
   col+=vec3(.94,.48,.122)*lamp*mix(.32,.08,clear);
   col*=.49+.58*day;
   col+=vec3(.13,.135,.148)*max(0.,u*v)*.53;
@@ -136,6 +140,7 @@ void main(){
  col+=vec3(.17,.208,.27)*gloss+vec3(.13,.16,.2)*pow(1.-incidence,2.);
  col+=vec3(1.,.74,.44)*pow(max(0.,dot(R,normalize(vec3(.18,.43,.915)))),124.)*.64;
  col*=.971+.058*patina;
+ if(broken>.5)col=shatter(col,coord*vec2(5.7,4.1)+kind);
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -187,7 +192,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    eye.setFromMatrixPosition(sprite.matrixWorld)
    eye.subVectors(camera.position,eye).normalize()
    dir.set(dx,0,dz).transformDirection(body.matrixWorld)
-   let weight=T.MathUtils.smoothstep(dir.dot(eye),.06,.82)
+   let weight=sprite.userData.dead?0:T.MathUtils.smoothstep(dir.dot(eye),.06,.82)
    sprite.material.opacity=(sprite.userData.level||0)*weight
   }
   return sprite
@@ -331,5 +336,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
   }
  }
- return {fit,update,powerBeam,aim,round,rectangular,driving,addRound}
+ // gone(sprite) tells whether the lamp that a flare belongs to is broken.
+ function darken(body,gone){for(const {sprite} of flares.get(body)||[])sprite.userData.dead=gone(sprite)}
+ return {fit,update,powerBeam,aim,round,rectangular,driving,addRound,darken}
 }

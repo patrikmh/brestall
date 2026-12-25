@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {dentShift,shatterGLSL} from './occlusion.js'
 
 // Glass face, viewed from the front. U grows from the grille to the wing.
 // The P80 has two reflectors behind one cover. The 900's smaller pair of
@@ -48,29 +49,32 @@ function glass(kind,high){
  return {width,height,data:pixels}
 }
 
-const vertexShader=`
- varying vec2 st;
+const vertexShader=`${dentShift}
+ varying vec2 st;varying float broken;
  varying vec3 eye,axis;
  void main(){
-  st=uv;
+  st=uv;broken=1.-shift.w;
   vec4 p=modelViewMatrix*vec4(position,1.);
   eye=-p.xyz;
   axis=normalMatrix*normal;
   gl_Position=projectionMatrix*p;
  }`
 const fragmentShader=`
- varying vec2 st;
+ varying vec2 st;varying float broken;
+ ${shatterGLSL}
  varying vec3 eye,axis;
  uniform sampler2D low,high;
- uniform float beam,day;
+ uniform float beam,day,pane;
  void main(){
-  vec3 c=mix(texture2D(low,st).rgb,texture2D(high,st).rgb,beam);
+  vec3 c=mix(texture2D(low,st).rgb,texture2D(high,st).rgb,broken>.5?0.:beam);
+  if(broken>.5)c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.35)*.6; // No light behind the glass.
   vec3 view=normalize(eye),n=normalize(axis);
   float edge=pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
   float sky=exp(-abs(reflect(-view,n).y-.18+(.65-st.y)*.52)*24.);
   float warm=smoothstep(.03,.39,c.r-c.b);
   c*=mix(.53+.40*day,1.35+beam*.45,warm);
   c+=vec3(.69,.82,1.)*(.09*edge+.17*sky)*(.46+.54*day);
+  if(broken>.5)c=shatter(c,st*vec2(5.7,4.1)+pane);
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -96,11 +100,13 @@ export function createNinetiesOptics({gpu,day,powerBeam}){
   if(gpu){
    const cold=texture(low)
    material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,
-    uniforms:{day,beam,low:{value:cold},high:{value:lit===low?cold:texture(lit)}}})
+    uniforms:{day,beam,pane:{value:units.size*3.7},low:{value:cold},high:{value:lit===low?cold:texture(lit)}}})
   }else{
    material=new T.MeshBasicMaterial({side:T.DoubleSide})
    lenses.set(material,()=>beam.value>.5?lit:low)
   }
+  // Only these light the road, so only they can leave it dark.
+  material.userData.road=kind==='H1'||kind==='H4'
   material.userData.shared=true
   units.set(key,material)
   return material

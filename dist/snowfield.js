@@ -68,7 +68,8 @@ float glint(vec2 p,vec3 h,float pixel){
 }`
 
 export const carLightGLSL=`
-uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame;
+// alive: which lamps still work, front right and left, rear right and left.
+uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame,alive;
 uniform vec3 lampFront,rearBulbs[8],indicatorRGB;
 const vec3 ruby=vec3(1.,.026,.009),ivory=vec3(1.,.839,.629);
 // The two headlamps have a flat cut-off with a kick to the right, a wide
@@ -80,7 +81,8 @@ vec3 headlamps(vec3 w,vec3 n,float soft,float day){
  // Seen from far away the two lamps are one.
  float drop=w.y-lampFront.y,sum=0.,apart=ahead>30.?0.:lampFront.x;
  for(int i=0;i<2;i++){
-  if(i==1&&apart==0.){sum*=2.;break;}
+  if(i==1&&apart==0.){sum*=alive.x+alive.y;break;}
+  float works=apart==0.?1.:i==0?alive.x:alive.y;if(works==0.)continue;
   float s=side-(i==0?-apart:apart),d2=ahead*ahead+s*s+drop*drop,d=sqrt(d2);
   float u=s/ahead,v=drop/ahead;
   float edge=-.011+.030*max(0.,-u)*step(u,0.);
@@ -90,7 +92,7 @@ vec3 headlamps(vec3 w,vec3 n,float soft,float day){
   float high=mainBeam>0.?mainBeam*(exp(-u*u*22.-v*v*260.)*4.2+exp(-u*u*160.-v*v*900.)*11.):0.;
   vec3 l=vec3(-dir.x*ahead-left.x*s,-drop,-dir.y*ahead-left.y*s)/d;
   float facing=max(0.,(dot(n,l)+soft)/(1.+soft));
-  sum+=(carpet*1.35+core*4.6+high)*facing/(1.8+d2*.052);
+  sum+=works*(carpet*1.35+core*4.6+high)*facing/(1.8+d2*.052);
  }
  return vec3(1.,.83,.60)*sum*smoothstep(.05,1.3,ahead)*(1.-.8*day)*2.6;
 }
@@ -105,11 +107,11 @@ float poolAt(vec3 bulb,vec3 w,vec3 n){
 vec3 taillamps(vec3 w,vec3 n,float day){
  vec2 q=w.xz-pos;float behind=-dot(q,dir);
  if(behind<1.6||behind>11.8||dot(q,q)>144.)return vec3(0.);
- float red=.084*(poolAt(rearBulbs[0],w,n)+poolAt(rearBulbs[1],w,n));
- if(br>0.)red+=.54*br*(poolAt(rearBulbs[2],w,n)+poolAt(rearBulbs[3],w,n));
+ float red=.084*(alive.w*poolAt(rearBulbs[0],w,n)+alive.z*poolAt(rearBulbs[1],w,n));
+ if(br>0.)red+=.54*br*(alive.w*poolAt(rearBulbs[2],w,n)+alive.z*poolAt(rearBulbs[3],w,n));
  vec3 c=ruby*red;
- if(rv>0.)c+=ivory*.73*rv*(poolAt(rearBulbs[4],w,n)+poolAt(rearBulbs[5],w,n));
- if(flash!=0.)c+=indicatorRGB*.42*abs(flash)*poolAt(flash<0.?rearBulbs[6]:rearBulbs[7],w,n);
+ if(rv>0.)c+=ivory*.73*rv*(alive.w*poolAt(rearBulbs[4],w,n)+alive.z*poolAt(rearBulbs[5],w,n));
+ if(flash!=0.)c+=indicatorRGB*.42*abs(flash)*(flash<0.?alive.w:alive.z)*poolAt(flash<0.?rearBulbs[6]:rearBulbs[7],w,n);
  return c*(1.-.84*day);
 }`
 
@@ -136,11 +138,11 @@ vec3 iceLamps(vec3 w,vec3 eye,vec3 n,float grit){
  vec2 axis=eye.xz/max(horizontal,.001),el=vec2(horizontal,max(.0,eye.y));
  float facing=smoothstep(.03,.61,-dot(axis,dir));
  vec2 slope=vec2(dot(n.xz,vec2(-axis.y,axis.x)),dot(n.xz,axis));
- float red=.21*(iceImage(rearBulbs[0],w,axis,el,slope,grit)+iceImage(rearBulbs[1],w,axis,el,slope,grit));
- if(br>0.)red+=1.17*br*(iceImage(rearBulbs[2],w,axis,el,slope,grit)+iceImage(rearBulbs[3],w,axis,el,slope,grit));
+ float red=.21*(alive.w*iceImage(rearBulbs[0],w,axis,el,slope,grit)+alive.z*iceImage(rearBulbs[1],w,axis,el,slope,grit));
+ if(br>0.)red+=1.17*br*(alive.w*iceImage(rearBulbs[2],w,axis,el,slope,grit)+alive.z*iceImage(rearBulbs[3],w,axis,el,slope,grit));
  vec3 c=ruby*red;
- if(rv>0.)c+=ivory*.92*rv*(iceImage(rearBulbs[4],w,axis,el,slope,grit)+iceImage(rearBulbs[5],w,axis,el,slope,grit));
- if(flash!=0.)c+=indicatorRGB*.81*abs(flash)*iceImage(flash<0.?rearBulbs[6]:rearBulbs[7],w,axis,el,slope,grit);
+ if(rv>0.)c+=ivory*.92*rv*(alive.w*iceImage(rearBulbs[4],w,axis,el,slope,grit)+alive.z*iceImage(rearBulbs[5],w,axis,el,slope,grit));
+ if(flash!=0.)c+=indicatorRGB*.81*abs(flash)*(flash<0.?alive.w:alive.z)*iceImage(flash<0.?rearBulbs[6]:rearBulbs[7],w,axis,el,slope,grit);
  return c*facing*horizontal*(1.-.75*grit);
 }`
 
