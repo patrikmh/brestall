@@ -77,6 +77,13 @@ for(const [n,s] of shots.entries())for(const tall of [false,true]){
  }
  time+=s.long
 }
+// The solid letters hang still, 30 metres away, as wide as the flat ones they
+// took over from. They stay in the picture for as long as the camera looks.
+for(const [tall,aspect,width] of [[true,390/844,.86],[true,.75,.86],[false,844/390,.64],[false,4/3,.64]])for(const side of [-1,1]){
+ const across=at=>{const {eye,aim,fov}=shots[0].camera(at,slide(at),tall),f=[aim[0]-eye[0],aim[1]-eye[1],aim[2]-eye[2]],l=Math.hypot(...f);return {eye,f:f.map(v=>v/l),r:[-f[2],0,f[0]].map(v=>v/Math.hypot(f[0],f[2])),half:Math.tan(fov*Math.PI/360)*aspect}}
+ const a=across(0),edge=a.eye.map((v,i)=>v+30*a.f[i]+30*a.half*width*side*a.r[i])
+ for(let t=0;t<=shots[0].long;t+=.2){const b=across(t),d=edge.map((v,i)=>v-b.eye[i]),dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2],x=dot(b.r)/dot(b.f)/b.half;assert.ok(Math.abs(x)<.98,`the title leaves the picture after ${t.toFixed(1)} s, ${x.toFixed(2)}`)}
+}
 
 // Without WebGL2, and in the frame rate test, the curtain opens on the menu.
 {

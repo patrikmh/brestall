@@ -27,10 +27,11 @@ const beside=(c,right,up,ahead)=>[c.x+cos(c.yaw)*right-sin(c.yaw)*ahead,up,c.z-s
 const west=-74.5*rad,view=[sin(west),-cos(west)]
 // The cameras of the title. Each tells where it is, what it looks at and how
 // long the lens is, for the seconds since it came on. The first one has the
-// letters. sharp is the nearest and the farthest that is in focus.
+// letters, and on a phone held upright it goes nearly straight ahead, or they
+// would leave the picture. sharp is the nearest and the farthest in focus.
 export const shots=[
  {long:13.4,letters:true,camera(t,c,tall){
-  const back=(tall?25:19.6)-2.1*ease(t/16),along=.9*sin(t*.12),eye=[ring.x-view[0]*back-view[1]*along,1.12+.012*t,ring.z-view[1]*back+view[0]*along]
+  const back=(tall?25:19.6)-2.1*ease(t/16),along=(tall?.2:.9)*sin(t*.12),eye=[ring.x-view[0]*back-view[1]*along,1.12+.012*t,ring.z-view[1]*back+view[0]*along]
   return {eye,aim:[eye[0]+view[0]*10,eye[1]+10*tan((tall?5.4:3.6)*rad),eye[2]+view[1]*10],fov:tall?52:32}
  }},
  // Low at the edge of the circle. The car comes, throws its snow and is gone.
