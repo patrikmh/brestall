@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {dentShift} from './occlusion.js'
 import {mergeGeometries} from './geometry.js'
 import {corner,insert,flankWidth,softwarePane} from './corners.js'
 import {lampGLSL} from './lampglass.js'
@@ -17,12 +18,12 @@ export const rearLayouts={
 // One draw for the two complete assemblies, with independent circuits.
 // The same physical glass carries both the reflection and the light
 // transmitted from the recessed bulb. Only the filament switches on/off.
-const vertexShader=`
+const vertexShader=`${dentShift}
  attribute vec2 circuit;
- varying vec2 coord,mode;
+ varying float broken;varying vec2 coord,mode;
  varying vec3 eye,face;
  void main(){
-  coord=uv;mode=circuit;
+  coord=uv;mode=circuit;broken=1.-shift.w;
   vec4 v=modelViewMatrix*vec4(position,1.);
   eye=-v.xyz;face=normalMatrix*normal;
   gl_Position=projectionMatrix*v;
@@ -53,6 +54,7 @@ const fragmentShader=lampGLSL+`
   // Daylight washes out the running filament. Keep the extra stop,
   // reverse and indicator currents independent of that bias.
   if(tail)watts-=.42*day*estate;
+  if(broken>.5)watts=0.;
   vec3 color=pressedLens(l,V,coord,bulb,rib,tint,tint,watts);
   // Reflectors for the headlamps of others. They have no bulb. Small cube
   // corners send the light back where it came from and look dark otherwise.
@@ -76,6 +78,7 @@ const fragmentShader=lampGLSL+`
   float salt=(1.-smoothstep(.0,.13,v))*(.14+.36*grain);
   color=lampSkin(color,V,N,salt);
   color=mix(color,nearbyLight((vec4(N,0.)*viewMatrix).xyz)*vec3(.5,.5,.48),salt*.5);
+  if(broken>.5)color=shatter(color,coord*vec2(4.6,2.8)+code*3.3);
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

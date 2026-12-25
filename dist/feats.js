@@ -7,7 +7,7 @@ import {halls,masts,station,streetLamps} from './site.js'
 const {abs,atan2,cos,floor,hypot,max,min,PI,sign,sin}=Math
 const wrap=a=>atan2(sin(a),cos(a)),TURN=2*PI,deg=PI/180,kmh=1/3.6
 const SLIDE=11*deg // The same limit as in the challenges.
-export const groups=['Sladdar','Konster','Utflykter','För samlare','Hemliga']
+export const groups=['Sladdar','Konster','Utflykter','Krockar','För samlare','Hemliga']
 // how: what to do. secret: what the page says until it has happened.
 export const feats=[
  {id:'sladden',group:0,name:'Första sladden',how:'Håll en sladd i tre sekunder.'},
@@ -29,16 +29,22 @@ export const feats=[
  {id:'snoplogen',group:2,name:'Snöplogen',how:'Plöj 100 meter på fälten utan att stanna.'},
  {id:'tanken',group:2,name:'Full tank',how:'Stanna vid en pump på macken.'},
  {id:'granen',group:2,name:'Sista granen',how:'Macken saknar gran. Hämta en framför affären och kör dit den utan att krocka.'},
- {id:'tovader',group:2,name:'Töväder',how:'Hitta de fem snögubbarna och kör på dem.'},
  {id:'busvader',group:2,name:'Busväder',how:'Sladda ett helt varv på natten i snöyra.'},
  {id:'norrsken',group:2,name:'Norrsken',how:'Sladda ett helt varv under norrskenet. Det syns på natten när vädret är klart.'},
- {id:'familjen',group:3,name:'Hela familjen',how:'Sladda ett helt varv med varje bil i garaget.'},
- {id:'guldet',group:3,name:'Fyra guld',how:'Ta guld i alla fyra utmaningarna.'},
- {id:'stolpskott',group:4,name:'Stolpskott',how:'Du körde på en lyktstolpe i minst 30 km/h.',secret:'Den här brukar lösa sig av misstag.'},
- {id:'fikapaus',group:4,name:'Fikapaus',how:'Du stod still i en minut med motorn i gång.',secret:'Ta det lugnt en stund.'}
+ {id:'strike',group:3,name:'Strike',how:'Vält alla tio på kägelbanan i ett svep. Den ligger vid lastbilarna, och snögubbarna reser sig igen när du kör därifrån.'},
+ {id:'tovader',group:3,name:'Töväder',how:'Kör på tjugo olika snögubbar. De står lite överallt, även ute på fälten.'},
+ {id:'vagnar',group:3,name:'Vagnsamlaren',how:'Kör loss femtio kundvagnar på en runda.'},
+ {id:'rivning',group:3,name:'Rivningskontoret',how:'Riv alla sex väderskydden för kundvagnar på en runda.'},
+ {id:'skrotbilen',group:3,name:'Skrotbilen',how:'Buckla till bilen fram, bak och på båda sidorna. En omstart lagar den.'},
+ {id:'familjen',group:4,name:'Hela familjen',how:'Sladda ett helt varv med varje bil i garaget.'},
+ {id:'guldet',group:4,name:'Fyra guld',how:'Ta guld i alla fyra utmaningarna.'},
+ {id:'stolpskott',group:5,name:'Stolpskott',how:'Du körde på en lyktstolpe i minst 30 km/h.',secret:'Den här brukar lösa sig av misstag.'},
+ {id:'fikapaus',group:5,name:'Fikapaus',how:'Du stod still i en minut med motorn i gång.',secret:'Ta det lugnt en stund.'}
 ]
 export const featNamed=id=>feats.find(f=>f.id===id)
-export const MEN=5,CARS=models.length
+// How many different snowmen it takes, out of all that stand about, and how
+// much of the other things there is to knock down.
+export const MEN=20,CROWD=26,PINS=10,CARTS=50,SHELTERS=6,CARS=models.length
 // Where the trees are sold, where they are wanted and where the pumps stand,
 // as centre and half size.
 const depot=halls.depot,sale=[50,-66,5.5,4.6],yard=[180,61,32,25]
@@ -54,7 +60,7 @@ function gap(car,[a,b,w,h]){
 // What an earlier visit has left behind. Anything that isn't known is dropped.
 function tidy(old){
  const list=(v,ok)=>Array.isArray(v)?[...new Set(v)].filter(ok):[],small=n=>i=>Number.isInteger(i)&&i>=0&&i<n
- return {won:list(old?.won,id=>!!featNamed(id)),cars:list(old?.cars,small(CARS)),men:list(old?.men,small(MEN))}
+ return {won:list(old?.won,id=>!!featNamed(id)),cars:list(old?.cars,small(CARS)),men:list(old?.men,small(CROWD))}
 }
 
 // things(x,z): what can be hit near a place, as centre and half size. parked:
@@ -63,10 +69,11 @@ function tidy(old){
 export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=()=>{}}={}){
  const saved=tidy(old),got=id=>saved.won.includes(id)
  let events=[],time=0,last=null,chain=null,pops=[],back=null,slid=null,brush=null,news=null
- let ring=null,bump=-9,broad=0,wrong=0,deep=0,shallow=0,pumped=0,idle=0,loaded=0,round=0,asked=0,carrying=false
+ let ring=null,bump=-9,broad=0,wrong=0,deep=0,shallow=0,pumped=0,idle=0,loaded=0,round=0,asked=0,carrying=false,wrecked=[0,0,0]
  const win=id=>{if(got(id))return;saved.won.push(id);if(news?.id===id)news=null;keep(saved);events.push({kind:'won',id})}
  // Something counted. The line stays up for a moment.
- const tell=(id,text,f=0)=>{if(got(id))return;news={id,text,f,until:time+3.4};events.push({kind:'step',id})}
+ const shout=(id,text,f=0)=>{news={id,text,f,until:time+3.4};events.push({kind:'step',id})}
+ const tell=(id,text,f=0)=>{if(!got(id))shout(id,text,f)}
  const leg=side=>({side,time:0,turned:0,bend:0,dist:0,peak:0,path:[]})
  const laps=l=>l.turned/TURN
  // How many times in a row the tail has swung over.
@@ -172,6 +179,15 @@ export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=
    if(saved.men.length>=MEN)win('tovader');else tell('tovader',saved.men.length+' av '+MEN+' snögubbar',saved.men.length/MEN)
   }
   if(car.golds>=4)win('guldet')
+  // The result of a throw is told every time, also when the badge is won.
+  if(car.score!=null){if(car.score>=PINS&&!got('strike'))win('strike');else shout('strike',car.score>=PINS?'Strike!':car.score+' av '+PINS+' käglor',car.score/PINS)}
+  const {carts=0,torn=0,sides=0}=car,[a,b,c]=wrecked
+  if(carts!==a||torn!==b||sides!==c){
+   wrecked=[carts,torn,sides]
+   if(carts>=CARTS)win('vagnar');else if(floor(carts/10)>floor(a/10))tell('vagnar',carts+' av '+CARTS+' kundvagnar',carts/CARTS)
+   if(torn>=SHELTERS)win('rivning');else if(torn>b)tell('rivning',torn+' av '+SHELTERS+' väderskydd',torn/SHELTERS)
+   if(sides>=4)win('skrotbilen');else if(sides>c&&sides>1)tell('skrotbilen',sides+' av 4 sidor',sides/4)
+  }
   if(car.impact>=30*kmh&&lamps.some(([x,z])=>hypot(x-car.x,z-car.z)<3.4))win('stolpskott')
   idle=car.speed<.2&&!car.busy?idle+dt:0
   if(idle>=60)win('fikapaus')
@@ -205,6 +221,6 @@ export function createFeats({things=()=>[],parked=[],men=[],saved:old=null,keep=
  // How far along something is that is gathered over many drives.
  const counted=id=>got(id)?null:id==='familjen'?[saved.cars.length,CARS]:id==='tovader'?[saved.men.length,MEN]:null
  // The car has been moved. What was going on is over, but nothing is lost.
- function reset(){last=chain=ring=back=slid=brush=news=null;pops=[];broad=wrong=deep=shallow=pumped=idle=loaded=round=asked=0;carrying=false}
+ function reset(){last=chain=ring=back=slid=brush=news=null;pops=[];broad=wrong=deep=shallow=pumped=idle=loaded=round=asked=0;carrying=false;wrecked=[0,0,0]}
  return {update,view,reset,counted,saved,got,get carrying(){return carrying}}
 }

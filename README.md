@@ -34,6 +34,21 @@ Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
 
 Speglingarna och lyktorna kräver WebGL 2. Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
 
+## Krockar, snögubbar och kägelbana i version 36
+
+[Se krockarna, kägelbanan och bucklorna](docs/krockar-v36.webp). Bilderna är tagna i spelets mobilläge.
+
+Nästan allt löst på banan går nu att köra sönder, och bilen får märken av det. Den går alltid att köra vidare med. En omstart lagar bilen och ställer tillbaka allt.
+
+- **Bilen** – plåten bucklas där den träffas. En stolpe lämnar en djup grop och en vägg trycker in hela fronten. Lyktor går sönder och slocknar, stötfångare och backspeglar kan lossna och kylaren kan börja koka. Står du still efter en krock går kameran runt och visar skadan.
+- **Studs och snurr** – en smäll på hörnet snurrar bilen, och tar den bara i en stolpe med kanten glider den förbi med sladd. Väggar tar emot hårt, snöhögar och häckar mjukt.
+- **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Hus, lastbilar, lyktstolpar och träd står kvar, men träden tappar snön.
+- **Parkerade bilar** – knuffas undan, får bucklor och tappar sin snö. Några har larm.
+- **Snögubbar** – 26 stycken står utspridda, även bakom affären och ute på fälten.
+- **Kägelbanan** – tio snögubbar står uppställda som käglor vid startplatsen Lastbilarna. Kör eller sladda in i dem och försök ta alla i ett svep. De reser sig igen när du har kört därifrån.
+
+Fysiken räknar bara med siffror och går att testa utan grafik. Kör `node tests/crash.mjs` när du har ändrat något i den. Hur hårt saker sitter fast anger du som `hold` där de byggs, i meter per sekund. Hur mycket bilen tål finns i `caps` och `depthOf` i `damage.js`. Utan WebGL 2 studsar bilen och snögubbarna går sönder, men bucklor och lösa saker saknas.
+
 ## Vinterljus och snö i version 34
 
 Välj **Kväll** och **Snöyra** under **V**. Låt bilen stå i tio sekunder och kör sedan i väg. Färsk snö lossnar från taket i fart och driver åt sidan när du sladdar. Frosten sitter kvar längre längs listerna. På bilar med elbakruta växer de klara strimmorna ut från värmetrådarna. PV544 har vanligt glas.
@@ -79,16 +94,16 @@ På 850 och 855 drar framhjulen även när handbromsen låser bakhjulen. Hjulspi
 
 [Se märkena, snögubbarna och julgranen](docs/marken-v31.webp). Bilderna är tagna i spelet på mobil.
 
-Det finns 26 märken att låsa upp medan du kör fritt. Ingenting behöver startas, spelet ser vad du gör. Högst upp i bild ser du hur långt du har kommit, till exempel ”3 av 5 varv”.
+Det finns 30 märken att låsa upp medan du kör fritt. Ingenting behöver startas, spelet ser vad du gör. Högst upp i bild ser du hur långt du har kommit, till exempel ”3 av 5 varv”.
 
 - **Se alla** – tryck på märket i startmenyn, på B eller på **Märken** under V. Där står hur du klarar vart och ett. Två är hemliga.
 - **Bakrutan** – varje märke du har klarat sitter som klistermärke på bilens bakruta, i den ordning du tog dem.
-- **Snögubbar** – fem stycken står utspridda på banan. De går sönder när du kör på dem och står där igen efter en omstart.
+- **Krockar** – fem märken handlar om att köra på saker, till exempel strike på kägelbanan och femtio kundvagnar på en runda.
 - **Julgranen** – stanna vid granarna framför affären, så lastas en på taket. Krockar du ramlar den av. Kommer den fram till macken får den stå kvar där med belysning.
 
-| Sladdar | Konster | Utflykter | För samlare |
-| --- | --- | --- | --- |
-| Första sladden, Cirkeln, Åttan, Karusellen, Stora ringen, Pendeln, Bre’ställ, Långdans, Is i magen | Agenten, Fel håll, Snyggt parkerat, Rundpingis, Smällkaramell | Runt knuten, Blixthalka, Snöplogen, Full tank, Sista granen, Töväder, Busväder, Norrsken | Hela familjen, Fyra guld |
+| Sladdar | Konster | Utflykter | Krockar | För samlare |
+| --- | --- | --- | --- | --- |
+| Första sladden, Cirkeln, Åttan, Karusellen, Stora ringen, Pendeln, Bre’ställ, Långdans, Is i magen | Agenten, Fel håll, Snyggt parkerat, Rundpingis, Smällkaramell | Runt knuten, Blixthalka, Snöplogen, Full tank, Sista granen, Busväder, Norrsken | Strike, Töväder, Vagnsamlaren, Rivningskontoret, Skrotbilen | Hela familjen, Fyra guld |
 
 Webbläsaren sparar märkena. Reglerna finns i `feats.js` och bilderna i `stickers.js`. Kör `node tests/feats.mjs` när du har ändrat något där.
 
@@ -328,6 +343,9 @@ Omgivningen byggs av de här modulerna.
 | `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
 | `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
 | `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
+| `crash.js`, `collide.js`, `damage.js` | Krockarna: vad bilen kör in i, hur den studsar och hur plåten böjs |
+| `breakables.js`, `bodies.js` | Allt som går att köra loss och hur det flyger, välter och lägger sig |
+| `shards.js`, `blots.js`, `crash-audio.js` | Skärvor, mjuka skuggor under det som rör sig och ljudet av krockar |
 | `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
 

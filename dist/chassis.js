@@ -70,7 +70,7 @@ export class Chassis{
  reset(trim=0){
   this.configure(trim)
   this.wasOpen=false;this.kickTime=0;this.lastSpeed=null;this.roadAccel=0
-  this.powerSlip=this.driveUtil=this.settled=this.straight=this.jab=this.eager=this.pressed=this.cruise=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
+  this.powerSlip=this.driveUtil=this.settled=this.straight=this.tossed=this.jab=this.eager=this.pressed=this.cruise=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
   this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
@@ -145,7 +145,10 @@ export class Chassis{
   // Spinning rear wheels with the steering turned count as movement. Otherwise
   // the rolling constraint below holds the car still in the middle of a doughnut.
   const churn=this.fwd||hand||reverse||brake?0:this.spin*abs(this.steer)
-  const live=clip((speed+.45*churn-.65)/2.5),dynamic=live*live*(3-2*live)
+  // A knock on a corner turns the car round even when it stops dead. Then the
+  // tyres have to scrub the turn away, and nothing helps to keep it straight.
+  this.tossed=abs(this.omega)<.4?0:max(0,this.tossed-dt*.45)
+  const live=clip((speed+.45*churn+1.7*this.tossed*abs(this.omega)-.65)/2.5),dynamic=live*live*(3-2*live)
   let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0,driveSnow=0
   for(const t of this.contacts){
    const zOff=t.front?-fwd:fwd
@@ -337,13 +340,13 @@ export class Chassis{
   // yaw rate. It gives the driver time to place the car. Lifting lets go.
   const swing=yaw+(ay*u-ax*v)/max(speed*speed,9)
   const calm=hand?0:rear.calm*clip((abs(slip)-.32)*3.4)*gas*(1-flick)*(1-ring)*(1-greedy)*dynamic*swing
-  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
+  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(1-this.tossed)*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature
   const correction=(1-dynamic)*(1-exp(-dt*29))
   omega+=correction*(rolling-omega)
   ay+=correction*((-rolling*this.base*this.share-v)/dt-ay)
-  this.omega=clip(omega,-2.36,2.36)
+  const most=2.36+1.2*this.tossed;this.omega=clip(omega,-most,most)
   this.ax=ax;this.ay=ay
   this.slide=clip((skid-.042)*2.91+breakaway*.23)
   this.surge=approach(this.surge,ax,ax>this.surge?19:13,dt)

@@ -38,6 +38,7 @@ void main(){
    bend=vec2(field<.5?.36:field<1.5?.2:field<2.5?.26:.38,.08);
   }
   float power=main_?(.79-.52*day)+powerBeam*1.9:powerBeam*2.9;
+  if(broken>.5)power=0.;
   col=reflectorLamp(l,V,uv,vec4(0.,0.,1.,1.),circle,rib,bend,power,mix(vec3(1.,.70,.37),vec3(1.,.80,.53),powerBeam));
   // Borders between the fields, and the lip where the glass is ground flat.
   float cut=circle?line(p.y-.16,.014)+line(p.y+.49,.012):line(uv.y-.24,.005)+line(uv.y-.48,.004)+line(uv.y-.75,.005);
@@ -45,10 +46,10 @@ void main(){
   col*=.42+.58*smoothstep(.0,circle?.13:.1,rim);
   col+=nearbyLight((vec4(N,0.)*viewMatrix).xyz)*(.16*line(rim-(circle?.075:.05),circle?.02:.011)+.1*line(rim-.02,.012));
  }else{
-  float clear=step(2.5,kind);
+  float clear=step(2.5,kind),blink=broken>.5?0.:turnSignal,on=broken>.5?0.:1.;
   vec3 tint=mix(vec3(.95,.215,.004),vec3(.72,.79,.83),clear);
-  col=pressedLens(l,V,uv,vec2(.285,.5),uv*vec2(48.,17.),tint,tint,turnSignal*(1.-clear)*4.6+clear*.06*(1.-day));
-  col+=tint*turnSignal*clear*exp(-uv.y*8.)*vec3(.61,.2,.03);
+  col=pressedLens(l,V,uv,vec2(.285,.5),uv*vec2(48.,17.),tint,tint,blink*(1.-clear)*4.6+on*clear*.06*(1.-day));
+  col+=tint*blink*clear*exp(-uv.y*8.)*vec3(.61,.2,.03);
   col*=.38+.62*smoothstep(.0,.075,edge);
   col+=nearbyLight((vec4(N,0.)*viewMatrix).xyz)*tint*.22*line(edge-.027,.007);
  }
@@ -56,6 +57,7 @@ void main(){
  float salt=(1.-smoothstep(.0,.15,low))*(.2+.5*grain);
  col=lampSkin(col,V,N,salt);
  col=mix(col,nearbyLight((vec4(N,0.)*viewMatrix).xyz)*vec3(.5,.5,.48),salt*.6);
+ if(broken>.5)col=shatter(col,coord*vec2(5.7,4.1)+kind);
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -103,7 +105,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    eye.setFromMatrixPosition(sprite.matrixWorld)
    eye.subVectors(camera.position,eye).normalize()
    dir.set(dx,0,dz).transformDirection(body.matrixWorld)
-   let weight=T.MathUtils.smoothstep(dir.dot(eye),.06,.82)
+   let weight=sprite.userData.dead?0:T.MathUtils.smoothstep(dir.dot(eye),.06,.82)
    sprite.material.opacity=(sprite.userData.level||0)*weight
   }
   return sprite
@@ -247,5 +249,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
   }
  }
- return {fit,update,powerBeam,aim,round,rectangular,driving,addRound}
+ // gone(sprite) tells whether the lamp that a flare belongs to is broken.
+ function darken(body,gone){for(const {sprite} of flares.get(body)||[])sprite.userData.dead=gone(sprite)}
+ return {fit,update,powerBeam,aim,round,rectangular,driving,addRound,darken}
 }

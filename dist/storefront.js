@@ -126,10 +126,12 @@ export function storefront({kit,rooms,coarse}){
    kit.cyl(x+s*k,.5,z+2.9,.085,1,P.steel,{n:14});kit.cyl(x+s*k,.82,z+2.9,.088,.09,P.reflex,{n:14});fine.cap(x+s*k,1,z+2.9,.17,.17,.07,{nx:3,nz:3,over:.01})
   }
   // Waste bin, sand for the steps and a notice board.
-  const g=kit.at(x+(i?-1:1)*4.7,0,z+.75)
-  g.cyl(0,.46,0,.24,.86,P.iron,{n:16});g.cyl(0,.93,0,.26,.08,alloy,{n:16});g.cap(0,.96,0,.42,.42,.09,{nx:5,nz:5,over:.01})
-  const s=kit.at(x+(i?1:-1)*4.9,0,z+.8)
+  kit.at(x+(i?-1:1)*4.7,0,z+.75).loose({kind:'bin',mass:16,hold:.8,metal:1,round:.34,boxes:[[0,.5,0,.24,.47,.24]]},g=>{
+   g.cyl(0,.46,0,.24,.86,P.iron,{n:16});g.cyl(0,.93,0,.26,.08,alloy,{n:16});g.cap(0,.96,0,.42,.42,.09,{nx:5,nz:5,over:.01})
+  })
+  kit.at(x+(i?1:-1)*4.9,0,z+.8).loose({kind:'sandbox',mass:85,hold:1.2,boxes:[[0,.42,0,.55,.4,.37]],middle:[0,.3,0]},s=>{
   s.box(0,.4,0,1.1,.7,.72,P.yellow,{r:.05});s.box(0,.79,.02,1.16,.1,.8,P.yellow,{r:.04,rx:.12});s.cap(0,.84,.02,1.08,.72,.14,{cell:.2});s.print(0,.44,.37,.7,.24,256,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#1c1c1c';c.font='900 76px Arial';c.textAlign='center';c.fillText('SAND',W/2,72,240)})
+  })
  }
  // ── Pavement ──
  kit.box(29,.05,front+2.35,92.6,.2,4.7,tiles,{r:.02})
@@ -147,10 +149,11 @@ export function storefront({kit,rooms,coarse}){
  const goods=[['CLEMENTINER','19','90','/kg'],['KAFFE','69','95','/st'],['JULMUST','12','90','/st'],['JULSKINKA','49','90','/kg']]
  for(const [i,x] of [12.6,14,15.4,24,25.4,37.6,39,68.6].entries())offer(x,goods[i%4],i)
  for(const x of [9.2,29.6,43.4]){
-  const b=kit.at(x,.15,front+1.7)
+  kit.at(x,.15,front+1.7).loose({kind:'bench',mass:38,hold:.8,wood:1,boxes:[[0,.45,0,.9,.03,.2],[0,.74,-.24,.9,.16,.03],[-.78,.22,0,.03,.22,.2],[.78,.22,0,.03,.22,.2]]},b=>{
   for(const s of [-1,1]){b.box(s*.78,.22,0,.06,.44,.42,P.iron);b.box(s*.78,.62,-.2,.06,.42,.05,P.iron,{rx:-.16})}
   for(let k=0;k<4;k++)b.box(0,.45,-.17+k*.115,1.8,.035,.095,P.wood);for(let k=0;k<3;k++)b.box(0,.6+k*.13,-.22-k*.02,1.8,.1,.03,P.wood,{rx:-.16})
   b.cap(0,.47,0,1.74,.42,.1,{cell:.16,over:.02})
+  })
  }
  for(const [a,b] of [[7.5,20.5],[22.5,31],[36,46],[48,53]]){
   for(const y of [.5,1])kit.bar([a,y,front+4.1],[b,y,front+4.1],y>.8?.028:.02,P.zinc,8)
@@ -201,10 +204,13 @@ export function storefront({kit,rooms,coarse}){
  rooms.pane(-19.6,6.4,-201.16,2.2,1.3,Math.PI,3,{seed:4,deep:4,level:.8});rooms.pane(-13.6,6.4,-201.16,2.2,1.3,Math.PI,3,{seed:7,deep:4,level:.3})
  const crush=kit.at(-4.6,0,-198.6);crush.box(0,1.35,0,2.5,2.3,5.4,paint(0x1f6a4a,.5,.2));crush.box(0,2.2,1.6,2.2,1.5,1.8,P.iron);crush.cap(0,2.5,-.9,2.4,3.4,.3,{cell:.4});for(const s of [-1,1])for(const z of [-2,-.7,.7,2])crush.box(s*1.27,1.35,z,.08,2.3,.12,paint(0x174d37,.5,.2))
  for(const [x,z,n] of [[64.5,-197.2,7],[66.2,-197.4,4],[1.5,-197.3,9]]){
-  const s=kit.at(x,0,z,.1);for(let i=0;i<n;i++){for(const k of [-.36,0,.36])s.box(0,.15*i+.105,k,1.18,.022,.13,P.wood,{r:.004});for(const k of [-.5,0,.5])s.box(k,.15*i+.055,0,.1,.075,.78,P.wood,{r:.004})}
-  s.cap(0,.15*n+.02,0,1.16,.78,.13,{cell:.25})
+  const s=kit.at(x,0,z,.1)
+  for(let i=0;i<n;i++)s.at(0,.15*i,0).loose({kind:'pallet',mass:18,hold:.5,wood:1,boxes:[[0,.07,0,.59,.06,.39]]},s=>{
+   for(const k of [-.36,0,.36])s.box(0,.105,k,1.18,.022,.13,P.wood,{r:.004});for(const k of [-.5,0,.5])s.box(k,.055,0,.1,.075,.78,P.wood,{r:.004})
+   if(i===n-1)s.cap(0,.17,0,1.16,.78,.13,{cell:.25})
+  })
  }
- for(let i=0;i<5;i++){const s=kit.at(60.2+i*.78-3*(i>3),0,-197.1+.12*(i%2),.03*i);for(const a of [-.33,.33])for(const b of [-.37,.37])s.cyl(a,.92,b,.014,1.6,P.zinc,{n:6});for(let k=0;k<8;k++)for(const b of [-.37,.37])fine.box(60.2+i*.78-3*(i>3),.24+k*.2,-197.1+.12*(i%2)+b,.66,.012,.012,P.zinc,{r:0});s.box(0,.17,0,.7,.04,.78,P.zinc)}
+ for(let i=0;i<5;i++)kit.at(60.2+i*.78-3*(i>3),0,-197.1+.12*(i%2),.03*i).loose({kind:'cage',mass:34,hold:.4,metal:1,grip:.2,boxes:[[0,.92,0,.35,.8,.39]],middle:[0,.6,0]},s=>{for(const a of [-.33,.33])for(const b of [-.37,.37])s.cyl(a,.92,b,.014,1.6,P.zinc,{n:6});for(let k=0;k<8;k++)for(const b of [-.37,.37])s.at(0,0,0).fine().box(0,.24+k*.2,b,.66,.012,.012,P.zinc,{r:0});s.box(0,.17,0,.7,.04,.78,P.zinc)})
  // ── The garden hall along the left side ──
  for(const [x,z,w,d,h] of [halls.annex,halls.annexFront]){
   const pale=paint(0xd5d8d6,.5,.25,'cladding')

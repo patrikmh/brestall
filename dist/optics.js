@@ -23,9 +23,9 @@ export function chase(){
   // Where the wheels are and how far they turn while the shutter is open.
   viewAll:{value:vp},wheelAt:{value:Array.from({length:4},()=>new T.Vector4())},wheelTurn:{value:Array.from({length:4},()=>new T.Vector4())},turning:{value:0}
  }
- let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null,room=1,climb=0,ground=null
+ let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null,room=1,climb=0,ground=null,hit=0,since=0,lean=0
  const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
- const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=climb=0;room=1;previousSpeed=null;U.shutter.value=U.softness.value=0}
+ const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=climb=hit=0;room=1;previousSpeed=null;U.shutter.value=U.softness.value=0}
  function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip,jab=0){
   const k=live?level:0
   // Slides happen at 30–40 km/h, so most of the travel is used up by then.
@@ -105,7 +105,14 @@ export function chase(){
   cam.lookAt(x-sa*aim,height-(r+aim)*Math.tan(pitch),z-ca*aim)
   cam.rotateX(ripple*.0021*Math.sin(gone*5.9))
   cam.rotateZ(tilt+ripple*.0026*Math.sin(gone*4.1+1.3))
+  if(hit>0){
+   since+=dt;const w=k*hit*Math.exp(-since*6.4)
+   cam.position.y+=w*.075*Math.sin(since*37);cam.rotateX(-w*.026*Math.cos(since*31));cam.rotateZ(lean*w*.034*Math.sin(since*29+.6))
+   if(since>1.1)hit=0
+  }
  }
+ // A crash shakes the camera once. side: which way it was turned, -1 to 1.
+ function jolt(force,side=0){const f=Math.min(1,force/13);if(f<hit*Math.exp(-since*6.4))return;hit=f;since=0;lean=side}
  function update(cam,dt,live,x,z,yaw,speed,time,beam,snow){
   cam.updateMatrixWorld()
   vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
@@ -147,7 +154,7 @@ export function chase(){
   })
   U.turning.value=most
  }
- return {pose,update,turn,U,reset,set view(i){mode=i},get view(){return mode},set ground(f){ground=f},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
+ return {pose,update,turn,jolt,U,reset,set view(i){mode=i},get view(){return mode},set ground(f){ground=f},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
 }
 export const opticsGLSL=`
 uniform highp sampler2D distZ;
@@ -257,7 +264,7 @@ vec3 shafts(vec3 ray,float farZ){
  vec3 result=vec3(.37,.215,.098)*warmth*fog*(1.-.95*day);
  // The near beam is thin on dipped headlights. A high beam illuminates
  // an expanding volume, including in an oblique view of the car.
- if(day<.98){
+ if(day<.98&&alive.x+alive.y>0.){
    vec3 A=eye-vec3(nose.x,.685,nose.y);vec2 beside=vec2(nose.w,-nose.z);
    // Every side of the beam is a plane. Only what lies between them is looked
    // at, so a few samples are enough from any angle.
@@ -273,10 +280,10 @@ vec3 shafts(vec3 ray,float farZ){
     vec2 odd=mod(floor(gl_FragCoord.xy),2.);float start=.125+.25*(3.*odd.y+2.*odd.x-4.*odd.x*odd.y);
     for(int i=0;i<BEAM_STEPS;i++){
      vec3 v=A+ray*(part.x+path_*(float(i)+start)/float(BEAM_STEPS));
-     float ahead=dot(v.xz,nose.zw)-2.46,side=abs(dot(v.xz,beside));
+     float ahead=dot(v.xz,nose.zw)-2.46,off=dot(v.xz,beside),side=abs(off);
      vec2 q=vec2(max(0.,abs(side-.56)-.02*ahead),v.y+ahead*fall)/vec2(.10+ahead*.19,.075+ahead*(.057+.038*power));
      // The light thins out as the beam widens.
-     float lit=smoothstep(0.,.2,ahead)*exp(-dot(q,q)*1.5)*(.04+1.7/(.22+ahead*(.62-.22*power)))*(1.-smoothstep(20.,34.,ahead));
+     float lit=smoothstep(0.,.2,ahead)*exp(-dot(q,q)*1.5)*(.04+1.7/(.22+ahead*(.62-.22*power)))*(1.-smoothstep(20.,34.,ahead))*mix(off>0.?alive.y:alive.x,.5*(alive.x+alive.y),smoothstep(1.,7.,ahead));
      if(lit>.004){vec3 w=v+vec3(nose.x,0.,nose.y);lit*=.45+1.7*textureLod(flurry,w.xz*.055+vec2(elapsed*(.05+.4*storm),w.y*.13+elapsed*.07),3.5).r;}
      fogLight+=lit;
     }

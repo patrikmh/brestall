@@ -79,29 +79,29 @@ export const heaps=[[69,121,6.4,5.4,2.9],[-71.5,121,4.6,6,2.3],[73.5,-31,3.4,9,2
 export const poles=[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300].map(x=>[x,152.6])
 export const zones=[{name:'Parkeringen',at:[43,24,.16]},{name:'Lastbilarna',at:[38,112,1.36]},{name:'Macken',at:[152,38,-2.51]},{name:'Baksidan',at:[-58,-202.4,-1.05]}]
 
-// Everything that can be hit, as centre and half size.
+// Everything that can be hit, as centre, half size and what it is.
 export function obstacles(){
- const list=[]
- for(const [x,z,w,h] of Object.values(halls))list.push([x,z,w,h])
- for(const [x,z] of poles)list.push([x,z,.22,.22])
+ const list=[],add=(kind,...rows)=>{for(const r of rows)list.push([...r,kind])}
+ for(const [x,z,w,h] of Object.values(halls))add('wall',[x,z,w,h])
+ for(const [x,z] of poles)add('pole',[x,z,.22,.22])
  // Along the shop front: rails, the machines and the posts by the doors.
- for(const [a,b] of [[7.5,20.5],[22.5,31],[36,46],[48,53]])list.push([(a+b)/2,-70.9,(b-a)/2,.08])
- list.push([-12.2,-74.4,3.7,.6],[70.5,-74.4,2.5,.6])
- for(const x of doorways)for(const s of [-1,1]){list.push([x+s*4.3,-74.2,1.1,.8]);for(const k of [2.7,3.7])list.push([x+s*k,-70.6,.1,.1])}
+ for(const [a,b] of [[7.5,20.5],[22.5,31],[36,46],[48,53]])add('rail',[(a+b)/2,-70.9,(b-a)/2,.08])
+ add('machine',[-12.2,-74.4,3.7,.6],[70.5,-74.4,2.5,.6])
+ for(const x of doorways)for(const s of [-1,1]){add('wall',[x+s*4.3,-74.2,1.1,.8]);for(const k of [2.7,3.7])add('post',[x+s*k,-70.6,.1,.1])}
  // The stair tower and the waste press at the back.
- list.push([-15.2,-197.2,6.3,4.1],[-4.6,-198.7,1.35,2.8])
- for(const [x,z] of masts)list.push([x,z,.48,.48])
- for(const [x,z] of shelters)list.push([x,z,2.68,1.44])
- for(const [x,z] of streetLamps)list.push([x,z,.2,.2])
- for(const [x,z] of flagpoles)list.push([x,z,.2,.2])
- for(const [x,z,l,turn] of trucks)list.push(turn?[x,z,l,1.3]:[x,z,1.3,l])
- for(const [x,z,w,h] of planters)list.push([x,z,w,h])
- for(const [x,a,b] of hedges)list.push([x,(a+b)/2,.7,(b-a)/2])
- for(const [x,z,w,h] of heaps)list.push([x,z,w*.7,h*.7])
+ add('wall',[-15.2,-197.2,6.3,4.1]);add('machine',[-4.6,-198.7,1.35,2.8])
+ for(const [x,z] of masts)add('mast',[x,z,.48,.48])
+ for(const [x,z] of shelters)add('shelter',[x,z,2.68,1.44])
+ for(const [x,z] of streetLamps)add('post',[x,z,.2,.2])
+ for(const [x,z] of flagpoles)add('post',[x,z,.2,.2])
+ for(const [x,z,l,turn] of trucks)add('truck',turn?[x,z,l,1.3]:[x,z,1.3,l])
+ for(const [x,z,w,h] of planters)add('kerb',[x,z,w,h])
+ for(const [x,a,b] of hedges)add('hedge',[x,(a+b)/2,.7,(b-a)/2])
+ for(const [x,z,w,h] of heaps)add('heap',[x,z,w*.7,h*.7])
  const s=station
- for(const k of [-6.6,6.6])list.push([s.x,s.z+k,.62,2.1])
- for(const k of [-3.4,3.4])list.push([s.truck[0],s.truck[1]+k,.55,1.3])
- list.push([...s.totem,1.1,1.1])
+ for(const k of [-6.6,6.6])add('pump',[s.x,s.z+k,.62,2.1])
+ for(const k of [-3.4,3.4])add('pump',[s.truck[0],s.truck[1]+k,.55,1.3])
+ add('mast',[...s.totem,1.1,1.1])
  return list
 }
 // Trees and bushes: x, z, height, kind (0 spruce, 1 birch, 2 bush), solid.

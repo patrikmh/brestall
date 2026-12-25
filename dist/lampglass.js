@@ -1,21 +1,24 @@
 import {nearbyGLSL} from './nearby.js'
+import {dentShift,shatterGLSL} from './occlusion.js'
 
 // Lamps with something inside. Behind the glass is a dish with a mirror
 // surface, cut off by the walls of the lamp, and a bulb where the dish gathers
 // the light. The ribs pressed into the glass bend the view, so each of them
 // shows its own strip of the dish. The dish mirrors the yard when the lamp is
 // off and the filament when it is lit, and both move with the camera.
-export const lampVertex=`
-varying vec2 coord;
+export const lampVertex=dentShift+`
+varying vec2 coord;varying float broken;
 varying vec3 eye,faceNormal,axis;
 void main(){
- coord=uv;axis=normalMatrix*vec3(0.,0.,1.);
+ coord=uv;broken=1.-shift.w;axis=normalMatrix*vec3(0.,0.,1.);
  vec4 v=modelViewMatrix*vec4(position,1.);
  eye=-v.xyz;
  faceNormal=normalMatrix*normal;
  gl_Position=projectionMatrix*v;
 }`
-export const lampGLSL=nearbyGLSL+`
+export const lampGLSL=nearbyGLSL+shatterGLSL+`
+// One where the glass is smashed and the bulb is dead, otherwise zero.
+varying float broken;
 struct Lamp{mat3 frame;vec2 size;};
 struct Inside{vec3 mirror;float core,glow,near,wire,cap;};
 // Four looks, spread so that no two share a row or a column.
@@ -111,8 +114,8 @@ export function pressedGlass(m,around,day){
   Object.assign(shader.uniforms,around().uniforms,{daytime:day,bulbTint:{value:m.emissive}})
   // A domed glass sits on a lamp that faces straight out. Only a lens that
   // goes round the corner of the car turns with its surface.
-  shader.vertexShader='varying vec3 moulded,axis;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   moulded=position;axis=normalMatrix*vec3(normal.xy*pow(length(normal.xy)+1e-4,3.),normal.z);`)
+  shader.vertexShader=dentShift+'varying float broken;varying vec3 moulded,axis;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   moulded=position;broken=1.-shift.w;axis=normalMatrix*vec3(normal.xy*pow(length(normal.xy)+1e-4,3.),normal.z);`)
   shader.fragmentShader='uniform float daytime;uniform vec3 bulbTint;varying vec3 moulded,axis;\n'+lampGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 look=normalize(vViewPosition),place=moulded;
    vec3 out_=normalize(axis);
@@ -121,10 +124,12 @@ export function pressedGlass(m,around,day){
    // By day the sky outshines the small bulbs, but not the strong ones.
    float strength=max(emissive.r,max(emissive.g,emissive.b));
    strength*=1.-.5*daytime*(1.-smoothstep(1.2,2.6,strength));
+   if(broken>.5)strength=0.;
    float border=min(min(vUv.x,vUv.y)*1.,min(1.-vUv.x,1.-vUv.y));
    outgoingLight=pressedLens(lamp,look,vUv,vec2(.5),rib,diffuse,bulbTint,strength);
    outgoingLight*=.34+.66*smoothstep(.0,.06,border);
    outgoingLight=lampSkin(outgoingLight,look,normal,0.);
+   if(broken>.5)outgoingLight=shatter(outgoingLight,vUv*vec2(4.7,3.4));
    #include <opaque_fragment>`)
  }
  return m

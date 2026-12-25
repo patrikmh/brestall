@@ -35,8 +35,31 @@ export function casterMesh(body,skip=null,smallest=.16,thinnest=.034){
  return caster
 }
 
+// How far a dent has moved a corner of the bodywork, see damage.js. A car that
+// is whole has no such list, and then the numbers are zero, zero, zero and one.
+export const dentShift=`
+#ifndef DENT_SHIFT
+#define DENT_SHIFT
+attribute vec4 shift;
+#endif
+`
+// A lens that has been smashed: splinters with bright edges, half of them gone,
+// and the dark inside of the lamp behind.
+export const shatterGLSL=`
+vec3 shatter(vec3 lit,vec2 p){
+ vec2 cell=floor(p),f=fract(p);float a=9.,b=9.,who=0.;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+  vec2 c=vec2(float(x),float(y)),h=fract(sin(vec2(dot(cell+c,vec2(127.1,311.7)),dot(cell+c,vec2(269.5,183.3))))*43758.5453);
+  float d=length(f-c-h);
+  if(d<a){b=a;a=d;who=fract(h.x*7.3+h.y*3.7);}else if(d<b)b=d;
+ }
+ float seam=b-a,rim=1.-smoothstep(.015,.05+fwidth(p.x),seam),gone=step(.44,who);
+ return mix(lit*(.42+.5*who)+vec3(.34,.38,.42)*rim*(.3+who),lit*.10+vec3(.010,.011,.013)+vec3(.10,.11,.12)*rim*.5,gone);
+}
+`
 // Declarations and the shared lookup. Injected in every material on the cars.
 const declare=`
+varying vec3 dented;
 uniform highp sampler3D skyField;
 uniform mat4 intoField;
 uniform vec3 fieldLow,fieldSpan;
@@ -78,7 +101,8 @@ float panelShade(highp sampler2DShadow map,mat4 view,vec3 w,float soft){
 }
 `
 const measure=`
- vec3 shadeWorld=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
+ // A dent lies inside the car as it was measured, so look where it used to be.
+ vec3 shadeWorld=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition-dented;
  vec3 shadeNormal=inverseTransformDirection(normal,viewMatrix);
  vec3 fieldNormal=normalize(mat3(intoField)*shadeNormal);
  vec4 skyView=texture(skyField,((intoField*vec4(shadeWorld,1.)).xyz+fieldNormal*.055-fieldLow)/fieldSpan);
@@ -140,6 +164,7 @@ export function carShade({R,climate,coarse,around}){
    compile.call(material,shader,renderer)
    Object.assign(shader.uniforms,uniforms)
    around?.patch(shader)
+   shader.vertexShader=dentShift+'varying vec3 dented;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ndented=mat3(modelMatrix)*shift.xyz;')
    shader.fragmentShader='#define CAR_SHADE\n#define SHADE_TAPS '+taps+'\n'+declare+casting+onPanel+shader.fragmentShader
     .replace('#include <lights_fragment_begin>',measure+'\n#include <lights_fragment_begin>')
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+apply)

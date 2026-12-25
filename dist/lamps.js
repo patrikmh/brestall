@@ -70,7 +70,7 @@ export function makeLampRig(){
    // illuminating the ground even when the lens itself is out of sight.
    const u=cam.x-b.x,w=cam.z-b.z
    const facing=(u*sn+w*cs)/Math.sqrt(.01+u*u+w*w)
-   const level=group===0?.51+.42*sharedStop:group===1?stop:group===2?.85*back:.62*Math.max(0,blink*(side?1:-1))
+   const level=sprite.userData.dead?0:group===0?.51+.42*sharedStop:group===1?stop:group===2?.85*back:.62*Math.max(0,blink*(side?1:-1))
    sprite.material.opacity=level*MathUtils.smoothstep(facing,-.12,.62)
    sprite.visible=sprite.material.opacity>.001
   }
