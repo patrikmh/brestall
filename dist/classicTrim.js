@@ -36,6 +36,9 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
   p.rotation.x=angleX
   if(front)p.rotateY(Math.PI)
  }
+ // Cast letters have a duller chrome than the bumpers, so that they can be read
+ // against a dark lid as well.
+ const cast=std(0xb8bdc3,.2,.82)
  function emblem(text,x,y,z,width,height,front=false,angleX=0,angleY=0){
   const orientation=new T.Euler(angleX,angleY,0,'YXZ')
   const normal=new T.Vector3(0,0,front?-1:1).applyEuler(orientation)
@@ -58,7 +61,7 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
    const shadow=place(letters.clone(),gap,-.0005)
    shadow.position.y-=.00135
    shadow.scale.y=1.069
-   place(letters,bright,script?.0016:.002)
+   place(letters,cast,script?.0016:.002)
    if(text==='B18'){
     const enamel=place(letters.clone(),std(0xa50711,.28,.22),.0035)
     enamel.scale.set(.982,.9,.22)

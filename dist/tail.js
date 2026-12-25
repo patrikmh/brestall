@@ -48,7 +48,7 @@ const fragmentShader=lampGLSL+`
   float edge=min(min(u,1.-u)*(wraps?2.45:1.28),min(v,1.-v));
   vec2 rib=coord*vec2(wraps?43.:21.,clear?13.:17.);
   Lamp l=lampAt(eye,N,coord);
-  vec3 tint=clear?vec3(.80,.86,.88):amber?vec3(.96,.25,.004):vec3(.64,.0075,.011);
+  vec3 tint=clear?vec3(.80,.86,.88):amber?vec3(.96,.25,.004):vec3(.66,.012,.005);
   float watts=tail?.66+stopLamp*4.13:positionOnly?.558:stop?stopLamp*4.7:clear?reverseLamp*4.9:amber?4.6*max(0.,signalSide*mode.y):0.;
   // Daylight washes out the running filament. Keep the extra stop,
   // reverse and indicator currents independent of that bias.

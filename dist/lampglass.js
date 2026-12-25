@@ -95,9 +95,11 @@ vec3 pressedLens(Lamp l,vec3 V,vec2 uv,vec2 bulb,vec2 rib,vec3 tint,vec3 shine,f
  float reach=clamp(1.12*max(far.x*squeeze.x,far.y*squeeze.y),.018,.066);
  vec2 k=l.size*squeeze;
  Inside i=lookIn(l,V,(uv-bulb)*k,vec4(-bulb*k,(1.-bulb)*k),squeeze,vec2(reach,reach*.84),rib,vec2(.46,.4),.5);
- // Red glass lets nothing but red through, however bright the filament is.
- vec3 hot=mix(shine,vec3(1.,.74,.42),.06+.36*smoothstep(.02,.2,shine.g));
- return i.mirror*tint*mix(vec3(1.),.65*min(vec3(1.),shine/max(tint,vec3(.004))),i.cap)+watts*(shine*(.09+.6*i.glow+1.5*i.near)+hot*(1.7*i.core+2.8*i.wire));
+ // Red glass lets little but red through. Right in front of the bulb it is so
+ // bright that it goes towards orange, and that spot shows from far away.
+ vec3 hot=mix(shine,vec3(1.,.74,.42),.11+.31*smoothstep(.02,.2,shine.g));
+ float spot=i.near*i.near;spot*=spot;
+ return i.mirror*tint*mix(vec3(1.),.65*min(vec3(1.),shine/max(tint,vec3(.004))),i.cap)+watts*(shine*(.09+.6*i.glow+1.5*i.near)+hot*(1.4*i.core+2.8*i.wire+1.7*spot));
 }
 `
 // The same lens as an ordinary material, for lamps of any shape. The cushions

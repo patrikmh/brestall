@@ -236,7 +236,9 @@ const varyings=(shader,ribbons=false)=>{
  shader.vertexShader='varying vec3 localPos,localNor;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;localNor=normal;')
  // The folded edges along the gaps lie on the panels. Count them as four
  // millimetres closer, or the facets underneath would break through.
- if(ribbons)shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nif(uv.x>1.5)gl_Position.z-=.00128/gl_Position.w;')
+ if(!ribbons)return
+ shader.vertexShader='varying float onSeam;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nonSeam=step(1.5,uv.x);gl_Position.z-=.00128*onSeam/gl_Position.w;')
+ shader.fragmentShader='varying float onSeam;\n'+shader.fragmentShader
 }
 
 export function lacquer(material,options){
@@ -298,7 +300,9 @@ export function lacquer(material,options){
  radiance*=mix(1.6,1.3,noon)*(1.-.34*roofFilm*(1.-noon));irradiance*=1.-.14*noon;
  // A flat roof seen along its length would otherwise turn the colour of the
  // lamps from end to end.
- float calmRoof=1.-.74*roofFilm*(1.-noon);
+ // A fold along a gap is thinner than a pixel from a few metres away. Its
+ // glints would come and go as the car moves.
+ float calmRoof=(1.-.74*roofFilm*(1.-noon))*(1.-.8*onSeam*smoothstep(.0007,.0024,pixel));
  // The pigment lies under the lacquer, where light never runs along the
  // surface. Without this a low sun would lay a wide veil over the roof.
  float slant=saturate(dot(geometryNormal,geometryViewDir)),under=sqrt(1.-(1.-slant*slant)/2.2);
