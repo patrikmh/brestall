@@ -1962,7 +1962,8 @@ if(out>0){
 }
 }
 Object.assign(mover,{x,z,yaw,vx,vz,omega})
-const struck=crash.touch(mover,hull);({x,z,vx,vz,omega}=mover)
+const turning=omega,struck=crash.touch(mover,hull);({x,z,vx,vz,omega}=mover)
+if(struck.length&&abs(omega-turning)>.5)chassis.tossed=1
 for(const h of struck){impact=max(impact,h.kind==='shelter'?h.force:h.speed);met.push(h)}
 rpm=chassis.rpm;gear=chassis.gear;roll=chassis.roll;pitch=chassis.pitch
 chassis.omega=omega

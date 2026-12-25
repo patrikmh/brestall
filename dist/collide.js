@@ -45,7 +45,22 @@ export function overlap(a,b,vx=0,vz=0){
  const tu=-nz*ca-nx*sa,tv=-nz*sa+nx*ca
  for(const [i,j] of poly){u+=i;v+=j;const k=i*tu+j*tv;lo=min(lo,k);hi=max(hi,k)}
  u/=poly.length;v/=poly.length
- return {nx,nz,depth,x:a.x+u*ca+v*sa,z:a.z-u*sa+v*ca,wide:hi-lo}
+ return {nx,nz,depth,x:a.x+u*ca+v*sa,z:a.z-u*sa+v*ca,wide:hi-lo,patch:poly}
+}
+// The corners of a car are round. A post that meets one of them slips off and
+// pushes the car aside, where a square corner would have stopped it dead. Gives
+// back nothing when the round corner has not reached the post yet.
+export function slipOff(a,h,r=.42){
+ const c=cos(a.yaw||0),s=sin(a.yaw||0),dx=h.x-a.x,dz=h.z-a.z,su=Math.sign(dx*c-dz*s),sv=Math.sign(dx*s+dz*c),poly=h.patch,n=poly?.length??0;if(!n)return h
+ for(const [u,v] of poly)if(su*u<a.w-r||sv*v<a.l-r)return h
+ const cu=su*(a.w-r),cv=sv*(a.l-r);let best=1e9,pu=0,pv=0
+ for(let i=0;i<n;i++){
+  const [u,v]=poly[i],[p,q]=poly[(i+1)%n],eu=p-u,ev=q-v,t=max(0,min(1,((cu-u)*eu+(cv-v)*ev)/(eu*eu+ev*ev||1))),x=u+eu*t,y=v+ev*t,d=hypot(x-cu,y-cv)
+  if(d<best){best=d;pu=x;pv=y}
+ }
+ if(best>=r||best<1e-6)return best>=r?null:h
+ const nu=(cu-pu)/best,nv=(cv-pv)/best
+ h.nx=nu*c+nv*s;h.nz=nv*c-nu*s;h.depth=r-best;h.x=a.x+pu*c+pv*s;h.z=a.z-pu*s+pv*c;return h
 }
 // How far it is between two boxes, or less than nothing when they overlap.
 export function gapBetween(a,b){

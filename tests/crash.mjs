@@ -2,7 +2,7 @@
 // bodywork. Run from the checkout with node tests/crash.mjs (Node 24).
 import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
-import {overlap,bump,gapBetween} from '../dist/collide.js'
+import {overlap,bump,gapBetween,slipOff} from '../dist/collide.js'
 import {createBodies,shape,turnOf} from '../dist/bodies.js'
 import {createCrash,formOf,firm,crumpled} from '../dist/crash.js'
 import {createBreakables,footing} from '../dist/breakables.js'
@@ -54,9 +54,14 @@ function drive(list,{x=0,z=0,yaw=0,vx=0,vz=0,omega=0,secs=1.5,form=forms[0],park
  const wall=[0,-20,30,.5,'wall'],{car,hits}=drive([wall],{vz:-14,z:-10})
  assert(car.vz>0&&car.vz<3,'bounces a little '+car.vz);near(car.omega,0,1e-6);assert(car.z-forms[0].nose>-19.5-.05,'through the wall')
  assert(hits[0].speed>13.9&&hits[0].nv>.99&&hits[0].wide>1.6);near(hits[0].v,-forms[0].nose,.2)
- // A post on the left corner turns the nose to the left, and the other way.
- const left=drive([[-.8,-20,.2,.2,'post']],{vz:-12,z:-10}).car,right=drive([[.8,-20,.2,.2,'post']],{vz:-12,z:-10}).car
+ // A post well inside the left corner turns the nose to the left, and the other way.
+ const post=x=>drive([[x,-20,.2,.2,'post']],{vz:-12,z:-10}).car,left=post(-.6),right=post(.6)
  assert(left.omega>.6,left.omega);near(left.omega,-right.omega,.05);assert(left.vz>-8&&left.vz<2.5,left.vz)
+ // One that only catches the round of the corner lets the car by, pushed aside.
+ for(const side of [-1,1]){let last=-12;for(const x of [1.06,1.02,.98,.94]){const o=post(side*x);assert(o.vz<-3&&o.vz>=last-1e-9,x+' '+o.vz);last=o.vz;assert(o.vx*side<-1,'not pushed aside '+o.vx)}}
+ // The round corner by itself: from a scratch along the side to a blow straight on.
+ {let last=1.01;for(let e=.02;e<.43;e+=.04){const a={x:0,z:0,w:.88,l:2.4,yaw:0},b={x:.88-e+.2,z:0,w:.2,l:.2};let h=null;for(let z=-2.8;z<-1.5&&!h;z+=.01){b.z=z;const o=overlap(a,b,0,-10);h=o&&slipOff(a,o)}
+   assert(h,'never touches '+e);near(hypot(h.nx,h.nz),1,1e-9);assert(h.nx<=0&&h.nz>=0&&-h.nx<=last+1e-9,e+' '+h.nx);last=-h.nx;assert(h.depth<.03)}assert(last<.06,last)}
  // Never through, whatever the speed and the angle.
  for(let k=0;k<200;k++){
   const v=5+rand()*35,a=rand()*2-1,o=drive([wall],{x:rand()*10-5,z:-8,yaw:a+(rand()-.5)*3,vx:-sin(a)*v,vz:-cos(a)*v,omega:rand()*4-2,secs:2})

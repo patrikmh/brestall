@@ -1,4 +1,4 @@
-import {overlap,bump} from './collide.js'
+import {overlap,bump,slipOff} from './collide.js'
 
 // What happens when the car runs into something: it bounces, it is turned round
 // by a knock on a corner, light things fly and parked cars are pushed along.
@@ -60,7 +60,7 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
   for(const o of nearby(me.x,me.z)){
    if(o.off||o.loose)continue
    still.x=o[0];still.z=o[1];still.w=o[2];still.l=o[3]
-   const h=overlap(me,still,me.vx,me.vz);if(!h)continue
+   let h=overlap(me,still,me.vx,me.vz);if(h&&o[2]<.9&&o[3]<.9)h=slipOff(me,h);if(!h)continue
    const kind=o[4]??'wall',what=firm[kind]??firm.wall,rough=hypot(me.vx,me.vz),v=solid(car,h,kind,what.hard<.3?.04:spring(rough))
    if(v>.05)note(car,h,v,kind,what,v*what.hard)
   }
