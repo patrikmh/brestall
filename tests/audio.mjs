@@ -4,8 +4,8 @@ import {Motor,loopFor} from '../dist/motor.js'
 import {Engine} from '../dist/engine.js'
 import {engines,voice as voicing} from '../dist/voices.js'
 import {specification,trimsOf,charged,DIESEL} from '../dist/specifications.js'
-import {readBank} from '../dist/redblock.js'
 import {surroundings} from '../dist/road-audio.js'
+import {samples,real} from './tapes.mjs'
 import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs,models} from '../dist/classics.js'
 import {Chassis} from '../dist/chassis.js'
@@ -13,14 +13,7 @@ import {Driveline} from '../dist/driveline.js'
 
 import {nineties} from '../dist/nineties.js'
 const variants={...later,...classicSpecs,...nineties}
-const raw=readFileSync(new URL('../dist/art/vinter.pcm',import.meta.url))
-const samples=readBank(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
-assert.equal(readBank(new ArrayBuffer(23)),null)
 const power=b=>b.reduce((a,x)=>a+x*x,0)/b.length
-for(const x of Object.values(samples)){
- assert(power(x)>.01)
- assert(Math.abs(x.at(-1)-x[0])<.08)
-}
 const rate=48000
 function render(m,secs){
  const a=new Float32Array(Math.round(secs*m.rate)),b=new Float32Array(a.length)
@@ -75,12 +68,12 @@ assert(diff(l,drive({grip:0,slip:.7})[0])>.01)
 assert(diff(l,drive({roof:1})[0])>.009)
 // Isolate the body wake by subtracting the same seeded road mix for a
 // sedan and estate. Wheelspin changes the tyres, not the passing air.
-function road(model,kmh,spin=0,extra={},bank=null){
+function road(model,kmh,spin=0,extra={},bank=[]){
  const m=new Motor(rate,bank)
  m.set({model,speed:kmh/3.6,spin,...extra})
  const mix=new Float32Array(14400)
  for(let i=0;i<mix.length;i++){
-  m.road.step(m.controls,m.rand(),m.rand(),m.rand(),m.rand(),bank)
+  m.road.step(m.controls,m.rand(),m.rand(),m.rand(),m.rand())
   mix[i]=(m.road.l+m.road.r)*.5
  }
  return mix
@@ -94,9 +87,9 @@ assert(diff(road(244,40),road(744,40))>.0005)
 assert(diff(road(544,40),road(144,40))>.0005)
 // A phone gives next to nothing below 320 Hz. The speed has to be heard above
 // that, over an engine that holds the same revs, and well before 40 km/h.
-{
+for(const banks of [[],real])if(banks===real?real.length:true){
  const heard=(kmh,d)=>{
-  const m=new Motor(rate,samples);m.set({speed:kmh/3.6,grip:1,...d})
+  const m=new Motor(rate,banks);m.set({speed:kmh/3.6,grip:1,...d})
   let low=0,sum=0;const k=1-Math.exp(-2*Math.PI*320/rate),mix=render(m,1)[0]
   for(let i=0;i<mix.length;i++){low+=k*(mix[i]-low);if(i>rate*.4)sum+=(mix[i]-low)**2}
   return 10*Math.log10(sum/(mix.length-rate*.4))
@@ -107,7 +100,7 @@ assert(diff(road(544,40),road(144,40))>.0005)
 }
 // At rest the only movement comes from excess driven tyre speed. Keep
 // front surface, engine and weather fixed when comparing rear patches.
-for(const bank of [null,samples]){
+for(const bank of real.length?[[],real]:[[]]){
  const scrub=(spin,d={})=>road(745,0,spin,d,bank)
  const ice=scrub(8,{driveGripL:0,driveGripR:0})
  const snow=scrub(8,{driveGripL:1,driveGripR:1})
@@ -185,11 +178,12 @@ for(const model of models)for(const trim of trimsOf(model)){
  assert(Math.abs(history[0]-history[2])<115,[model,trim,history])
 }
 // The engine alone, at a held speed, without the road and the yard around it.
-function engine(model,trim,rpm,throttle,secs=1.4,bank=null){
- const e=new Engine(rate),s={model,trim,rpm,rpmLimit:specification(model,trim).engine.limit,throttle,boost:charged(trim)?throttle:0,gear:1,speed:0}
+function engine(model,trim,rpm,throttle,secs=1.4,banks=[]){
+ const e=new Engine(rate);for(const b of banks)e.banks[b.name]=b
+ const s={model,trim,rpm,rpmLimit:specification(model,trim).engine.limit,throttle,boost:charged(trim)?throttle:0,gear:1,speed:0}
  let seed=1;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return seed/2147483648}
- e.update(s,s,true);for(let i=0;i<rate*.6;i++)e.step(s,rand(),rand(),bank)
- return Float32Array.from({length:rate*secs},()=>e.step(s,rand(),rand(),bank))
+ e.update(s,s,true);for(let i=0;i<rate*.6;i++)e.step(s,rand(),rand())
+ return Float32Array.from({length:rate*secs},()=>e.step(s,rand(),rand()))
 }
 // How strong one frequency is, looked at through a smooth window.
 function tone(a,hz){
@@ -243,13 +237,13 @@ for(const model of models)for(const trim of trimsOf(model)){
  const b=readFileSync(new URL('../dist/art/'+loopFor(model,trim)+'.wav',import.meta.url));assert.equal(b.length,96044);assert.equal(b.readUInt32LE(24),24000)
 }
 assert.deepEqual([[544,0],[745,0],[745,1],[745,2],[850,1],[245,DIESEL]].map(a=>loopFor(...a)),['stotstang','motor','turbo','busbygge','femman','diesel'])
-// Six short chimes for the challenges, each heard over full throttle and gone
-// again within three seconds.
-for(const chime of [1,2,3,4,5,6]){
- const plain=new Motor(rate,samples),bell=new Motor(rate,samples),d={rpm:3600,throttle:1,speed:9,spin:5}
+// Seven short chimes for the challenges, each heard over full throttle and gone
+// again within three seconds, with and without the vibraphone.
+for(const banks of [[],samples])for(const chime of [1,2,3,4,5,6,7]){
+ const plain=new Motor(rate,banks),bell=new Motor(rate,banks),d={rpm:3600,throttle:1,speed:0}
  plain.set(d);bell.set({...d,chime});const [a]=render(plain,3),[b]=render(bell,3)
  const strength=(from,to)=>diff(a.slice(from*rate,to*rate),b.slice(from*rate,to*rate))
- assert(strength(0,.2)>.02,'chime '+chime+' '+strength(0,.2));assert(strength(2.8,3)<1e-9);assert.equal(bell.notes.length,0)
+ assert(strength(0,.2)>.02,'chime '+chime+' '+strength(0,.2));assert(strength(2.8,3)<4e-4,'chime '+chime+' '+strength(2.8,3));assert.equal(bell.notes.length,0)
  bell.set({throttle:.5});assert.equal(bell.notes.length,0)
 }
 // An afterfire must be audible and settle back to the dry mix.

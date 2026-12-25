@@ -1,5 +1,5 @@
-// What the engine, the tyres and the tests share: a filter and the recordings
-// of a real red block. The engines themselves are in engine.js.
+// What the engine, the tyres and the rest of the sound share: a filter and a
+// limit.
 export const clip=x=>Math.max(0,Math.min(1,x))
 const tau=Math.PI*2
 export class Band{
@@ -13,18 +13,4 @@ export class Band{
   this.x2=this.x1;this.x1=x;this.y2=this.y1;this.y1=y
   return y
  }
-}
-
-// 16 kHz, little-endian mono PCM. One optional download for all cars.
-// Short crossfades at the joins are baked into the three looping textures.
-export function readBank(buffer){
- if(buffer?.byteLength!==277120)return null
- const v=new DataView(buffer),pcm=new Float32Array(138560)
- for(let i=0;i<pcm.length;i++)pcm[i]=v.getInt16(2*i,true)/32768
- return {starter:pcm.subarray(0,16000),idle:pcm.subarray(16000,67200),
-  load:pcm.subarray(67200,85440),snow:pcm.subarray(85440)}
-}
-export function sample(loop,phase){
- const i=phase|0,j=i+1<loop.length?i+1:0
- return loop[i]+(loop[j]-loop[i])*(phase-i)
 }

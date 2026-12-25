@@ -2,13 +2,17 @@
 // order of the real engine: the burst when the exhaust valve opens, what the
 // piston pushes out after it, the pipes and silencers it has to pass, and the
 // rattle of the engine itself. The chassis owns the revs. What tells one engine
-// from another is in voices.js.
-import {Band,clip,sample} from './redblock.js'
-import {voice} from './voices.js'
+// from another is in voices.js. Recordings are woven into it as soon as they
+// have arrived, see weave.js.
+import {Band,clip} from './redblock.js'
+import {voice,tapeOf} from './voices.js'
+import {Weave,Start} from './weave.js'
 
 const tau=Math.PI*2,{abs,exp,max,min,sin}=Math
 // Often enough for the ear, and seldom enough not to cost anything.
 const EVERY=32
+// The recorded turbo sings at this pitch.
+const whistled=627
 const pole=(hz,rate)=>1-exp(-tau*hz/rate)
 
 // A length of pipe that rings. With one end shut the wave comes back upside
@@ -35,8 +39,9 @@ export class Engine{
   this.follow=pole(14.6,rate);this.gasLag=pole(30.2,rate)
   this.spinUp=pole(2.87,rate);this.spinDown=pole(1,rate)
   this.shiftDecay=exp(-18/rate);this.liftDecay=exp(-8.1/rate);this.biteDecay=exp(-9.5/rate)
-  this.grain=pole(10.7,rate);this.warming=exp(-EVERY/rate/7)
+  this.warming=exp(-EVERY/rate/7)
   this.front=new Pipe(rate);this.middle=new Pipe(rate);this.tail=new Pipe(rate)
+  this.weave=new Weave(rate);this.start=new Start(rate);this.banks={};this.whistle=null
   this.airBand=new Band(3470,1.3,rate);this.dump=new Band(1380,.93,rate);this.rush=new Band(2170,2.33,rate)
   this.configure(745,0)
  }
@@ -58,23 +63,26 @@ export class Engine{
   this.push=this.burst=this.draw=this.suck=this.knock=this.tick=this.tap=0
   this.low1=this.low2=this.near=this.hissing=0
   this.burn=1;this.pop=0;this.ripple=0;this.cut=0;this.waiting=false;this.open=.5
-  this.idlePos=this.loadPos=0;this.textureGain=0
-  this.activeStart=false;this.starter=16000;this.cold=0
-  this.rpm=V.idle;this.count=0;this.first=true
+  this.start.stop();this.cold=0
+  // What happened just now, for the sounds that the mixer plays.
+  this.blew=this.lifted=0
+  this.rpm=V.idle;this.count=0;this.turns=0;this.use()
  }
+ // The recordings of the engine in this car, if they have arrived.
+ use(){this.weave.use(this.banks[tapeOf(this.model,this.trim)]??null)}
  update(s,prev,changed){
   if(changed)this.configure(s.model,s.trim)
   if(!changed&&s.gear!==prev.gear&&s.speed>1)this.shift=1
   // Open the bypass once when crossing the pedal threshold under load.
   // Retain the pre-lift boost even when a slow frame spans the whole lift.
-  if(s.resume){this.armed=false;this.vent=0;this.activeStart=false}
-  if(s.ignition){this.activeStart=true;this.starter=0;this.cold=1}
+  if(s.resume){this.armed=false;this.vent=0;this.start.stop()}
+  if(s.ignition){this.start.begin();this.cold=1}
   if(this.voice.turbo){
    if(s.throttle>.52&&s.boost>.19)this.armed=true
    if(!changed&&this.armed&&s.throttle<.4){
     this.armed=false
     const boost=clip(max(this.turbo,prev.boost,s.boost))
-    this.vent=boost*boost*.65+.35*boost
+    this.vent=this.blew=boost*boost*.65+.35*boost
     this.valveTime=0
    }
   }
@@ -84,7 +92,7 @@ export class Engine{
   // have had time to climb.
   const rise=s.throttle-prev.throttle
   if(!changed&&rise>.09)this.bite=min(1,max(this.bite,rise*1.45))
-  if(!changed&&prev.throttle>.43&&s.throttle<.43)this.lift=clip((prev.rpm-1300)/3000)
+  if(!changed&&prev.throttle>.43&&s.throttle<.43)this.lift=this.lifted=clip((prev.rpm-1300)/3000)
  }
  // Everything that changes no faster than the driver's foot.
  settle(s){
@@ -128,6 +136,7 @@ export class Engine{
   // What is left over goes off in the pipe instead.
   this.gurgle=V.gurgle*gliding*clip((rpm-1300)/900)
   this.fires=rpm*V.cylinders/120
+  this.up=clip((rpm-V.idle*1.22)/(V.idle*.75));this.up*=this.up*(3-2*this.up)
   this.cold*=this.warming;this.rough=V.rough*(1-span)*(1+.6*this.cold)
  }
  // The next cylinder in the order.
@@ -135,7 +144,7 @@ export class Engine{
   const V=this.voice,c=this.slot=(this.slot+1)%V.cylinders,rpm=this.rpm,gas=this.gas
   // Small variations from one turn to the next keep a held note from turning
   // into a steady oscillator. They are heard only, and never move the car.
-  this.ripple=n*(10+15*this.span)*(V.scatter*9)
+  this.ripple=n*(10+15*this.span)*(V.scatter*9)*(1-.7*this.weave.arrived)
   let burn=V.share[c]*(1+v*this.scatter)
   this.pop=this.gurgle?this.gurgle*max(0,n-.30)*(1+v):0
   const cutAt=(s.rpmLimit??6200)-210
@@ -155,7 +164,7 @@ export class Engine{
   // highest notes.
   this.open=clip(.5+V.late[c]*this.fires+V.shake*n,.06,.94);this.waiting=true
  }
- step(s,n,v,bank){
+ step(s,n,v){
   const dt=this.dt,V=this.voice,X=V.exhaust
   this.rpm+=this.follow*(s.rpm-this.rpm)
   this.gas+=this.gasLag*(s.throttle-this.gas)
@@ -166,7 +175,7 @@ export class Engine{
   this.wobble+=dt*8.34;if(this.wobble>=tau)this.wobble-=tau
   const flutter=(sin(this.wobble)+.48*sin(this.wobble*3))*this.rough
   this.phase+=dt*(this.rpm+flutter+this.ripple)*V.cylinders/120
-  if(this.phase>=1){this.phase--;this.fire(s,n,v)}
+  if(this.phase>=1){this.phase--;this.turns++;this.fire(s,n,v)}
   if(this.waiting&&this.phase>=this.open){
    this.waiting=false
    this.push+=this.blow*this.burn+this.pop;this.draw+=this.sip*(.9+.2*this.burn)
@@ -198,8 +207,9 @@ export class Engine{
   body+=this.wind*this.fanBand.step(v)*(1+.25*turn)+V.whine.gain*this.span*sin(this.whine)
   let motor=(out+body*this.bodyGain)*this.level
   motor+=.034*this.shift*turn+this.airBand.step(v)*.015*(this.load*this.span+this.lift)
+  motor=this.weave.step(motor,this.turns+this.phase,this.fires,this.gas,this.burn/V.share[this.slot],this.up)
   if(V.turbo)motor+=this.charger(n,v)
-  return bank||this.activeStart?this.recorded(motor,bank):motor
+  return this.start.on?this.start.step(motor,this.weave.bank,this.gas):motor
  }
  // Compressor speed follows the pressure, not the crankshaft or the road.
  charger(n,v){
@@ -209,35 +219,13 @@ export class Engine{
   const flow=.78+.22*this.span+.006*sin(this.wobble)+.021*v
   this.air+=tau*dt*(T.hz+flow*spool*T.rise)
   if(this.air>=tau)this.air-=tau
-  let y=T.gain*spool*(this.rush.step(n)*.143+sin(this.air)*(.009+.011*this.gas+.012*n)+.0032*sin(2*this.air))
+  const real=this.whistle
+  let y=T.gain*spool*(this.rush.step(n)*(real?.055:.143)+sin(this.air)*(.009+.011*this.gas+.012*n)+.0032*sin(2*this.air))
+  if(real&&spool>.02)y+=T.gain*spool*(.05+.09*this.gas)*real.step((T.hz+flow*spool*T.rise*.55)/whistled)
   const age=this.valveTime;this.valveTime+=dt
   this.vent*=this.ventDecay
   const beat=T.open?.79+.42*Math.cos(tau*age*(16-8*min(age,.6))):1
-  const release=this.vent*clip(age*140)*beat
+  const release=this.vent*clip(age*140)*beat*(real?.45:1)
   return y+release*(this.dump.step(v)*(T.open?1.05:.61)+this.airBand.y1*.44)
- }
- // Blend in filtered fragments of a real 240 DL.
- recorded(motor,bank){
-  const V=this.voice,inc=16000*this.dt
-  this.textureGain+=this.grain*(1-this.textureGain)
-  if(bank&&V.recording){
-   const f=clip((this.rpm-820)/5200)
-   let detail=sample(bank.idle,this.idlePos)*(.204-.135*clip((this.rpm-850)/1750))
-   detail+=sample(bank.load,this.loadPos)*this.gas*(.144+.09*f)
-   this.idlePos+=inc*min(2.06,this.rpm/788);this.loadPos+=inc*(.48+f*1.12)
-   if(this.idlePos>=bank.idle.length)this.idlePos-=bank.idle.length
-   if(this.loadPos>=bank.load.length)this.loadPos-=bank.load.length
-   motor+=detail*this.textureGain*V.recording
-  }
-  if(this.activeStart){
-   const fire=clip((this.starter-7030)/4730)
-   if(bank){
-    const blend=(1-fire)*(1-this.gas)
-    motor=motor*(1-.83*blend)+sample(bank.starter,this.starter)*blend*.66*this.textureGain
-   }
-   this.starter+=inc*V.start
-   if(this.starter>=16000||this.gas>.88)this.activeStart=false
-  }
-  return motor
  }
 }

@@ -48,22 +48,22 @@ const systems={
 const kinds={
  // Push rods, rockers with a gap to take up, and gears instead of a belt.
  rods:{loud:.55,level:.62,calm:2.6,near:1.5,modes:[[236,.9,4],[860,1.8,.42],[1690,3.4,.50]],decay:150,strike:.034,uneven:.5,tone:1.85,noise:.7,bed:.060,whisper:.026,
-  tick:.105,rattle:[[1840,1.6,1.25],[3500,1,1.05]],set:[1,.62,.86,.48],tickDecay:760,start:.90,
+  tick:.105,rattle:[[1840,1.6,1.25],[3500,1,1.05]],set:[1,.62,.86,.48],tickDecay:760,
   horn:[[205,3.2,2.2],[470,1.3,3.4],[900,2,1]],draw:6,hiss:1.05,scatter:.095,rough:27,gurgle:.62,share:[1.06,.87,1,.79],
   fan:{hz:330,gain:.16},whine:{teeth:21,gain:.007}},
  // Overhead camshaft and a large, slow piston.
  red:{loud:.62,level:.62,calm:2,near:1.25,modes:[[191,.84,4],[778,1.95,.247],[1549,4.7,.344]],decay:120,strike:.0255,uneven:.35,tone:1.85,noise:.68,bed:.0486,whisper:.0165,
-  tick:.0197,rattle:[[2061,1.41,.928],[4329,.738,.956]],set:[1,.86,.93,.80],tickDecay:1005,start:1,
+  tick:.0197,rattle:[[2061,1.41,.928],[4329,.738,.956]],set:[1,.86,.93,.80],tickDecay:1005,
   horn:[[188,5,2.06],[477,1.06,3]],draw:4,hiss:.60,scatter:.070,rough:16,gurgle:.18,share:[1.02,.94,.99,.90],
-  fan:{hz:298,gain:.20},whine:{teeth:36,gain:.002},recording:.55},
+  fan:{hz:298,gain:.20},whine:{teeth:36,gain:.002}},
  // Aluminium, twenty valves and tappets that adjust themselves.
  white:{loud:.86,level:1.05,calm:2.5,near:3.3,modes:[[241,5.6,2.18],[484,8,.374],[1078,8,.02]],decay:401,strike:.0787,uneven:.3,tone:2,noise:.0886,bed:.0306,whisper:.0006,
-  tick:.010,rattle:[[3155,3.25,.111],[6314,2.38,.073]],set:[1,.95,.97,.93,.98],tickDecay:1218,start:1.16,
+  tick:.010,rattle:[[3155,3.25,.111],[6314,2.38,.073]],set:[1,.95,.97,.93,.98],tickDecay:1218,
   horn:[[174,4.78,1.7],[358,4.14,.721],[584,4.36,1.3]],draw:2.63,hiss:.0345,scatter:.055,rough:11,gurgle:.08,share:[1.06,.91,1.03,.85,.97],
   fan:{hz:315,gain:.0005},whine:{teeth:23,gain:.0008}},
  // Swirl chambers. The fuel lights all at once and hits the block.
  oil:{loud:.42,level:.36,calm:1.3,near:.72,modes:[[287,8,4],[665,3.99,4],[1120,8,6.4],[3643,5.36,.169]],decay:965,strike:2.23,uneven:.75,tone:1.14,noise:.047,bed:.314,whisper:.0196,
-  tick:.103,rattle:[[4767,5,1.54],[7625,1.93,.14]],set:[1,.84,.95,.78,.90,.87],tickDecay:585,start:.68,
+  tick:.103,rattle:[[4767,5,1.54],[7625,1.93,.14]],set:[1,.84,.95,.78,.90,.87],tickDecay:585,
   horn:[[110,3.75,.913],[327,2.15,3]],draw:4,hiss:.0546,scatter:.045,rough:19,gurgle:0,share:[1,.95,.98,.93,.97,.94],
   fan:{hz:407,gain:.0145},whine:{teeth:28,gain:.002}}
 }
@@ -102,7 +102,12 @@ export function voice(model,trim=0){
   block:{modes:K.modes,decay:K.decay,strike:K.strike,uneven:K.uneven,tone:K.tone,noise:K.noise,bed:K.bed},
   valves:{tick:K.tick*(E.rattle??1),bed:K.whisper*(E.rattle??1),modes:K.rattle,set:E.order.map(c=>K.set[c-1]),decay:K.tickDecay},
   intake:{modes:K.horn.map(([hz,q,g])=>[hz*S.air,q,g]),draw:K.draw*(wild?1.5:turbo?.7:1),hiss:K.hiss*(wild?1.6:1),fall:46,rise:22},
-  fan:{...K.fan,gain:K.fan.gain*S.fan},whine:K.whine,engine:K.level*S.wall,calm:K.calm,near:K.near,gain:K.loud*(wild?.92:turbo?1.12:1),recording:K.recording??0,
-  start:K.start,turbo:turbo?turbos[wild?'wild':kit?'kit':E.kind==='white'?'16T':model<900?'T3':'TD04']:null
+  fan:{...K.fan,gain:K.fan.gain*S.fan},whine:K.whine,engine:K.level*S.wall,calm:K.calm,near:K.near,gain:K.loud*(wild?.92:turbo?1.12:1),
+  turbo:turbo?turbos[wild?'wild':kit?'kit':E.kind==='white'?'16T':model<900?'T3':'TD04']:null
  }
+}
+// Which of the recorded engines each one is woven together with, see weave.js.
+export function tapeOf(model,trim=0){
+ const {kind}=engines[specification(model,trim).engine.code]
+ return kind==='oil'?'diesel':kind==='white'?'femma':trim===2?'busbygge':kind==='rods'?'b18':'b230'
 }

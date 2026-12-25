@@ -1,7 +1,28 @@
-// The sound of crashes. Everything that is hit rings in a few places of its
-// own, set going by a burst of noise and by the pieces that rattle after it.
+import {Texture} from './sampler.js'
+// The sound of crashes. Recorded ones as soon as they have arrived: a light
+// knock and a heavy smash are different sounds, not the same one turned up.
+// Until then everything that is hit rings in a few places of its own, set going
+// by a burst of noise and by the pieces that rattle after it.
 // Runs in the audio thread together with the engine, see motor.js.
 const {abs,cos,exp,max,min,PI,sin}=Math
+// f: how hard it was in metres per second. What is played, and how loud.
+const recorded={
+ metal:f=>f<2.6?[['knock',.62]]:f<7?[['metal',.86],['knock',.42]]:[['smash',1.12],['metal',.70],['tree',.55]],
+ pole:f=>f<5?[['pole',.72]]:[['pole',.86],['metal',.62],['tree',.45]],
+ sign:f=>[['sign',.62]],
+ shed:f=>[['shed',.88],['glass',.42]],
+ vagn:f=>f<9?[['cart',.74]]:[['cart',.86],['metal',.5]],
+ glass:f=>[['glass',.80]],lamp:f=>[['lamp',.72]],
+ wood:f=>f<4?[['wood',.58]]:[['wood',.80],['tree',.50]],
+ tree:f=>f<4?[['tree',.70]]:[['tree',1.05],['twigs',.42],['metal',.45]],
+ plast:f=>[['plastic',.62]],
+ stone:f=>[['stone',.80]],
+ twigs:f=>[['twigs',.66]],
+ snow:f=>f<2.7?[['clod',.42]]:f<5.5?[['burst',.66]]:[['burst',.84],['bank',.60]],
+ soft:f=>[['soft',.60]],
+ // Dragged along, not hit.
+ scrape:f=>[['scrape',.46]]
+}
 // modes: pitch, how fast it dies away and how loud. burst: the first blow.
 // rattle: pieces per second that follow and how fast they get fewer. level: how
 // loud it is next to the engine.
@@ -14,16 +35,28 @@ const voices={
  plast:{modes:[[310,46,.8],[585,58,.65],[1120,80,.45],[1960,110,.25]],burst:[.8,95],rattle:[30,14,.6],deep:.2,level:.19},
  stone:{modes:[[74,30,1.4],[205,48,.8],[690,90,.4]],burst:[1,70],rattle:[20,18,.5],deep:.8,level:.19},
  twigs:{modes:[[480,60,.3],[1350,90,.4],[2600,120,.35]],burst:[.5,24],rattle:[130,9,.7],deep:.1,level:.15},
+ pole:{modes:[[196,7,.9],[402,8,.7],[811,10,.5],[1630,14,.3]],burst:[.8,60],rattle:[10,8,.5],deep:.7,level:.12},
+ sign:{modes:[[232,6,.6],[509,7,.7],[894,9,.5],[1420,11,.3]],burst:[.6,70],rattle:[16,7,.6],deep:.2,level:.11},
+ scrape:{modes:[[842,30,.2],[1395,38,.3],[2240,52,.3]],burst:[.5,9],rattle:[190,5,.6],deep:.1,level:.09},
  snow:{modes:[[58,20,1.6],[126,34,.8]],burst:[.7,14],rattle:[0,1,0],deep:.7,level:.105},
  soft:{modes:[[66,26,1.4],[150,46,.6]],burst:[.6,60],rattle:[0,1,0],deep:.5,level:.2}
 }
+voices.shed=voices.metal;voices.tree=voices.wood
 export class Crash{
- constructor(rate){this.rate=rate;this.dt=1/rate;this.list=[];this.seed=4127;this.l=this.r=0;this.alarm=this.horn=0;this.horned=0;this.a=this.b=0}
+ // shots: where the recorded ones are played.
+ use(bank,shots){this.bank=bank;this.shots=shots;this.horns=bank?['horn','siren'].map(k=>new Texture(bank,k,this.rate)):null}
+ constructor(rate){this.bank=null;this.siren=this.sirens=0;this.rate=rate;this.dt=1/rate;this.list=[];this.seed=4127;this.l=this.r=0;this.alarm=this.horn=0;this.horned=0;this.a=this.b=0}
  rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return this.seed/2147483648}
- get busy(){return this.list.length>0||this.horn>.0005||this.alarm>0}
+ get busy(){return this.list.length>0||this.horn>.0005||this.alarm>0||this.siren>0||this.sirens>.0005}
  // force: how hard it was in metres per second. pan: -1 is left.
  add(kind,force,pan=0){
-  const v=voices[kind];if(!v||!(force>.2))return
+  if(!(force>.2))return
+  if(this.bank&&recorded[kind]){
+   const loud=min(2.6,1.2*(force/5)**.7)
+   recorded[kind](force).forEach(([name,gain],i)=>this.shots.play(this.bank,name,gain*loud,{pan:pan*.8,pitch:1.05-.10*min(1,force/14),wait:i?.004+.012*abs(this.rand()):0,dull:max(0,.42-force/9)}))
+   return
+  }
+  const v=voices[kind];if(!v)return
   const loud=min(1.25,(force/11)**.85),bright=min(1,.35+force/14),out=voices[kind].modes.map(([hz,fade,gain],i)=>{
    const w=2*PI*min(.42*this.rate,hz*(1+.05*this.rand()))/this.rate,r=exp(-fade*this.dt)
    return {a:2*r*cos(w),b:r*r,y:0,z:0,s:gain*(i<2?1:bright)*sin(w)*2.2}
@@ -47,7 +80,11 @@ export class Crash{
   }
   // A car alarm somewhere on the car park.
   this.horn+=.00012*(this.alarm-this.horn)
-  if(this.horn>.0005){
+  this.sirens+=.00012*(this.siren-this.sirens)
+  if(this.horns){
+   if(this.horn>.0005){this.horned+=this.dt;const on=this.horned%.74>.37?1:0;this.a+=(on-this.a)*.006;const q=this.horns[0].step(1)*this.a*this.horn*.9;l+=q;r+=q}else if(!this.alarm)this.horned=0
+   if(this.sirens>.0005){const q=this.horns[1].step(1)*this.sirens*.55;l+=q;r+=q}
+  }else if(this.horn>.0005){
    this.horned+=this.dt;const on=this.horned%.74>.37?1:0;this.a+=(on-this.a)*.004;const p=this.horned*2*PI
    const q=(sin(p*417)+.42*sin(p*834+.4)+.3*sin(p*1251)+.8*sin(p*522)+.34*sin(p*1044))*.085*this.a*this.horn;l+=q;r+=q
   }else if(!this.alarm)this.horned=0

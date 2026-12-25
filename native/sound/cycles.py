@@ -1,0 +1,149 @@
+"""Finds every single ignition in a recording of an engine.
+
+First the pitch over time, from ten harmonics at once and a path that glides
+but seldom jumps. Then the phase of the firing note and its first harmonics,
+which puts a mark on each ignition with an error of a few samples. The game
+plays the engine from one mark to the next, see dist/cycles.js.
+"""
+import subprocess
+import numpy as np
+
+RATE = 44100
+
+
+def read(path, rate=RATE, stereo=True):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', str(rate), '-'],
+                         capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32).reshape(-1, 2).astype(np.float64)
+    return x if stereo else x.mean(1)
+
+
+def hann(n):
+    w = np.hanning(n + 2)[1:-1]
+    return w / w.sum()
+
+
+def smooth(x, n, edge='edge'):
+    n |= 1
+    return np.convolve(np.pad(x, n // 2, edge), hann(n), 'valid')
+
+
+def side(x, which):
+    """M is both channels, L and R one of them."""
+    return x.mean(1) if which == 'M' else x[:, 0 if which == 'L' else 1]
+
+
+def pitch(x, n=8192, hop=1024, lo=22, hi=260, steps=420):
+    x = x.mean(1) if x.ndim > 1 else x
+    w, frames, size = np.hanning(n), (len(x) - n) // hop + 1, 4 * n
+    f0 = np.geomspace(lo, hi, steps)
+    score = np.zeros((frames, steps))
+    for t in range(frames):
+        s = np.abs(np.fft.rfft(x[t * hop:t * hop + n] * w, size))
+        level = np.log(s + 1e-6 * s.max() + 1e-12)
+        level -= np.convolve(level, np.ones(121) / 121, 'same')
+        for h in range(1, 11):
+            i = f0 * h * size / RATE
+            a = i.astype(int)
+            score[t] += .86 ** (h - 1) * (level[a] * (1 - i + a) + level[a + 1] * (i - a))
+    score /= sum(.86 ** h for h in range(10))
+    best, back, r = score.copy(), np.zeros(score.shape, int), np.arange(steps)
+    for t in range(1, frames):
+        q = np.full((13, steps), -1e9)
+        for d in range(-6, 7):
+            j = r + d
+            ok = (j >= 0) & (j < steps)
+            q[d + 6, ok] = best[t - 1][j[ok]] - .018 * abs(d)
+        a = q.argmax(0)
+        best[t] = score[t] + q[a, r]
+        back[t] = a - 6
+    i = int(best[-1].argmax())
+    path = [i]
+    for t in range(frames - 1, 0, -1):
+        i += back[t][i]
+        path.append(i)
+    return (np.arange(frames) * hop + n / 2) / RATE, f0[np.array(path[::-1])]
+
+
+def lowpass(y, hz):
+    w = hann(int(RATE / hz) | 1)
+    n = len(y) + len(w) - 1
+    size = 1 << int(np.ceil(np.log2(n)))
+    r = np.fft.ifft(np.fft.fft(y, size) * np.fft.fft(w, size))[:n]
+    return r[len(w) // 2:len(w) // 2 + len(y)]
+
+
+def phase(x, f0):
+    """Turns of the firing note at every sample. f0 is the first guess."""
+    base = np.cumsum(f0) / RATE
+    for _ in range(2):
+        turn = weight = 0
+        for h in (1, 2, 3):
+            y = lowpass(x * np.exp(-2j * np.pi * h * base), max(6, .22 * np.median(f0)))
+            d = np.angle(y[1:] * np.conj(y[:-1])) * np.abs(y[1:]) * np.abs(y[:-1])
+            turn = turn + np.r_[d[0], d] / h
+            weight = weight + np.abs(y) ** 2 + 1e-12
+        w = hann(int(.03 * RATE) | 1)
+        f0 = np.clip(f0 + np.convolve(turn, w, 'same') / np.convolve(weight, w, 'same') * RATE / (2 * np.pi), 15, 320)
+        base = np.cumsum(f0) / RATE
+    y = lowpass(x * np.exp(-2j * np.pi * base), max(5, .18 * np.median(f0)))
+    return base + smooth(np.unwrap(np.angle(y)) / (2 * np.pi), int(.045 * RATE))
+
+
+def highpass(x, hz):
+    f = np.fft.rfftfreq(len(x), 1 / RATE)
+    return np.fft.irfft(np.fft.rfft(x) / (1 + (hz / np.maximum(f, 1e-3)) ** 6), len(x))
+
+
+_known = {}
+
+
+def ignitions(path, which, start, stop):
+    """The sound, and where in it the engine fires between start and stop."""
+    if path not in _known:
+        x = read(path)
+        _known[path] = (x, *pitch(x))
+    x, t, f0 = _known[path]
+    y = highpass(side(x, which), 30)
+    guess = smooth(np.interp(np.arange(len(y)) / RATE, t, f0), int(.09 * RATE))
+    p = phase(y, guess)
+    a, b = int(start * RATE), int(stop * RATE)
+    p = np.maximum.accumulate(p[a:b] + 1e-9 * np.arange(b - a))
+    return y, np.interp(np.arange(np.ceil(p[0]), np.floor(p[-1]) + 1), p, np.arange(a, b))
+
+
+def level(y, marks, span=9):
+    """The same strength from the first ignition to the last. How loud the
+    engine is belongs to the game."""
+    e = np.array([np.sqrt((y[int(a):int(b)] ** 2).mean()) for a, b in zip(marks[:-1], marks[1:])])
+    e = np.convolve(np.pad(e, span // 2, 'edge'), np.ones(span) / span, 'valid')
+    return y * np.interp(np.arange(len(y)), (marks[:-1] + marks[1:]) / 2, 1 / np.maximum(e, .18 * np.median(e)))
+
+
+BANDS = np.geomspace(60, 9000, 23)
+
+
+def tone(y, marks, n=8192):
+    """Strength in third octaves, in decibels."""
+    s, count, w = 0, 0, np.hanning(n)
+    for i in range(int(marks[0]), max(int(marks[0]) + 1, int(marks[-1]) - n), n // 2):
+        s = s + np.abs(np.fft.rfft(y[i:i + n] * w)) ** 2
+        count += 1
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    return np.array([10 * np.log10(s[(f >= u / 1.17) & (f < u * 1.17)].mean() / count + 1e-15) for u in BANDS])
+
+
+def equalise(y, gains, bands=BANDS):
+    f = np.fft.rfftfreq(len(y), 1 / RATE)
+    g = np.interp(np.log(np.maximum(f, 1)), np.log(bands), gains)
+    return np.fft.irfft(np.fft.rfft(y) * 10 ** (g / 20), len(y))
+
+
+def cycle(y, marks, cylinders, n=32):
+    """The mean of all working cycles, to tell which cylinder is which."""
+    total = 0
+    for i in range(0, len(marks) - cylinders - 1, cylinders):
+        at = np.interp(np.arange(cylinders * n) / n, np.arange(cylinders + 1), marks[i:i + cylinders + 1])
+        v = np.interp(at, np.arange(len(y)), y)
+        total = total + v / (np.sqrt((v ** 2).mean()) + 1e-9)
+    return total

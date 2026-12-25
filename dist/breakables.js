@@ -9,7 +9,7 @@ import {createBodies,shape,turnOf} from './bodies.js'
 const {abs,cos,hypot,max,min,PI,sin}=Math
 const cell=8,key=(i,j)=>i*4096+j
 // What they are made of decides how they sound and what flies off them.
-export const madeOf={stick:'plast',sign:'metal',barrier:'metal',bin:'metal',cage:'metal',pillar:'metal',roof:'metal',gable:'metal',rack:'metal',cart:'vagn',bumper:'metal',mirror:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass'}
+export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',mirror:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass'}
 // How much of the speed of the car it takes to pull something out of the snow,
 // as the push in newton seconds.
 const roots={sign:620,barrier:90,bin:120,bench:260,table:240,pillar:1500,sandbox:140,shelter:4300,stick:12}
@@ -195,7 +195,7 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   if(g.down)return
   g.down=true;tally.shelters++;if(g.obstacle)g.obstacle.off=true
   for(const {l} of g.lights)l[3]=0
-  tell('glass',9,g.box.x,g.box.z);tell('metal',11,g.box.x,g.box.z)
+  tell('glass',9,g.box.x,g.box.z);tell('shed',11,g.box.x,g.box.z)
   for(const t of g.parts){
    if(t.kind==='glass'){shatter(t,car);continue}
    const side=Math.sign(t.cx-g.box.x),a=()=>Math.random()-.5

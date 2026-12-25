@@ -1,0 +1,730 @@
+{
+ "alg-1": {
+  "id": "kYdkd8IX162rOb4Cnj0l",
+  "prompt": "Moose snorting and grunting, deep nasal breath, close"
+ },
+ "alg-spring-1": {
+  "id": "55jrpiLNXA4WOtcIgYTk",
+  "prompt": "Large animal galloping away through snow, heavy muffled hoofbeats"
+ },
+ "b18-broms-1": {
+  "id": "KJ1NffiMYJFNRXJPKZHv",
+  "prompt": "Vintage four-cylinder car overrun, throttle closed, revs dropping slowly, popping burble, tailpipe close-up"
+ },
+ "b18-drag-1": {
+  "id": "CfptNP0XBFLazKdqUR3s",
+  "prompt": "1960s carburettor four-cylinder car accelerating hard through one long gear, onboard exhaust recording, continuous rising pitch"
+ },
+ "b18-drag-2": {
+  "id": "53MhtvMC8gjPVDtyIScp",
+  "prompt": "1960s carburettor four-cylinder car accelerating hard through one long gear, onboard exhaust recording, continuous rising pitch"
+ },
+ "b18-drag-3": {
+  "id": "0pxj8f6HWMAsO6gvNCIa",
+  "prompt": "1960s carburettor four-cylinder car accelerating hard through one long gear, onboard exhaust recording, continuous rising pitch"
+ },
+ "b18-svep-2": {
+  "id": "qEVkoZnenENavoZFAzD5",
+  "prompt": "Vintage four-cylinder car, slow smooth rev up from idle to high RPM, raspy tailpipe close-up, one take"
+ },
+ "b18-tomgang-1": {
+  "id": "YwnY98drpUqFLei8dM4y",
+  "prompt": "1960s carburettor four-cylinder engine idling, tappets ticking, close-mic under the bonnet"
+ },
+ "b230-broms-1": {
+  "id": "m3uhI6s6sokcJhBmsmHs",
+  "prompt": "1980s four-cylinder car coasting down in gear, throttle closed, revs falling slowly, hollow exhaust drone, onboard"
+ },
+ "b230-broms-2": {
+  "id": "2ZyTZiCLlaKDKpdoifPL",
+  "prompt": "1980s four-cylinder car coasting down in gear, throttle closed, revs falling slowly, hollow exhaust drone, onboard"
+ },
+ "b230-drag-2": {
+  "id": "55whp40Z8y3AsbHg1ieW",
+  "prompt": "Old Volvo 240 accelerating hard through one long gear, onboard recording, muffled four-cylinder exhaust, continuous rising pitch"
+ },
+ "b230-drag-3": {
+  "id": "afjNioWqPihZ8nrwPaAm",
+  "prompt": "Old Volvo 240 accelerating hard through one long gear, onboard recording, muffled four-cylinder exhaust, continuous rising pitch"
+ },
+ "buss-broms-1": {
+  "id": "2J9xUjAaTVuGWdgGMa6r",
+  "prompt": "Drift car overrun, throttle closed, revs falling slowly, open exhaust crackling and gurgling, onboard"
+ },
+ "buss-broms-2": {
+  "id": "3EkWtqMuxtPtpzIw8wxB",
+  "prompt": "Drift car overrun, throttle closed, revs falling slowly, open exhaust crackling and gurgling, onboard"
+ },
+ "buss-drag-2": {
+  "id": "T6luMkO1f42Tb6YuS9BM",
+  "prompt": "Loud straight-piped four-cylinder turbo drift car, one long pull from low to high RPM, onboard exhaust, continuous rising pitch"
+ },
+ "buss-drag-3": {
+  "id": "FleTQg3IXnTvwVDpfnS7",
+  "prompt": "Loud straight-piped four-cylinder turbo drift car, one long pull from low to high RPM, onboard exhaust, continuous rising pitch"
+ },
+ "buss-tomgang-2": {
+  "id": "F8oo7Ci92Ju9bKNmr8vR",
+  "prompt": "Race car with wild camshaft idling, lumpy loping four-cylinder, loud open exhaust, close-mic"
+ },
+ "butik-1": {
+  "id": "KI30faWUhRBhwVpsMVrm",
+  "prompt": "Supermarket loading side at night, roof ventilation fans humming, steady, outdoors"
+ },
+ "container-1": {
+  "id": "SZm5J9c01mdjyEnZnNWh",
+  "prompt": "Dumpster lid slam, heavy hollow steel bang"
+ },
+ "cykel-1": {
+  "id": "oCJ8202URaRl1yJhSQH8",
+  "prompt": "Bicycle thrown against a fence, metallic clatter"
+ },
+ "diesel-drag-1": {
+  "id": "chIWpxPY5NINC8CEShhR",
+  "prompt": "Old diesel car accelerating hard through one long gear, onboard recording, clattering diesel drone, continuous rising pitch"
+ },
+ "diesel-drag-2": {
+  "id": "GkTT6QBcWzfHTeHsleac",
+  "prompt": "Old diesel car accelerating hard through one long gear, onboard recording, clattering diesel drone, continuous rising pitch"
+ },
+ "diesel-hogt-2": {
+  "id": "4mfY8xL17ZNNkoVUZYRl",
+  "prompt": "Old diesel car at high constant revs, onboard recording, steady hard rattling drone"
+ },
+ "diesel-lag-2": {
+  "id": "nMlHbUr6DbYtF6yJsfEj",
+  "prompt": "Old diesel car lugging uphill at low revs, onboard recording, deep hard knocking drone"
+ },
+ "diesel-ner-2": {
+  "id": "qd0BztrD07ffsnMgUfce",
+  "prompt": "Diesel car engine braking from high revs, throttle closed, onboard recording, slowly falling rattling drone"
+ },
+ "diesel-rull-1": {
+  "id": "Vz2uaHAN1RzWEt7F0W5q",
+  "prompt": "Old diesel car coasting down in gear, throttle closed, onboard recording, soft hollow drone, falling pitch"
+ },
+ "diesel-sex-1": {
+  "id": "hii5GvdaA70A5XioWCD1",
+  "prompt": "Six-cylinder diesel engine revving up slowly from idle, one take, exhaust close-up, smooth hard clatter"
+ },
+ "diesel-start-2": {
+  "id": "QFJcg6GsGtf6RF858qTX",
+  "prompt": "1980s diesel car starting from cold, slow starter motor, engine catches with hard knocking"
+ },
+ "diesel-tomgang-1": {
+  "id": "LgPMKXCB9NB4BU5J38fY",
+  "prompt": "Old Volvo diesel car idling, hard clattering knock, close to the engine bay"
+ },
+ "driva2-1": {
+  "id": "2nu9xSYl8ArwPqcJ8ogi",
+  "prompt": "Car driving into a deep snowbank, heavy crunching snow impact and spray, close"
+ },
+ "driva2-2": {
+  "id": "36nwjB6r5RhH79wy0Vc8",
+  "prompt": "Car driving into a deep snowbank, heavy crunching snow impact and spray, close"
+ },
+ "dubb-rull-1": {
+  "id": "7DNBBXIoTshh3HfcXEUA",
+  "prompt": "Studded tyres on an icy road, steady rattling roar from the wheel well"
+ },
+ "dubb-rull-2": {
+  "id": "tN5usM2y7BIjaM5vusxx",
+  "prompt": "Studded tyres on an icy road, steady rattling roar from the wheel well"
+ },
+ "eld-1": {
+  "id": "Nyo6xhNSJ1btMusQBoHn",
+  "prompt": "Big dry straw fire burning, roaring and crackling, close"
+ },
+ "eldstart-1": {
+  "id": "ikidO1J2zuf5gJdlAWxE",
+  "prompt": "Dry straw catching fire, sudden whoosh"
+ },
+ "fall-1": {
+  "id": "tcUTQumU1HOhXVitoWCG",
+  "prompt": "Body falling into deep crusty snow, single heavy crunching thud"
+ },
+ "femma-broms-3": {
+  "id": "FNNrAenr29yllko2rduc",
+  "prompt": "Five-cylinder car overrun, throttle closed, revs dropping slowly, uneven warbling burble, onboard"
+ },
+ "femma-drag-1": {
+  "id": "g89ImOttY5zJYKa7yVd6",
+  "prompt": "Five-cylinder turbo rally car accelerating hard through one long gear, onboard, howling warbling note, continuous rising pitch"
+ },
+ "femma-drag-2": {
+  "id": "sgo8NxRDOK10tBP6Jwpi",
+  "prompt": "Five-cylinder turbo rally car accelerating hard through one long gear, onboard, howling warbling note, continuous rising pitch"
+ },
+ "femma-drag-3": {
+  "id": "dod8nY9aanHmeFtS1vxR",
+  "prompt": "Five-cylinder turbo rally car accelerating hard through one long gear, onboard, howling warbling note, continuous rising pitch"
+ },
+ "femma-tomgang-1": {
+  "id": "5J2uz5uAKxdPIrtq8nlP",
+  "prompt": "Five-cylinder car idling steadily, smooth uneven hum, tailpipe close-mic"
+ },
+ "femma-tomgang-3": {
+  "id": "wM3gC2k5fycT6371GLwh",
+  "prompt": "Five-cylinder car idling steadily, smooth uneven hum, tailpipe close-mic"
+ },
+ "fisk-1": {
+  "id": "NMlZDPsBT2rggNJVuiIh",
+  "prompt": "Small fish flapping on ice, wet slaps"
+ },
+ "fjadring-1": {
+  "id": "OJ40TlbDZCfaZF6FHOJz",
+  "prompt": "Car suspension bottoming out over a bump, dull thump with body rattle"
+ },
+ "fjadring-2": {
+  "id": "CZ07F8W9g5sahXK9ydfZ",
+  "prompt": "Car suspension bottoming out over a bump, dull thump with body rattle"
+ },
+ "fjadring-3": {
+  "id": "kcwZRBfJJX9Krx0BlVtq",
+  "prompt": "Car suspension bottoming out over a bump, dull thump with body rattle"
+ },
+ "fladder-1": {
+  "id": "DfvRQT6zHTR1tSYQrQI9",
+  "prompt": "Turbo compressor surge flutter, quick stuttering release"
+ },
+ "flagg2-1": {
+  "id": "E7pl3Z9mvjYbrtc1Qk5g",
+  "prompt": "Flag halyard clanging against a metal flagpole in the wind, hollow metallic dings"
+ },
+ "flagg3-1": {
+  "id": "43vs4vRCB3hWbSfKc37S",
+  "prompt": "Flag rope tapping a hollow aluminium flagpole, slow metallic dings"
+ },
+ "flaggor-1": {
+  "id": "jUA4JEgYGQKnGKGyxOft",
+  "prompt": "Large flags flapping hard in strong wind, fabric snapping"
+ },
+ "glas-1": {
+  "id": "Ylc0P9kRjjV06kPWej8j",
+  "prompt": "Car side window shattering, safety glass bursting into small pieces"
+ },
+ "glas-2": {
+  "id": "SVWmdvGXQz6v25UIwCLX",
+  "prompt": "Car side window shattering, safety glass bursting into small pieces"
+ },
+ "glas-3": {
+  "id": "0j9VJXoZaTI5PNcVc1ah",
+  "prompt": "Car side window shattering, safety glass bursting into small pieces"
+ },
+ "glas2-1": {
+  "id": "LfnuI5jAbkyvdTDvC4jt",
+  "prompt": "Wine bottle and glass jar smashing on asphalt, bright shards scattering"
+ },
+ "grenar2-1": {
+  "id": "PrPxPn6LQUJ4Vg1i579k",
+  "prompt": "Dry branches and frozen bush breaking, many snaps, close"
+ },
+ "grensno2-1": {
+  "id": "FrUSO01BtEmxTCWIkwBe",
+  "prompt": "Snow sliding off a roof, soft heavy whump on the ground"
+ },
+ "grus-sladd-1": {
+  "id": "B20FWmfWIDEJw3eD8n4X",
+  "prompt": "Skidding tyres on gravel, long continuous slide, stones spraying, no squeal"
+ },
+ "grus-sladd-2": {
+  "id": "dkol2uhWIrY3DR7FN6zH",
+  "prompt": "Skidding tyres on gravel, long continuous slide, stones spraying, no squeal"
+ },
+ "grus-spinn-1": {
+  "id": "bDZVR6C2zz0FXRXrB61N",
+  "prompt": "Car wheels spinning on loose gravel, stones blasting the wheel arch, continuous"
+ },
+ "grus-spinn-2": {
+  "id": "BkIVPU92EW2wsywe41r9",
+  "prompt": "Car wheels spinning on loose gravel, stones blasting the wheel arch, continuous"
+ },
+ "grusstank-1": {
+  "id": "IMfMSI9T9owsnj94IwDc",
+  "prompt": "Small stones and ice chips hitting the underside of a car, short burst"
+ },
+ "gubbe3-1": {
+  "id": "BmYNHpT8UfBxTFUZXAdr",
+  "prompt": "Pile of heavy wet snow hit hard, soft crunching thump, lumps scattering"
+ },
+ "h-b18-slapp-2": {
+  "id": "rAriRuoGmCStkm43R9wU",
+  "prompt": "Vintage four-cylinder car lifting off the throttle, revs falling slowly in gear, onboard exhaust recording, continuous falling pitch"
+ },
+ "h-b230-drag-1": {
+  "id": "z8GBlOc32CPPNwfY73xU",
+  "prompt": "Old four-cylinder car pulling from medium to very high RPM in second gear, muffled exhaust, onboard recording, continuous rising pitch"
+ },
+ "h-b230-topp-1": {
+  "id": "dMaL0TCEy5L4sLmOdnQe",
+  "prompt": "Old four-cylinder car revving very high near redline, held steady, strained raspy howl, onboard exhaust recording"
+ },
+ "h-buss-drag-1": {
+  "id": "GvAgpXph5dF6EkDqTnm6",
+  "prompt": "Four-cylinder turbo drift car pulling from medium to very high RPM in second gear, open exhaust, onboard recording, continuous rising pitch"
+ },
+ "h-buss-drag-2": {
+  "id": "JbBtAXniFwBjfhzUVTtV",
+  "prompt": "Four-cylinder turbo drift car pulling from medium to very high RPM in second gear, open exhaust, onboard recording, continuous rising pitch"
+ },
+ "h-buss-slapp-2": {
+  "id": "b2172CUs6sHLXP0pdVOq",
+  "prompt": "Four-cylinder race car lifting off the throttle at high RPM, revs falling slowly in gear, crackling exhaust, onboard recording, continuous falling pitch"
+ },
+ "h-buss-topp-2": {
+  "id": "4AAZyL5KsUx1X7aUqndW",
+  "prompt": "Four-cylinder race car screaming near redline at full throttle, held steady, open exhaust, onboard recording"
+ },
+ "h-femma-slapp-2": {
+  "id": "pJskz3DaZLeUjuMEiB7x",
+  "prompt": "Five-cylinder car lifting off the throttle at high RPM, revs falling slowly in gear, onboard exhaust recording, continuous falling pitch"
+ },
+ "h-femma-topp-1": {
+  "id": "pipPNZz9WmAsW8ssAnbK",
+  "prompt": "Five-cylinder rally car screaming near redline at full throttle, held steady, onboard exhaust recording"
+ },
+ "h-femma-topp-2": {
+  "id": "xp74BpDi1fpinmlHG7Ch",
+  "prompt": "Five-cylinder rally car screaming near redline at full throttle, held steady, onboard exhaust recording"
+ },
+ "handbroms-1": {
+  "id": "OxKNJ2b221CdyUpQ8QYV",
+  "prompt": "Car handbrake lever pulled up, quick ratchet clicks"
+ },
+ "handbroms-3": {
+  "id": "l7ZsZPAqoU0vv4pBhe1m",
+  "prompt": "Car handbrake lever pulled up, quick ratchet clicks"
+ },
+ "handbroms-ner-1": {
+  "id": "8GYsVQ8CeFd3Lfs7yOI3",
+  "prompt": "Car handbrake lever released, click and dull clunk"
+ },
+ "handbroms-ner-2": {
+  "id": "mpMkpDytKqVFZjUPg2xV",
+  "prompt": "Car handbrake lever released, click and dull clunk"
+ },
+ "handbroms-ner-3": {
+  "id": "jyL0cdz9CT9evK8WNbgm",
+  "prompt": "Car handbrake lever released, click and dull clunk"
+ },
+ "hast-1": {
+  "id": "bl3i3PXWDiSEP074Sbek",
+  "prompt": "Horse snorting in a stable, close"
+ },
+ "hogvarv-ettan-2": {
+  "id": "msGs8qJ9wc2wRKpmwCIX",
+  "prompt": "Old four-cylinder car accelerating to redline in first gear, onboard exhaust recording, high revs, continuous rising pitch"
+ },
+ "hogvarv-hall-2": {
+  "id": "RuHxyS9uOS4AibeTkixn",
+  "prompt": "Four-cylinder car held at 6000 RPM, onboard exhaust recording, strained even howl"
+ },
+ "hund-1": {
+  "id": "M75zaUMQnntaoiQS2lx5",
+  "prompt": "Dog barking far away on a still winter evening"
+ },
+ "huv-1": {
+  "id": "V8OOhf5OC9Ww7r78a8dp",
+  "prompt": "Metal car hood slammed into a wall, crumpled steel, one heavy metallic crunch"
+ },
+ "is-brak-1": {
+  "id": "dpJnBWU6yxF0iUrGHXQv",
+  "prompt": "Ice cracking under heavy weight, sharp crack with a deep echoing boom"
+ },
+ "is-knak-1": {
+  "id": "nmsZED3buuR02sL8rR3z",
+  "prompt": "Thick lake ice cracking, deep booming rumble under the ice"
+ },
+ "is-sang-1": {
+  "id": "dBADP6X5fXTkKtpS2yN0",
+  "prompt": "Frozen lake ice singing, deep laser-like pings travelling through the ice"
+ },
+ "is-slip-2": {
+  "id": "WfKXRvijog6o3I8OB8ov",
+  "prompt": "Grinding wheel on ice, continuous gritty buzz and spray"
+ },
+ "isskrapa-2": {
+  "id": "gZQaR6SbwiiAiDRqdYDh",
+  "prompt": "Ice scraper scraping a frozen windscreen, continuous rough strokes"
+ },
+ "jamn-femma-m-1": {
+  "id": "pDT4DlAk1VxdICeJnFiG",
+  "prompt": "Five-cylinder car engine, constant medium RPM, onboard exhaust microphone, steady warbling growl"
+ },
+ "jamn-motorbroms-1": {
+  "id": "sOHRaiaU45ldsm9XmGNO",
+  "prompt": "Four-cylinder car engine braking downhill, constant high RPM, throttle closed, onboard exhaust microphone, steady hollow drone"
+ },
+ "kedja-1": {
+  "id": "t8KJdqPl9Px6ry7oUddT",
+  "prompt": "Steel cable and chain rattling briefly against a pole"
+ },
+ "klang-vib-1": {
+  "id": "T2xSTXPyoAa0R7trsluj",
+  "prompt": "Single struck vibraphone note, warm and clear, long decay, dry"
+ },
+ "klump-1": {
+  "id": "HLsKVwVMlmMPlsRv6KAD",
+  "prompt": "Snow clump thudding inside a car wheel arch, short dull thump"
+ },
+ "klump-2": {
+  "id": "bDqDKCuAWGWrDKvA8wiE",
+  "prompt": "Snow clump thudding inside a car wheel arch, short dull thump"
+ },
+ "klump-3": {
+  "id": "kVViEl4sL6SJ4Wm5oyij",
+  "prompt": "Snow clump thudding inside a car wheel arch, short dull thump"
+ },
+ "klump-kross-1": {
+  "id": "yK0vD7SedJQzDGNQfdwy",
+  "prompt": "Big chunk of hard snow breaking apart on the ground, crunchy crumble"
+ },
+ "korp-1": {
+  "id": "cJEUXEHtFbLtQzNTkOS8",
+  "prompt": "Raven croaking twice in a winter forest, natural echo"
+ },
+ "krock-stor-1": {
+  "id": "OJQSjVzd90SnLFovGWaZ",
+  "prompt": "Car crashing hard into a wall, crumpling metal, glass and debris settling"
+ },
+ "lagvarv-drag-2": {
+  "id": "vgIVf1MAxhOkkLbqN1Lm",
+  "prompt": "Four-cylinder car pulling slowly from idle to medium revs in top gear, onboard exhaust recording, slowly rising pitch"
+ },
+ "lagvarv-uppfor-2": {
+  "id": "YXF9rfeevmMfchqXMvKg",
+  "prompt": "Old Volvo 240 driving slowly uphill in high gear, low RPM, onboard recording, muffled four-cylinder exhaust, steady deep drone"
+ },
+ "lampa2-1": {
+  "id": "pvsjnJNLhdNtvox1f4PK",
+  "prompt": "Glass headlight lens smashed with a hammer, sharp crack and falling shards"
+ },
+ "lampa2-2": {
+  "id": "MjDtfKCH8KM6oYu2fs55",
+  "prompt": "Glass headlight lens smashed with a hammer, sharp crack and falling shards"
+ },
+ "larm-siren-1": {
+  "id": "7R6c31drd33hjykgp8wt",
+  "prompt": "European car alarm siren, fast alternating tones, outdoors"
+ },
+ "larm-tut-1": {
+  "id": "9ICiawCdXYiTXSwYmiXO",
+  "prompt": "Old car alarm, car horn honking on and off in a steady rhythm, outdoors"
+ },
+ "lastbil-1": {
+  "id": "hvpgj0n9aWYYwwM7Ogbv",
+  "prompt": "Truck driving past on a distant snowy highway, soft whoosh"
+ },
+ "ljusknapp2-1": {
+  "id": "wwJoRbkSYR41q9q4Cvoy",
+  "prompt": "Tiny plastic rocker switch click, close-mic"
+ },
+ "ljusknapp2-2": {
+  "id": "4mWb4SrtI36F5s86VHzD",
+  "prompt": "Tiny plastic rocker switch click, close-mic"
+ },
+ "luftbroms-1": {
+  "id": "5VPrPRermrpJaC766n37",
+  "prompt": "Truck air brake release, short sharp pssht"
+ },
+ "m2-hogt-1": {
+  "id": "58hlpN1nvCcLnlyPdGvl",
+  "prompt": "Four-cylinder car engine, constant high RPM, onboard exhaust microphone, steady loud raspy tone"
+ },
+ "mack-1": {
+  "id": "GSCCIn4lTwTdYPnqq2JF",
+  "prompt": "Fuel station canopy at night, fluorescent lights buzzing, refrigerator hum, steady"
+ },
+ "mjuk-1": {
+  "id": "LXqW6uxKUNun0VV2ykkc",
+  "prompt": "Heavy sack hit by a car, dull soft thud"
+ },
+ "mjuk-2": {
+  "id": "JkwTmZUnxxOsECJfqXZr",
+  "prompt": "Heavy sack hit by a car, dull soft thud"
+ },
+ "mjuk-3": {
+  "id": "BHSHtsPm5oyvVXMz4Stl",
+  "prompt": "Heavy sack hit by a car, dull soft thud"
+ },
+ "parkering-1": {
+  "id": "R1nPvLT8jatXIpgQ3kus",
+  "prompt": "Quiet winter evening outdoors, faint distant motorway, soft cold air, empty car park"
+ },
+ "plast-1": {
+  "id": "oobxQsRZ1rYnHLqU2Tto",
+  "prompt": "Hard plastic bin hit by a car, hollow crack"
+ },
+ "plat-hard2-2": {
+  "id": "zixa4jnK8CWqWqV5oIeK",
+  "prompt": "Car crash impact, crumpling sheet metal, crunchy and dry, close"
+ },
+ "plat-latt-1": {
+  "id": "w2OovFXmF56xk60vtepr",
+  "prompt": "Light car bumper bump, dull knock with a small rattle"
+ },
+ "plat-latt-2": {
+  "id": "geKuNgVBz1gm2LmYdtCy",
+  "prompt": "Light car bumper bump, dull knock with a small rattle"
+ },
+ "plat-latt-3": {
+  "id": "N8Rf63HiZSEYNLe4BIl4",
+  "prompt": "Light car bumper bump, dull knock with a small rattle"
+ },
+ "plat-skrap-1": {
+  "id": "ZK3R3XxazJWaIB0yY6kt",
+  "prompt": "Metal car panel scraping along another car, harsh short screech"
+ },
+ "plat-skrap2-2": {
+  "id": "Kk2t3mskdYq79PSaOCAJ",
+  "prompt": "Metal grinding hard against metal, car door scraped along a rail, close-mic"
+ },
+ "platstapel-1": {
+  "id": "A6IedQveznvHh8SgFP5T",
+  "prompt": "Stack of metal sheets dropped, loud steel crash"
+ },
+ "plogblad-1": {
+  "id": "ErZdF8iwOkXEX11hfLa7",
+  "prompt": "Snow plough blade scraping a frozen road, continuous metallic rumble"
+ },
+ "pudersprut-1": {
+  "id": "MQ61rt5duHYQy5H4uqtD",
+  "prompt": "Powder snow spraying, continuous soft hiss, close"
+ },
+ "rele-1": {
+  "id": "j3B1fzWgvtIHlVdxqNhx",
+  "prompt": "Car indicator relay, single dry click"
+ },
+ "ris-2": {
+  "id": "QnrCIyCVEU2gEFLzfMAM",
+  "prompt": "Driving through a frozen bush, dry twigs snapping"
+ },
+ "ris-3": {
+  "id": "OSe76tQGkkYl4fpQYb8n",
+  "prompt": "Driving through a frozen bush, dry twigs snapping"
+ },
+ "rull-topp-1": {
+  "id": "n0YXyDsnAa2X4sUHjtKv",
+  "prompt": "Four-cylinder car engine braking from very high RPM, throttle closed, onboard recording, slowly falling hollow howl"
+ },
+ "rull-topp-2": {
+  "id": "84kZC2plie5ZhHS2x0bm",
+  "prompt": "Four-cylinder car engine braking from very high RPM, throttle closed, onboard recording, slowly falling hollow howl"
+ },
+ "sjo-1": {
+  "id": "CMhplhbwBGFjUvql9nF3",
+  "prompt": "Wind sweeping across a wide frozen lake, low hollow and steady"
+ },
+ "skidor-1": {
+  "id": "KMSg77AhcpCDOjG6UDtX",
+  "prompt": "Skis gliding fast over packed snow, steady hissing scrape"
+ },
+ "skjul2-1": {
+  "id": "Sf25DhXYW4xeN44Qb8WK",
+  "prompt": "Aluminium frame shelter collapsing, metal poles clattering on the ground, plastic sheets rattling"
+ },
+ "skjul2-2": {
+  "id": "JCQedGAPXHhtbcJToINc",
+  "prompt": "Aluminium frame shelter collapsing, metal poles clattering on the ground, plastic sheets rattling"
+ },
+ "skog2-2": {
+  "id": "uwzz7tyjgfGRwmxVKDe0",
+  "prompt": "Spruce forest in winter, gentle wind through needles, very quiet, no birds"
+ },
+ "skridsko-1": {
+  "id": "BTGCT19kTfc2948zbb65",
+  "prompt": "Ice skates scraping hard across ice, long continuous scrape, close-mic"
+ },
+ "skylt-1": {
+  "id": "2H1JvDUsGvz9o21jcGfZ",
+  "prompt": "Metal road sign hit, wobbling sheet metal twang"
+ },
+ "skylt-2": {
+  "id": "oOn9xp10wUFk0O8xPDr4",
+  "prompt": "Metal road sign hit, wobbling sheet metal twang"
+ },
+ "skylt-3": {
+  "id": "024QccK8KT7RpzYCze4R",
+  "prompt": "Metal road sign hit, wobbling sheet metal twang"
+ },
+ "slade-1": {
+  "id": "nrQeYVfTxTGstbp6OFCo",
+  "prompt": "Heavy sledge dragged over crusty snow, continuous scraping crunch"
+ },
+ "slade-2": {
+  "id": "EYio9NbTE6eLubmtVedn",
+  "prompt": "Heavy sledge dragged over crusty snow, continuous scraping crunch"
+ },
+ "small-1": {
+  "id": "tcPs0Wjzr0U7BN0iUROu",
+  "prompt": "Exhaust backfire, single loud bang"
+ },
+ "small-2": {
+  "id": "xWJm6NFKbx1cxs6Ehhs0",
+  "prompt": "Exhaust backfire, single loud bang"
+ },
+ "small-3": {
+  "id": "Kc69Zy4qrmRnkDBE2Z4n",
+  "prompt": "Exhaust backfire, single loud bang"
+ },
+ "small-rad-1": {
+  "id": "S5wjfLZ3PZE33tNGncTt",
+  "prompt": "Rally car exhaust pops, rapid burst of hard cracks"
+ },
+ "small-rad-2": {
+  "id": "VyQHokHYxDmeFsU1rWcl",
+  "prompt": "Rally car exhaust pops, rapid burst of hard cracks"
+ },
+ "small2-2": {
+  "id": "Iw57cuihuMVDW5RTU4Qo",
+  "prompt": "Single dry exhaust pop from a tuned car on overrun, close"
+ },
+ "sno-knaster-1": {
+  "id": "WakOHPRXZqzqgZKgiYnp",
+  "prompt": "Continuous crunching of hard frozen snow being crushed, close-mic foley"
+ },
+ "sno-langsam2-1": {
+  "id": "p2t0QCOjhuxNF1kVY744",
+  "prompt": "Car driving slowly on crunchy packed snow, tyre crunch, close to the wheel"
+ },
+ "snowboard-2": {
+  "id": "EJRC9yJuSDNKikxpsonq",
+  "prompt": "Snowboard sliding sideways on hard icy snow, harsh continuous scrape"
+ },
+ "spade-1": {
+  "id": "xzGw9ll99A9uISs4ROms",
+  "prompt": "Snow shovel rammed into a hard snow pile, single crunchy scrape"
+ },
+ "spark-1": {
+  "id": "MrnkMZJdniKJrcALX2VD",
+  "prompt": "Kicking through a pile of crusty snow, single crunchy burst, lumps falling"
+ },
+ "stamp-1": {
+  "id": "Zp6Alp4s9gjrTi0c4hzI",
+  "prompt": "Boot stomping hard into deep crusty snow, single crunchy stomp, close-mic"
+ },
+ "start-b18-1": {
+  "id": "1ZXrfcF3xacXC5Yd6Ko8",
+  "prompt": "1960s carburettor car starting, slow starter motor, engine coughs and fires up"
+ },
+ "start-b230-1": {
+  "id": "hof9VEFMG1CA4TPGumcv",
+  "prompt": "Volvo 240 starting, starter motor cranking, engine catches and settles to idle, close to the car"
+ },
+ "start-buss-1": {
+  "id": "Cz1XjTJ6PeADqLYVcYyQ",
+  "prompt": "Race car starting, starter motor cranking, loud engine fires up with a bark and settles to lumpy idle"
+ },
+ "start-femma-1": {
+  "id": "Y86NuEhOJXIKPWSZZP9N",
+  "prompt": "1990s car starting, quick starter motor, five-cylinder engine fires and settles to idle"
+ },
+ "steg-sno-1": {
+  "id": "UTsAprQs9QgWhF4Ocl1f",
+  "prompt": "Walking in deep snow, close-mic crunch and squeak, continuous steps"
+ },
+ "sten2-1": {
+  "id": "KDOzHiJrLb32KbUdmcR3",
+  "prompt": "Heavy stone block impact, single short gritty thud, dry"
+ },
+ "sten2-2": {
+  "id": "VvO0ZG4UoGqtw7ZesUHw",
+  "prompt": "Heavy stone block impact, single short gritty thud, dry"
+ },
+ "stenskott-2": {
+  "id": "JBqy73eFmw6AeU9yX793",
+  "prompt": "Sand and small stones pelting sheet metal, continuous"
+ },
+ "stolpe2-1": {
+  "id": "p8Us4uwDylpRJuMfJ3pO",
+  "prompt": "Steel pole struck by a heavy object, deep metallic clang with short ring, outdoors"
+ },
+ "stolpe2-2": {
+  "id": "Duan8fQFGGBnodQD3kh3",
+  "prompt": "Steel pole struck by a heavy object, deep metallic clang with short ring, outdoors"
+ },
+ "storm-1": {
+  "id": "JvqkIMOXBp9FvIfQHeYq",
+  "prompt": "Blizzard, howling gusting wind with fine ice grains hissing past, close"
+ },
+ "stotfangare-1": {
+  "id": "dtbPyAh5WedbqKCVWmIB",
+  "prompt": "Plastic bumper cracking and snapping, hard brittle plastic, close"
+ },
+ "tomte-1": {
+  "id": "kTpuLKylyox9gQsXfYr5",
+  "prompt": "Tiny old gnome giggling mischievously, short"
+ },
+ "topp-slapp-1": {
+  "id": "3JSl4rfKMkF6pT8eVYWk",
+  "prompt": "Four-cylinder car lifting off the throttle at redline, very long engine braking in gear, onboard exhaust microphone, continuous falling pitch"
+ },
+ "tra-1": {
+  "id": "6AVHjzalheueayXCbJ5O",
+  "prompt": "Wooden fence plank snapping, sharp crack with splinters"
+ },
+ "tra-2": {
+  "id": "iT8wLkq8w460tOWoADNG",
+  "prompt": "Wooden fence plank snapping, sharp crack with splinters"
+ },
+ "tra-3": {
+  "id": "nyhVMcKHoVP2NWAnXDfj",
+  "prompt": "Wooden fence plank snapping, sharp crack with splinters"
+ },
+ "tra2-2": {
+  "id": "KSsON51dwoIATLUNsJuu",
+  "prompt": "Wooden fence smashed, planks breaking and clattering down"
+ },
+ "trad2-1": {
+  "id": "O4iHBjrDVHuh2xKqkW3M",
+  "prompt": "Heavy solid impact against a thick tree trunk, single low wooden thud, close"
+ },
+ "trad2-2": {
+  "id": "FlBrH2VKNK70jJq2u9pB",
+  "prompt": "Heavy solid impact against a thick tree trunk, single low wooden thud, close"
+ },
+ "turbo-1": {
+  "id": "CaLAd7WYgd5lbIwFIrQC",
+  "prompt": "Turbocharger spool whine, steady high whistle with rushing air, isolated, no engine"
+ },
+ "uggla-1": {
+  "id": "VpYWH461FppOTRRTHXSR",
+  "prompt": "Owl hooting at night in a winter forest, distant"
+ },
+ "vagn-1": {
+  "id": "ZhQ04YUlkIdNjB1OgO7K",
+  "prompt": "Shopping trolley knocked over, loud wire cage clatter"
+ },
+ "vagn-2": {
+  "id": "I9S1yzB60J8rSTGxD5G3",
+  "prompt": "Shopping trolley knocked over, loud wire cage clatter"
+ },
+ "vagn-3": {
+  "id": "xYVYUVXFQgaOM7vvsvrG",
+  "prompt": "Shopping trolley knocked over, loud wire cage clatter"
+ },
+ "vagnrad2-1": {
+  "id": "fCVLHe6efase5hjesDJs",
+  "prompt": "Shopping carts slamming together, metal wire baskets rattling, parking lot"
+ },
+ "vaxel-1": {
+  "id": "cfM79vLTwkpwtTZdYj6q",
+  "prompt": "Old automatic gearbox engaging, soft heavy clunk under the floor"
+ },
+ "vaxel-2": {
+  "id": "2VGm5vdYB0D5lQBboQpg",
+  "prompt": "Old automatic gearbox engaging, soft heavy clunk under the floor"
+ },
+ "vaxel-3": {
+  "id": "t9mTJCRsrBGYkH7mIoBY",
+  "prompt": "Old automatic gearbox engaging, soft heavy clunk under the floor"
+ },
+ "ventil-1": {
+  "id": "vV5gvErNLeq1yB5wW3vs",
+  "prompt": "Pneumatic valve release, quick sharp burst of air, close"
+ },
+ "vind-fart-1": {
+  "id": "DfGSw7nd5F06m0Luwzcy",
+  "prompt": "Air rushing past a moving car, steady wind noise at the window, no engine"
+ }
+}

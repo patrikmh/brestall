@@ -8,8 +8,8 @@ const {abs,cos,exp,hypot,max,min,sin,sqrt}=Math
 // to take itself. made: what it sounds like.
 export const firm={
  wall:{low:0,top:3,hard:1,made:'metal'},truck:{low:.35,top:3,hard:1,made:'metal'},machine:{low:0,top:3,hard:.95,made:'metal'},pump:{low:0,top:1.7,hard:.9,made:'metal'},
- mast:{low:0,top:3,hard:1,made:'metal'},post:{low:0,top:3,hard:.95,made:'metal'},pole:{low:0,top:3,hard:1,made:'wood'},tree:{low:0,top:3,hard:.9,made:'wood'},
- rail:{low:.3,top:1,hard:.8,made:'metal'},kerb:{low:0,top:.36,hard:.75,made:'stone'},shelter:{low:0,top:2.4,hard:.7,made:'metal'},
+ mast:{low:0,top:3,hard:1,made:'pole'},post:{low:0,top:3,hard:.95,made:'pole'},pole:{low:0,top:3,hard:1,made:'tree'},tree:{low:0,top:3,hard:.9,made:'tree'},
+ rail:{low:.3,top:1,hard:.8,made:'metal'},kerb:{low:0,top:.36,hard:.75,made:'stone'},shelter:{low:0,top:2.4,hard:.7,made:'shed'},
  logs:{low:0,top:2.2,hard:1,made:'wood'},rock:{low:0,top:.9,hard:1,made:'stone'},fence:{low:.1,top:1.1,hard:.55,made:'wood'},jetty:{low:.2,top:.55,hard:.85,made:'wood'},
  bale:{low:0,top:1.2,hard:.35,made:'snow'},straw:{low:0,top:2.4,hard:.2,made:'twigs'},angler:{low:0,top:1.2,hard:.1,made:'snow'},
  heap:{low:0,top:1.2,hard:.2,made:'snow'},hedge:{low:0,top:1.1,hard:.14,made:'twigs'},car:{low:.28,top:1.05,hard:.62,made:'metal'}
@@ -48,7 +48,7 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
  // Where on the car it was, seen from the car: right, height and back.
  function note(car,h,speed,kind,what,force){
   const s=sin(car.yaw),c=cos(car.yaw),dx=h.x-car.x,dz=h.z-car.z
-  hits.push({u:dx*c-dz*s,v:dx*s+dz*c,nu:h.nx*c-h.nz*s,nv:h.nx*s+h.nz*c,x:h.x,z:h.z,wide:h.wide,speed,force,kind,low:what.low,top:what.top,made:what.made})
+  hits.push({u:dx*c-dz*s,v:dx*s+dz*c,nu:h.nx*c-h.nz*s,nv:h.nx*s+h.nz*c,x:h.x,z:h.z,wide:h.wide,speed,force,kind,low:what.low,top:what.top,made:what.made,along:abs(me.vx*h.nz-me.vz*h.nx)})
  }
  function solid(car,h,kind,bounce=null){
   shift(car,h.nx*h.depth,h.nz*h.depth)

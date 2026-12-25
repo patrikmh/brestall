@@ -30,6 +30,8 @@ En sedan och en kombi med samma motor låter nästan lika, precis som på riktig
 4. **Insuget.** Förgasarmotorerna suger hörbart när du trycker gasen i botten.
 5. **Turbon.** Varje turbo har ett eget register. Avlastningsventilen pyser när du släpper gasen.
 
+Sedan version 42 vävs inspelade motorer in i det räknade ljudet. De får samma styrka som det räknade i varje frekvensband, så måtten här gäller fortfarande. [Så går det till](ljud.md).
+
 När du stampar på gasen låter de första slagen hårdare i en tiondels sekund, innan varven har hunnit stiga. En kall diesel knackar hårdare de första sekunderna.
 
 ## Klipp
@@ -39,10 +41,10 @@ Jag letade efter klipp på alla motorer. De som gick att mäta:
 | Motor | Klipp | Använt till |
 | --- | --- | --- |
 | Rak femma 2,4, 83 × 90 mm, i en Volvo S60 | Arto Koivisto (el-bee), CC BY-NC 4.0: [varvsvep vid avgasröret](https://freesound.org/people/el-bee/sounds/644878/), [tomgång vid avgasröret](https://freesound.org/people/el-bee/sounds/644880/), [tomgång i motorrummet](https://freesound.org/people/el-bee/sounds/644881/) | 850 och 855, och avgaspulsens form på alla motorer |
-| B230F i en 240 DL från 1990 | j_soundeffects, CC BY 4.0: [öppen huv](https://freesound.org/people/j_soundeffects/sounds/639226/), [stängd huv](https://freesound.org/people/j_soundeffects/sounds/639227/) | 240, 740 och 940. Korta utdrag ligger sedan tidigare i `vinter.pcm` |
+| B230F i en 240 DL från 1990 | j_soundeffects, CC BY 4.0: [öppen huv](https://freesound.org/people/j_soundeffects/sounds/639226/), [stängd huv](https://freesound.org/people/j_soundeffects/sounds/639227/) | 240, 740 och 940. Ett kort utdrag av tomgången ligger i `b230.mp3` |
 | Volkswagen 1,6 diesel i en Golf II, samma borrning och slag som D24 | Soundholder, CC BY 3.0: [start, tomgång och stopp](https://freesound.org/people/Soundholder/sounds/425862/) | Dieselknacket, omräknat från fyra till sex cylindrar |
 
-Freesound visar ett spektrogram för varje ljud. Bilderna har räknats om till nivåer per tredjedelsoktav, och motorns okända värden har sedan ställts in tills spelets ljud gav samma spektrum. Inga nya inspelningar har lagts in i spelet.
+Freesound visar ett spektrogram för varje ljud. Bilderna har räknats om till nivåer per tredjedelsoktav, och motorns okända värden har sedan ställts in tills spelets ljud gav samma spektrum. Inga av de klippen lades in i spelet.
 
 Medelfelet per tredjedelsoktav, när bara den totala nivån har jämkats:
 
