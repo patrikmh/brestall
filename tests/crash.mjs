@@ -112,9 +112,9 @@ for(const [name,spec] of Object.entries(kinds)){
  for(let i=1;i<6;i++)near(P[i*3],P[0],1e-5,'the snow is gone')
  a.crash.reset();assert.deepEqual(a.tile.mesh.geometry.attributes.position.array,was);assert(!a.loose.things[0].loose)
  // A shelter is a wall for whoever creeps up to it, and falls for the others.
- const b=world(),slow=run(b,3.5,-24,3);assert(!b.shelter.off&&slow.z-forms[0].nose>-28.7,'through '+slow.z);const quick=run(b,15,-22,3);assert(b.shelter.off&&quick.vz<-6);assert.equal(b.loose.tally.shelters,1);assert(b.glass.length>4);assert.equal(b.lights[0][3],0,'its lamp is out');assert(b.loose.dark(0,-30));assert(b.loose.listen().some(e=>e.kind==='glass'))
+ const b=world(),slow=run(b,3.5,-24,3);assert(!b.shelter.off&&slow.z-forms[0].nose>-28.7,'through '+slow.z);const quick=run(b,15,-22,3);assert(b.shelter.off&&quick.vz<-6);assert.equal(b.loose.tally.shelters,1);assert(b.glass.length>4);assert.equal(b.lights[0][3],0,'its lamp is out');assert(b.loose.dark(0,-30));const lid=b.loose.things.find(t=>t.kind==='roof').body;assert(b.loose.lid(lid.x,lid.z)>lid.y&&b.loose.lid(lid.x,lid.z)<3&&b.loose.lid(lid.x+9,lid.z)<0,'the camera flies through the roof');assert(b.loose.listen().some(e=>e.kind==='glass'))
  let told=false;for(let i=0;i<900&&!told;i++){b.crash.settle(1/60,{x:90,z:90,yaw:0,vx:0,vz:0,omega:0},forms[0],{x:0,z:0});told=b.loose.news()}assert(told,'the shadows are never drawn anew');assert(b.loose.scars().some(s=>s.x0<0&&s.x1>0&&s.z0<-30&&s.z1>-30))
- b.crash.reset();assert(!b.shelter.off);assert.equal(b.lights[0][3],.3);assert.equal(b.loose.tally.shelters,0)
+ b.crash.reset();assert(!b.shelter.off);assert(b.loose.lid(0,-30)<0);assert.equal(b.lights[0][3],.3);assert.equal(b.loose.tally.shelters,0)
  // A new start in the middle of a crash leaves no push behind.
  for(let stop=4;stop<40;stop+=3){const c=world(),car={x:0,z:-24,yaw:0,vx:0,vz:-15,omega:0};for(let i=0;i<stop;i++){for(let k=0;k<2;k++){car.x+=car.vx/120;car.z+=car.vz/120;c.crash.touch(car,forms[0])}c.crash.settle(1/60,car,forms[0],{x:0,z:0})}
   c.crash.reset();const next={x:40,z:40,yaw:1,vx:3,vz:-2,omega:0};for(let i=0;i<30;i++)c.crash.settle(1/60,next,forms[0],{x:0,z:0});assert.deepEqual([next.vx,next.vz,next.omega],[3,-2,0],'pushed after a new start')}

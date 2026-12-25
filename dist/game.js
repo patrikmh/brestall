@@ -69,7 +69,7 @@ import {createCrash,formOf,crumpled,heft} from './crash.js'
 import {createBreakables} from './breakables.js'
 import {createShards} from './shards.js'
 import {createDamage} from './damage.js'
-import {free} from './sightline.js'
+import {free,watch} from './sightline.js'
 import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
@@ -1857,6 +1857,9 @@ const shards=world?createShards({kit:world.kit,at:above,coarse:isTouch}):null
 const loose=world?createBreakables({kit:world.kit,cart:world.cart,far:world.far,at:above,scene,blots,coarse:isTouch,burst:burstSnow,chips:(...a)=>shards.fling(...a),
  shelters:obstacles.filter(o=>o[4]==='shelter'),walls:(a,b)=>nearby(a,b).filter(o=>!o.off)}):null
 const sleds=fleet?.sleds?.(obstacles.slice(standing))??[]
+// The camera looks out for the shelters as long as they stand, and for what is
+// left of them afterwards.
+if(loose){watch(obstacles.filter(o=>o[4]==='shelter'));rig.ground=(x,z)=>max(above(x,z),loose.lid(x,z))}
 const crash=createCrash({nearby,loose,parked:sleds,ground:above}),forms=models.map((m,i)=>formOf(m,classicSpecs[m]||nineties[m]||variants[m],chassisSet[i])),mover={},met=[]
 // How much shorter the car is after its crashes, and the size that is left.
 const crush={nose:0,rear:0};let hull=forms[0]

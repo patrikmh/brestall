@@ -172,5 +172,9 @@ console.log('PASS speed response, foreground motion, exposure and steering trans
  for(let i=0;i<120;i++)view.pose(cam,1/60,true,0,0,0,0,0,0,0,0,0,i/60,true)
  const {x,y,z}=cam.position
  for(let t=.3;t<=1;t+=.05)assert(1+(y-1)*t>heap(x*t,z*t)+.02,'Snow hides the car at '+t.toFixed(2))
+ // A shelter for trolleys is a wall for the camera until it has come down.
+ const {shelters}=await import('../dist/site.js'),{free,watch}=await import('../dist/sightline.js'),[sx,sz]=shelters[0]
+ assert(free(sx,sz+3,sx,sz-5)<.3);const hut=[0,5,2.7,1.45,'shelter'];watch([hut])
+ assert.equal(free(sx,sz+3,sx,sz-5),1);assert(free(0,0,0,7.6)<.5);hut.off=true;assert.equal(free(0,0,0,7.6),1)
  console.log(`Camera clear of walls in ${tight} tight places, and over a heap at ${y.toFixed(1)} m`)
 }
