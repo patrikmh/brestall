@@ -53,7 +53,7 @@ const stuff=[
  [[1,1,1],.46,.1,1,1],[[.006,.008,.010],.05,0,1,.6],[[.0062,.0064,.007],.10,0,1,.75],[[.021,.022,.024],.66,0,0,1.1],[[.0125,.0125,.0135],.86,0,0,1.2],
  [[.78,.80,.82],.11,1,0,.5],[[.46,.475,.495],.32,.88,0,1.25],[[.0095,.010,.0115],.82,0,0,.8],[[.30,.006,.011],.09,0,1,.5],[[.60,.155,.011],.09,0,1,.5],
  [[.30,.33,.35],.05,0,1,.5],[[.55,.57,.60],.05,1,0,.35],[[.030,.032,.037],.95,0,0,0],[[.019,.020,.023],.78,0,0,0],[[.8,.8,.78],.42,0,.4,.8],
- [[.72,.76,.80],.25,0,.5,.05],[[.085,.087,.092],.5,.6,0,1.3],[[.60,.63,.65],.09,0,1,.5],[[.0035,.0035,.004],1,0,0,.2],[[.03,.031,.033],.4,0,0,.8],[[.26,.30,.34],.03,.35,1,.05]]
+ [[.72,.76,.80],.25,0,.5,.05],[[.085,.087,.092],.5,.6,0,1.3],[[.60,.63,.65],.09,0,1,.5],[[.0035,.0035,.004],1,0,0,.2],[[.03,.031,.033],.4,0,0,.8],[[.26,.30,.34],.03,.35,1,.05],[[.70,.72,.74],.16,1,0,.6]]
 const n=v=>v.toFixed(4),list=(type,rows)=>`const ${type} `+rows
 const tables=`
 ${list('vec3',`tone[${stuff.length}]=vec3[${stuff.length}](${stuff.map(([c])=>`vec3(${c.map(n)})`)});`)}
@@ -94,7 +94,7 @@ vec3 lightOn(vec3 w,vec3 n,float open){
  // Low light from the windows of the shop.
  vec3 front=vec3(clamp(w.x,4.,68.),2.,-74.7)-w;float away=dot(front,front);
  vec3 shop=shopTint*step(-74.,w.z)*max(0.,dot(n,front*inversesqrt(away))+.1)*.72/(1.+.016*away);
- return (skyLight(n)*skyGain+snow*max(0.,.42-.42*n.y)*.75+shop)*open+lampsOn(w,n)*(.35+.65*open)+(headlamps(w,n,.04,day)+taillamps(w,n,day))*(.5+.5*open);
+ return (skyLight(n)*skyGain+snow*max(0.,.42-.42*n.y)*.75+shop)*open+lampsOn(w,n)*(.35+.65*open)+(headlamps(w,n,.04,day)+taillamps(w,n,day)+blaze(w,n))*(.5+.5*open);
 }
 // What sends light back the way it came shines at the driver.
 float returned(vec3 w,vec3 n,vec3 v){
@@ -121,13 +121,15 @@ const weather=`
  film=clamp(max(max(film,.74*drops),wake*wear.x*1.15)*(.55+.6*wear.x),0.,.93);
  float dryness=clamp(1.7*(fine.b-.3)+.55*drops-.35*(1.-smoothstep(.2,.42,h)),0.,1.);
  vec3 slush=mix(vec3(.071,.066,.062),vec3(.4,.405,.42),dryness);
- // Frost has no large patches: mostly small crystals, denser here and there.
- float needles=texture2D(crustMap,co.yx*9.3+.31).b,lace=fine.b*.44+needles*.40+crust.b*.22;
+ // Frost has no large patches. Needles a few millimetres long make an even
+ // coat that is only a little denser here and there.
+ float needles=texture2D(crustMap,co.yx*21.+.31).b,lace=needles*.46+texture2D(crustMap,co*8.3+.07).b*.34+crust.b*.20;
 `
 const rime=`
 // First an even veil, then crystals that grow together.
 float rime(float cold,float lace,float grain){
- return clamp(max(cold*(.16+.62*lace)*(.75+.5*grain),smoothstep(.66-.70*cold,1.34-.66*cold,lace)*smoothstep(.25,.75,cold)),0.,.92);
+ float coat=cold*(.24+.50*cold)*(.70+.58*lace),fern=smoothstep(.54,.78,lace*.85+grain*.18)*smoothstep(.35,.95,cold)*.24;
+ return clamp(coat+fern,0.,.90);
 }
 `
 
@@ -148,7 +150,7 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms,mine);vertex(shader)
   shader.fragmentShader=`${coarse?'#define COARSE_LIGHT\n':''}${common}
-  uniform sampler2D plateMap;uniform vec4 plateAt;uniform vec2 pigment;uniform float awake;
+  uniform sampler2D plateMap;uniform vec4 plateAt,nameAt,sideAt;uniform vec3 sideTone;uniform vec2 pigment;uniform float awake,sideRow;
   ${rime}
   vec3 flake(vec3 p){p=fract(floor(p)*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
   `+shader.fragmentShader
@@ -158,16 +160,25 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
   if(kind>0)diffuseColor.rgb=tone[kind];
   if(kind==14){
    vec2 u=vec2((made.y<1.5?localPos.x:-localPos.x)/.52+.5,(localPos.y-(made.y<1.5?plateAt.x:plateAt.y))/.112+.5);
-   diffuseColor.rgb=texture2D(plateMap,vec2(clamp(u.x,.004,.996),plateAt.z+clamp(u.y,.02,.98)*plateAt.w)).rgb;
+   diffuseColor.rgb=texture2D(plateMap,vec2(clamp(u.x,.004,.996)*.5,plateAt.z+clamp(u.y,.02,.98)*plateAt.w)).rgb;
+  }
+  // Letters lie on a strip that has the colour of the car between them.
+  float ink=0.;bool label=kind==21;
+  if(label){
+   bool flank=abs(localNor.x)>.7;
+   vec2 u=flank?vec2(localPos.x>0.?sideAt.y-localPos.z:localPos.z-sideAt.x,localPos.y-sideAt.z+sideAt.w*.5)/vec2(sideAt.y-sideAt.x,sideAt.w):vec2((nameAt.x-localPos.x)/nameAt.z+.5,(localPos.y-nameAt.y)/nameAt.w+.5);
+   u=clamp(u,.006,.994);ink=smoothstep(.3,.7,texture2D(plateMap,flank?vec2(u.x,sideRow+u.y*plateAt.w*3.):vec2(.5+.5*u.x,plateAt.z+u.y*plateAt.w)).g)*(flank&&sideRow<0.?0.:1.);
+   kind=0;stuff=mix(make_[0],flank?make_[0]:make_[21],ink);diffuseColor.rgb=mix(diffuse,flank?sideTone:tone[21],ink);if(flank)ink=0.;
   }
   if(lining){diffuseColor.rgb=localPos.y>frame.y+.12?vec3(.16,.155,.145):vec3(.022,.023,.026);stuff=vec4(.92,0.,0.,0.);}
 `)
    .replace('#include <roughnessmap_fragment>',`
  float roughnessFactor=stuff.x,metalnessFactor=kind==0&&!lining?.03+.5*pigment.x:stuff.y,coat=stuff.z,cling=stuff.w;
  if(kind==0&&!lining)roughnessFactor=.52-.15*pigment.x;
+ if(label){roughnessFactor=mix(roughnessFactor,.16,ink);metalnessFactor=mix(metalnessFactor,1.,ink);}
  ${weather}
- float open=clamp(skySeen,0.,1.);vec3 eye=toLocal(normalize(cameraPosition-kitAt)),N0=normalize(localNor);
- vec2 q=onView(),seam=seams(q);float shut=0.,guide=0.,ribs=0.;
+ float open=clamp(skySeen,0.,1.);if(kind==11||kind==20)open=max(open,.62);vec3 eye=toLocal(normalize(cameraPosition-kitAt)),N0=normalize(localNor);
+ vec2 q=onView(),seam=label?vec2(1.):seams(q);float shut=0.,guide=0.,ribs=0.;
  if(kind<4&&!lining){
   // The gap itself, three and a half millimetres of darkness.
   float half_=.0018;shut=clamp((half_+pixel*.5-seam.x)/max(pixel,1e-5),0.,1.)*min(1.,2.*half_/max(pixel,1e-5));
@@ -191,7 +202,10 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
  float frost=rime(cold,lace+.22*max(0.,N0.y)+.10*(broad-.4),fine.b);
  float cavity=(1.-smoothstep(.0,.011,seam.x))*(kind<4?1.:0.);
  film=clamp(film+cavity*.30*wear.x*(.4+.6*crust.b)*(1.-smoothstep(.5,1.1,h)),0.,.95);
- float ledge=smoothstep(.66,.90,N0.y)*smoothstep(.62-.55*wear.z,.86-.55*wear.z,crust.b*.62+broad*.5)*smoothstep(.02,.2,wear.z)*smoothstep(.30,.62,open)*step(.05,cling);
+ float level=.17*smoothstep(.80,.97,N0.y)*wear.z,ledge=smoothstep(.66,.90,N0.y)*smoothstep(.62-.55*wear.z-level,.86-.55*wear.z-level,crust.b*.5+broad*.4+fine.b*.22)*smoothstep(.02,.2,wear.z)*smoothstep(.30,.62,open)*step(.05,cling);
+ // Snow that the wind has pressed against one side of the car.
+ float blown=smoothstep(.10,.92,dot(toWorld(N0),vec3(-.945,.12,-.30)))*wear.z*open*step(.05,cling);
+ ledge=max(ledge,smoothstep(.68-.42*blown,.98-.46*blown,crust.b*.40+broad*.32+fine.b*.24+needles*.20)*smoothstep(.05,.45,blown)*.95);
  // What has been hit has no frost or snow left on it.
  float scar=clamp(scarred,0.,1.),loose=smoothstep(.05,.4,scar);frost*=1.-loose;ledge*=1.-loose;
  float covered=max(max(film,frost),ledge);

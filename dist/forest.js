@@ -2,18 +2,20 @@ import * as T from './three.module.js'
 import {CAST} from './yardlight.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
-import {site,lampSites} from './site.js'
+import {site,lampSites,country,wooded} from './site.js'
 
-// Spruces under snow, birches in hoar frost and bushes in the fields. Close by
-// they are built from branches. Further off every tree is a flat picture of
-// the same model, photographed once when the game starts.
+// Spruces and pines under snow, birches in hoar frost, bushes in the fields and
+// reeds by the lake. Close by they are built from branches. Further off every
+// tree is a flat picture of the same model, photographed once when the game
+// starts. Beyond the map whole stands of them share one picture.
 const {sin,cos,PI,max,min,abs,hypot,sqrt,floor}=Math
 let k=4177;const rand=()=>((k=(k*9301+49297)%233280)/233280)
-// Two pictures on one sheet: a spruce bough under snow and a spray of twigs.
+// Four pictures on one sheet: a spruce bough under snow, a spray of twigs, a
+// tuft of reeds and a cushion of pine needles.
 // Red is how pale a spot is, green the snow that lies on top and blue the
 // needles below it, so that a bough can be seen from both sides.
 export function treeArt(big){
- const art=document.createElement('canvas');art.width=1024*big;art.height=512*big
+ const art=document.createElement('canvas');art.width=2048*big;art.height=512*big
  const c=art.getContext('2d');c.scale(big,big);c.lineCap='round'
  const line=(x,y,a,l,w,g)=>{c.strokeStyle='rgb('+g+',0,255)';c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(x+cos(a)*l,y+sin(a)*l);c.stroke()}
  // A twig bends towards the tip of the bough and is set with needles.
@@ -45,17 +47,47 @@ export function treeArt(big){
  function spray(x,y,a,l,w){
   if(l<11)return
   const x1=x+cos(a)*l,y1=y+sin(a)*l,g=floor(80+120*rand())
-  if(abs(x1-768)>246||y1<10||y1>511)return spray(x,y,a+(x1>768?-.35:.35)*(y1<10?2:1),l*.6,w)
+  if(abs(x1-768)>240||y1<10||y1>511)return spray(x,y,a+(x1>768?-.35:.35)*(y1<10?2:1),l*.6,w)
   c.strokeStyle='rgb('+g+','+g+','+g+')';c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+x1)/2+l*.09*(rand()-.5),(y+y1)/2,x1,y1);c.stroke()
   const n=l>60?3:2;for(let i=0;i<n;i++)spray(x+(x1-x)*(.45+.55*(i+1)/n),y+(y1-y)*(.45+.55*(i+1)/n),a+(rand()-.5)*1.1+(i%2?.2:-.2),l*(.56+.2*rand()),max(1.2,w*.66))
  }
  for(let i=0;i<6;i++)spray(768+(i-2.5)*8,508,-PI/2+(i-2.5)*.15+(rand()-.5)*.12,126+30*rand(),4.2)
+ // Reeds: straight pale straws, some of them broken, with ragged plumes.
+ for(let i=0;i<30;i++){
+  const x=1280+(rand()-.5)*300,lean=(rand()-.5)*.24+(x-1280)*.0007,l=250+215*rand(),broken=rand()<.2,g=floor(120+110*rand()),y=511
+  const at=t=>[x+sin(lean)*l*t+lean*46*t*t,y-l*t];c.strokeStyle=`rgb(${g},${floor(g*.2*rand())},255)`;c.lineWidth=2.1+1.5*rand();c.beginPath();c.moveTo(x,y)
+  const top=broken?.45+.25*rand():1;for(let k=1;k<=8;k++)c.lineTo(...at(top*k/8));c.stroke()
+  const [u,v]=at(top);if(broken){c.beginPath();c.moveTo(u,v);c.lineTo(u+(rand()<.5?-1:1)*(40+60*rand()),v+30+60*rand());c.stroke();continue}
+  for(let k=0;k<3;k++){const [a,b]=at(.15+.5*rand()),d=rand()<.5?-1:1;c.lineWidth=2.4;c.beginPath();c.moveTo(a,b);c.quadraticCurveTo(a+d*22,b-26,a+d*(44+22*rand()),b+4+24*rand());c.stroke()}
+  if(rand()<.8)for(let k=0;k<26;k++){const t=k/26,[a,b]=[u+sin(lean)*46*t,v-46*t],w=(1-t*.7)*(7+5*rand());c.lineWidth=2;c.beginPath();c.moveTo(a,b);c.lineTo(a+(rand()-.35)*w*1.6,b-5-7*rand());c.stroke()}
+ }
+ // Pine: shoots like bottle brushes, seen from the end in the middle and from
+ // the side along the rim. Those further down stand in front, and the snow lies
+ // in small mounds on top of each bunch. The cards are low and wide, so it is
+ // painted taller than it is.
+ c.save();c.translate(1792,509);c.scale(1,-1.8)
+ const brush=(x,y,a,l,g)=>{
+  for(let d=0;d<l;d+=1.6){const t=d/l;for(const s of [-1,1])line(x+cos(a)*d,y+sin(a)*d,a+s*(.24+.76*rand())*(1-.45*t),(14+8*rand())*(1-.15*t),.8+.5*rand(),floor(g*(.2+rand()**1.5)))}
+ }
+ const mound=(x,y,w,h)=>{
+  for(let i=0,n=w*2.4;i<n;i++){const u=rand()*2-1,v=sqrt(rand()),r=2.2+3.4*rand()*(1-abs(u)*.5);c.fillStyle=`rgba(${floor(45+75*v+75*rand())},240,255,.72)`;c.beginPath();c.ellipse(x+u*w,y+h*(1-u*u)*v,r*1.35,r*.8,.5*(rand()-.5),0,7);c.fill()}
+ }
+ const bunches=[];for(const [far,n] of [[.24,4],[.48,8],[.70,12],[.88,15]])for(let i=0;i<n;i++){const b=((i+.5)/n-.5)*2.95+.16*(rand()-.5),r=far*(.93+.14*rand());bunches.push([sin(b)*222*r,20+cos(b)*226*r+(i%3?0:-14*rand()),b,r])}
+ c.strokeStyle='rgb(14,0,255)';for(const [x,y] of bunches){c.lineWidth=1.7;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(x*.66,y*.30,x,y-6);c.stroke()}
+ for(const [x,y,b,r] of bunches.sort((a,b)=>b[1]-a[1])){
+  const out=PI/2-b*.78,wide=2.5-1.55*r,g=(70+75*rand())*(.62+.45*r)
+  for(let j=0;j<8;j++){const a=out+((j+rand())/8-.5)*2*wide;brush(x-cos(a)*5,y-sin(a)*5,a,(13+15*rand())*(.55+.55*r),g*.72)}
+  if(rand()<.84)mound(x+6*(rand()-.5),y+5+5*rand(),13+11*rand(),7+7*rand())
+  for(let j=0;j<4;j++){const a=out+((j+rand())/4-.5)*1.7*wide;brush(x+10*(rand()-.5),y-9-5*rand(),a,(11+12*rand())*(.6+.5*r),g*1.15)}
+ }
+ c.restore()
  return art
 }
 
 export function forest({R,scene,uniforms,trees,at,coarse}){
  const art=treeArt(coarse?1:2),sheet=new T.CanvasTexture(art);Object.assign(sheet,{colorSpace:T.NoColorSpace,premultiplyAlpha:true,anisotropy:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
- // part: 0 bark, 1 needles, 2 twigs, 3 birch bark, 4 lying snow
+ // part: 0 bark, 1 spruce needles, 2 twigs, 3 birch bark, 5 pine bark, 6 reeds
+ // and 7 pine needles
  function model(build){
   const p=[],n=[],u=[],q=[],f=[]
   const vert=(x,y,z,nx,ny,nz,a,b,part)=>{p.push(x,y,z);n.push(nx,ny,nz);u.push(a,b);q.push(part);return p.length/3-1}
@@ -69,17 +101,29 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),axis=d.clone().normalize(),s=new T.Vector3(-d.z,0,d.x).normalize(),up=s.clone().cross(d).normalize()
    if(up.y<0)up.negate()
    s.applyAxisAngle(axis,roll);up.applyAxisAngle(axis,roll)
-   const start=p.length/3,o=part===1?0:.5,sides=hang?[-1,0,1]:[-1,1],m=sides.length
+   const start=p.length/3,o=part===1?1/8:part===6?5/8:3/8,sides=hang?[-1,0,1]:[-1,1],m=sides.length
    for(let j=0;j<=rows;j++){
     const t=j/rows,c=A.clone().addScaledVector(d,t);c.y-=sag*t*t
     sides.forEach((k,i)=>{
      const e=c.clone().addScaledVector(s,k*w/2),h=hang*w*abs(k)
-     vert(e.x,e.y-h,e.z,up.x+d.x*.25+s.x*k*hang*1.6,up.y+s.y*k*hang*1.6,up.z+d.z*.25+s.z*k*hang*1.6,o+.25+k*.243,.012+.97*t,part)
+     vert(e.x,e.y-h,e.z,up.x+d.x*.25+s.x*k*hang*1.6,up.y+s.y*k*hang*1.6,up.z+d.z*.25+s.z*k*hang*1.6,o+k*.1215,.012+.97*t,part)
      if(j&&i){const q=start+j*m+i;f.push(q-m-1,q-m,q-1,q-m,q,q-1)}
     })
    }
   }
-  build({stem,card,vert,f})
+  // A cushion of pine needles: fans that stand across each other and others that
+  // lie flat around the middle. It takes light like a dome that sits on the
+  // larger dome of the crown.
+  const tuft=([x,y,z],q,turn,flat)=>{
+   const l=hypot(x,z)+.01,tipX=.34*x/l+.62*(rand()-.5),tipZ=.34*z/l+.62*(rand()-.5),quad=rows=>{
+    // None of them lies quite level: most lean outwards.
+    for(const r of rows){const a=r[0]-x,b=r[1]-y,c=r[2]-z;r[0]+=b*tipX;r[2]+=b*tipZ;r[1]-=(a*tipX+c*tipZ)*.8}
+    const a=p.length/3;rows.forEach(([X,Y,Z],i)=>{const e=[(X-x)/q*.75+x/l*.55,(Y-y)/q*.75+.5,(Z-z)/q*.75+z/l*.55],m=hypot(...e);vert(X,Y,Z,e[0]/m,e[1]/m,e[2]/m,7/8+(i%2*2-1)*.1215,i<2?.012:.982,7)});f.push(a,a+1,a+2,a+2,a+1,a+3)
+   }
+   for(let i=0;i<3;i++){const b=turn+i*PI/3,w=q*(.82+.36*rand()),c=cos(b)*w,s=sin(b)*w,k=.3*q*(rand()-.5),h=y-(.30+.22*rand())*q,t=y+(.62+.30*rand())*q;quad([[x-c,h,z-s],[x+c,h,z+s],[x-c-s*k/q,t,z-s+c*k/q],[x+c-s*k/q,t,z+s+c*k/q]])}
+   for(let i=0;i<flat;i++){const b=turn+i*2*PI/flat,c=cos(b),s=sin(b),w=.72*q,d=1.04*q,t=y+(.02+.2*rand())*q;quad([[x+s*w,y-.05*q,z-c*w],[x-s*w,y-.05*q,z+c*w],[x+c*d+s*w,t,z+s*d-c*w],[x+c*d-s*w,t,z+s*d+c*w]])}
+  }
+  build({stem,card,tuft})
   const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('part',new T.Float32BufferAttribute(q,1));g.setIndex(f);return g
  }
  // Boughs wind up the stem. The low ones hang under their load, the young
@@ -127,12 +171,35 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   }
  })
  const bush=v=>model(({stem,card})=>{for(let i=0;i<9;i++){const a=i*2.4+v,l=.75+.35*rand(),t=.35+.5*rand();card([.08*cos(a),-.05,.08*sin(a)],[cos(a)*l*t,l*.9,sin(a)*l*t],l*.9,l*.12,2,1,rand()*3)}})
- const kinds=[spruce(0),spruce(3),birch(0),birch(2),bush(0),bush(5)]
+ // A pine carries its crown high: rounded cushions of needles at the ends of
+ // crooked branches, and only dry stubs further down.
+ const pine=v=>model(({stem,tuft})=>{
+  let x=0,z=0,y=-.02,r=.0165;const pts=[]
+  for(let i=0;i<=6;i++){pts.push([x,y,z,r]);x+=.012*(rand()-.5)+(i>3?.012*(rand()-.5):0);z+=.012*(rand()-.5);y+=i<6?.158:.03;r*=i<4?.88:.7}
+  for(let i=0;i<6;i++)stem(pts[i].slice(0,3),pts[i+1].slice(0,3),pts[i][3],pts[i+1][3],5,i<3?7:5)
+  const on=t=>{const q=(t+.02)/.158,a=max(0,min(5,floor(q))),w=q-a;return [0,1,2].map(k=>pts[a][k]+(pts[a+1][k]-pts[a][k])*w)}
+  for(let i=0;i<9;i++){const t=.2+.3*rand(),o=on(t),a=rand()*7,l=.02+.05*rand();stem(o,[o[0]+cos(a)*l,o[1]+l*(.2-.5*rand()),o[2]+sin(a)*l],.0035,.001,0,3)}
+  // The old one is bare up to half its height, the young one has kept more.
+  const from=v?.41:.54,n=coarse?12:18
+  for(let i=0;i<n;i++){
+   const u=i/(n-1),o=on(from+(.95-from)*u**.92),a=i*2.39996+v+.7*(rand()-.5),l=(.158*sin(PI*min(1,.27+u*.79))**.8+.012)*(.66+.55*rand()),rise=-.04+.78*u+.3*(rand()-.5),thick=1.25-u
+   const m=[o[0]+cos(a)*l*.5,o[1]+l*(rise*.5-.07),o[2]+sin(a)*l*.5],e=[o[0]+cos(a)*l,o[1]+l*rise,o[2]+sin(a)*l],b=a+(i%2?1:-1)*(.6+.5*rand()),d=l*(.42+.2*rand()),side=[m[0]+cos(b)*d,m[1]+d*(rise+.12),m[2]+sin(b)*d],q=(.036+.032*rand())*(1-.2*u)
+   stem(o,m,.0052*thick,.0036*thick,5,4);stem(m,e,.0036*thick,.0014,5,4);stem(m,side,.0028*thick,.0012,5,3)
+   tuft(e,q,a,coarse?2:3);tuft(side,q*(.6+.4*rand()),b,2)
+   // Smaller ones fill in along the way.
+   if(!coarse)for(let j=0;j<(l>.09?2:1);j++){const h=.15+.55*rand(),w=.030*(rand()-.5);tuft([m[0]+(e[0]-m[0])*h-sin(a)*w,m[1]+(e[1]-m[1])*h+.012*rand(),m[2]+(e[2]-m[2])*h+cos(a)*w],q*(.42+.3*rand()),b+j,2)}
+  }
+  const top=on(.962);tuft([top[0],top[1]+.018,top[2]],.040,v,3);for(let j=0;j<3;j++){const b=j*2.1+v;tuft([top[0]+cos(b)*.034,top[1]-.006,top[2]+sin(b)*.034],.036,b,2)}
+ })
+ const reed=v=>model(({card})=>{for(let i=0;i<5;i++){const a=i*1.257+v,q=.16*rand(),x=cos(a*2.3)*q,z=sin(a*2.3)*q;card([x,-.06,z],[x+cos(a)*.10,.78+.26*rand(),z+sin(a)*.10],.72,.03,6,2,rand()*.6)}})
+ const kinds=[spruce(0),spruce(3),birch(0),birch(2),bush(0),bush(5),pine(0),pine(3),reed(0),reed(2)]
+ // Which of them let the sky through, and which are photographed from closer up.
+ const airy=k=>k>1&&k<6||k>7,low=k=>k>3&&k<6||k>7
  const lit=`uniform sampler2D sheet;uniform float day,skyGain,fogDensity;uniform vec3 lampTint;
  ${hazeGLSL}${skyLightGLSL}${keyGLSL}${carLightGLSL}
  vec3 shine(vec3 albedo,vec3 n,vec3 w,float open,float lamp,float thin){
   float shade=yardShade(w,vec3(0.,1.,0.)),face=dot(n,keyDir);
-  vec3 l=skyLight(n)*skyGain*open+keyTint*(max(0.,face*.8+.2)+thin*max(0.,-face)*.35)*shade+lampTint*lamp*(.62+.38*max(0.,n.y))+headlamps(w,n,.35,day);
+  vec3 l=skyLight(n)*skyGain*open+keyTint*(max(0.,face*.8+.2)+thin*max(0.,-face)*.35)*shade+lampTint*lamp*(.62+.38*max(0.,n.y))+headlamps(w,n,.35,day)+blaze(w,n);
   return albedo*l;
  }
  vec3 misted(vec3 c,vec3 w){vec3 r=w-cameraPosition;float f=length(r)*fogDensity;return mix(c,hazeAt(r),1.-exp(-f*f));}`
@@ -156,6 +223,27 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    else{a=t.b;c=mix(green*.9,vec3(.15,.18,.22),white*.22);}
   }
   else if(part<2.5){vec4 t=texture2D(sheet,uv);a=t.a;c=mix(vec3(.10,.072,.066),vec3(.56,.60,.66),t.r/max(.05,t.a)*.92);}
+  else if(part>6.5){
+   // Long grey-green needles. The snow lies on top of the cushions, out of
+   // sight for anyone below them.
+   vec4 t=texture2D(sheet,uv);float full=max(.05,t.a),pale=t.r/full,hidden=0.;
+   #ifdef PLAIN
+   c=vec3(.62+.38*smoothstep(-.6,.5,n.z));
+   #else
+   c=vec3(1.);hidden=.62*smoothstep(.1,.7,normalize(w-cameraPosition).y);
+   #endif
+   a=t.a;c*=mix(vec3(.009,.021,.016),vec3(.085,.132,.084),min(1.,pale*1.8))*(.5+.5*smoothstep(.02,.5,uv.y));
+   c=mix(c,vec3(.75,.80,.86)*(.60+.5*pale),smoothstep(.2,.62,t.g/full*(.5+.8*max(0.,n.y))*(1.-hidden)));
+  }
+  else if(part>5.5){
+   vec4 t=texture2D(sheet,uv);a=t.a;c=mix(vec3(.16,.115,.062),vec3(.62,.54,.40),t.r/max(.05,t.a))*(.45+.75*smoothstep(0.,.4,uv.y));
+  }
+  else if(part>4.5){
+   // Grey plates at the foot of a pine and thin copper-coloured bark above.
+   float plate=speck(vec2(uv.x*11.+seed,uv.y*46.)),crack=speck(vec2(uv.x*26.,uv.y*120.)+seed);
+   c=mix(vec3(.115,.082,.062)*(.45+1.1*plate),vec3(.30,.128,.052)*(.72+.5*crack),smoothstep(.26,.56,uv.y+.12*(plate-.5)));
+   c=mix(c,vec3(.75,.79,.84),smoothstep(.45,.95,-n.x*.8-n.z*.3+.3*plate)*.55);
+  }
   else{
    // White bark with dark lens-shaped scars, coarse and split at the root.
    float grit=speck(vec2(uv.x*22.,uv.y*240.)+seed),low=1.-smoothstep(.01,.16,uv.y+.05*speck(vec2(uv.x*6.+seed,uv.y*18.)));
@@ -204,15 +292,17 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   #endif
   ${skin}${edge}
   void main(){
-   vec3 m=normalize(n)*(gl_FrontFacing?1.:-1.);bool top=m.y>0.;
+   vec3 m=normalize(n)*(gl_FrontFacing||part_>6.5?1.:-1.);bool top=m.y>0.;
    vec4 c=bark(floor(part_+.5),uv_,m,w,top,seed);
-   if(part_>.5&&part_<2.5)c.a=cover(c.a,part_>1.5?smoothstep(.6,2.2,length(fwidth(uv_))*${art.width}.):0.);
+   bool leafy=part_>.5&&part_<2.5||part_>5.5;
+   if(leafy)c.a=cover(c.a,part_>1.5?smoothstep(.6,2.2,length(fwidth(uv_))*${art.width}.)*(part_>6.5?.6:1.):0.);
    if(c.a<.08)discard;
    #ifdef PLAIN
+   c.rgb*=mix(1.,.42,smoothstep(1.,13.,-w.z));
    gl_FragColor=BARE==1?vec4(sqrt(c.rgb)*c.a,c.a):vec4(sqrt(c.rgb),1.);
    #else
    m=normalize(m+vec3(0.,.35,0.));
-   gl_FragColor=vec4(misted(shine(c.rgb,m,w,.35+.65*hollow,lamp,part_>.5&&part_<2.5?1.:0.),w),c.a);
+   gl_FragColor=vec4(misted(shine(c.rgb,m,w,.35+.65*hollow,lamp,leafy?1.:0.),w),c.a);
    #endif
   }`})
  // Photograph every model from the side, without light.
@@ -226,32 +316,30 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    return bare?Object.assign(m,{alphaToCoverage:false,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}):m
   })
   R.setRenderTarget(shots);R.clear();const auto=R.autoClear;R.autoClear=false
-  kinds.forEach((g,i)=>{const m=new T.Mesh(g,plain[+(i>1)]);if(i>3)m.scale.setScalar(.62);studio.clear();studio.add(m);shots.viewport.set(i*cell[0],0,...cell);shots.scissor.set(i*cell[0],0,...cell);shots.scissorTest=true;R.setRenderTarget(shots);R.render(studio,cam)})
+  kinds.forEach((g,i)=>{const m=new T.Mesh(g,plain[+airy(i)]);if(low(i))m.scale.setScalar(.62);studio.clear();studio.add(m);shots.viewport.set(i*cell[0],0,...cell);shots.scissor.set(i*cell[0],0,...cell);shots.scissorTest=true;R.setRenderTarget(shots);R.render(studio,cam)})
   shots.scissorTest=false;shots.viewport.set(0,0,shots.width,shots.height)
   R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
  }
- // Trees beyond the site fill the skyline.
+ // Trees beyond the map stand along the ridges, closest together near the bank.
  const all=trees.map(([x,z,h,type,,up=0],i)=>({x,z,y:at(x,z)*.6-.05+up,h,kind:type*2+i%2}))
  const cx=site.x0+site.w/2,cz=site.z0+site.h/2
- for(let i=0,n=coarse?520:1150;i<n;i++){
-  const a=i*2.399963,r=1+.75*rand()**1.4,x=cx+cos(a)*(site.w/2+14)*r*1.12,z=cz+sin(a)*(site.h/2+14)*r*1.08,h=9+10*rand()
-  // Leave the big roads open.
-  if(Math.abs(z-139)<16||Math.abs(x-(277+z*.05))<18||Math.abs(x+z*.0-cx)<site.w/2-2&&Math.abs(z-cz)<site.h/2-2)continue
-  all.push({x,z,y:.2,h,kind:(rand()<.58?0:2)+i%2})
+ for(let i=0,n=coarse?620:1500,tries=0;i<n&&tries<n*9;tries++){
+  const a=rand()*2*PI,d=3+190*rand()**1.7,c=cos(a),q=sin(a),k=min((site.w/2)/max(.001,abs(c)),(site.h/2)/max(.001,abs(q))),x=cx+c*(k+d),z=cz+q*(k+d)
+  if(rand()>wooded(x,z)+.03||wooded(x,z)<.02)continue
+  const u=rand();i++;all.push({x,z,y:country(x,z)-.35,h:9+9*rand(),kind:(u<.5?0:u<.74?6:2)+i%2})
  }
  const lampAt=(x,z)=>{let e=0;for(const [a,h,b,w] of lampSites){const d2=(a-x)**2+(b-z)**2+(h-3)**2;if(d2<2200)e+=w*min(1.6,h*h/d2)*.55*(1-d2/2200)}return e}
- const N=all.length,spot=new Float32Array(N*4),info=new Float32Array(N*4)
- all.forEach((t,i)=>{t.lamp=lampAt(t.x,t.z);t.turn=rand()*7;spot.set([t.x,t.y,t.z,t.h],i*4);info.set([t.lamp,t.kind,rand(),t.kind>3?.62:1],i*4)})
- const reach=coarse?38:64
+ const N=all.length,spot=new Float32Array(N*4),info=new Float32Array(N*4),reach=coarse?38:64
+ for(const t of all){t.lamp=lampAt(t.x,t.z);t.turn=rand()*7;t.flip=rand();t.size=low(t.kind)?.62:1;t.near=reach*min(1,.34+t.h/9)}
  const flat=new T.InstancedBufferGeometry,quad=new T.PlaneGeometry(1,1);flat.index=quad.index;flat.setAttribute('position',quad.attributes.position);flat.setAttribute('uv',quad.attributes.uv)
- flat.setAttribute('spot',new T.InstancedBufferAttribute(spot,4));flat.setAttribute('info',new T.InstancedBufferAttribute(info,4));flat.instanceCount=N
- const cards=new T.Mesh(flat,new T.ShaderMaterial({uniforms:{...shared,shots:{value:shots.texture},reach:{value:reach}},alphaToCoverage:true,
-  vertexShader:`attribute vec4 spot,info;varying vec3 w,side;varying vec2 uv_;varying float lamp,across,bare;uniform float reach;
+ const spots=new T.InstancedBufferAttribute(spot,4).setUsage(T.DynamicDrawUsage),infos=new T.InstancedBufferAttribute(info,4).setUsage(T.DynamicDrawUsage)
+ flat.setAttribute('spot',spots);flat.setAttribute('info',infos);flat.instanceCount=0
+ const cards=new T.Mesh(flat,new T.ShaderMaterial({uniforms:{...shared,shots:{value:shots.texture}},alphaToCoverage:true,
+  vertexShader:`attribute vec4 spot,info;varying vec3 w,side;varying vec2 uv_;varying float lamp,across,bare;
   void main(){
    vec2 q=cameraPosition.xz-spot.xz;float d=length(q);vec2 f=q/max(d,.01);side=vec3(f.y,0.,-f.x);
    float k=spot.w/info.w;vec3 p=spot.xyz+side*(position.x*.55*k*(info.z>.5?1.:-1.))+vec3(0.,(position.y+.5)*1.1*k-.04*k,0.);
-   if(d<reach-1.5)p.y=-90.;
-   w=p;across=position.x*2.;lamp=info.x;bare=step(1.5,info.y);uv_=vec2((uv.x+info.y)/${kinds.length}.,uv.y);
+   w=p;across=position.x*2.;lamp=info.x;bare=info.y>7.5||(info.y>1.5&&info.y<5.5)?1.:0.;uv_=vec2((uv.x+info.y)/${kinds.length}.,uv.y);
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   }`,
   fragmentShader:`varying vec3 w,side;varying vec2 uv_;varying float lamp,across,bare;uniform sampler2D shots;${lit}${edge}
@@ -261,26 +349,89 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    gl_FragColor=vec4(misted(shine(t.rgb*t.rgb,n,w,.72,lamp,.6),w),t.a);
   }`}))
  cards.frustumCulled=false;cards.userData.noBatch=true;cards.matrixAutoUpdate=false;scene.add(cards)
+ stands()
  // The closest trees. The lists are filled again as the car moves.
  const crew=kinds.map((g,kind)=>{
-  const mine=all.filter(t=>t.kind===kind),m=new T.InstancedMesh(g,near,Math.min(mine.length,coarse?40:90)),d=new Float32Array(m.instanceMatrix.count*4)
-  g.setAttribute('instInfo',new T.InstancedBufferAttribute(d,4).setUsage(T.DynamicDrawUsage));m.count=0;m.frustumCulled=false;m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m);return {m,mine,d}
+  const some=all.filter(t=>t.kind===kind).length,m=new T.InstancedMesh(g,near,max(1,min(some,low(kind)?(coarse?26:60):coarse?34:90))),d=new Float32Array(m.instanceMatrix.count*4)
+  g.setAttribute('instInfo',new T.InstancedBufferAttribute(d,4).setUsage(T.DynamicDrawUsage));m.count=0;m.frustumCulled=false;m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m);return {m,d}
  })
  const M=new T.Matrix4,Q=new T.Quaternion,P=new T.Vector3,S=new T.Vector3,Y=new T.Vector3(0,1,0)
  let ox=1e9,oz=1e9
+ // Nearest first: the closest ones are built from branches as far as there is
+ // room for them, and the pictures behind are hidden before they are shaded.
  function update(cam){
   const {x,z}=cam.position;if(hypot(x-ox,z-oz)<1.2)return
   ox=x;oz=z
-  for(const {m,mine,d} of crew){
-   let n=0
-   for(const t of mine)if(n<m.instanceMatrix.count&&hypot(t.x-x,t.z-z)<reach){d.set([t.lamp,t.turn,0,0],n*4);m.setMatrixAt(n++,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.setScalar(t.h)))}
-   m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.instInfo.needsUpdate=true
+  for(const t of all)t.d=hypot(t.x-x,t.z-z)
+  all.sort((a,b)=>a.d-b.d)
+  for(const c of crew)c.m.count=0
+  let n=0
+  for(const t of all){
+   const {m,d}=crew[t.kind]
+   if(t.d<t.near&&m.count<m.instanceMatrix.count){d.set([t.lamp,t.turn,0,0],m.count*4);m.setMatrixAt(m.count++,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.setScalar(t.h)))}
+   else{spot[n*4]=t.x;spot[n*4+1]=t.y;spot[n*4+2]=t.z;spot[n*4+3]=t.h;info[n*4]=t.lamp;info[n*4+1]=t.kind;info[n*4+2]=t.flip;info[n*4+3]=t.size;n++}
   }
+  for(const {m} of crew){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.instInfo.needsUpdate=true}
+  flat.instanceCount=n;spots.needsUpdate=infos.needsUpdate=true
+ }
+ // Whole stands of trees, one behind the other up the hills. All of them share
+ // two long pictures that join up with themselves at the ends.
+ function stands(){
+  const long=80,high=20,size=coarse?[1024,256]:[2048,512],strip=new T.WebGLRenderTarget(size[0],size[1]*2,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,anisotropy:4,samples:4})
+  const cam=new T.OrthographicCamera(-long/2,long/2,high,0,.1,60),studio=new T.Scene,plain=[0,1].map(bare=>{
+   const m=near.clone();m.defines={PLAIN:1,BARE:bare};m.uniforms={sheet:shared.sheet,seconds:{value:0},storm:{value:0}}
+   return bare?Object.assign(m,{alphaToCoverage:false,transparent:true,depthWrite:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}):m
+  })
+  cam.position.z=20
+  const old=R.getClearColor(new T.Color),alpha=R.getClearAlpha(),auto=R.autoClear;R.setClearColor(0x101010,0);R.setRenderTarget(strip);R.clear();R.autoClear=false
+  for(let row=0;row<2;row++){
+   studio.clear()
+   for(let i=0;i<(coarse?44:62);i++){
+    const u=rand(),kind=(u<(row?.40:.66)?0:u<(row?.62:.90)?6:2)+i%2,x=((i*.618034+.02*rand())%1-.5)*long,z=-13*rand(),h=(kind===2||kind===3?9:11)+6.5*rand()
+    for(const w of abs(x)>long/2-6?[x,x-Math.sign(x)*long]:[x]){const m=new T.Mesh(kinds[kind],plain[+airy(kind)]);m.position.set(w,-.3,z);m.scale.setScalar(h);m.rotation.y=i*2.4;studio.add(m)}
+   }
+   for(const f of ['viewport','scissor'])strip[f].set(0,row*size[1],...size);strip.scissorTest=true;R.setRenderTarget(strip);R.render(studio,cam)
+  }
+  strip.scissorTest=false;strip.viewport.set(0,0,strip.width,strip.height);R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
+  const p=[],n=[],u=[],f=[],rims=[]
+  for(const [ring,D] of (coarse?[9,30,64,118,200,310]:[7,20,38,62,94,136,190,260,350]).entries()){
+   // Along the sides of the map and round its corners.
+   const W=site.w/2,H=site.h/2,bow=D*PI/2,step=coarse?26:19,count=Math.round(4*(W+H+bow)/step),row=[];let s0=rand()*long
+   for(let i=0;i<=count;i++){
+    let q=(i%count)/count*4*(W+H+bow),x,z;const legs=[[W*2,k=>[-W+k,-H-D]],[bow,k=>[W+D*sin(k/D),-H-D*cos(k/D)]],[H*2,k=>[W+D,-H+k]],[bow,k=>[W+D*cos(k/D),H+D*sin(k/D)]],[W*2,k=>[W-k,H+D]],[bow,k=>[-W-D*sin(k/D),H+D*cos(k/D)]],[H*2,k=>[-W-D,H-k]],[bow,k=>[-W-D*cos(k/D),-H-D*sin(k/D)]]]
+    for(const [l,go] of legs){if(q<=l){[x,z]=go(q);break}q-=l}
+    if(x===undefined)[x,z]=legs[0][1](0)
+    // Wavy lines, so that the rows never look planted.
+    x+=cx+4.5*sin(i*1.7+ring*2);z+=cz+4.5*cos(i*1.3+ring)
+    const thick=wooded(x,z),here=thick>.36?{x,z,y:country(x,z)-.9,h:(12.5+3.5*sin(i*.53+ring*1.9)+2*sin(i*1.31+ring))*(.74+.3*thick),s:s0+=step*(1+.12*sin(i))}:null
+    row.push(here)
+   }
+   // Where a stand ends the trees are young, and thin out into the open.
+   row.forEach((here,i)=>{
+    if(!here)return
+    const {x,z}=here,l=hypot(x-cx,z-cz),a=p.length/3,v=(ring%2)*.5,e=[-(x-cx)/l,-(z-cz)/l],inner=i===0||i===row.length-1||row[i-1]&&row[i+1]?1:0
+    for(const k of [0,1]){p.push(x,here.y+k*here.h*1.18*(inner?1:.42),z);n.push(e[0],k,e[1]);u.push(here.s/long*(ring%3===1?-1:1)+ring*.37,v+.004+k*.492);rims.push(inner)}
+    if(i&&row[i-1])f.push(a-2,a,a-1,a-1,a,a+1)
+   })
+  }
+  const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('inner',new T.Float32BufferAttribute(rims,1));g.setIndex(f)
+  const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...shared,strip:{value:strip.texture}},side:T.DoubleSide,alphaToCoverage:true,
+   vertexShader:'attribute float inner;varying float deep;varying vec3 w,face;varying vec2 uv_;void main(){deep=inner;w=position;face=normal;uv_=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+   fragmentShader:`varying float deep;varying vec3 w,face;varying vec2 uv_;uniform sampler2D strip;${lit}${edge}
+   void main(){
+    vec4 t=texture2D(strip,uv_);t.rgb/=max(t.a,.12);t.a=cover(t.a*smoothstep(.0,.55,deep+.25*sin(uv_.x*151.)*sin(uv_.x*67.)),.35);if(t.a<.08)discard;
+    float up=clamp(face.y,0.,1.),lump=sin(uv_.x*47.)*.5+sin(uv_.x*113.+2.)*.4;
+    vec3 v=normalize(vec3(face.x,0.,face.z)),n=normalize(v*.6+vec3(v.z,0.,-v.x)*lump*.55+vec3(0.,.25+.45*up,0.));
+    gl_FragColor=vec4(misted(shine(t.rgb*t.rgb,n,w,.26+.6*up,0.,.55),w),t.a);
+   }`}))
+  m.frustumCulled=false;m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m)
  }
  // Simple shapes stand in for the crowns when shadows are traced.
- const solid=new T.MeshBasicMaterial,groups=[[new T.ConeGeometry(.19,.86,7).translate(0,.55,0),t=>t.kind<2],[new T.CylinderGeometry(.006,.014,.62,5).translate(0,.3,0),t=>t.kind>1&&t.kind<4],[new T.IcosahedronGeometry(.17,0).scale(1,1.5,1).translate(0,.7,0),t=>t.kind>1&&t.kind<4&&t.h>8]]
+ const solid=new T.MeshBasicMaterial,inMap=t=>abs(t.x-cx)<site.w/2&&abs(t.z-cz)<site.h/2,birchy=t=>t.kind===2||t.kind===3,piny=t=>t.kind===6||t.kind===7
+ const groups=[[new T.ConeGeometry(.19,.86,7).translate(0,.55,0),t=>t.kind<2],[new T.CylinderGeometry(.006,.014,.62,5).translate(0,.3,0),birchy],[new T.IcosahedronGeometry(.17,0).scale(1,1.5,1).translate(0,.7,0),t=>birchy(t)&&t.h>8],
+  [new T.CylinderGeometry(.009,.016,.62,5).translate(0,.3,0),piny],[new T.IcosahedronGeometry(.17,0).scale(1,1.3,1).translate(0,.77,0),piny]]
  for(const [g,test] of groups){
-  const mine=all.filter(t=>test(t)&&Math.abs(t.x-cx)<site.w/2&&Math.abs(t.z-cz)<site.h/2),m=new T.InstancedMesh(g,solid,mine.length)
+  const mine=all.filter(t=>test(t)&&inMap(t)),m=new T.InstancedMesh(g,solid,mine.length)
   mine.forEach((t,i)=>m.setMatrixAt(i,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.setScalar(t.h))))
   m.layers.set(CAST);m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m)
  }

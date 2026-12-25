@@ -1,5 +1,5 @@
 // Fittings that several of the parked cars share.
-import {outline,smax,smin,ease,clamp,mix} from './solid.mjs'
+import {outline,smax,smin,ease,clamp,mix,normalAt} from './solid.mjs'
 import {kinds} from './kinds.mjs'
 import {sheet,sweep,tube,lathe,block,join,moved,round,unit,plus} from './forms.mjs'
 const {abs,max,min,sqrt,sin,cos,PI}=Math
@@ -16,24 +16,93 @@ function inner(l,d,from,to,n){
  }
  return out
 }
-export function headlamp({units=[],guide='low',size=.034,depth=.05,bezel='dark'}={}){
+export function headlamp({units=[],guide='low',size=.034,depth=.05,bezel='dark',blink=null}={}){
  return ({l,add,api})=>{
   const at=(u,y,d)=>{const p=api.onLamp(l,u,y);return p&&plus(p,l.t.dir,d)},us=l.poly.map(p=>p[0]),a=min(...us),b=max(...us)
   // Housing: a dark shell a few centimetres behind the lens.
   const rows=inner(l,.003,a+.004,b-.004,12).map(([u,lo,hi])=>span(0,1,4).map(t=>{const y=mix(lo,hi,t),e=min(t,1-t)*2;return at(u,y,.006+depth*min(1,2.6*e)*ease(0,.05,min(u-a,b-u)))})).filter(r=>r.every(Boolean))
   if(rows.length>1)add(sheet(rows,bezel,{flip:true}))
+  // A bright lip runs round the inside of the lens.
+  const ring=[...inner(l,.0055,a+.012,b-.012,14).map(([u,lo])=>at(u,lo,.0045)),...inner(l,.0055,a+.012,b-.012,14).reverse().map(([u,,hi])=>at(u,hi,.0045))].filter(Boolean)
+  if(ring.length>8)add(tube([...ring,ring[0]],.0026,'alloy',4,{caps:false}),null)
   for(const u of units){
    const q=inner(l,.004,u,u+1e-6,1)[0];if(!q)continue
-   const y=(q[1]+q[2])/2,r=min(size,(q[2]-q[1])*.5),c=at(u,y,.028),n=[l.t.dir[0]*-.45,0,-l.t.dir[2]],ax=unit(n)
-   add(lathe([[r*1.04,.012],[r,.016],[r*.9,.008],[r*.8,-.012],[r*.72,-.02]],22,'mirror',{at:c,axis:ax}))
-   add(lathe([[r*.78,-.014],[r*.7,.002],[r*.45,.012],[0,.017]],18,'bead',{at:c,axis:ax}))
+   const y=(q[1]+q[2])/2,r=min(size,(q[2]-q[1])*.5),c=at(u,y,.026),n=[l.t.dir[0]*-.45,0,-l.t.dir[2]],ax=unit(n)
+   // A stepped bowl, a dark collar and the thick lens in the middle.
+   add(lathe([[r*1.06,.013],[r*1.02,.018],[r*.96,.014],[r*.94,.007],[r*.86,.005],[r*.84,-.003],[r*.76,-.006],[r*.74,-.018]],24,'mirror',{at:c,axis:ax}))
+   add(lathe([[r*.77,-.007],[r*.74,.004],[r*.69,.004],[r*.68,-.01]],18,'dark',{at:c,axis:ax}),null)
+   add(lathe([[r*.68,-.012],[r*.63,.003],[r*.47,.0125],[r*.24,.0175],[0,.019]],18,'bead',{at:c,axis:ax}))
   }
   if(guide){
    const path=inner(l,.0085,a+.02,b-.02,22).map(([u,lo,hi])=>at(u,guide==='low'?lo:hi,.012)).filter(Boolean)
    if(path.length>3)add(tube(path,.0052,'guide',6))
   }
+  // The indicator sits behind the same glass.
+  if(blink){
+   const path=inner(l,.012,blink[0],blink[1],8).map(([u,lo,hi])=>at(u,mix(lo,hi,.5),.02)).filter(Boolean)
+   if(path.length>3)add(sweep(path,round(.011,8,.7),'amber',{up:()=>[0,1,.01]}))
+  }
  }
 }
+// Several fittings in one opening.
+export const all=(...list)=>o=>{for(const f of list)f(o)}
+// A frame that follows the rim of an opening. Openings in the middle are only
+// described on one side, so the frame starts and ends where the sides meet.
+export function rim({kind='chrome',r=.007,out=.003,squash=.8,part='all'}={}){
+ return ({l,add,api})=>{
+  const half=l.poly.some(p=>p[0]<0),n=l.poly.length,g=outline(l.poly,l.r??.015),pts=[]
+  const cx=half?0:l.poly.reduce((a,p)=>a+p[0],0)/n,cy=l.poly.reduce((a,p)=>a+p[1],0)/n
+  // Cast rays from the middle of the opening until they leave it.
+  const wide=max(...l.poly.map(p=>abs(p[0]-cx))),tall=max(...l.poly.map(p=>abs(p[1]-cy)))
+  const to=t=>{const c=cos(t)*wide,q=sin(t)*tall;let a=0,b=2;for(let i=0;i<26;i++){const m=(a+b)/2;g(cx+c*m,cy+q*m)<0?a=m:b=m}return [cx+c*a,cy+q*a]}
+  const [from,end]=part==='low'?[-PI/2,.1]:part==='high'?[-.1,PI/2]:half?[-PI/2,PI/2]:[0,2*PI]
+  for(const t of span(from,end,half?30:44)){const [u,y]=to(t),p=api.onLamp(l,max(half?0:-9,u),y);if(p)pts.push(plus(p,l.t.dir,-out))}
+  if(pts.length>6)add(sweep(pts,round(r,7,squash),kind,{up:()=>[l.t.dir[0]*-1,.02,-l.t.dir[2]],caps:half}),half?sweep(pts.filter((_,i)=>i%3===0),round(r,4,squash),kind,{up:()=>[l.t.dir[0]*-1,.02,-l.t.dir[2]],caps:false}):null)
+ }
+}
+// A maker's badge that does not belong to anybody: a chrome ring round a dark
+// disc with a raised drop in the middle.
+export function badge({b,onEnd},{e=1,y=.6,r=.034}={}){
+ const p=onEnd(0,y,e);if(!p)return []
+ const n=normalAt(b.solid,p),o=unit([0,n[1],n[2]]),up=unit([0,abs(o[2]),-o[1]*Math.sign(o[2])]),drop=[]
+ for(let i=0;i<=5;i++){const t=i/5;drop.push(plus(plus(p,up,mix(-r*.46,r*.52,t)),o,.0062))}
+ return [[lathe([[r,-.004],[r,.004],[r*.93,.0068],[r*.84,.0064],[r*.8,.0035]],22,'chrome',{at:p,axis:o}),lathe([[r,-.004],[r,.005],[0,.006]],10,'chrome',{at:p,axis:o}),null],
+  [lathe([[r*.82,.0034],[0,.0042]],16,'gloss',{at:p,axis:o}),null,null],
+  [sweep(drop,t=>round(r*.30*sqrt(max(.02,sin(PI*(.12+.88*(1-t))))),8,.4),'chrome',{up:()=>o}),null,null]]
+}
+// Name of the model on the tailgate. The letters are drawn by the game.
+export function script({s,onEnd},{x,y,w=.26,h=.042}){
+ const rows=span(0,1,5).map(t=>[-1,1].map(k=>{const p=onEnd(abs(x+(t-.5)*w),y+k*h/2,-1);return p&&[x+(t-.5)*w,p[1],p[2]-.0022]}))
+ if(rows.some(r=>r.some(p=>!p)))return []
+ s.labels=[x,y,w,h];return [[sheet(rows,'script'),null,null]]
+}
+// Bright strip below the side windows, or a rubbing strip along the doors.
+export function strip({b,onSide},{from,to,y=z=>b.belt(z)+.006,r=.0062,squash=.55,kind='chrome',n=20,far=false}={}){
+ const at=m=>span(0,1,m).map(t=>{const z=mix(from,to,t),p=onSide(y(z),z);return p&&[p[0]+r*squash*.35,p[1],z]}).filter(Boolean)
+ const make=(m,k)=>sweep(at(m),round(r,k,squash).map(([a,c])=>[a,c]),kind,{up:()=>[1,0,.001]})
+ return [[make(n,7),make(7,4),far?make(4,4):null]]
+}
+// Parking sensors, tow covers and lamps that lie flush in the bumpers.
+export function studs({b,onEnd},{e=1,y=.45,xs=[.18,.52],r=.0095,kind='plastic'}){
+ return xs.map(x=>{const p=onEnd(x,y,e);return p&&[lathe([[r,-.002],[r,.0022],[r*.8,.003],[0,.003]],9,kind,{at:p,axis:normalAt(b.solid,p)}),null,null]}).filter(Boolean)
+}
+// A flat lens let into the side or an end: reflectors and side repeaters.
+export function flush({b,onSide,onEnd},{e=0,x=0,y,z=0,w=.05,h=.02,kind='amber'}){
+ const p=e?onEnd(x,y,e):onSide(y,z);if(!p)return []
+ const n=normalAt(b.solid,p),side=unit([n[2],0,-n[0]]),up=unit([n[1]*side[2]-n[2]*side[1],n[2]*side[0]-n[0]*side[2],n[0]*side[1]-n[1]*side[0]].map((v,i,a)=>a[1]<0?-v:v))
+ const put=([a,c,d])=>[0,1,2].map(i=>p[i]+side[i]*a+up[i]*c+n[i]*d)
+ return [[moved(block([0,0,.001],[w,h,.009],.003,kind),put,v=>unit([0,1,2].map(i=>side[i]*v[0]+up[i]*v[1]+n[i]*v[2])),side[0]*(up[1]*n[2]-up[2]*n[1])-side[1]*(up[0]*n[2]-up[2]*n[0])+side[2]*(up[0]*n[1]-up[1]*n[0])<0),null,null]]
+}
+// Two small jets that wash the windscreen.
+export function jets({s,onTop}){
+ return [.24].map(x=>{const z=s.screen.z+.22,p=onTop(x,z);return [block([x,p[1]+.003,z],[.026,.012,.03],.004,'plastic'),null,null]})
+}
+// Tow bar with a ball, and its socket beside it.
+export function towbar({s}){
+ const z=s.rear
+ return [[join(tube([[0,.33,z+.12],[0,.335,z-.02],[0,.35,z-.06],[0,.395,z-.07]],.017,'dark',8),lathe([[.012,-.012],[.021,-.004],[.025,.01],[.021,.024],[.011,.031],[0,.032]],12,'steel',{at:[0,.405,z-.07],axis:[0,1,0]}),block([.1,.33,z-.01],[.07,.055,.03],.008,'plastic')),tube([[0,.33,z+.1],[0,.36,z-.07],[0,.42,z-.07]],.02,'dark',4),null]]
+}
+
 // Slats that follow the curve of the front inside an opening.
 export function slats({n=3,kind='gloss',tall=.011,deep=.02,back=.012,upright=0}={}){
  return ({l,add,api})=>{
@@ -68,6 +137,8 @@ export function mirrorPod({s,b},part,{z=.8,y,out=.115,size=[.112,.076,.078],kind
   return smin(g,foot,.018)
  }
  const res=part(f,[x0-.02,y-.13,z-.11],[x+w+.05,y+h+.04,z+.14],.0085,460,[170,60],{cuts:[(X,Y,Z)=>Z-z-.02+.22*(X-x)+.024,(X,Y)=>Y-(y-.32*h)],kind:(X,Y,Z)=>Z-z-.02+.22*(X-x)<-.0245&&X>x-w*.9?K.mirror:Y<y-.32*h?K[base]:K[kind],weight:.008})
+ ;(s.perches??=[]).push({x:x-.006,y:y+h*.80,z:z+.012,w:w*.98,d:d*.86,turn:-.21,h:.62})
+ // A lens for the indicator on the edge of the shell.
  return [res]
 }
 // Bow handle that stands off the door.
@@ -148,6 +219,7 @@ export function rack({s,onTop}){
 }
 // Spare wheel on its bracket behind the tailgate.
 export function spare({s,wheels}){
+ ;(s.perches??=[]).push({x:.16,y:1.02+s.wheel*.985,z:s.rear-.15,w:.17,d:.1,both:false,h:.8})
  const c=[.16,1.02,s.rear-.15],turn=([x,y,z])=>[-z,y,x].map((v,i)=>[-1,1,-1][i]*v)
  return [[join(moved(wheels[0],p=>turn(p).map((v,i)=>v+c[i]),turn),block([c[0],c[1],s.rear-.03],[.2,.16,.09],.02,'dark')),moved(wheels[1],p=>turn(p).map((v,i)=>v+c[i]),turn),moved(wheels[2],p=>turn(p).map((v,i)=>v+c[i]),turn)]]
 }
@@ -157,7 +229,36 @@ export function bars({s,onEnd}){
  for(const e of [1,-1]){
   const y=.55,z=(e>0?s.front:s.rear)+e*.055
   out.push(sweep([[0,y,z],[.62,y,z],[.76,y,z-e*.035],[.83,y,z-e*.13],[.835,y,z-e*.22]],[[-.026,-.07],[.026,-.07],[.03,-.06],[.03,.06],[.026,.07],[-.026,.07]],'plastic',{up:()=>[0,1,0]}))
+  // Two hooks, and a row of bolts along the middle.
+  out.push(tube([[.46,y+.02,z+e*.03],[.46,y+.025,z+e*.075],[.46,y-.03,z+e*.085],[.46,y-.045,z+e*.03]],.0095,'amber',7));for(const x of [.12,.30,.62])out.push(lathe([[.0,.012],[.011,.012],[.013,.0]],7,'alloy',{at:[x,y-.028,z+e*.029],axis:[0,0,e]}))
+  // A strip of snow stays on top on either side of the middle.
+  ;(s.perches??=[]).push({x:.385,y:y+.066,z:z-e*.002,w:.36,d:.026,h:.34})
   out.push(block([s.half-.12,.37,e*s.axle-.47],[.2,.24,.012],.004,'rubber'))
  }
  return out
+}
+
+// Air intake that runs up along the windscreen pillar, for deep water.
+export function snorkel({s,b}){
+ const x=-(s.half-.012),y=b.belt(s.screen.z),z=s.screen.z,path=[[x+.05,y-.16,z+.34],[x-.004,y-.11,z+.26],[x-.006,y+.02,z+.13],[x+.035,y+.27,z-.03],[x+.082,y+.52,z-.17],[x+.085,y+.66,z-.20]]
+ return [[join(sweep(path,round(.034,9,.9),'plastic',{up:()=>[1,0,.1]}),block([x+.085,y+.70,z-.17],[.09,.1,.13],.02,'plastic'),block([x+.085,y+.70,z-.102],[.07,.075,.008],.002,'dark')),sweep(path.filter((_,i)=>i%2===0),round(.034,5),'plastic',{up:()=>[1,0,.1]}),null]]
+}
+// Working lamps on the front of the roof rack.
+export function rackLamps({onTop}){
+ const y=onTop(.5,-.8)[1]+.21,z=.325
+ return [.2,.44].map(x=>[join(lathe([[.03,-.05],[.066,-.012],[.074,.014],[.07,.022],[.064,.022]],16,'dark',{at:[x,y,z],axis:[0,0,1]}),lathe([[.064,.018],[.03,.004],[0,.002]],16,'mirror',{at:[x,y,z],axis:[0,0,1]}),block([x,y-.075,z-.01],[.02,.05,.03],.004,'dark')),lathe([[.074,-.03],[.07,.022],[0,.02]],8,'dark',{at:[x,y,z],axis:[0,0,1]}),null])
+}
+// A ladder strapped to two bars across the roof.
+export function ladder({onTop}){
+ const y=onTop(0,-.6)[1]+.13,bars=[],a=-2.15,b=.55
+ for(const z of [-1.75,-.05]){const e=onTop(.66,z)[1];bars.push(tube([[-.72,e+.0,z],[-.7,y-.03,z],[0,y-.02,z],[.7,y-.03,z],[.72,e+.0,z]],.016,'alloy',6))}
+ for(const x of [-.38,-.06])bars.push(block([x,y+.03,(a+b)/2],[.026,.07,b-a],.004,'alloy'))
+ for(let i=0;i<10;i++)bars.push(tube([[-.38,y+.03,mix(a+.12,b-.12,i/9)],[-.06,y+.03,mix(a+.12,b-.12,i/9)]],.013,'alloy',5))
+ bars.push(block([-.22,y+.066,-.05],[.44,.006,.05],.002,'amber'),block([-.22,y+.066,-1.75],[.44,.006,.05],.002,'amber'))
+ return [[join(...bars),join(...bars.slice(0,4)),join(...bars.slice(2,4))]]
+}
+// A painted name along the side of the van, both sides.
+export function livery({s,onSide},{z0,z1,y,h}){
+ const m=n=>sheet(span(0,1,n).map(t=>[-1,0,1].map(k=>{const p=onSide(y+k*h/2,mix(z0,z1,t));return [p[0]+.0022,p[1],p[2]]})),'script')
+ s.side=[z0,z1,y,h];return [[m(8),m(4),null]]
 }

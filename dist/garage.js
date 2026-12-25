@@ -5,6 +5,7 @@ import {trials,shown} from './trials.js'
 import {icons} from './scoreboard.js'
 import {paintCard} from './cards.js'
 import {models,modelName,classicSpecs} from './classics.js'
+import {eggs} from './surprises.js'
 // Name, pigment and the share of aluminium flake in the base coat.
 const palette=[
  ['Vinröd',0x961124,.3],['Senapsgul',0xd19a22,0],['Isblå',0x83bada,.45],['Silvergrå',0xb3bac0,1],
@@ -16,7 +17,7 @@ const defaults=models.map((id,i)=>nineties[id]?.paint??[0,1,2,3,8,5,4][i])
 export const factoryPaint=defaults.map(index=>palette[index][1])
 // Group the two body styles together without moving a saved garage slot.
 const displayOrder=[940,945,850,855,744,745,244,245,144,145,544]
-export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),onPause,onResults=()=>{}}){
+export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),finds=null,onPause,onResults=()=>{}}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -100,6 +101,10 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
   const saved=best();Array.from($('trialList').children).forEach((b,i)=>{
    const r=saved[trials[i].id];b.lastChild.textContent=r?shown(trials[i].id,r.score):'–';b.dataset.medal=r?.medal??0
   })
+  // Those that are left to find only give a hint.
+  $('eggs').hidden=!finds;if(!finds)return
+  $('findCount').textContent=finds.size+' av '+eggs.length
+  $('finds').replaceChildren(...eggs.map(e=>{const li=document.createElement('li'),on=finds.has(e.id);li.className=on?'ok':'';li.textContent=on?e.name:e.hint;return li}))
  }
  buttons('paintList',palette.map(()=>''),i=>{colors[choice()]=i;sync();save()}).forEach((b,i)=>{
   b.title=palette[i][0];b.setAttribute('aria-label',b.title);b.style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))

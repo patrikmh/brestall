@@ -35,14 +35,22 @@ const {x0,z0,w:W,h:H}=S.site,open=new Uint8Array(W*H),cell=(x,z)=>Math.round(z-z
 for(let j=0;j<H;j++)for(let i=0;i<W;i++)open[j*W+i]=+(plan.paved(x0+i,z0+j)<-1&&plan.inside(x0+i,z0+j)>2&&nearest(x0+i,z0+j)[0]>1.2)
 const queue=[cell(...S.zones[0].at)];open[queue[0]]=2
 for(let q=0;q<queue.length;q++)for(const d of [1,-1,W,-W])if(open[queue[q]+d]===1){open[queue[q]+d]=2;queue.push(queue[q]+d)}
-for(const [x,z] of [...S.zones.map(o=>o.at),[-86,-100],[-69,-150],[-30.5,-120],[40,-215],[80,-130],[-20,-224],[250,-50],[150,104],[176,80],[125,200],[-46,200],[20,140]])
+for(const [x,z] of [...S.zones.map(o=>o.at),[-86,-100],[-69,-150],[-30.5,-120],[40,-215],[80,-130],[-20,-224],[250,-50],[150,104],[176,80],[125,200],[-46,200],[20,140],[183,-36],[152,20]])
  assert(open[cell(x,z)]===2,`${x}, ${z} cannot be reached from the car park`)
 for(const [x,z] of [...S.streetLamps,...S.poles])if(plan.inside(x,z)>-5)assert(plan.paved(x,z)>.35,`A post stands in the road at ${x}, ${z}`)
 // Nothing grows on a road or through a wall.
-for(const [x,z,,kind] of trees){
+for(const [x,z,h,kind] of trees){
+ if(kind===4&&h>.9){assert(Math.abs(S.shore(x,z))<3.3,'Reeds grow away from the lake');continue}
  assert(plan.paved(x,z)>1,`A tree stands on the road at ${x.toFixed(1)}, ${z.toFixed(1)}`)
- if(kind<2)assert(nearest(x,z)[0]>.5)
+ if(kind!==2&&kind!==4)assert(nearest(x,z)[0]>.5)
 }
+// The moose has room to stand, and trees around him to hide between.
+for(const [x,z] of S.mooseSpots){
+ const near=trees.filter(t=>t[3]!==2&&Math.hypot(t[0]-x,t[1]-z)<22).length
+ assert(nearest(x,z)[0]>1.4&&plan.paved(x,z)>3&&trees.every(t=>t[3]===2||Math.hypot(t[0]-x,t[1]-z)>3),`The moose is cramped at ${x}, ${z}`);assert(near>9,`Only ${near} trees around ${x}, ${z}`)
+}
+// The ice is clear, and can be reached from the road and from the fields.
+for(let a=0;a<6.28;a+=.4)assert(nearest(183+33*Math.cos(a),-36+23*Math.sin(a))[0]>3&&S.shore(183+33*Math.cos(a),-36+23*Math.sin(a))<-3)
 // The snow, with the same kind of smooth noise that the game uses.
 const size=512,mask=new Uint8Array(size*size);let seed=7
 const rough=Float64Array.from({length:4096},()=>((seed=(seed*16807)%2147483647)/2147483647))

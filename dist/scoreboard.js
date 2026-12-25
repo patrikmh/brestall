@@ -7,15 +7,17 @@ export const icons={
  stolpen:'<circle cx="12" cy="12" r="1.9" fill="currentColor"/><path d="M19.6 8.4A8.4 8.4 0 1 0 20 14.6M20.2 3.6v5h-5"/>',
  portar:'<path d="M3.6 6h.1m8 0h.1M12 13h.1m8 0h.1M3.6 20h.1m8 0h.1" stroke-width="3.4"/><path d="M8 22c-1-6 9-5 8-10S6 8 8 2"/>',
  rutan:'<path d="M4 3h10v13H4z" stroke-dasharray="2.6 2.6"/><path d="M9 21c8 1.6 11-3 10.6-9M16.6 14.6l3-3 2.8 3.2"/>',
+ fynd:'<path d="M12 21v-6.5M12 14.5c-1.6-1.8-2-3.6-1.7-5.2M12 14.5c1.6-1.8 2-3.6 1.7-5.2M10.3 9.3C6 10.4 2.8 8 2.6 3.4M13.7 9.3c4.3 1.1 7.5-1.3 7.7-5.9M5 8V3.6M8 9.2V4M19 8V3.6M16 9.2V4"/>',
  vallen:'<path d="M3 5c9 0 15.6 6 16 16" stroke-width="3.2" stroke-dasharray="3.4 3.6"/><path d="M3 11c5.6.4 9 3.4 9.8 9M9.6 17.6l3.2 3 2.6-3.4"/>'
 }
 export function scoreboard({get,again}){
  const el=Object.fromEntries(['trial','trialIcon','trialName','trialNote','trialScore','trialMarks','trialBar'].map(n=>[n,get(n)])),old={}
  const set=(name,key,value)=>{const k=name+key;if(old[k]===value)return;old[k]=value;if(key==='text')el[name].textContent=value;else if(key==='html')el[name].innerHTML=value;else if(key==='hidden')el[name].hidden=value;else if(key==='bar')el[name].style.transform='scaleX('+value+')';else if(key==='live')el[name].setAttribute('aria-live',value);else el[name].dataset[key]=value}
  let shownTrial=null
- // In portrait the plate hangs under the instruments, whatever their size.
- // Without instruments it hangs under the round buttons.
- const dial=get('dial'),place=()=>{const r=dial.getBoundingClientRect?.();r?.height?el.trial.style.setProperty('--under',r.bottom+'px'):el.trial.style.removeProperty('--under')}
+ // In portrait the plate hangs under the instruments, whatever their size, and
+ // so does the one for the badges beside it. Without instruments they hang
+ // under the round buttons.
+ const dial=get('dial'),hud=(el.trial.parentElement??el.trial).style,place=()=>{const r=dial.getBoundingClientRect?.();r?.height?hud.setProperty('--under',r.bottom+'px'):hud.removeProperty('--under')}
  globalThis.addEventListener?.('resize',()=>setTimeout(place,60))
  if(globalThis.ResizeObserver)new ResizeObserver(place).observe(dial)
  // Let go of the focus, or the handbrake on the space bar would press again.
@@ -26,6 +28,10 @@ export function scoreboard({get,again}){
   if(!v)return
   // What is read aloud: the task and the result, not every metre on the way.
   const {t,state}=v;shownTrial=t;set('trialNote','live',state==='run'?'off':'polite')
+  if(state==='find'){
+   set('trial','state',state);set('trial','medal',v.medal);set('trialIcon','html',icons.fynd);set('trialName','text',v.name);set('trialNote','text',v.note);set('trialScore','text',v.score)
+   set('trialMarks','hidden',true);set('trialNote','hidden',false);set('trialBar','bar',0);return
+  }
   set('trial','state',state);set('trialIcon','html',icons[t.id])
   if(state==='near'){
    set('trialName','text',t.name);set('trialNote','text',t.rule);set('trial','medal',v.best?.medal??0)

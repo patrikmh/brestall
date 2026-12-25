@@ -37,8 +37,8 @@ export function part(f,low,high,cell,near,far,{kind=()=>0,cuts=[],weight=.012,dr
  return [near,...[far].flat()].filter(v=>v!==undefined).map((v,i)=>run(v,i?.18:.55))
 }
 
-export function car(name,{cell=.012,near=8200,middle=3000,far=1000}={}){
- const s=models[name],body=shape(s),f=body.solid,b={...body,name}
+export function car(name,{cell=.012,near=models[name].near??8000,middle=3000,far=1000}={}){
+ const s=models[name],body=shape(s),f=body.solid,b={...body,name};s.perches=[];s.labels=s.side=null
  const fit=fittings(s,b),{cuts,kindAt,lines}=fit
  const m=sample(f,[-2*cell,.1,s.rear-.12],[s.half+.09,s.tall+.1,s.front+.12],cell)
  cut(m,f,x=>-x,cell,-1)
@@ -202,21 +202,30 @@ export function pack(cars){
    lines.push([i+4*m.edge,...q])})
   lines.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
   const seen=[0,0,0,0],bare=m=>store({p:m.points,n:m.normals,k:m.points.map(()=>0),a:m.points.map(()=>1),f:m.faces})
-  head.push({name:c.name,front:s.front,rear:s.rear,half:s.half,tall:s.tall,axle:s.axle,wheel:s.wheel,track:s.track??s.half-.125,sill:s.sill,belt:c.belt,screen:[s.screen.y,s.screen.z,s.screen.rake],plate:s.plate,
+  head.push({name:c.name,front:s.front,rear:s.rear,half:s.half,tall:s.tall,axle:s.axle,wheel:s.wheel,track:s.track??s.half-.125,sill:s.sill,belt:c.belt,screen:[s.screen.y,s.screen.z,s.screen.rake],plate:s.plate,labels:s.labels,side:s.side,
    levels:[{solid:store(out.near),one:store(out.one),glass:store(out.glass),wheel:wheel(out.wheels[0])},{solid:store(out.middle),one:store(out.middleOne),glass:store(out.pale),wheel:wheel(out.wheels[1])},{solid:store(out.far),one:store(out.farOne),wheel:wheel(out.wheels[2])}],
    lines:{kind:ints(lines.map(l=>l[0]),1),at:[0,1,2,3].map(k=>ints(lines.map(l=>{const v=k<2?l[k+1]:l[k+1]-l[k-1],d=k<2?v-seen[k]:v;if(k<2)seen[k]=v;return zig(d)})))},
-   snow:c.snow.map(l=>l.map(bare))})
+   snow:Object.fromEntries(Object.entries(c.snow).map(([k,l])=>[k,l.map(bare)]))})
  }
  const json=Buffer.from(JSON.stringify(head)),size=Buffer.alloc(4);size.writeUInt32LE(json.length)
  return deflateRawSync(Buffer.concat([size,json,Buffer.from(bytes)]),{level:9})
 }
 
+// Which layers of snow a model needs. Each one is stored in two sizes.
+export const styles=['deep','swept','thawed','buried']
+export function bake(name){const c=car(name);shadeAll(c);return c}
+export function whiten(c,number){
+ const body=shape(c.s).solid
+ return Object.fromEntries((c.s.covers??styles).map(v=>[v,blanket(c,body,v,3+styles.indexOf(v)+number*2)]))
+}
+export function tidy(c,snow){
+ const {s,out,name}=c,{front,rear,half,tall,axle,wheel,track,sill,plate,labels,side}=s,{y,z,rake}=s.screen
+ return {name,out,marks:c.marks,belt:c.belt,snow,s:{front,rear,half,tall,axle,wheel,track,sill,plate,labels,side,screen:{y,z,rake}}}
+}
 function finished(name,number){
- const t=Date.now(),c=car(name);shadeAll(c)
- const body=shape(c.s).solid,snow=['deep','swept'].map((v,i)=>blanket(c,body,v,3+i+number*2)),{s,out}=c
- console.log(name,c.raw,'triangles →',2*(out.near.f.length+out.glass.f.length)+out.one.f.length+4*out.wheels[0].faces.length,'snow',snow.map(l=>l.map(m=>m.faces.length)).join(' '),Date.now()-t,'ms')
- const {front,rear,half,tall,axle,wheel,track,sill,plate}=s,{y,z,rake}=s.screen
- return {name,out,marks:c.marks,belt:c.belt,snow,s:{front,rear,half,tall,axle,wheel,track,sill,plate,screen:{y,z,rake}}}
+ const t=Date.now(),c=bake(name),snow=whiten(c,number),{out}=c
+ console.log(name,c.raw,'triangles →',2*(out.near.f.length+out.glass.f.length)+out.one.f.length+4*out.wheels[0].faces.length,'snow',Object.entries(snow).map(([k,l])=>k+' '+l.map(m=>m.faces.length)).join(', '),Date.now()-t,'ms')
+ return tidy(c,snow)
 }
 const names=Object.keys(models)
 if(!isMainThread&&workerData?.fleet)parentPort.on('message',i=>{parentPort.postMessage([i,finished(names[i],i)])})
