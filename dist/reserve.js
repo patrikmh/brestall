@@ -1,5 +1,5 @@
 import {trials,poles as courses} from './trials.js'
-import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,station,limit} from './site.js'
+import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,station,limit,bales,timber,tower,rocks,fences,walls,jetty,goat,angler} from './site.js'
 
 // Plain scenery for devices without WebGL 2. The processor draws every
 // triangle there, so each thing is only a few boxes in the right place.
@@ -22,7 +22,7 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
  sign(12.2,5.86,13.2,2.9,'CITY GROSS','#ffcf22','#154d92');sign(25.9,5.86,13.6,2.9,'7–22  ALLA DAGAR','#145293','#ffda34');sign(20.4,11.4,16.6,5.4,'depot',null,'#fef5d6');sign(37.4,11.1,15.6,4.2,'Mantorp',null,'#fff2dc')
  box(shop,0,9.2,-.2,34,.1,.1,dark)
  for(const [key,[x,z,a,b,c]] of Object.entries(halls))if(key!=='depot'){
-  box(scene,x,c/2,z,a*2,c,b*2,{furniture:0xd8cfba,furnitureSouth:0xd8cfba,kiosk:0xa53a26,stable:0x7c2a20,travel:0x7c2a20,service:0x0b2f42}[key]??0x8f999e)
+  box(scene,x,c/2,z,a*2,c,b*2,{furniture:0xd8cfba,furnitureSouth:0xd8cfba,kiosk:0xa53a26,stable:0x7c2a20,travel:0x7c2a20,cottage:0x7c1f1a,barn:0x7c1f1a,service:0x0b2f42}[key]??0x8f999e)
   box(scene,x,c+.15,z,a*2+.6,.3,b*2+.6,snow)
  }
  // ── Car park ──
@@ -44,6 +44,17 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
  for(const [x,z,a,b] of planters)box(scene,x,.3,z,a*2,.6,b*2,snow)
  for(const [x,a,b] of hedges){box(scene,x,.55,(a+b)/2,1.2,1.1,b-a,0x26331f);box(scene,x,1.2,(a+b)/2,1.3,.24,b-a,snow)}
  for(const [x,z,a,b,c] of heaps){const m=mesh(scene,new T.IcosahedronGeometry(1,1),std(0xcfdcec,.9,0),x,0,z);m.scale.set(a,c,b)}
+ // ── Along the edges: whatever a car can run into ──
+ for(const [x,z,layer] of bales)box(scene,x,.58+1.12*layer,z,1.24,1.16,1.24,0xdfe7e6)
+ for(const [x,z,l,a] of timber){const g=group(scene,x,0,z);g.rotation.y=a;box(g,0,1,0,l-1.2,2,3.8,0x9a744c);box(g,0,2.1,0,l-2.4,.24,3.9,snow)}
+ for(const [x,z,r] of rocks){const m=mesh(scene,new T.IcosahedronGeometry(1,0),std(0x8a8f98,.9,0),x,.1,z);m.scale.set(r*.9,r*.9,r*.85)}
+ for(const [a,b,c,d] of fences)for(const y of [.45,.9])box(scene,(a+c)/2,y,(b+d)/2,Math.abs(c-a)||.08,.12,Math.abs(d-b)||.08,0x5a5148)
+ for(const [a,b,c,d] of walls)box(scene,(a+c)/2,.3,(b+d)/2,Math.abs(c-a)||.7,.7,Math.abs(d-b)||.7,0x8a8f98)
+ {
+  const [x,z]=tower;box(scene,x,3.7,z,2,1.1,2,0x6b5d4c);box(scene,x,5.5,z,2.5,.2,2.5,snow);for(const s of [-1,1])for(const q of [-1,1])box(scene,x+s*.95,2.6,z+q*.95,.13,5.2,.13,0x4a382b)
+  box(scene,jetty[0],.42,jetty[1]-jetty[2]/2,1.3,.14,jetty[2],0x6b5d4c);const m=group(scene,angler[0],0,angler[1]);m.rotation.y=angler[2];box(m,0,.22,0,.47,.44,.34,0x8c6a48);box(m,0,.8,0,.46,.72,.4,0x24467a);box(m,0,1.3,0,.22,.28,.24,0x7a624c)
+  const g=group(scene,goat[0],0,goat[1]);g.rotation.y=goat[2];box(g,0,1.95,0,.9,1,2.3,0xc89f50);for(const s of [-1,1])for(const q of [-1,1])box(g,s*.35,.8,q*.9,.36,1.7,.36,0xc89f50);box(g,0,2.8,1.35,.5,1.2,.5,0xc89f50);box(g,0,3.05,1.8,.4,.4,.8,0xc89f50);for(const s of [-1,1])box(g,s*.3,3.8,.95,.12,1,.9,0xd6b061);for(const q of [-.7,.7])box(g,0,1.95,q,.94,1.04,.1,0xa92318)
+ }
  // ── The four challenges ──
  for(const p of courses){const m=cyl(scene,p.x,.9,p.z,.045,1.8,flat({rutan:0xf0681a,vallen:0xffb21e}[p.trial]??(p.gate%2?0x2f62d8:0xe03024)),5);m.position.y=.9}
  for(const t of trials)for(const [x,z,turn] of t.signs){const g=group(scene,x,0,z);g.rotation.y=turn;cyl(g,0,1.3,-.05,.04,2.6,steel,5);box(g,0,2.4,0,1.5,.7,.05,0x15181c);label(g,0,2.4,.04,1.4,.6,t.name.toUpperCase(),'#ffc23c')}
@@ -60,5 +71,5 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   const [ax,az]=limit[i],[bx,bz]=limit[(i+1)%limit.length],l=Math.hypot(bx-ax,bz-az),m=box(scene,(ax+bx)/2,.35,(az+bz)/2,2.6,.9,l,0xc3d2e6);m.rotation.y=Math.atan2(bx-ax,bz-az)
  }
  const crown=new T.ConeGeometry(1,1,5),spruce=std(0x2c4034,.9,0)
- trees.forEach(([x,z,a,kind],i)=>{if(kind>1||i%2)return;const m=mesh(scene,crown,spruce,x,a*.55,z);m.scale.set(a*.2,a*.95,a*.2)})
+ trees.forEach(([x,z,a,kind,solid],i)=>{if(kind===2||kind===4||i%(solid?2:9))return;const high=kind===3,m=mesh(scene,crown,spruce,x,a*(high?.78:.55),z);m.scale.set(a*(high?.15:.2),a*(high?.42:.95),a*(high?.15:.2))})
 }

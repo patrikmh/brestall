@@ -31,15 +31,27 @@ function plain(name,g){
 const total=[0,0,0]
 for(const m of models){
  const size=m.levels.map(l=>{for(const [k,g] of Object.entries(l)){whole(m.name+' '+k,g);plain(m.name+' '+k,g)}return 2*(l.solid.faces.length+(l.glass?.faces.length??0))+l.one.faces.length+4*l.wheel.faces.length})
- assert.equal(m.snow.length,2)
- for(const [i,g] of m.snow.flat().entries())whole(m.name+' snow '+i,g)
+ // Snow in one or more ways, each for near and for far away. It lies on the car
+ // and not beside it, and a car that has stood all week carries the most.
+ const deep={};assert.ok(Object.keys(m.snow).length>0,m.name)
+ for(const [style,pair] of Object.entries(m.snow)){
+  assert.ok(['deep','swept','thawed','buried'].includes(style),style);assert.equal(pair.length,2)
+  for(const [i,g] of pair.entries()){
+   whole(m.name+' '+style+' '+i,g);let volume=0;const p=g.p,f=g.faces
+   for(let k=0;k<g.n;k++)assert.ok(Math.abs(p[k*3])<m.half+.3&&p[k*3+1]>.1&&p[k*3+1]<m.tall+.75&&p[k*3+2]<m.front+.3&&p[k*3+2]>m.rear-.3,m.name+' '+style+': out of place')
+   for(let k=0;k<f.length;k+=3){const [a,b,c]=[f[k]*3,f[k+1]*3,f[k+2]*3];volume+=((p[b]-p[a])*(p[c+2]-p[a+2])-(p[c]-p[a])*(p[b+2]-p[a+2]))/2}
+   if(!i)deep[style]=Math.abs(volume)
+  }
+  assert.ok(pair[0].faces.length>pair[1].faces.length*1.5,m.name+' '+style+': levels')
+ }
+ if(deep.swept&&deep.deep)assert.ok(deep.swept<deep.deep,m.name+': brushed off')
  // Three steps, each at most half of the one before.
  assert.ok(size[0]>2*size[1]&&size[1]>2*size[2],m.name+': levels');size.forEach((n,i)=>{total[i]+=n/3})
  assert.ok(size[0]/3<56000&&size[2]/3<7000,m.name+': budget')
  // The body keeps inside its stated size and stands on its wheels.
  const p=m.levels[0].solid.p;let x=0,front=-9,rear=9,top=0,low=9
  for(let i=0;i<p.length;i+=3){x=Math.max(x,p[i]);top=Math.max(top,p[i+1]);low=Math.min(low,p[i+1]);front=Math.max(front,p[i+2]);rear=Math.min(rear,p[i+2])}
- assert.ok(x>m.half-.02&&x<m.half+.28&&top<m.tall+.24&&low>.08,m.name+': size')
+ assert.ok(x>m.half-.02&&x<m.half+.28&&top<m.tall+.30&&low>.08,m.name+': size')
  assert.ok(Math.abs(front-m.front)<.16&&Math.abs(rear-m.rear)<.2&&m.axle+m.wheel<m.front&&-m.axle-m.wheel>m.rear,m.name+': length')
  assert.ok(m.lines.length>2000&&m.lines.every(l=>l.every(Number.isFinite)),m.name+': shut lines')
 }
@@ -48,5 +60,7 @@ for(const name of ['fleet','fleetcoat','yardkit','courses']){const text=readFile
 // Every car on the yard has a model, and no two have the same plate.
 const game=readFileSync(new URL('../dist/game.js',import.meta.url),'utf8'),rows=[...game.matchAll(/\{at:.*?model:'(\w+)'.*?number:'([^']+)'/g)]
 assert.ok(rows.length>=10);for(const [,name] of rows)assert.ok(models.some(m=>m.name===name),name)
+for(const [,name,cover] of game.matchAll(/\{at:[^{}]*?model:'(\w+)'[^{}]*?cover:'(\w+)'/g))assert.ok(models.find(m=>m.name===name).snow[cover],name+' has no snow that is '+cover)
+for(const [,name] of game.matchAll(/\['(\w+)','[A-Z]+\|[^']*',0x/g))assert.ok(models.find(m=>m.name===name).snow.buried,name+' at the dealer')
 assert.equal(new Set(rows.map(r=>r[2])).size,rows.length)
 console.log('PASS parked cars',models.length,'models',total.map(n=>Math.round(n/models.length)).join(' / '),'triangles')

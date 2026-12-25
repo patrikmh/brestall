@@ -5,6 +5,7 @@ import {storefront} from './storefront.js'
 import {props} from './props.js'
 import {fuelstation} from './fuelstation.js'
 import {surroundings} from './surroundings.js'
+import {outskirts} from './outskirts.js'
 import {courses} from './courses.js'
 import {forest} from './forest.js'
 import {CAST} from './yardlight.js'
@@ -21,6 +22,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  const {cloth,swap}=props({kit,rooms,scene,coarse,at})
  fuelstation({kit,rooms,coarse,at})
  surroundings({kit,rooms,coarse,at,plan})
+ outskirts({kit,coarse,at,plan})
  const course=courses({kit,at})
  power(kit,coarse)
  kit.flush();rooms.flush()

@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
 import {hazeGLSL,skyLightGLSL} from './daylight.js'
-import {siteGLSL,lampSites,lampSitesGLSL,shelters,doorways,station} from './site.js'
+import {siteGLSL,lampSites,lampSitesGLSL,shelters,doorways,station,countryGLSL} from './site.js'
 import {noiseGLSL} from './snowtex.js'
 import {groundVertex} from './groundmesh.js'
 import {trackGLSL} from './tracks.js'
@@ -59,7 +59,13 @@ float glint(vec2 p,vec3 h,float pixel){
 }`
 
 export const carLightGLSL=`
-uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame;
+uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame,bonfire;
+// Something large that burns out in the field.
+vec3 blaze(vec3 w,vec3 n){
+ if(bonfire.w<=0.)return vec3(0.);
+ vec3 d=bonfire.xyz-w;float q=dot(d,d);
+ return vec3(2.5,1.06,.17)*bonfire.w*(.30+.70*max(0.,dot(n,d)*inversesqrt(q+.01)))/(1.+q*.045);
+}
 // The two headlamps have a flat cut-off with a kick to the right, a wide
 // carpet close to the car and a narrow core that carries further out.
 vec3 headlamps(vec3 w,vec3 n,float soft,float day){
@@ -118,12 +124,13 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   mixed:{value:null},dents:{value:null},traffic:{value:null},driftMap:{value:textures.drift},grainMap:{value:textures.grain},
   trackMap:{value:tracks.texture},trackInfo:{value:tracks.info},reflection:{value:reflection},mirrorView:{value:mirrorView}}
  const material=new T.ShaderMaterial({uniforms,defines:{...coarse?{COARSE:1}:{},SHADE_TAPS:coarse?6:14},
-  vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed;${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}
+  vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed;${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}${countryGLSL}
   void main(){
    vec3 g=latticePoint();float rough=max(0.,log2(g.y*3.));
    vec4 land=textureLod(relief,siteUV(g.xz),rough);
    float h=.714*(g.y<.6?smoothDepth(fieldUV(g.xz)):texture2D(depthField,fieldUV(g.xz)).r)+land.x;
    if(land.w>.02&&g.y<1.1)h+=(textureLod(mixed,g.xz/8.,2.6+rough).a-.36)*.46*land.w*min(1.,land.x*2.);
+   h+=country(g.xz);
    v=vec3(g.x,h,g.z);lean=lampLean(v).xyz;
    gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
   }`,
@@ -132,7 +139,7 @@ varying vec3 v,lean;
 uniform sampler2D depthField,relief,planMap,kindMap,traffic,yardMap,sunMask,mixed,dents,driftMap,grainMap,reflection;
 uniform mat4 mirrorView;uniform vec3 axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
 uniform float day,night,storm,cloudCover,skyGain,seconds,fogDensity,lampNear;
-${siteGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}
+${siteGLSL}${countryGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}
 const vec2 wind=vec2(.963,.27);
 vec2 upwind(vec2 p){return vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));}
 vec2 downwind(vec2 s){return vec2(s.x*wind.x-s.y*wind.y,s.x*wind.y+s.y*wind.x);}
@@ -140,6 +147,12 @@ vec2 downwind(vec2 s){return vec2(s.x*wind.x-s.y*wind.y,s.x*wind.y+s.y*wind.x);}
 float lane(float off,float mid){
  float r=abs(abs(off-mid)-.79);
  return .026*exp(-pow((r-.46)/.1,2.))-.03*(1.-smoothstep(.16,.36,r));
+}
+// Metres to the nearest crack in the ice: where smooth noise crosses a level.
+float fissure(vec2 p,float often,float level,float lod){
+ float o=1.6/512.,n=textureLod(traffic,p*often,lod).a;
+ vec2 g=vec2(textureLod(traffic,p*often+vec2(o,0.),lod).a,textureLod(traffic,p*often+vec2(0.,o),lod).a)-n;
+ return abs(n-level)/max(length(g)*often/o,.0004);
 }
 void main(){
  vec2 p=v.xz;vec3 toEye=cameraPosition-v;float d=length(toEye);vec3 V=toEye/d;
@@ -163,6 +176,9 @@ void main(){
  if(fold<1.)tilt+=.714*(1.-fold)*smoothSlope(at);
  #endif
  vec4 land=texture2D(relief,plot);tilt+=land.yz;
+ // Beyond the map only the hills give the snow its shape.
+ vec2 rim_=abs(p-vec2(88.,-32.))-vec2(232.,280.);float abroad=smoothstep(-7.,0.,max(rim_.x,rim_.y));
+ if(abroad>0.){land.w*=1.-abroad;float e=country(p);tilt+=vec2(country(p+vec2(1.5,0.))-e,country(p+vec2(0.,1.5))-e)/1.5;}
  float bank=smoothstep(.03,.2,land.x),slabs=0.;
  if(land.w>.02){
   // Blocks that the plough has thrown up, with their own hard edges.
@@ -209,7 +225,10 @@ void main(){
  // Snow that has been driven on for a week, and what the plough has left.
  float packed=clamp((1.-smoothstep(.012,.085,depth+land.x))*.72+pressed*.5,0.,1.)*(1.-smoothstep(-.5,1.,plan.x));
  s*=1.-.62*pressed*(1.-soft*.7);
- float dirt=land.w*.55*smoothstep(.2,.75,drift.b*.5+cross_.b*.5+fine*.5+(slabs-.3)*.5)+.24*packed*smoothstep(.42,.75,wide+fine*.4);
+ // The lake: only snow that really lies there covers the ice.
+ float frozen=smoothstep(.70,.96,way.a)*(1.-max(way.r,way.g))*(1.-abroad);
+ s=mix(s,soft*.94,frozen);packed*=1.-.6*frozen;
+ float dirt=(1.-frozen)*land.w*.55*smoothstep(.2,.75,drift.b*.5+cross_.b*.5+fine*.5+(slabs-.3)*.5)+.24*packed*smoothstep(.42,.75,wide+fine*.4);
 
  // ── Fresh tracks ──
  float reach=trackReach(p);vec4 cut=vec4(0.);float pattern=0.;
@@ -298,7 +317,18 @@ void main(){
  white=clamp(white*.8+.42*smoothstep(.3,.85,veins)+.18*smoothstep(.3,.7,film)*middle,0.,1.)*(1.-wetness*.8)*(1.-cut.r*.7);
  // White ice is full of air, black ice shows the asphalt underneath.
  vec3 ice=mix(road*.8+vec3(.004,.007,.010),vec3(.33,.40,.46)*(.72+.5*veins),white*.72);
- float hoar=smoothstep(.55,.9,drift.b*.6+cross_.b*.5)*.38*(1.-wetness)*(1.-cut.r);
+ if(frozen>.01){
+  // Clear ice over dark water. White cracks reach down into it, so the deeper
+  // parts of them move against the surface as one drives past.
+  vec2 dive=V.xz/max(.22,V.y),jag=(cross_.xy-.5)*.55+(grain.xy-.5)*.10;float fine_=max(0.,log2(pixel*.0068*512.));
+  float a=fissure(p+jag,.0068,.46,fine_),b=fissure(p-dive*.11+jag,.0068,.46,fine_),c=fissure(p.yx*1.03+jag*.7+31.,.0151,.52,fine_+1.1);
+  float line=1.-smoothstep(.006,.022+pixel*.8,a),deep=(1.-smoothstep(.01,.11+pixel,b))*.45,hair=(1.-smoothstep(.002,.010+pixel*.6,c))*.55;
+  float cloud=smoothstep(.42,.74,wide*.7+veins*.35+(drift.b-.5)*.2),bubble=smoothstep(.72,.9,texture2D(mixed,p/1.9).b)*close;
+  vec3 lake=mix(vec3(.0065,.017,.024),vec3(.030,.066,.082),cloud)*(.8+.6*veins);
+  lake+=vec3(.40,.50,.56)*clamp(line*min(1.,.05/max(pixel,.012))+deep*.55*vec3(.55,.85,1.)+hair*.5+bubble*.35,0.,1.)*.62;
+  ice=mix(ice,lake,frozen);white=mix(white,cloud*.10+line*.3,frozen);
+ }
+ float hoar=smoothstep(.55,.9,drift.b*.6+cross_.b*.5)*.38*(1.-wetness)*(1.-cut.r)*(1.-.75*frozen);
  ice=mix(ice,vec3(.62,.67,.72),hoar);
  float rough=clamp(.085+.44*white+.42*hoar+.12*(1.-middle)*white+.1*slab,.06,.9);
  float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packed*(1.-loose);
@@ -328,8 +358,8 @@ void main(){
  float pit=clamp(1.-.5*(.5-drift.b)*carved-.4*max(0.,.34-slabs)*min(1.,land.w*3.)-.32*(.5-grain.b)*close*s-.42*cut.r*(1.-pattern*.5)*smoothstep(.0,.05,depth+.02),.45,1.12);
 
  // ── Light ──
- vec4 fixed_=texture2D(yardMap,plot);fixed_.rgb*=fixed_.rgb*2.;
- float open=fixed_.a*pit,sunlit=texture2D(sunMask,plot).r;sunlit*=sunlit;
+ vec4 fixed_=texture2D(yardMap,plot);fixed_.rgb*=fixed_.rgb*2.;fixed_=mix(fixed_,vec4(0.,0.,0.,.9),abroad);
+ float open=fixed_.a*pit,sunlit=texture2D(sunMask,plot).r;sunlit*=sunlit;sunlit=mix(sunlit,1.,abroad);
  vec3 sky=skyLight(N)*skyGain;
  vec3 L=sky*open+skyLight(vec3(0.,1.,0.))*skyGain*.13*(1.-fixed_.a);
  // Light goes a few millimetres into snow and comes out blue on the far side.
@@ -361,6 +391,7 @@ void main(){
  // Rough snow throws much of a low beam back at the driver.
  vec3 beams=headlamps(v,N,.12+.20*s,day)*(1.+.7*s)*step(2.2,z)+taillamps(v,N,day)*smoothstep(-.35,.15,-z-2.2);
  if(flame.w>0.){vec3 e=v-flame.xyz;beams+=vec3(1.,.3,.05)*flame.w*1.3*exp(-dot(e,e)*3.4);}
+ beams+=blaze(v,N)*(.4+.6*open);
  vec3 direct=keyTint*key*sunlit+lamps+beams;
  vec3 c=albedo*(L+direct);
 

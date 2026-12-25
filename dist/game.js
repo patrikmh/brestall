@@ -32,11 +32,13 @@ import {variants,calibrate,halfTrack,stripRise,archLift} from './coachwork.js'
 import {snowRadiance,grainsVertex,grainsFragment} from './snowlight.js'
 import {chase} from './optics.js'
 import {parkFleet,MIRROR} from './fleet.js'
+import {cast} from './wild.js'
+import {surprises,createHunt} from './surprises.js'
 import {openGarage} from './garage.js'
 import {thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
 import {DriveFeedback} from './haptics.js'
-import {survey,woods,obstacles as siteObstacles,masts,lampSites,zones} from './site.js'
+import {survey,woods,shore,obstacles as siteObstacles,masts,lampSites,zones,wreck} from './site.js'
 import {groundMesh} from './groundmesh.js'
 import {buildWorld} from './scenery.js'
 import {reserveScenery} from './reserve.js'
@@ -93,7 +95,7 @@ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=isTouch?4:key==='sky'?2:8;return t
 let clouds=surface('dusk','sky'),snowMap=surface('snow_01_Diffuse','snow'),roadMap=surface('asphalt_02_Diffuse','road'),iceMap=surface('Ice003_1K-JPG_Color','ice')
 const firn=R.isWebGLRenderer?loader.load('./art/firn.png'):null
 if(firn){firn.wrapS=firn.wrapT=T.RepeatWrapping;firn.anisotropy=isTouch?2:4}
-const climate={day:{value:0},night:{value:0},storm:{value:0},horizon:{value:new V(.34,.45,.61)},raySun:{value:new V(-1,.03,-.39)},cloudCover:{value:.56}}
+const climate={day:{value:0},night:{value:0},storm:{value:0},horizon:{value:new V(.34,.45,.61)},raySun:{value:new V(-1,.03,-.39)},cloudCover:{value:.56},aurora:{value:0},glimmer:{value:0}}
 const daylight=R.isWebGLRenderer?createDaylight({R,scene,climate,clouds,coarse:isTouch}):null
 const sky=daylight?.sky??group(scene)
 let lastReflection=-1,previousEye=new V(),previousView=new T.Quaternion()
@@ -1196,7 +1198,9 @@ function snow(x,z){
  let u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v)
  let cell=(a,b)=>data[(a&511)+((b&511)<<9)]
  let d=mix(mix(cell(i,j),cell(i+1,j),u-i),mix(cell(i,j+1),cell(i+1,j+1),u-i),v-j)
- return max(cl((d-94)/36,0,1),cl(pack.sample(x,z)*10,0,1))
+ const lying=cl(pack.sample(x,z)*10,0,1)
+ // Nothing but polished ice out on the lake, where the wind has swept it.
+ return shore(x,z)<-.5?lying:max(cl((d-94)/36,0,1),lying)
 }
 // Compacted tyre ribbons and arcs left by traffic before the snowfall.
 const worn=canvas(2048,2048,(c,w,h)=>{
@@ -1221,7 +1225,7 @@ const worn=canvas(2048,2048,(c,w,h)=>{
 worn.wrapS=worn.wrapT=T.RepeatWrapping;worn.anisotropy=4;worn.colorSpace=T.NoColorSpace
 
 // Everything about the car that lights or shades its surroundings.
-const uni={pos:{value:new T.Vector2},dir:{value:new T.Vector2},br:{value:0},rv:{value:0},flash:{value:0},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4}}
+const uni={pos:{value:new T.Vector2},dir:{value:new T.Vector2},br:{value:0},rv:{value:0},flash:{value:0},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4},bonfire:{value:new T.Vector4}}
 const axlePoints={value:new V(.735,.73,1.385)}
 const maps=daylight?planTextures(plan):null,terrain=daylight?makeTerrain(R,isTouch,maps.map):null,surfaces=daylight?snowTextures(R,isTouch):null
 const wheelMarks=daylight?wheelTracks(R,isTouch):null,seconds={value:0}
@@ -1263,19 +1267,34 @@ if(world){
 }else reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees})
 // Slots in front of the shop: sixteen metres between the columns, cars nose to
 // nose across the line in the middle. Some have stood there since yesterday,
-// some have just been brushed off and a few have only just arrived.
+// some have just been brushed off and a few have only just arrived. The dealer
+// in the south has not touched his cars all week.
 const bay=(column,side,row)=>[-58+16*column+side*2.6,-60.7+2.6*row,side*pi/2]
-const fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,coarse:isTouch,canvas,std,rows:[
- {at:bay(1,1,0),model:'saloon',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.9,snow:.9,cover:'deep',askew:.03},
- {at:bay(1,-1,3),model:'estate',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.5,cover:'swept',askew:-.04},
- {at:bay(2,1,1),model:'van',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.5,cover:'swept',askew:.02},
- {at:bay(2,-1,2),model:'hatch',colour:0x9a1418,number:'MTP 883',dirt:.55,frost:.95,snow:.9,cover:'deep',askew:.05},
- {at:bay(3,-1,0),model:'volt',colour:0xdde2e6,metallic:.3,number:'XEL 04K',dirt:.5,frost:.1,snow:.15,askew:-.03},
- {at:bay(3,1,4),model:'cross',colour:0x8298a8,metallic:.8,number:'ATJ 07B',dirt:.8,frost:.05,snow:.1,awake:1,askew:.04},
- {at:bay(5,-1,1),model:'rover',colour:0x9c8f74,number:'CRT 628',dirt:.9,frost:.8,snow:1,cover:'deep',askew:-.02},
- {at:bay(5,1,0),model:'hatch',colour:0x8e969c,metallic:1,number:'LWX 24R',dirt:.7,frost:.4,snow:.5,cover:'swept',askew:-.05},
- {at:bay(7,-1,1),model:'estate',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.9,snow:.9,cover:'deep',askew:.03},
- {at:[165.2,70.6,pi],model:'saloon',colour:0x561a20,metallic:.5,number:'KDL 516',dirt:.95,frost:.05,snow:.1}]})
+const parked=[
+ {at:bay(1,1,0),model:'saloon',name:'VIKA|1.8 GLi',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.5,snow:1,cover:'deep',askew:.03},
+ {at:bay(1,-1,3),model:'estate',name:'FALKA|2.5 T',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.4,cover:'swept',askew:-.04},
+ {at:bay(2,1,1),model:'van',name:'KARGA|320',side:'VINTERHJÄLPEN|SNÖRÖJNING · SANDNING · TAKSKOTTNING',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.7,cover:'deep',askew:.02},
+ {at:bay(2,-1,2),model:'hatch',name:'TRANA|1.4',colour:0x9a1418,number:'MTP 883',dirt:.55,frost:.45,snow:.95,cover:'deep',askew:.05},
+ {at:bay(3,-1,0),model:'volt',name:'LYS|77',colour:0x24414a,metallic:.6,number:'XEL 04K',dirt:.5,frost:.12,snow:.75,askew:-.03},
+ {at:bay(3,1,4),model:'cross',name:'RIMNER|4×4',colour:0x8298a8,metallic:.8,number:'ATJ 07B',dirt:.8,frost:.05,snow:.3,awake:1,cover:'thawed',askew:.04},
+ {at:bay(5,-1,1),model:'rover',name:'SKARV|3.0 D',colour:0x9c8f74,number:'CRT 628',dirt:.9,frost:.5,snow:1,cover:'deep',askew:-.02},
+ {at:bay(5,1,0),model:'hatch',name:'TRANA|1.6',colour:0x8e969c,metallic:1,number:'LWX 24R',dirt:.7,frost:.4,snow:.4,cover:'swept',askew:-.05},
+ {at:bay(7,-1,1),model:'estate',name:'FALKA|D4',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.55,snow:1,cover:'deep',askew:.03},
+ {at:[165.2,70.6,pi],model:'saloon',name:'VIKA|1.6 GL',colour:0x561a20,metallic:.5,number:'KDL 516',dirt:.95,frost:.05,snow:.7},
+ // The furniture shop by Runvägen.
+ {at:[-98.4,-92.6,pi/2],model:'cross',name:'RIMNER|2.0',colour:0x5b1f1c,metallic:.7,number:'FSN 330',dirt:.6,frost:.6,snow:.9,cover:'deep',askew:.04},
+ {at:[-98.2,-49.4,pi/2],model:'estate',name:'FALKA|1.8',colour:0xb9bfc3,metallic:1,number:'HUG 72E',dirt:.8,frost:.5,snow:.7,cover:'swept',askew:-.05},
+ // Somebody took a short cut through the woods. That was before the snow.
+ {at:[...wreck],model:'saloon',name:'VIKA|1.6 GL',colour:0xa8641e,number:'OJD 013',dirt:1,frost:.5,snow:1,cover:'buried'},
+ // Used cars in a row outside the dealer's hall.
+ ...[['saloon','VIKA|2.0 GLi',0x7d1a1c,'NAO 118'],['hatch','TRANA|1.2',0x1d5a86,'OLF 604'],['estate','FALKA|2.4',0x2f3d33,'RPB 39C'],['rover','SKARV|2.5 D',0x27465c,'ESG 551'],['volt','LYS|60',0xc9ced2,'YKW 90B'],['cross','RIMNER|D',0x3a3f45,'TDH 247']]
+  .map(([model,name,colour,number],i)=>({at:[116.6,173.6+5.9*i,pi/2],model,name,colour,metallic:.6,number,dirt:.35,frost:.42+.12*(i%3),snow:1,cover:'buried',askew:.03*sin(i*2.4)}))]
+const fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,pack,coarse:isTouch,canvas,std,rows:parked})
+// What hides out there. Those who have been found are remembered.
+const FOUND='brestall-paskagg-1',hunt=createHunt({saved:(()=>{try{return JSON.parse(localStorage.getItem(FOUND))}catch{return null}})(),
+ keep:list=>{try{localStorage.setItem(FOUND,JSON.stringify(list))}catch{}}})
+const secrets=world?surprises({scene,kit:world.kit,uniforms:shared,coarse:isTouch,canvas,at:above,plan,trees,obstacles,models:await cast()??{},hunt,climate}):null
+world?.kit.flush()
 if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
@@ -1693,7 +1712,9 @@ function judge(dt){
  const me={x,z,yaw,vx,vz,speed,slip,hand:handbrake(),impact}
  for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
  if(swayPoles?.(dt,me))impact=max(impact,.9)
- board.draw(referee.view())
+ const now=referee.view(),news=hunt.view(dt,now?.state==='run')
+ if(news?.fresh)chime=5
+ board.draw(news??now)
 }
 // Start over. As long as the plate shows a challenge that means the start of
 // the challenge, and from there the start of the game.
@@ -1992,7 +2013,17 @@ function plume(dt){
    1.89+rnd()*.87+load*.19,(.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),1.51+.73*rnd()+load*.61)
  }
  fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
+ wake(dt)
  mist.update(dt,x,z,sn,cs,uni.br.value)
+}
+// What the ones out there need to know about the car and about who is looking.
+const ahead=new V,watch={eye:cam.position,ahead,flame:{},spawn:(...a)=>mist.spawn(true,...a),shows:p=>{p.project(cam);return p.z<1&&abs(p.x)<.92&&abs(p.y)<1}}
+function wake(dt){
+ if(!secrets)return
+ cam.getWorldDirection(ahead);const half=Math.tan(cam.fov*pi/360),{p,energy}=exhaustFlash
+ Object.assign(watch.flame,{x:p.x,y:p.y,z:p.z,energy})
+ secrets.step(dt,Object.assign(watch,{x,z,vx,vz,speed,playing:playing&&!overlay,zoom:max(1,.8/half),tall:.5*R.domElement.height/half,night:climate.night.value,sky:mode}))
+ daylight.northern(climate.aurora.value)
 }
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
 let film=null,slow=0,headroom=0
@@ -2059,7 +2090,7 @@ function drawFrame(dt){
 }
 
 select(0)
-garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause(b){overlay=b;clear()
+garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause(b){overlay=b;clear()
  if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
 }})
 // Optional local readout. Use unmodified frame timestamps, not the clamped

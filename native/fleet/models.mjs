@@ -1,7 +1,7 @@
 // The parked cars. All of them are made up for the game: ordinary shapes from
 // different decades without a maker's name. Lengths are in metres, curves are
 // [position, value] points. See body.mjs for what each curve does.
-import {headlamp,slats,mirrorPod,handle,wipers,rearWiper,plates,pipe,fin,rails,rack,step,mast,spare,bars} from './details.mjs'
+import {headlamp,slats,all,rim,mirrorPod,handle,wipers,rearWiper,plates,pipe,fin,rails,rack,step,mast,spare,bars,badge,script,strip,studs,flush,jets,towbar,snorkel,rackLamps,ladder,livery} from './details.mjs'
 import {ease,outline} from './solid.mjs'
 
 const mask=outline([[-.77,.79],[.77,.79],[.77,1.05],[-.77,1.05]],.04)
@@ -30,16 +30,17 @@ export const models={
   hatches:[{rear:1,r:.07,poly:[[-.7,.62],[.7,.62],[.735,.9],[.6,1.36],[-.6,1.36],[-.735,.9]]}],
   lines:[{q:(x,y,z)=>y-.6-.04*(z+1.6),when:(x,y,z,n)=>z<-1.64&&n[0]>.2},{q:(x,y,z)=>y-.62,when:(x,y,z,n)=>z>1.62&&n[0]>.55},flap(-1.42,.8)],
   openings:[
-   {name:'mouth',kind:'open',angle:0,r:.03,poly:[[-.5,.255],[.5,.255],[.56,.33],[.5,.4],[-.5,.4],[-.56,.33]],fit:slats({n:3,kind:'gloss'})},
-   {name:'slot',kind:'open',angle:0,r:.012,poly:[[-.4,.595],[.4,.595],[.42,.64],[-.42,.64]],fit:slats({n:1,kind:'chrome'})}],
+   {name:'mouth',kind:'open',angle:0,r:.03,poly:[[-.5,.255],[.5,.255],[.56,.33],[.5,.4],[-.5,.4],[-.56,.33]],fit:all(slats({n:3,kind:'gloss'}),rim({kind:'plastic',r:.010}))},
+   {name:'slot',kind:'open',angle:0,r:.012,poly:[[-.4,.595],[.4,.595],[.42,.64],[-.42,.64]],fit:all(slats({n:1,kind:'chrome'}),rim({kind:'chrome',r:.0055}))}],
   lamps:[
-   {name:'head',kind:'lens',angle:34,r:.02,poly:[[.4,.605],[.62,.6],[.82,.63],[1.0,.715],[.8,.722],[.6,.7],[.42,.655]],fit:headlamp({units:[.6,.74],guide:'low'})},
-   {name:'fog',kind:'open',angle:30,r:.02,poly:[[.66,.27],[.8,.28],[.82,.38],[.7,.36]]},
+   {name:'head',kind:'lens',angle:34,r:.02,poly:[[.4,.605],[.62,.6],[.82,.63],[1.0,.715],[.8,.722],[.6,.7],[.42,.655]],fit:headlamp({units:[.6,.74],guide:'low',blink:[.84,.95]})},
+   {name:'fog',kind:'lens',angle:30,r:.02,poly:[[.66,.27],[.8,.28],[.82,.38],[.7,.36]],fit:headlamp({units:[.745],size:.034,guide:null,depth:.04})},
    {name:'tail',kind:'red',rear:1,angle:36,r:.022,poly:[[.5,.7],[.74,.68],[.98,.7],[1.02,.8],[.98,.845],[.7,.83],[.52,.79]],parts:[{kind:'white',poly:[[.5,.74],[.63,.735],[.63,.765],[.5,.765]]},{kind:'amber',poly:[[.7,.735],[1.1,.735],[1.1,.765],[.7,.765]]}]}],
-  sills:()=>.262,
+  sills:()=>.262,trims:[{kind:'plastic',g:(x,y,z)=>z<-1.72?max(y-.345-.05*(x/.6)**4,x-.66):.2}],
   rim:{style:'twin'},cabin:{shelf:[-1.35,-1.82,.95]},
-  parts:(a,part)=>[...mirrorPod(a,part,{z:.8}),...handle(a,{z:.12,y:.8}),...handle(a,{z:-.8,y:.835}),...plates(a,{front:.47,rear:.5})],
-  single:(a,part)=>[...wipers(a),...pipe(a,{x:-.5}),...fin(a,part,{z:-1.35})]
+  parts:(a,part)=>[...mirrorPod(a,part,{z:.8}),...handle(a,{z:.12,y:.8}),...handle(a,{z:-.8,y:.835}),...plates(a,{front:.47,rear:.5}),...flush(a,{y:.735,z:1.07,w:.055,h:.022}),...flush(a,{e:-1,x:.7,y:.40,w:.1,h:.026,kind:'red'}),...strip(a,{from:.93,to:-.98,y:()=>.475,r:.017,squash:.42,kind:'plastic'}),...jets(a)],
+  single:(a,part)=>[...wipers(a),...pipe(a,{x:-.5}),...fin(a,part,{z:-1.35}),...badge(a,{y:.617}),...badge(a,{e:-1,y:.895,r:.031}),...script(a,{x:.42,y:.695}),...rearWiper(a)],
+  covers:['deep','swept','buried']
  },
  // Family estate with roof rails.
  estate:{
@@ -61,14 +62,15 @@ export const models={
   hatches:[{rear:1,r:.06,poly:[[-.72,.645],[.72,.645],[.765,.95],[.625,1.4],[-.625,1.4],[-.765,.95]]}],
   lines:[{q:(x,y,z)=>y-.6,when:(x,y,z,n)=>z<-1.76&&n[0]>.2},{q:(x,y,z)=>y-.6-.05*(z-1.7),when:(x,y,z,n)=>z>1.7&&n[0]>.55},flap(-1.55,.79)],
   openings:[
-   {name:'grille',kind:'open',r:.02,poly:[[-.37,.5],[.37,.5],[.44,.665],[-.44,.665]],fit:slats({n:5,kind:'chrome',tall:.008})},
-   {name:'mouth',kind:'open',r:.03,poly:[[-.62,.255],[.62,.255],[.66,.33],[.6,.375],[-.6,.375],[-.66,.33]],fit:slats({n:2,kind:'gloss'})}],
+   {name:'grille',kind:'open',r:.02,poly:[[-.37,.5],[.37,.5],[.44,.665],[-.44,.665]],fit:all(slats({n:5,kind:'chrome',tall:.008}),rim({kind:'chrome',r:.0095,out:.004}))},
+   {name:'mouth',kind:'open',r:.03,poly:[[-.62,.255],[.62,.255],[.66,.33],[.6,.375],[-.6,.375],[-.66,.33]],fit:all(slats({n:2,kind:'gloss'}),rim({kind:'chrome',r:.0048,part:'high'}))}],
   lamps:[
-   {name:'head',kind:'lens',angle:33,r:.016,poly:[[.44,.585],[.7,.575],[.93,.61],[1.1,.695],[1.04,.722],[.75,.7],[.47,.668]],fit:headlamp({units:[.6,.76],guide:'high'})},
+   {name:'head',kind:'lens',angle:33,r:.016,poly:[[.44,.585],[.7,.575],[.93,.61],[1.1,.695],[1.04,.722],[.75,.7],[.47,.668]],fit:headlamp({units:[.6,.76],guide:'high',blink:[.88,1.02]})},
    {name:'tail',kind:'red',rear:1,angle:40,r:.02,poly:[[.68,.7],[1.0,.69],[1.08,.77],[1.07,.9],[.72,.91]],parts:[{kind:'white',poly:[[.6,.752],[.9,.75],[.9,.785],[.6,.787]]},{kind:'amber',poly:[[.6,.835],[1.2,.835],[1.2,.862],[.6,.862]]}]}],
-  sills:()=>.25,rim:{style:'ten'},cabin:{seats:[-.14],bench:-1.02,shelf:[-1.42,-2.12,.95]},
-  parts:(a,part)=>[...mirrorPod(a,part,{z:.86}),...handle(a,{z:.11,y:.805,kind:'chrome'}),...handle(a,{z:-.87,y:.835,kind:'chrome'}),...rails(a,{from:-2.02,to:.18,kind:'alloy'}),...plates(a,{front:.43,rear:.57})],
-  single:(a,part)=>[...wipers(a),...pipe(a,{x:-.55}),...pipe(a,{x:-.47}),...fin(a,part,{z:-1.75}),...rearWiper(a)]
+  sills:()=>.25,trims:[{kind:'plastic',g:(x,y,z)=>z<-2.08?max(y-.335-.06*(x/.65)**4,x-.68):.2}],rim:{style:'ten'},cabin:{seats:[-.14],bench:-1.02,shelf:[-1.42,-2.12,.95]},
+  parts:(a,part)=>[...mirrorPod(a,part,{z:.86}),...handle(a,{z:.11,y:.805,kind:'chrome'}),...handle(a,{z:-.87,y:.835,kind:'chrome'}),...rails(a,{from:-2.02,to:.18,kind:'alloy'}),...plates(a,{front:.43,rear:.57}),...strip(a,{from:.93,to:-2.12}),...strip(a,{from:.98,to:-1.04,y:()=>.37,r:.008,squash:.4}),...studs(a,{y:.44,xs:[.38,.66]}),...studs(a,{e:-1,y:.47,xs:[.24,.6]}),...flush(a,{e:-1,x:.72,y:.405,w:.12,h:.024,kind:'red'}),...jets(a)],
+  single:(a,part)=>[...wipers(a),...pipe(a,{x:-.55}),...pipe(a,{x:-.47}),...fin(a,part,{z:-1.75}),...rearWiper(a),...badge(a,{y:.585,r:.044}),...badge(a,{e:-1,y:.915}),...script(a,{x:.47,y:.735,w:.28}),...towbar(a)],
+  covers:['deep','swept','buried']
  },
  // Crossover with grey cladding around the wheels.
  cross:{
@@ -91,18 +93,20 @@ export const models={
   hatches:[{rear:1,r:.07,poly:[[-.74,.72],[.74,.72],[.78,1.05],[.64,1.55],[-.64,1.55],[-.78,1.05]]}],
   lines:[{q:(x,y,z)=>y-.7,when:(x,y,z,n)=>z<-1.76&&n[0]>.2},{q:(x,y,z)=>y-.735,when:(x,y,z,n)=>z>1.74&&n[0]>.55},flap(-1.5,.9,.08,.075)],
   trims:[
-   {kind:'plastic',g:(x,y,z,b)=>x>.35?min(b.hub(y,z)-b.arch-.052,y-.4-.02*max(0,abs(z)-1.3)):y-.4}],
+   {kind:'plastic',g:(x,y,z,b)=>x>.35?min(b.hub(y,z)-b.arch-.052,y-.4-.02*max(0,abs(z)-1.3)):y-.4},
+   {kind:'alloy',g:(x,y,z)=>abs(z)>1.86?max(x-.40-.25*(y-.33),y-.385,.315-y):.2}],
   openings:[
-   {name:'grille',kind:'open',r:.03,poly:[[-.5,.63],[.5,.63],[.58,.74],[.5,.8],[-.5,.8],[-.58,.74]],fit:slats({n:3,kind:'gloss',tall:.013})},
+   {name:'grille',kind:'open',r:.03,poly:[[-.5,.63],[.5,.63],[.58,.74],[.5,.8],[-.5,.8],[-.58,.74]],fit:all(slats({n:3,kind:'gloss',tall:.013}),rim({kind:'alloy',r:.010,out:.004}))},
    {name:'mouth',kind:'open',r:.02,poly:[[-.5,.4],[.5,.4],[.56,.52],[-.56,.52]],fit:slats({n:2,kind:'gloss'})}],
   lamps:[
    {name:'day',kind:'lens',angle:30,r:.012,poly:[[.56,.815],[.8,.82],[1.02,.855],[1.12,.9],[.9,.888],[.58,.862]],fit:headlamp({units:[],guide:'low',depth:.03})},
-   {name:'head',kind:'lens',angle:30,r:.03,poly:[[.66,.6],[.86,.605],[.93,.7],[.88,.765],[.68,.755]],fit:headlamp({units:[.79],size:.052})},
+   {name:'head',kind:'lens',angle:30,r:.03,poly:[[.66,.6],[.86,.605],[.93,.7],[.88,.765],[.68,.755]],fit:headlamp({units:[.79],size:.05,bezel:'gloss'})},
    {name:'tail',kind:'red',rear:1,angle:36,r:.018,poly:[[.42,.905],[.8,.885],[1.1,.91],[1.15,.985],[1.08,1.02],[.8,.985],[.44,.96]],parts:[{kind:'white',poly:[[.44,.922],[.62,.915],[.62,.94],[.44,.948]]}]},
    {name:'low',kind:'red',rear:1,angle:30,r:.01,poly:[[.66,.5],[.86,.505],[.86,.545],[.66,.54]],parts:[{kind:'amber',poly:[[.78,.4],[.9,.4],[.9,.6],[.78,.6]]}]}],
   rim:{style:'five',rim:.246},cabin:{hip:.68,seats:[-.12],bench:-.98,shelf:[-1.4,-2.0,1.09]},
-  parts:(a,part)=>[...mirrorPod(a,part,{z:.76,size:[.118,.088,.082]}),...handle(a,{z:.1,y:.93}),...handle(a,{z:-.84,y:.95}),...rails(a,{from:-1.86,to:.16,kind:'plastic'}),...plates(a,{front:.565,rear:.78})],
-  single:(a,part)=>[...wipers(a),...pipe(a,{x:-.5,y:.31}),...fin(a,part,{z:-1.6}),...rearWiper(a)]
+  parts:(a,part)=>[...mirrorPod(a,part,{z:.76,size:[.118,.088,.082]}),...handle(a,{z:.1,y:.93}),...handle(a,{z:-.84,y:.95}),...rails(a,{from:-1.86,to:.16,kind:'plastic'}),...plates(a,{front:.565,rear:.78}),...strip(a,{from:.86,to:-1.9,kind:'gloss',r:.008}),...studs(a,{y:.585,xs:[.4,.72]}),...studs(a,{e:-1,y:.6,xs:[.24,.6]}),...jets(a)],
+  single:(a,part)=>[...wipers(a),...pipe(a,{x:-.5,y:.31}),...fin(a,part,{z:-1.6}),...rearWiper(a),...badge(a,{y:.715,r:.042}),...badge(a,{e:-1,y:1.045}),...script(a,{x:.47,y:.80,w:.30})],
+  covers:['deep','thawed','buried']
  },
  // Electric fastback: closed nose, one bar of light front and rear.
  volt:{
@@ -126,16 +130,17 @@ export const models={
   lines:[{q:(x,y,z)=>y-.6,when:(x,y,z,n)=>z<-1.84&&n[0]>.2},{q:(x,y,z)=>y-.56,when:(x,y,z,n)=>z>1.84&&n[0]>.5},{q:(x,y,z)=>y-.44,when:(x,y,z,n)=>n[2]>.6&&x<.55},
    {q:(x,y,z)=>max(abs(z-.13)-.115,abs(y-.79)-.014),when:(x,y,z,n)=>n[0]>.5},{q:(x,y,z)=>max(abs(z+.86)-.115,abs(y-.838)-.014),when:(x,y,z,n)=>n[0]>.5},
    {q:(x,y,z)=>x-.62+.1*(z+.6)**2,when:(x,y,z,n,b)=>n[1]>.8&&y>1.3&&z<.1&&z>-1.3}],
-  trims:[{kind:'gloss',g:(x,y,z,b)=>y>1.15&&z<.6?max(b.sideG(x,y,z)+.035,abs(z+.56)-.86):.2}],
+  trims:[{kind:'gloss',g:(x,y,z)=>z<-2.0?max(y-.335-.05*(x/.6)**4,x-.68):.2},{kind:'gloss',g:(x,y,z,b)=>y>1.15&&z<.6?max(b.sideG(x,y,z)+.035,abs(z+.56)-.86):.2}],
   openings:[{name:'mouth',kind:'open',r:.03,poly:[[-.52,.215],[.52,.215],[.58,.26],[.5,.305],[-.5,.305],[-.58,.26]],fit:slats({n:1,kind:'gloss'})}],
   lamps:[
    {name:'bar',kind:'lens',angle:0,r:.006,poly:[[-.5,.612],[.5,.612],[.5,.63],[-.5,.63]],fit:headlamp({units:[],guide:'low',depth:.015,bezel:'white'})},
-   {name:'head',kind:'lens',angle:38,r:.016,poly:[[.42,.585],[.66,.57],[.92,.6],[1.06,.66],[1.0,.682],[.74,.655],[.44,.635]],fit:headlamp({units:[.6,.71,.82],size:.024,guide:'high'})},
+   {name:'head',kind:'lens',angle:38,r:.016,poly:[[.42,.585],[.66,.57],[.92,.6],[1.06,.66],[1.0,.682],[.74,.655],[.44,.635]],fit:headlamp({units:[.6,.71,.82],size:.024,guide:'high',bezel:'gloss',blink:[.9,.99]})},
    {name:'tail',kind:'red',rear:1,angle:0,r:.012,reach:-2.0,poly:[[-.8,.86],[.8,.86],[.8,.895],[-.8,.895]]},
    {name:'end',kind:'red',rear:1,angle:42,r:.016,poly:[[.62,.8],[.9,.79],[1.13,.86],[1.15,.905],[.9,.9],[.64,.895]],parts:[{kind:'amber',poly:[[.62,.81],[.86,.8],[.86,.822],[.62,.832]]}]}],
   sills:()=>.225,rim:{style:'aero',cap:'dark'},cabin:{hip:.5,seats:[-.18],bench:-1.05,shelf:[-1.42,-1.95,.99],tone:'cabin',dash:-.03,deep:.4},
-  parts:(a,part)=>[...mirrorPod(a,part,{z:.86,size:[.105,.06,.075],base:'gloss'}),...plates(a,{front:.38,rear:.74})],
-  single:(a,part)=>[...wipers(a)]
+  parts:(a,part)=>[...mirrorPod(a,part,{z:.86,size:[.105,.06,.075],base:'gloss'}),...plates(a,{front:.38,rear:.74}),...strip(a,{from:.98,to:-1.96,kind:'gloss',r:.007}),...studs(a,{y:.44,xs:[.36,.66]}),...studs(a,{e:-1,y:.48,xs:[.24,.6]}),...flush(a,{e:-1,x:.74,y:.40,w:.14,h:.018,kind:'red'}),...jets(a)],
+  single:(a,part)=>[...wipers(a),...badge(a,{y:.665,r:.03}),...script(a,{x:.45,y:.80,w:.22,h:.036})],
+  covers:['buried']
  },
  // Plain saloon from the nineties with black bumpers.
  saloon:{
@@ -160,19 +165,20 @@ export const models={
    {kind:'plastic',g:(x,y,z)=>abs(z)>1.62||x<.6?abs(y-.38)-.158:.2},
    {kind:'plastic',g:(x,y,z,b)=>x>.6&&b.hub(y,z)>b.arch+.03&&abs(z)<1.62?abs(y-.555)-.026:.2}],
   openings:[
-   {name:'grille',kind:'open',r:.01,poly:[[-.34,.572],[.34,.572],[.34,.69],[-.34,.69]],fit:slats({n:5,kind:'plastic',tall:.006})},
+   {name:'grille',kind:'open',r:.01,poly:[[-.34,.572],[.34,.572],[.34,.69],[-.34,.69]],fit:all(slats({n:5,kind:'plastic',tall:.006}),rim({kind:'chrome',r:.007,out:.003}))},
    {name:'mouth',kind:'open',r:.01,poly:[[-.42,.262],[.42,.262],[.42,.33],[-.42,.33]],fit:slats({n:2,kind:'plastic'})}],
   lamps:[
-   {name:'head',kind:'lens',angle:10,r:.012,poly:[[.36,.572],[.63,.572],[.635,.69],[.365,.69]],fit:headlamp({units:[.5],size:.05,depth:.06,bezel:'mirror',guide:null})},
+   {name:'head',kind:'lens',angle:10,r:.012,poly:[[.36,.572],[.63,.572],[.635,.69],[.365,.69]],fit:all(headlamp({units:[.5],size:.052,depth:.06,bezel:'mirror',guide:null}),rim({kind:'gloss',r:.005}))},
    {name:'blink',kind:'amber',angle:45,r:.01,poly:[[.6,.575],[.77,.575],[.77,.69],[.6,.69]]},
    {name:'tail',kind:'red',rear:1,angle:40,r:.014,poly:[[.5,.585],[.84,.585],[.84,.77],[.52,.77]],parts:[{kind:'amber',poly:[[.4,.715],[1,.715],[1,.8],[.4,.8]]},{kind:'white',poly:[[.4,.66],[.6,.66],[.6,.715],[.4,.715]]}]}],
   rim:{style:'cover',rim:.198,cap:'alloy'},cabin:{hip:.5,x:.35,seats:[-.18],bench:-.98,benchHalf:.56,shelf:[-1.12,-1.5,.93]},
-  parts:(a,part)=>[...mirrorPod(a,part,{z:.68,kind:'plastic',size:[.09,.06,.05],out:.075}),...handle(a,{z:-.01,y:.775,kind:'plastic',long:.085}),...handle(a,{z:-.82,y:.785,kind:'plastic',long:.085}),...plates(a,{front:.42,rear:.655})],
-  single:(a,part)=>[...wipers(a),...pipe(a,{x:.45,r:.022}),...mast(a,{x:-.55,z:.2})]
+  parts:(a,part)=>[...mirrorPod(a,part,{z:.68,kind:'plastic',size:[.09,.06,.05],out:.075}),...handle(a,{z:-.01,y:.775,kind:'plastic',long:.085}),...handle(a,{z:-.82,y:.785,kind:'plastic',long:.085}),...plates(a,{front:.42,rear:.655}),...flush(a,{y:.70,z:.99,w:.05,h:.026}),...strip(a,{from:.74,to:-1.28,r:.0052}),...jets(a)],
+  single:(a,part)=>[...wipers(a),...pipe(a,{x:.45,r:.022}),...mast(a,{x:-.55,z:.2}),...badge(a,{y:.632,r:.033}),...badge(a,{e:-1,y:.80,r:.028}),...script(a,{x:.33,y:.79,w:.26,h:.036})],
+  covers:['deep','buried']
  },
  // Square off-roader with the spare wheel on the tailgate.
  rover:{
-  front:1.98,rear:-2.02,axle:1.25,wheel:.385,arch:.45,archY:.4,sill:.41,waist:.78,tuck:.03,half:.86,plan0:.85,tall:1.86,
+  near:7700,front:1.98,rear:-2.02,axle:1.25,wheel:.385,arch:.45,archY:.4,sill:.41,waist:.78,tuck:.03,half:.86,plan0:.85,tall:1.86,
   belt:[[-2.02,1.235],[-1,1.235],[0,1.23],[.8,1.215],[1.3,1.19],[1.7,1.16],[1.98,1.135]],
   plan:[[-2.02,.835],[-1,.848],[0,.85],[1,.846],[1.98,.815]],
   crown:[[-2,.02],[0,.025],[1,.04],[1.98,.03]],crease:[[-2.02,1.14],[0,1.14],[1.98,1.09]],lean:.24,creaseR:.012,
@@ -193,14 +199,15 @@ export const models={
    {kind:'plastic',g:(x,y,z,b)=>x>.5?b.hub(y,z)-b.arch-.075:.2},
    {kind:'plastic',g:(x,y,z)=>y-.58+(abs(z)<1.6&&x>.5?.09:0)},
    {kind:'gloss',g:(x,y,z)=>z>1.6?mask(x,y):.2}],
-  openings:[{name:'grille',kind:'open',r:.02,poly:[[-.4,.82],[.4,.82],[.43,1.02],[-.43,1.02]],fit:slats({n:3,kind:'dark',tall:.02,deep:.03})}],
+  openings:[{name:'grille',kind:'open',r:.02,poly:[[-.4,.82],[.4,.82],[.43,1.02],[-.43,1.02]],fit:all(slats({n:3,kind:'dark',tall:.02,deep:.03}),rim({kind:'chrome',r:.007}))}],
   lamps:[
-   {name:'head',kind:'lens',angle:0,r:.03,poly:[[.475,.82],[.735,.82],[.735,1.02],[.475,1.02]],fit:headlamp({units:[.605],size:.09,depth:.06,bezel:'mirror',guide:null})},
+   {name:'head',kind:'lens',angle:0,r:.03,poly:[[.475,.82],[.735,.82],[.735,1.02],[.475,1.02]],fit:all(headlamp({units:[.605],size:.09,depth:.06,bezel:'alloy',guide:null}),rim({kind:'chrome',r:.006}))},
    {name:'blink',kind:'amber',angle:0,r:.012,poly:[[.5,.69],[.7,.69],[.7,.74],[.5,.74]]},
    {name:'tail',kind:'red',rear:1,angle:0,r:.012,poly:[[.715,.68],[.805,.68],[.805,.96],[.715,.96]],parts:[{kind:'amber',poly:[[.6,.87],[.9,.87],[.9,1],[.6,1]]},{kind:'white',poly:[[.6,.78],[.9,.78],[.9,.87],[.6,.87]]}]}],
   rim:{style:'six',rim:.225,wide:1.12,finish:'alloy'},cabin:{hip:.86,seats:[-.32],bench:-1.12,deep:.36,dash:.0},
-  parts:(a,part)=>[...mirrorPod(a,part,{z:.62,kind:'plastic',size:[.095,.115,.06],out:.09,y:1.36}),...handle(a,{z:-.09,y:1.16,kind:'plastic',long:.075}),...handle(a,{z:-.92,y:1.16,kind:'plastic',long:.075}),...step(a),...bars(a),...rack(a),...plates(a,{front:.52,rear:.53})],
-  single:(a,part)=>[...wipers(a),...spare(a)]
+  parts:(a,part)=>[...mirrorPod(a,part,{z:.62,kind:'plastic',size:[.095,.115,.06],out:.09,y:1.36}),...handle(a,{z:-.09,y:1.16,kind:'plastic',long:.075}),...handle(a,{z:-.92,y:1.16,kind:'plastic',long:.075}),...step(a),...bars(a),...rack(a),...rackLamps(a),...plates(a,{front:.52,rear:.53}),...flush(a,{y:1.06,z:1.72,w:.06,h:.03})],
+  single:(a,part)=>[...wipers(a),...spare(a),...snorkel(a),...badge(a,{y:.92,r:.05}),...script(a,{x:.46,y:.70,w:.30,h:.05}),...rearWiper(a)],
+  covers:['deep','buried']
  },
  // Delivery van.
  van:{
@@ -228,13 +235,14 @@ export const models={
    {kind:'plastic',g:(x,y,z)=>x>.6&&z<-.62&&z>-2.36?abs(y-1.13)-.016:.2},
    {kind:'glass',g:(x,y,z)=>z<-2.4?max(abs(x-.4)-.27,abs(y-1.5)-.2):.2}],
   openings:[
-   {name:'grille',kind:'open',r:.03,poly:[[-.5,.62],[.5,.62],[.56,.7],[.5,.76],[-.5,.76],[-.56,.7]],fit:slats({n:2,kind:'plastic',tall:.012})},
+   {name:'grille',kind:'open',r:.03,poly:[[-.5,.62],[.5,.62],[.56,.7],[.5,.76],[-.5,.76],[-.56,.7]],fit:all(slats({n:2,kind:'plastic',tall:.012}),rim({kind:'chrome',r:.006}))},
    {name:'mouth',kind:'open',r:.02,poly:[[-.55,.36],[.55,.36],[.55,.47],[-.55,.47]],fit:slats({n:3,kind:'plastic'})}],
   lamps:[
-   {name:'head',kind:'lens',angle:36,r:.03,poly:[[.56,.66],[.84,.645],[1.0,.7],[1.12,.9],[1.04,.93],[.84,.85],[.6,.8]],fit:headlamp({units:[.72,.88],size:.05,guide:'low'})},
+   {name:'head',kind:'lens',angle:36,r:.03,poly:[[.56,.66],[.84,.645],[1.0,.7],[1.12,.9],[1.04,.93],[.84,.85],[.6,.8]],fit:headlamp({units:[.72,.88],size:.05,guide:'low',blink:[.98,1.06]})},
    {name:'tail',kind:'red',rear:1,angle:0,r:.02,poly:[[.79,.72],[.885,.72],[.885,1.2],[.79,1.2]],parts:[{kind:'amber',poly:[[.7,1.06],[1,1.06],[1,1.3],[.7,1.3]]},{kind:'white',poly:[[.7,.9],[1,.9],[1,1.06],[.7,1.06]]}]}],
   rim:{style:'steel',rim:.222,finish:'steel',cap:'dark'},cabin:{hip:.72,x:.45,seats:[.95],bench:null,deep:.5,belts:false,wall:.46},
-  parts:(a,part)=>[...mirrorPod(a,part,{z:1.52,y:1.33,kind:'plastic',size:[.1,.15,.075],out:.12}),...handle(a,{z:.78,y:1.03,kind:'plastic'}),...plates(a,{front:.53,rear:.66})],
-  single:(a,part)=>[...wipers(a),...mast(a,{x:0,z:1.05})]
+  parts:(a,part)=>[...mirrorPod(a,part,{z:1.52,y:1.33,kind:'plastic',size:[.1,.15,.075],out:.12}),...handle(a,{z:.78,y:1.03,kind:'plastic'}),...plates(a,{front:.53,rear:.66}),...livery(a,{z0:-2.02,z1:-.72,y:1.40,h:.40}),...flush(a,{y:.80,z:1.04,w:.055,h:.026}),...jets(a)],
+  single:(a,part)=>[...wipers(a),...mast(a,{x:0,z:1.05}),...ladder(a),...badge(a,{y:.80,r:.046}),...script(a,{x:.46,y:.86,w:.34,h:.05}),...towbar(a)],
+  covers:['deep']
  }
 }

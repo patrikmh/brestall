@@ -4,13 +4,38 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 
 
 ## Starta spelet
 
-Version 29 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 30 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Skog, sjö, snöiga bilar och påskägg i version 30
+
+[Se de parkerade bilarna i version 29 och 30](docs/parkerade-v30.webp) och [utkanterna i version 29 och 30](docs/utkanter-v30.webp). Bilderna i varje par är tagna från samma plats en klar eftermiddag. Vill du leta själv ska du vänta med [bilderna på påskäggen](docs/paskagg-v30.webp).
+
+**De parkerade bilarna**
+
+- **Snön** – ligger tjockt på tak, huvar, speglar, takräcken och kofångare, och har glidit eller borstats av på olika sätt. På en suv som nyss har kommit fram har huven smält ren. Hos bilhandlaren står sex bilar som inte har rörts på hela veckan.
+- **Drivor** – snön har blåst ihop runt hjulen och längs sidorna. Den är tunnare i lä under bilen.
+- **Detaljer** – alla sju modeller har fått nya strålkastare, emblem och modellnamn. Kombin och skåpbilen har dragkrok. Terrängbilen har snorkel och extraljus på taket, och skåpbilen har stege och text på sidorna.
+
+Spelets Volvobilar är oförändrade.
+
+**Utkanterna**
+
+- **Sjön** – norr om macken ligger blank is med sprickor på djupet. Du kan köra på den, och greppet är därefter.
+- **Skogen** – har fått tallar, stubbar, vindfällen och stenblock, och fortsätter över kullarna bortom vallen i stället för att ta slut.
+- **Gården** – en röd stuga med adventsljusstakar, ladugård, snögubbar och snölykta i nordost.
+- **Vägkanterna** – timmervältor, ensilagebalar, gärdsgårdar, stenmurar, ett jakttorn, en brygga och torrt gräs.
+
+**Påskäggen**
+
+Det finns sju. Tryck V för att se hur många du har hittat och få en ledtråd till resten. Webbläsaren sparar dem. Ingen i skogen kommer till skada, hur du än kör.
+
+Platserna finns i `site.js` och beteendet i `surprises.js`. Kör `node tests/wild.mjs` när du har ändrat något där. Testet jagar älgen med en simulerad bil från varje plats och kontrollerar att han kommer undan.
 
 ## Fyra utmaningar i version 29
 
@@ -183,7 +208,7 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 ## Utveckling
 
-`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen och verktyget som formar de parkerade bilarna.
+`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen och verktygen som formar de parkerade bilarna, djuren och människorna.
 
 Bilarna är uppdelade i flera moduler.
 
@@ -200,7 +225,7 @@ Bilarna är uppdelade i flera moduler.
 | `tyres.js` | Vinterdäck med mönster |
 | `coachfinish.js` | Fälgar och slask |
 | `fleet.js`, `fleetcoat.js` | De parkerade bilarna: placering, lack, glas, frost och smuts |
-| `inflate.js` | Packar upp bilmodellerna i `art/fleet.bin` |
+| `inflate.js` | Packar upp modellerna i `art/fleet.bin` och `art/wild.bin` |
 
 Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.
 
@@ -215,7 +240,9 @@ Omgivningen byggs av de här modulerna.
 | `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, snökorn i farten, snödrev och ljuset på dem |
 | `daylight.js`, `yardlight.js`, `film.js` | Himmel och dis, lampor och skuggor, exponering och glöd |
 | `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
-| `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |
+| `surroundings.js`, `props.js`, `forest.js` | Grannhus och gården, föremål på parkeringen och skog |
+| `outskirts.js` | Det som står längs kanterna: balar, timmer, stenar, staket, brygga och torn |
+| `wild.js`, `surprises.js` | Djuren och människorna, och alla påskägg |
 | `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
 | `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
@@ -231,6 +258,8 @@ npm test
 För att bygga om WebAssembly-filerna kör du `sh native/build.sh` med clang och wasm-ld från LLVM 15 eller senare. Med Zig 0.12 kör du `ZIG=zig sh native/build.sh`. För att återskapa snötexturen kör du `node native/firn.mjs`.
 
 De parkerade bilarna beskrivs med kurvor och mått i `native/fleet/models.mjs`. Kör `node native/fleet/build.mjs` när du har ändrat något där. Skriptet räknar fram karosser, hjul, kupéer, snö och tre detaljnivåer och skriver `dist/art/fleet.bin`. Det tar ungefär tre minuter på två processorkärnor. Vilka bilar som står var, med lack, skylt, frost och snö, ställer du in i `game.js`.
+
+Älgen, haren, tomten och pimplaren formas i `native/wild/`. Kör `node native/wild/build.mjs` när du har ändrat något där. Det tar ungefär 20 sekunder och skriver `dist/art/wild.bin`.
 
 ## Material
 

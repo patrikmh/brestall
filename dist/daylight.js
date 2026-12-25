@@ -7,7 +7,7 @@ const {sin,cos,PI,max,min,hypot}=Math
 const cl=(x,a,b)=>max(a,min(b,x)),smooth=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)}
 
 const heavens=`
-uniform sampler2D clouds;uniform float day,night,storm,cloudCover;uniform vec3 horizon,raySun;
+uniform sampler2D clouds;uniform float day,night,storm,cloudCover,aurora,glimmer;uniform vec3 horizon,raySun;
 uint scatter(uint n){n^=n>>16;n*=2654435769u;n^=n>>15;n*=2246822519u;return n^(n>>13);}
 float roll(float i,float salt){return float(scatter(uint(int(i))+uint(int(salt))*7919u)&65535u)/65535.;}
 // The height of a rank of trees along the horizon: pointed spruces with round
@@ -47,6 +47,19 @@ vec3 skyline(vec3 c,vec3 n,float fine,out float hidden){
   c+=lamp*dark*(1.15*(1.-smoothstep(size*.5,size*1.5,d))*min(1.,.00065/size*1.6)+.17*exp(-d*d*56000.)+.05*exp(-d*260.));
  }
  return mix(c,mix(wood,far,min(.97,.42+thick)),near);
+}
+// Curtains of green light in the north. Each one hangs along a slow wave. It is
+// sharp below, fades upwards and is drawn out into rays.
+float fray(float x){float i=floor(x),f=fract(x);f*=f*(3.-2.*f);return mix(roll(i,61.),roll(i+1.,61.),f);}
+vec3 northern(vec3 n){
+ float turn=atan(n.x,-n.z),h=asin(clamp(n.y,0.,1.)),t=glimmer;vec3 sum=vec3(0.);
+ for(int k=0;k<3;k++){
+  float q=float(k),w=turn*(1.+.14*q)+q*1.7,low=.13+.15*q+.065*sin(w*1.7+t*.043+q)+.032*sin(w*4.3-t*.071+q*2.)+.010*sin(w*13.+t*.16);
+  float fold=w*30.+7.*sin(w*3.1+t*.06)+3.*sin(w*7.7-t*.09),up=h-low,rays=.30+.75*fray(fold+t*.35)*(.55+.45*fray(fold*3.7-t*.8));
+  float band=smoothstep(-.008,.020,up)*exp(-max(0.,up)*(5.2+4.*fray(fold*.6+40.)))+.16*exp(-abs(up)*9.),lit=smoothstep(-.5,.9,sin(w*1.3+t*.05+q*2.2)+.2*sin(w*3.7-t*.08));
+  sum+=mix(vec3(.10,1.,.45),vec3(.52,.16,.80),smoothstep(.05,.36,up+.05*rays))*band*rays*lit*(1.-.24*q);
+ }
+ return sum*smoothstep(-.55,.45,-n.z);
 }
 // Stars, moon and sun are left out when the sky is measured as a light source.
 vec3 heaven(vec3 n,float discs){
@@ -103,6 +116,7 @@ vec3 heaven(vec3 n,float discs){
   float weight=fract((seed.x+seed.y*9.5)*(seed.y+seed.x*29.84));
   float pin=1.-smoothstep(.0,.106+min(.082,fwidth(stars.y)*.36),length(fract(stars)-.5));
   light+=vec3(.36,.45,.58)*pin*smoothstep(.986,1.,weight)*night*clear*smoothstep(.088,.217,h);
+  if(aurora>.001&&h>.0)light+=northern(n)*aurora*(1.-hidden)*.34;
  }
  return light;
 }`
@@ -145,7 +159,7 @@ float yardShade(vec3 w,vec3 n){
 // Every fogged material gets the coloured haze. The arrays are shared by
 // reference, so one update reaches all of them.
 const ring=Array.from({length:5},()=>new T.Vector3(.1,.13,.2))
-const sh=Array.from({length:9},()=>new T.Vector3)
+const sh=Array.from({length:9},()=>new T.Vector3),AURORA=new T.Vector3(.0011,.0066,.0036)
 function patchFog(){
  const chunk=T.ShaderChunk
  if(chunk.fog_pars_fragment.includes('hazeRing'))return
@@ -192,7 +206,10 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
  const bytes=new Uint8Array(N*6*(N+2)*4)
  const uniforms={skySH:{value:sh},hazeRing:{value:ring},keyDir:{value:new T.Vector3(0,1,0)},keyTint:{value:new T.Vector3},
   skyGain:{value:1},yardSun:{value:null},yardSunView:{value:new T.Matrix4},yardSunInfo:{value:new T.Vector4}}
- const mean=new T.Vector3
+ const mean=new T.Vector3,plain=Array.from({length:4},()=>new T.Vector3)
+ // The snow takes on some of the green as well.
+ let green=0
+ function northern(level){if(level===green)return;green=level;plain.forEach((v,b)=>sh[b].copy(v).addScaledVector(AURORA,level*[1,.75,-.6,0][b]))}
  // Project the measured sky on nine harmonics, already convolved with the
  // cosine lobe. The lower half is the light that comes back from the snow.
  function gather(bounce){
@@ -222,6 +239,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   // cannot hold of the afterglow is given back to the terms that lean.
   const low=1+.95*(1-day.value)*(1-night.value)*(1-.6*climate.storm.value)+.25*night.value
   raw.forEach((c,b)=>sh[b].set(...adapt(c)).multiplyScalar(kernel[b]*norm[b]*(b>1&&b<6?low:1)))
+  plain.forEach((v,b)=>v.copy(sh[b]));const level=green;green=0;northern(level)
   mean.set(...adapt(up))
   const fit=Array.from({length:5},()=>[0,0,0]),n=N*6
   for(let i=0;i<n;i++){
@@ -255,5 +273,5 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   uniforms.skyGain.value=1.22+2.2*(1-day)*(1-night)+3.*night+day*cloudCover*.42
   return key
  }
- return {sky,uniforms,look,change,gather,mean,key,coarse}
+ return {sky,uniforms,look,change,gather,northern,mean,key,coarse}
 }

@@ -8,7 +8,7 @@ import {siteGLSL,lampSites} from './site.js'
 // vertex carries its own colour, gloss, metal and kind of surface, so a zinc
 // post, a brick wall and a cushion of snow can be drawn in the same call.
 const {max,min,abs,hypot,sin,cos,PI,floor,sqrt}=Math
-export const kinds={paint:0,zinc:1,concrete:2,plastic:3,cladding:4,wood:5,brick:6,steel:7,light:8,pane:9,snow:10,reflex:11,ice:12,cloth:13,tiles:14,print:15,render:16,bark:17,leaf:18}
+export const kinds={paint:0,zinc:1,concrete:2,plastic:3,cladding:4,wood:5,brick:6,steel:7,light:8,pane:9,snow:10,reflex:11,ice:12,cloth:13,tiles:14,print:15,render:16,bark:17,leaf:18,straw:19}
 const colour=new T.Color
 // night: a lamp that is only lit after dark. glow: 1 is as bright as paper.
 export function paint(hex,rough=.5,metal=0,kind='paint',{glow=0,night=0,wear=.5}={}){
@@ -96,6 +96,11 @@ const surface=`
   if(ink.a<.4)discard;
   base=ink.rgb*base;dent*=.02;
  }else if(kitKind==16){base*=.9+.15*stain.a;dent*=.25;}
+ else if(kitKind==19){
+  // Straw: stalk beside stalk along the bundle, with dark gaps in between.
+  float stalk=texture2D(wearMap,vec2(kitUV2.x*9.,kitUV2.y*.21)).a,clump=texture2D(wearMap,vec2(kitUV2.x*2.3+.4,kitUV2.y*.13+kitUV2.x*.3)).a;
+  base*=(.34+.95*smoothstep(.12,.72,stalk))*(.72+.55*clump);base=mix(base,base.rgr*vec3(1.05,.86,.42),.35*clump);dent*=.8;
+ }
  else if(kitKind==17){base*=.4+1.1*texture2D(wearMap,vec2(kitUV.x*3.1,kitUV.y*.35)).a;dent*=1.2;}
  else if(kitKind==18){
   // Clipped branches: dark gaps, dull green tips and frost on the outermost.
@@ -156,7 +161,7 @@ export function kitMaterial({uniforms,textures,coarse,pane=false,lofty=false}){
    float kitSun=yardShade(kitAt,kitBase),kitFace=max(0.,dot(kitN,keyDir));
    vec3 kitGround=lampTint*kitWide.r+shopTint*kitWide.g+coldTint*kitWide.b;
    vec3 kitLamps=lampTint*kitLamp.r*kitLamp.r*2.5+shopTint*kitLamp.g*kitLamp.g*2.5+coldTint*kitLamp.b*kitLamp.b*2.5;
-   vec3 kitBeams=headlamps(kitAt,kitN,.02,day)+taillamps(kitAt,kitN,day);
+   vec3 kitBeams=headlamps(kitAt,kitN,.02,day)+taillamps(kitAt,kitN,day)+blaze(kitAt,kitN);
    // Light from the sky, from the lamps and what the snow throws back up.
    vec3 kitDiffuse=skyLight(kitN)*skyGain*kitOpen+kitGround*max(0.,.42-.42*kitN.y)*.7+kitLamps+kitBeams;
    reflectedLight.directDiffuse+=kitDiffuse*material.diffuseColor;
@@ -328,23 +333,25 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    },
    cyl(x,y,z,r,h,paint,opt={}){put(round(r,opt.r2??r,h,opt.n??(detail?8:12),opt.caps??2),turn(x,y,z,opt),paint);return kit},
    // A pipe through points in space.
-   tube(points,r,paint,{n=6,closed=false,bend=.16,step=2}={}){
+   tube(points,r,paint,{n=6,closed=false,bend=.16,step=2,along=false}={}){
     const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed,'catmullrom',bend)
     const g=new T.TubeGeometry(curve,max(1,Math.round(points.length*step)),r,n,closed)
-    put({p:g.attributes.position.array,n:g.attributes.normal.array,f:g.index.array},new T.Matrix4,paint);g.dispose();return kit
+    const uv=along?g.attributes.uv.array.map((_,i,a)=>a[i^1]):null
+    put({p:g.attributes.position.array,n:g.attributes.normal.array,f:g.index.array},new T.Matrix4,paint,false,uv);g.dispose();return kit
    },
    // A straight bar between two points.
    bar(a,b,r,paint,n=6){
     const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),l=d.length()
     put(round(r,r,l,n,2),new T.Matrix4().compose(A.add(B).multiplyScalar(.5),new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()),one),paint);return kit
    },
-   // Sheet between rows of points. flat keeps the facets.
-   sheet(rows,paint,{flat=false,flip=false,pane=false}={}){
+   // Sheet between rows of points. flat keeps the facets. along tells the
+   // material how far round and how far along each point is.
+   sheet(rows,paint,{flat=false,flip=false,pane=false,along=false}={}){
     const p=[],f=[],w=rows[0].length
     rows.forEach((row,j)=>row.forEach((pt,i)=>{p.push(...pt);if(i&&j){const a=j*w+i;flip?f.push(a-w-1,a,a-w,a-w-1,a-1,a):f.push(a-w-1,a-w,a,a-w-1,a,a-1)}}))
     let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(f)
     if(flat)g=g.toNonIndexed();g.computeVertexNormals()
-    put({p:g.attributes.position.array,n:g.attributes.normal.array,f:g.index?.array??Array.from({length:p.length&&g.attributes.position.count},(_,i)=>i)},new T.Matrix4,paint,pane);return kit
+    put({p:g.attributes.position.array,n:g.attributes.normal.array,f:g.index?.array??Array.from({length:p.length&&g.attributes.position.count},(_,i)=>i)},new T.Matrix4,paint,pane,along?rows.flatMap((row,j)=>row.flatMap((_,i)=>[i/(w-1),j/(rows.length-1)])):null);return kit
    },
    mesh(g,paint,opt={}){
     put({p:g.attributes.position.array,n:g.attributes.normal.array,f:g.index?.array??Array.from({length:g.attributes.position.count},(_,i)=>i)},opt.matrix??turn(opt.x??0,opt.y??0,opt.z??0,opt),paint);return kit

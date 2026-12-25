@@ -1,5 +1,6 @@
 import {paint,paints as P,lettering} from './yardkit.js'
 import {halls,limit,lines,heaps,polygon,follow} from './site.js'
+import {elk} from './outskirts.js'
 
 // The roads and what lies along them: marker sticks, signs, rails, the bank
 // with a barrier where the track ends, and the neighbours' buildings.
@@ -24,7 +25,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  kit.repeat(stick,sticks)
  // ── Signs. Heading 0 faces south. ──
  const metal=shape=>(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#8f979c';c.beginPath();shape(c,W,H);c.fill()}
- const backs={plain:metal((c,W,H)=>c.rect(0,0,W,H)),round:metal((c,W,H)=>c.arc(W/2,H/2,W/2-1,0,7)),yield:metal((c,W,H)=>{c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W/2,H)})}
+ const backs={plain:metal((c,W,H)=>c.rect(0,0,W,H)),round:metal((c,W,H)=>c.arc(W/2,H/2,W/2-1,0,7)),yield:metal((c,W,H)=>{c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W/2,H)}),warn:metal((c,W,H)=>{c.moveTo(0,H);c.lineTo(W,H);c.lineTo(W/2,0)})}
  function sign(x,z,ry,plates){
   const g=kit.at(x,at(x,z)*.35,z,ry),f=g.at(0,0,0).fine();g.cyl(0,1.55,0,.032,3.2,P.zinc,{n:8});f.cap(0,3.15,0,.08,.08,.05,{nx:2,nz:2,over:.01})
   for(const {y,w,h,px=256,draw,shape,glow=.1} of plates){
@@ -36,10 +37,14 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  const street=name=>({y:2.75,w:.32+name.length*.115,h:.24,px:Math.round(130+name.length*46),draw:(c,W,H)=>text(name,'#ffffff','#1c5fae')(c,W,H)})
  const limit30=v=>({y:2.35,w:.62,h:.62,shape:'round',draw:(c,W,H)=>{c.clearRect(0,0,W,H);c.beginPath();c.arc(W/2,H/2,W/2-2,0,7);c.fillStyle='#c4211c';c.fill();c.beginPath();c.arc(W/2,H/2,W*.385,0,7);c.fillStyle='#ffd21f';c.fill();c.fillStyle='#14161a';c.font='900 '+H*.46+'px Arial';c.textAlign='center';c.fillText(v,W/2,H*.665)}})
  const yieldTo={y:2.3,w:.86,h:.76,shape:'yield',draw:(c,W,H)=>{c.clearRect(0,0,W,H);const t=(q,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(q*1.73,q);c.lineTo(W-q*1.73,q);c.lineTo(W/2,H-q*2);c.closePath();c.fill()};t(2,'#c4211c');t(W*.085,'#ffd21f')}}
+ // Beware of the moose, and for how far.
+ const beware={y:2.62,w:.92,h:.80,shape:'warn',px:320,draw:(c,W,H)=>{c.clearRect(0,0,W,H);const t=(q,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(W/2,q*2);c.lineTo(W-q*1.73,H-q);c.lineTo(q*1.73,H-q);c.closePath();c.fill()};t(2,'#c4211c');t(W*.078,'#ffd21f');c.save();c.translate(W*.285,H*.425);c.scale(W*.0044,W*.0044);c.fillStyle='#14161a';elk(c);c.restore()}}
+ const stretch=text_=>({y:2.05,w:.72,h:.26,px:220,draw:(c,W,H)=>{c.fillStyle='#14161a';c.fillRect(0,0,W,H);c.fillStyle='#ffd21f';c.fillRect(5,5,W-10,H-10);c.fillStyle='#14161a';c.textAlign='center';c.font='bold '+H*.62+'px Arial';c.fillText(text_,W/2,H*.72,W-26)}})
  const wayTo=(word,arrow)=>({y:2.55,w:2.5,h:.42,px:640,draw:(c,W,H)=>{text('','#ffffff','#1c5fae')(c,W,H);c.fillStyle='#fff';c.font='bold '+H*.6+'px Arial';c.textAlign=arrow<0?'right':'left';c.fillText(word,arrow<0?W-24:24,H*.71,W-H*1.5);c.save();c.translate(arrow<0?H*.62:W-H*.62,H/2);c.rotate(arrow<0?-PI/2:PI/2);c.beginPath();c.moveTo(0,-H*.33);c.lineTo(H*.25,-.02*H);c.lineTo(H*.085,-.02*H);c.lineTo(H*.085,H*.32);c.lineTo(-H*.085,H*.32);c.lineTo(-H*.085,-.02*H);c.lineTo(-H*.25,-.02*H);c.fill();c.restore()}})
  sign(-91.4,133.6,0,[street('Runvägen')]);sign(-80.4,-70,PI/2,[street('Runvägen'),{...limit30('30'),y:2.2}]);sign(90,131.4,0,[street('Hedvägen')]);sign(110.8,108.4,-PI/2,[street('Hedvägen'),{...limit30('50'),y:2.2}]);sign(-40.6,-216.4,-.55,[street('Bygdevägen')]);sign(261.6,31.8,PI,[street('Hedvägen')])
  sign(-81.4,135.4,PI,[yieldTo]);sign(94.4,126,PI,[yieldTo]);sign(-28.8,150.2,0,[yieldTo]);sign(108.2,99.2,PI/2,[yieldTo]);sign(251,44.6,-PI/2,[yieldTo])
  sign(63.6,30.6,-PI/2,[wayTo('Macken 24 h',1)]);sign(88.6,56.8,-2.2,[wayTo('Depot',-1),{...wayTo('Macken',1),y:2.05}]);sign(112.2,129.6,-.2,[wayTo('Depot  P',-1),{...wayTo('Macken',1),y:2.05}]);sign(-70.6,68.8,0,[{y:2.45,w:1.1,h:.8,px:320,draw:(c,W,H)=>{c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#1c5fae';c.fillRect(8,8,W-16,H-16);c.fillStyle='#fff';c.font='900 '+H*.52+'px Arial';c.textAlign='center';c.fillText('P',W*.24,H*.68);c.font='bold '+H*.24+'px Arial';c.fillText('LASTBIL',W*.66,H*.6,W*.56)}}])
+ sign(-80.9,96.5,0,[beware,stretch('0–1 km')]);sign(-90.3,-29,PI,[beware,stretch('0–1 km')]);sign(-97.6,-185.4,-2.1,[beware]);sign(156.6,31.4,PI*.98,[{...wayTo('Hedsjön',1),w:1.9,px:480,y:2.3}])
  // ── Steel rails where the bend is tight and along the big road ──
  function rail(pts,s){
   const line=follow(pts.map(p=>[...p,0]),2)
@@ -105,6 +110,43 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   g.box(w+.8,3.34,0,1.6,.14,d*1.7,dark);g.cap(w+.8,3.41,0,1.6,d*1.7,.22,{cell:.7});g.box(w+.05,4.9,0,.1,1.5,n?9.4:7,dark);g.print(w+.115,4.9,0,n?8.8:6.2,1.24,768,lettering(n?'SOFFOR & BORD':'MÖBLER','#f6efdd',null,{size:.86}),{ry:PI/2,night:2.6})
   for(const u of [-5,5]){g.box(w+1.4,3.24,u*.7,.3,.04,.5,P.lamp);kit.light(x+w+1.5,3.2,z+u*.7,.5,1)}
   for(const s of [-1,1])for(let u=-24;u<26;u+=6)window_(g,u,3.4,s*d,1.5,1.3,s>0?0:PI,x+u,z+s*(d+.03),3,{seed:u+n,level:(u+n*3)%4?.1:.9})
+ }
+ // Battens over the joints between the boards, and white boards at the corners.
+ function boards(g,[,,w,d,h],rise,gap){
+  const f=g.at(0,0,0).fine(),n=Math.round(w*2/gap),m=Math.round(d*2/gap)
+  for(const s of [-1,1]){
+   for(let i=1;i<n;i++)f.box(-w+2*w*i/n,h/2+.24,s*(d+.012),.05,h-.5,.026,falu,{r:0})
+   for(let i=1;i<m;i++){const u=-d+2*d*i/m,top=h+rise*(1-abs(u)/d);f.box(s*(w+.012),(top+.48)/2,u,.026,top-.52,.05,falu,{r:0})}
+   for(const q of [-1,1]){g.box(s*(w+.02),h/2+.24,q*(d-.07),.05,h-.46,.18,trim,{r:0});g.box(s*(w-.07),h/2+.24,q*(d+.02),.18,h-.46,.05,trim,{r:0});g.bar([s*(w+.44),h-.42*rise/d-.03,q*(d+.42)],[s*(w+.44),h+rise,0],.07,trim,4)}
+  }
+ }
+ // Seven electric candles in an arch, as in every other window this month.
+ const candles=(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#7a4a22';c.fillRect(W*.06,H*.90,W*.88,H*.08);c.strokeStyle='#7a4a22';c.lineWidth=H*.045;c.beginPath();c.moveTo(W*.12,H*.9);c.quadraticCurveTo(W*.5,H*-.02,W*.88,H*.9);c.stroke();for(let i=0;i<7;i++){const x=W*(.11+.13*i),y=H*(.52-.36*(1-abs(i-3)/3));c.fillStyle='#e8e2d2';c.fillRect(x-W*.012,y,W*.024,H*.9-y);c.fillStyle='#fff1c4';c.beginPath();c.ellipse(x,y-H*.05,W*.026,H*.085,0,0,7);c.fill()}}
+ const star=(c,W,H)=>{c.clearRect(0,0,W,H);c.translate(W/2,H/2);for(let i=0;i<9;i++){c.save();c.rotate(i*2*PI/9);c.fillStyle=i%2?'#ff8a2e':'#ff6a1c';c.beginPath();c.moveTo(0,-H*.49);c.lineTo(W*.105,-H*.13);c.lineTo(0,0);c.lineTo(-W*.105,-H*.13);c.fill();c.fillStyle='#ffe9b0';for(const [y,r] of [[-.35,.013],[-.27,.02],[-.18,.024]]){c.beginPath();c.arc(0,H*y,W*r,0,7);c.fill()}c.restore()}}
+ {
+  // A farm out in the field. Somebody is at home, and has been out with a
+  // shovel this afternoon.
+  const [x,z,w,d,h]=halls.cottage,g=gabled(halls.cottage,falu,tile,2.6,.42),f=g.at(0,0,0).fine();boards(g,halls.cottage,2.6,coarse?.5:.24)
+  for(const [u,s,lit] of [[-3.1,1,1],[3.1,1,1],[-3.1,-1,.5],[.2,-1,1],[3.1,-1,1]]){window_(g,u,1.62,s*d,1.15,1.2,s>0?0:PI,x+u,z+s*(d+.03),4,{seed:u*2+s,deep:4,level:1.5*lit});if(lit===1)g.print(u,1.27,s*(d+.055),.78,.42,256,candles,{ry:s>0?0:PI,night:9,glow:.4})}
+  for(const s of [-1,1]){window_(g,s*w,1.62,-1.5,1.1,1.2,s*PI/2,x+s*(w+.03),z-1.5,4,{seed:s+7,deep:4,level:1.4});window_(g,s*w,h+1.0,0,.8,.95,s*PI/2,x+s*(w+.03),z,4,{seed:s+3,deep:3,level:1.1});g.print(s*(w+.06),h+1.05,0,.66,.66,256,star,{ry:s*PI/2,night:7,glow:.5})}
+  // Porch with two posts and a lamp over the door.
+  g.box(0,1.18,d+.04,1.0,2.1,.08,paint(0x27463a,.5));g.box(0,1.75,d+.09,.5,.55,.02,paint(0xffdf9e,.3,0,'light',{night:3}));for(const s of [-1,1]){g.box(s*.58,1.2,d+.05,.12,2.25,.1,trim);g.box(s*1.0,1.2,d+1.25,.11,2.4,.11,trim);f.bar([s*1.0,2.0,d+1.25],[s*.62,2.4,d+1.25],.035,trim,4)}
+  g.box(0,.16,d+.8,2.4,.3,1.5,P.concrete);g.box(0,.06,d+1.75,1.5,.14,.5,P.concrete);for(const s of [-1,1]){g.box(s*.60,2.62,d+.72,1.36,.07,1.7,tile,{rz:s*-.42});g.cap(s*.62,2.66,d+.72,1.34,1.66,.24,{rz:s*-.42,cell:.4})}
+  g.box(.72,2.05,d+.12,.13,.2,.13,P.black);g.box(.72,2.03,d+.13,.09,.14,.12,P.lamp);kit.light(x+.7,2.1,z+d+.5,.42,1);kit.light(x-3.1,1.6,z+d+.8,.2,1);kit.light(x+3.1,1.6,z+d+.8,.2,1)
+  const chimney=paint(0x8a4030,.85,0,'brick');g.box(1.7,h+2.65,-.2,.75,1.9,.62,chimney);g.box(1.7,h+3.62,-.2,.9,.12,.76,P.concrete);g.cap(1.7,h+3.68,-.2,.86,.72,.1,{nx:4,nz:4})
+  // Firewood under the eaves, a snow shovel by the steps.
+  for(let j=0;j<6;j++)for(let i=0;i<(coarse?9:17);i++){const q=coarse?.24:.125;f.cyl(-w-.33,.12+j*(coarse?.2:.118),-3+q*(i+.5*(j%2)),q*.47,.42,paint(i%3?0xb58a58:0x9a7346,.85,0,'wood'),{rz:PI/2,n:6})}g.cap(-w-.33,.92,-2,.5,2.4,.2,{cell:.3});g.box(-w-.33,.88,-2,.6,.04,2.4,P.dull)
+  f.bar([1.55,.05,d+1.5],[1.42,1.35,d+1.15],.017,P.wood,5);f.box(1.56,.18,d+1.54,.42,.34,.03,paint(0xc23a2a,.5),{rx:.25})
+  g.cyl(-8.6,4.4,6.6,.06,8.8,P.white,{r2:.035,n:8});g.cyl(-8.6,8.85,6.6,.07,.1,P.yellow,{n:8})
+  // A pennant that hangs in the cold.
+  g.sheet([0,1,2,3,4,5].map(i=>[[-8.56+i*.09,8.45-i*.52,6.62+.05*sin(i*1.7)],[-8.56+i*.10,8.25-i*.45,6.62+.07*sin(i*1.7+1)]]),paint(0x1f57a4,.8,0,'cloth'));g.sheet([0,1,2,3,4,5].map(i=>[[-8.56+i*.10,8.25-i*.45,6.62+.07*sin(i*1.7+1)],[-8.55+i*.105,8.12-i*.40,6.62+.07*sin(i*1.7+1)]]),paint(0xf2c321,.8,0,'cloth'))
+ }
+ {
+  const [x,z,w,d,h]=halls.barn,g=gabled(halls.barn,falu,tile,3.3,.5),f=g.at(0,0,0).fine();boards(g,halls.barn,3.3,coarse?.7:.3)
+  // Tall doors with braces, one of them ajar.
+  for(const s of [-1,1]){const q=g.at(s*1.02,1.95,d+.08,s>0?-.35:0).at(s>0?-.0:0,0,s>0?.34:0);q.box(0,0,0,2.0,3.6,.07,falu);for(const y of [-1.72,0,1.72])q.box(0,y,.05,2.0,.16,.04,trim,{r:0});for(const y of [-1,1])q.bar([-.92,y*.86-.78,.055],[.92,y*.86+.78,.055],.055,trim,4);for(const e of [-1,1])q.box(e*.94,0,.05,.13,3.6,.04,trim,{r:0})}
+  g.box(1.0,1.9,d+.02,1.9,3.5,.05,paint(0x0b0a0a,.9));g.box(0,3.86,d+.1,4.6,.18,.16,trim);for(const u of [-7.6,-5.2,5.2,7.6])window_(g,u,1.9,d,.9,.8,0,x+u,z+d+.03,3,{seed:u,level:.12,deep:4});for(const s of [-1,1]){g.box(s*(w+.05),h+1.0,0,.08,1.5,1.2,falu);for(const q of [-1,1])g.box(s*(w+.1),h+1.0,q*.6,.05,1.6,.1,trim,{r:0});g.box(s*(w+.1),h+1.8,0,.05,.1,1.3,trim,{r:0})}
+  g.box(0,4.28,d+.22,.2,.12,.34,P.black);g.box(0,4.2,d+.3,.16,.05,.2,P.lamp);kit.light(x,4.2,z+d+.5,.5,1);f.icicles([-w,h-.42,d+.6],[w,h-.42,d+.6],coarse?16:44,.6,8)
  }
  {
   // Trotting supplies in red-painted wood, with a stable behind.

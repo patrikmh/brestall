@@ -7,7 +7,7 @@ import {CAST} from './yardlight.js'
 // native/fleet/build.mjs and lie packed in art/fleet.bin. Here they get
 // their colours, plates, dirt and snow, and a place on the yard.
 const {abs,min,max,hypot,sqrt,sin,cos,round}=Math
-const PLATE=14
+const PLATE=14,SCRIPT=21
 // Layer for the light copies that only stand in for a car in the ice and in
 // the pictures that polished things mirror.
 export const MIRROR=2
@@ -32,7 +32,7 @@ export function read(packed){
  }
  for(const m of models){
   for(const l of m.levels)for(const k in l)l[k]=unpack(l[k])
-  m.snow=m.snow.map(s=>s.map(unpack))
+  for(const k in m.snow)m.snow[k]=m.snow[k].map(unpack)
   const kind=plain(m.lines.kind),at=m.lines.at.map((c,k)=>k<2?column(c,5e-4):Array.from({length:c[1]},(_,i)=>back(word(c,i))*5e-4))
   m.lines=Array.from(kind,(k,i)=>[k,at[0][i],at[1][i],at[0][i]+at[2][i],at[1][i]+at[3][i]])
  }
@@ -120,7 +120,7 @@ function shutSheet(models){
 
 // ---- The yard.
 // rows: place, model, colour, metallic, what it has been through and number.
-export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at,coarse,canvas,std}){
+export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at,pack,coarse,canvas,std}){
  const models=await loaded,gpu=!!uniforms
  if(!models)return null
  const byName=Object.fromEntries(models.map((m,i)=>[m.name,Object.assign(m,{layer:i})])),built=new Map(),cars=[]
@@ -129,10 +129,18 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
   const m=byName[r.model],[x,z,turn]=r.at,across=abs(sin(turn))>.5,long=(m.front-m.rear)/2,mid=(m.front+m.rear)/2
   r.x=x;r.z=z;r.turn=turn+(r.askew??0)
   obstacles.push([x+sin(r.turn)*mid,z+cos(r.turn)*mid,across?long:m.half,across?m.half:long])
+  if(pack)settle(pack,r,m)
  }
  if(!gpu){simple(scene,used,byName,std);return {update(){}}}
- const shut=shutSheet(models),rowHeight=1/used.length,dark=new Map()
- const plateMap=canvas(512,Math.max(128,112*used.length),(c,W,H)=>used.forEach((r,i)=>plateArt(c,0,i*H/used.length,W,H/used.length,r.number)))
+ // Plates to the left on the sheet, names of the models to the right. A van
+ // with a painted side has three rows of its own below them.
+ const painted=[...new Set(used.map(r=>r.side).filter(Boolean))],lines=used.length+3*painted.length,rowHeight=1/lines
+ const shut=shutSheet(models),dark=new Map()
+ const plateMap=canvas(1024,112*lines,(c,W,H)=>{
+  c.fillStyle='#000';c.fillRect(0,0,W,H)
+  used.forEach((r,i)=>{plateArt(c,0,i*112,W/2,112,r.number);if(r.name)nameArt(c,W/2,i*112,W/2,112,r.name)})
+  painted.forEach((text,i)=>sideArt(c,0,(used.length+3*i)*112,W,336,text))
+ })
  plateMap.anisotropy=4
  for(const [i,r] of used.entries()){
   const m=byName[r.model],g=new T.Group();g.position.set(r.x,0,r.z);g.rotation.y=r.turn;g.updateMatrixWorld()
@@ -140,6 +148,7 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
   const levels=built.get(r.model),spots=nearest(kit.lights,r.x,r.z)
   const own={shutMap:{value:shut},plateMap:{value:plateMap},layer:{value:m.layer},wear:{value:new T.Vector4(r.dirt??.6,r.frost??.2,r.snow??.4,(i*.618)%1*7)},
    frame:{value:new T.Vector4(m.axle,m.belt,m.tall,m.screen[0])},turn:{value:new T.Vector2(cos(r.turn),sin(r.turn))},plateAt:{value:new T.Vector4(m.plate?.front?.[0]??9,m.plate?.rear?.[0]??9,1-(i+1)*rowHeight,rowHeight)},
+   nameAt:{value:new T.Vector4(...m.labels??[0,9,1,1])},sideAt:{value:new T.Vector4(...m.side??[0,1,9,1])},sideRow:{value:r.side?1-(used.length+3*painted.indexOf(r.side)+3)*rowHeight:-1},sideTone:{value:new T.Color(r.sideTone??0x1d2a3a)},
    awake:{value:r.awake??0},spray:{value:textures.spray},flecks:{value:textures.flecks},crustMap:{value:textures.crust}}
   const body=bodyFinish({colour:r.colour,metallic:r.metallic??0,uniforms,own,spots,coarse}),glass=glassFinish({uniforms,own,spots,coarse})
   const put=(geometry,material,layer)=>{const o=new T.Mesh(geometry,material);o.userData.noBatch=true;o.matrixAutoUpdate=false;o.layers.set(layer);g.add(o);return o}
@@ -150,11 +159,14 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
   scene.add(g);g.updateMatrixWorld(true)
   // The light map of the yard is too coarse for the darkness under the car.
   dark.set(r.model,dark.get(r.model)??contact(m,canvas))
-  const under=new T.Mesh(new T.PlaneGeometry(2*m.half+1,m.front-m.rear+1).rotateX(-Math.PI/2),dark.get(r.model)),floor=max(...[-1,1].flatMap(a=>[-1,1].map(b=>at(r.x+a,r.z+b))))
-  under.position.set(0,floor+.02,(m.front+m.rear)/2);under.userData.noBatch=true;under.layers.set(1);under.updateMatrix();under.matrixAutoUpdate=false;g.add(under);under.updateMatrixWorld()
+  // It is draped over the snow, which is higher beside the car than below it.
+  const cloth=new T.PlaneGeometry(2*m.half+1,m.front-m.rear+1,8,18).rotateX(-Math.PI/2).translate(0,0,(m.front+m.rear)/2),pin=cloth.attributes.position,cs=cos(r.turn),sn=sin(r.turn)
+  for(let k=0;k<pin.count;k++){const u=pin.getX(k),v=pin.getZ(k);pin.setY(k,at(r.x+u*cs+v*sn,r.z-u*sn+v*cs)+.014)}
+  const under=new T.Mesh(cloth,dark.get(r.model)),floor=at(r.x,r.z)
+  under.userData.noBatch=true;under.layers.set(1);under.matrixAutoUpdate=false;g.add(under);under.updateMatrixWorld()
   const snow=[[],[]]
   if(r.cover){
-   const pick=m.snow[r.cover==='deep'?0:1],flip=i%2?-1:1
+   const pick=m.snow[r.cover]??Object.values(m.snow)[0],flip=i%2?-1:1
    for(const k of [0,1]){const o=kit.heap(place(pick[k],r,flip));o.layers.set(k?MIRROR:1);if(k)o.layers.enable(CAST);snow[k].push(o)}
   }
   const lit=r.awake?pools(g,m,floor,canvas):null
@@ -186,6 +198,20 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
  }
  return {update,breathe,cars}
 }
+// The snow that has fallen since a car was parked lies round it and against its
+// wheels, but not below it.
+const fallen={buried:.20,deep:.105,swept:.045,thawed:.03}
+function settle(pack,r,m){
+ const s=sin(r.turn),c=cos(r.turn),mid=(m.front+m.rear)/2,long=(m.front-m.rear)/2,add=fallen[r.cover]??0
+ pack.lay(r.x,r.z,4.6,(x,z,h,n)=>{
+  const u=x-r.x,v=z-r.z,a=abs(u*c-v*s),b=abs(u*s+v*c-mid),q=a-m.half,w=b-long,out=hypot(max(q,0),max(w,0))+min(max(q,w),0)
+  if(out>2.2)return h
+  const near=max(0,1-out/2.2),lift=add*near*near*(3-2*near)*(.75+.5*n)
+  if(out>=0)return h+lift
+  // Below the car, and thinned where the wheels stand.
+  const t=max(0,1+out/.42);return (h*.55+add)*t*t+min(h,.02)*(1-t*t)
+ })
+}
 // Light on the snow in front of and behind a car with its lamps on.
 function pools(g,m,floor,canvas){
  const sheet_=(far,wide)=>canvas(128,128,(c,w,h)=>{
@@ -212,7 +238,7 @@ function contact(m,canvas){
   }
   c.putImageData(image,0,0)
  })
- return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x060c16,opacity:.86})
+ return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x060c16,opacity:.86,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4})
 }
 // The lamps that matter most for a car at this place.
 function nearest(lights,x,z){
@@ -224,6 +250,19 @@ function place(g,r,flip){
  for(let i=0;i<g.n;i++){const x=g.p[i*3]*flip,y=g.p[i*3+1],z=g.p[i*3+2],a=g.q[i*3]*flip,b=g.q[i*3+1],d=g.q[i*3+2];p.push(r.x+x*c+z*s,y,r.z-x*s+z*c);n.push(a*c+d*s,b,-a*s+d*c)}
  for(let i=0;i<g.faces.length;i+=3)f.push(g.faces[i],g.faces[i+(flip<0?2:1)],g.faces[i+(flip<0?1:2)])
  return {p,n,f}
+}
+// Chrome letters, as a mask.
+function nameArt(c,x,y,w,h,text){
+ const [a,b='']=text.split('|');c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);c.fillStyle='#fff';c.textBaseline='alphabetic'
+ c.font=`italic 900 ${h*.86}px Arial`;c.textAlign='left';const room=b?w*.62:w*.94,long=c.measureText(a).width;c.save();c.translate(w*.02,h*.80);c.scale(min(1.25,room/long),1);c.fillText(a,0,0);c.restore()
+ if(b){c.font=`italic 700 ${h*.62}px Arial`;c.textAlign='right';const l=c.measureText(b).width;c.translate(w*.975,h*.80);c.scale(min(1,w*.32/l),1);c.fillText(b,0,0)}
+ c.restore()
+}
+// What a firm has had painted on the side of its van.
+function sideArt(c,x,y,w,h,text){
+ const [a,b]=text.split('|');c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);c.fillStyle='#fff';c.textAlign='center'
+ const line=(t,size,at,weight)=>{c.save();c.font=`${weight} ${h*size}px Arial`;const l=c.measureText(t).width;c.translate(w/2,h*at);c.scale(min(1,w*.95/l),1);c.fillText(t,0,0);c.restore()}
+ line(a,.40,.44,900);c.fillRect(w*.025,h*.53,w*.95,h*.035);line(b,.20,.80,700);c.restore()
 }
 function plateArt(c,x,y,w,h,text){
  c.save();c.translate(x,y)
@@ -241,10 +280,11 @@ function simple(scene,rows,byName,std){
   const m=byName[r.model],l=m.levels[2],by=new Map(),g=new T.Group();g.position.set(r.x,0,r.z);g.rotation.y=r.turn
   const list=[{g:l.solid},{g:l.solid,mirror:-1},{g:l.one},{g:plates(m)}];for(const mirror of [1,-1])for(const e of [1,-1])list.push({g:l.wheel,mirror,move:[m.track,m.wheel,e*m.axle]})
   for(const {g:q,mirror=1,move=[0,0,0]} of list)for(let i=0;i<q.faces.length;i+=3){
-   const own=q.kind[q.faces[i+1]],k=look[own]===undefined?7:own,o=by.get(k)??by.set(k,{p:[],n:[]}).get(k)
+   const own=q.kind[q.faces[i+1]];if(own===SCRIPT)continue
+   const k=look[own]===undefined?7:own,o=by.get(k)??by.set(k,{p:[],n:[]}).get(k)
    for(const j of mirror<0?[0,2,1]:[0,1,2]){const v=q.faces[i+j];o.p.push(mirror*(q.p[v*3]+move[0]),q.p[v*3+1]+move[1],q.p[v*3+2]+move[2]);o.n.push(mirror*q.q[v*3],q.q[v*3+1],q.q[v*3+2])}
   }
-  if(r.cover){const s=m.snow[r.cover==='deep'?0:1][1],o={p:[],n:[]};for(const v of s.faces){o.p.push(...s.p.subarray(v*3,v*3+3));o.n.push(...s.q.subarray(v*3,v*3+3))}by.set('snow',o)}
+  if(r.cover){const s=(m.snow[r.cover]??Object.values(m.snow)[0])[1],o={p:[],n:[]};for(const v of s.faces){o.p.push(...s.p.subarray(v*3,v*3+3));o.n.push(...s.q.subarray(v*3,v*3+3))}by.set('snow',o)}
   for(const [k,o] of by){
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(o.p,3));geo.setAttribute('normal',new T.Float32BufferAttribute(o.n,3))
    const c=look[k],mat=k===0?std(r.colour,.36,.25):k==='snow'?shared.snow??=std(0xd8e6ee,.77,.02):shared[k]??=std(...c)
