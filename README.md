@@ -1,10 +1,10 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744 eller 745, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer.
+Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744, 745, 940, 945, 850 eller 855, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer.
 
 ## Starta spelet
 
-Version 30 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 35 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,17 +12,17 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Gas och bilar i version 30
+## Gas, lyktor och speglingar i version 35
 
-[Se bilarna i version 29 och 30](docs/bilar-v30.webp). Bilderna i varje par är tagna från samma plats.
+[Se bilarna i version 34 och 35](docs/bilar-v35.webp). Bilderna i varje par är tagna från samma plats.
 
-Gasen svarar direkt på alla sju bilarna:
+Gasen svarar direkt på alla elva bilarna:
 
-- **Kickdown** – ge full gas i fart, så växlar automaten ner. Med 745 Original i 45 km/h stiger varvet från 2 200 till 5 500 på en tredjedels sekund. Bilen drar nästan 40 procent bättre den första kvartssekunden.
-- **Lite gas räcker** – bilen drar framåt så snart du nuddar gasen, även i fart. Tidigare behövdes ungefär en tredjedels gas för att hålla 45 km/h.
-- **Efter ett gassläpp** – växeln ligger kvar när du lättar en kort stund. Gasar du igen är draget två tredjedelar starkare än i version 29.
-- **Från stillastående** – nästan all dragkraft finns där efter 0,04 sekunder, mot 0,1 tidigare.
-- **Ljud och kamera** – motorn hugger till och kameran släpper efter i samma ögonblick som du gasar.
+- **Kickdown** – ge full gas i fart, så växlar lådan ner i samma ögonblick. Med 745 Original i 45 km/h har varvet gjort två tredjedelar av språnget från 2 300 till 5 000 efter 0,06 sekunder, mot 0,2 i version 34. Bilen drar nästan 40 procent bättre den första kvartssekunden.
+- **Lite gas räcker** – bilen drar framåt så snart du nuddar gasen, även i fart. Tidigare behövdes ungefär en femtedels gas för att hålla 45 km/h.
+- **Efter ett gassläpp** – lättar du en kort stund ligger växeln kvar och turbon snurrar vidare. Gasar du igen drar 745 Original drygt 80 procent bättre i första ögonblicket.
+- **Från stillastående** – nästan all dragkraft finns där efter 0,04 sekunder, mot 0,08 tidigare.
+- **Ljud och kamera** – motorn hugger till och kameran släpper efter i samma stund som du gasar.
 - **Gasspaken på mobilen** – har du dragit tummen förbi full gas räcker det att vända den för att gasen ska börja släppa.
 
 Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
@@ -32,7 +32,84 @@ Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
 - **Plåt** – springorna runt dörrar, luckor och skärmar är skarvar där kanten viker in. Ytorna är jämna, så att speglingarna löper mjukt.
 - **Tak** – lågt solljus lägger inte längre en orange slöja över lacken.
 
-Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
+Speglingarna och lyktorna kräver WebGL 2. Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
+
+## Vinterljus och snö i version 34
+
+Välj **Kväll** och **Snöyra** under **V**. Låt bilen stå i tio sekunder och kör sedan i väg. Färsk snö lossnar från taket i fart och driver åt sidan när du sladdar. Frosten sitter kvar längre längs listerna. På bilar med elbakruta växer de klara strimmorna ut från värmetrådarna. PV544 har vanligt glas.
+
+Prova att blinka med **Q** eller **E** och bromsa på blankis. Varje lykta lyser upp snön från sin plats på karossen. Reflexerna i isen följer både bilen och kameran. Jämför särskilt 850 och 855. På 850 sitter bromsljusen närmare nummerskylten och på 855 längre ut i stolparna.
+
+Zooma in i bilvalet för att se präglade tecken, skruvskallar, kontrollmärke, skyltbelysning och snökanten på stötfångaren. Skyltarnas utformning är en fri tolkning av äldre svenska skyltar. Värme och avsmältning går snabbare än i verkligheten.
+
+WebGL 2 visar hela effekten. Reservrenderaren använder enklare belysning och fasta skylttexturer. Kör `node tests/lamps.mjs`, `node tests/patina.mjs` och `node tests/registration.mjs` för att testa detaljerna.
+
+## Motorer och körkänsla i version 33
+
+Öppna bilvalet med **G** eller tryck på bilnamnet för att jämföra effekt och vridmoment. Byt trim med **T**. Under **V → Spakar, handkontroll och körtips** ser du också motor, växellåda och vikt med förare.
+
+Prova först en 144 och sedan en 850 med Original. B20-motorn drar bäst på låga varv och har tre växlar. Femman i 850 fortsätter dra över 6 000 varv. Prova därefter 850 med Turbo. T-5 begränsar vridmomentet på ettan och släpper fram hela vridet på tvåan.
+
+[Alla specifikationer, källor och uppmätta tider på packad snö](docs/drivlinor.md) finns samlade för elva originalbilar och sex fabriksbaserade turbovarianter. Övriga turbobyggen och Busbygge är egna trimningar. Kör `node tests/specifications.mjs` för att jämföra dem.
+
+## Volvo 940, 945, 850 och 855 i version 34
+
+[Se stolparnas vinklar](docs/volvo-stolpar-v34.webp) · [Ritningar och sprängskisser](docs/volvo-ritningar-v34.md) · [Tre vyer per bil](docs/volvo-v34.webp) · [Fronter](docs/volvo-fronter-v33.webp) · [Referensbibliotek](docs/volvo-referenser-v33.md)
+
+Version 34 justerar takbågar, vindrutor, dörröppningar, stolpar och fasta sidorutor. Jämför särskilt lastutrymmets sidoruta på 945 och 855. Bakkanten är brantare på 855. I ritningsbladet anges vinklarna från lodlinjen, mätta i spelmodellen.
+
+I startvyn kan du dra för att rotera bilen och nypa med två fingrar för att zooma. Tryck på helljusknappen eller **H** för att vända fram fronten från startläget. Tryck igen för att se halvljuset i samma vinkel.
+
+På 940 sitter en svart rutgrill. På 945 sitter en grill med stående kromribbor. Båda har den europeiska lyktan med inbyggt dimljus och delade hörnglas. 850 och 855 har den senare, lägre strålkastaren med två reflektorer bakom ett glas. De har också klara blinkersglas och en lackad spoiler med runda dimljus.
+
+De fyra karosserna följer Volvos längd, bredd, höjd, hjulbas och spårvidder. Detaljer mellan dessa mått bygger på foton och reservdelskataloger. Grillarna och fälgarna är valda exempel på tidstypisk utrustning.
+
+Tryck på bilnamnet i startvyn eller använd **G** för att välja direkt bland elva bilar. Du kan också bläddra med vänster och höger pil. Varje bil har egen lack och kan köras med Original, Turbo eller Busbygge.
+
+| Modell | Kaross | Drivning | Prova på parkeringen |
+| --- | --- | --- | --- |
+| 940 | Sedan | Bak | Styr in och ge ett kort gaspådrag för att få ut bakänden. |
+| 945 | Kombi | Bak | Ta med lite mer fart in i svängen och börja motstyra tidigt. |
+| 850 | Sedan | Fram | Lätta på gasen, sväng och dra handbromsen kort. Släpp och gasa mjukt för att räta upp bilen. |
+| 855 | Kombi | Fram | Ge bakänden tid att rotera och styr sedan mot utgången med lite gas. |
+
+På 850 och 855 drar framhjulen även när handbromsen låser bakhjulen. Hjulspinn, spår, snösprut och vibrationer följer den drivande axeln. Kombibilarna har 945 respektive 855 på registreringsskylten och 940 respektive 850 på bakluckan. Karosser, viktfördelning och fjädring är tolkningar för spelet.
+
+## Märken i version 31
+
+[Se märkena, snögubbarna och julgranen](docs/marken-v31.webp). Bilderna är tagna i spelet på mobil.
+
+Det finns 26 märken att låsa upp medan du kör fritt. Ingenting behöver startas, spelet ser vad du gör. Högst upp i bild ser du hur långt du har kommit, till exempel ”3 av 5 varv”.
+
+- **Se alla** – tryck på märket i startmenyn, på B eller på **Märken** under V. Där står hur du klarar vart och ett. Två är hemliga.
+- **Bakrutan** – varje märke du har klarat sitter som klistermärke på bilens bakruta, i den ordning du tog dem.
+- **Snögubbar** – fem stycken står utspridda på banan. De går sönder när du kör på dem och står där igen efter en omstart.
+- **Julgranen** – stanna vid granarna framför affären, så lastas en på taket. Krockar du ramlar den av. Kommer den fram till macken får den stå kvar där med belysning.
+
+| Sladdar | Konster | Utflykter | För samlare |
+| --- | --- | --- | --- |
+| Första sladden, Cirkeln, Åttan, Karusellen, Stora ringen, Pendeln, Bre’ställ, Långdans, Is i magen | Agenten, Fel håll, Snyggt parkerat, Rundpingis, Smällkaramell | Runt knuten, Blixthalka, Snöplogen, Full tank, Sista granen, Töväder, Busväder, Norrsken | Hela familjen, Fyra guld |
+
+Webbläsaren sparar märkena. Reglerna finns i `feats.js` och bilderna i `stickers.js`. Kör `node tests/feats.mjs` när du har ändrat något där.
+
+## Snörök, spår och oväder i version 30
+
+[Se version 29 och 30](docs/effekter-v30.webp). Bilderna i varje par är tagna från samma plats med samma körning. [Se norrskenet, granarna och de plogade högarna](docs/norrsken-v30.webp).
+
+- **Snörök** – röken virvlar, tunnas ut och driver med vinden. Solen, lyktstolparna och bilens egna lampor lyser på den från rätt håll. När bilen kör fort hänger röken ihop till en slöja längs vägen. Framför bilen är den tunnare, så att du alltid ser vart du är på väg.
+- **Hjulspår** – spåren har djup. Snön längs kanterna är ljusare och kastar skugga i låg sol.
+- **Oväder** – i storm sveper snöridåer över parkeringen, och lös snö ringlar fram över marken. Flingorna blir streck i farten, och molnen rör sig.
+- **Ljus i luften** – strålkastarna syns som ljuskäglor när det snöar. Under lyktstolparna glittrar flingorna.
+- **Avgaser** – kylan ger vita moln bakom bilen. En avgassmäll ger en låga som lyser upp snön.
+- **Hjul** – fälgar och däckmönster flyter ihop när hjulen snurrar.
+- **Norrsken** – välj **Natt** och **Klart** under V. Då böljar det i norr, över affären. Det speglas i isen och ger snön en svag grön ton.
+- **Granar** – grenarna bär snö, och skotten hänger ner så att träden är täta från sidan.
+- **Plogade högar** – de består av brutna block i alla storlekar.
+- **Kameran** – den håller sig utanför väggar och lastbilar. Med en vägg bakom bilen flyttar den in och tittar fram över taket. Snöhögar ser den över.
+
+Bilden är samtidigt lättare att rita. I en sladd tar den knappt en tredjedel kortare tid än i version 29, mätt med webbläsarens programvarurenderare SwiftShader. Lägg till `?fps=1` i adressen för att se bildfrekvensen på din egen enhet.
+
+Molnen är uträknade i förväg i en liten vindtunnel, se `native/powder`. Kör `node tests/effects.mjs` när du har ändrat något i effekterna.
 
 ## Fyra utmaningar i version 29
 
@@ -96,15 +173,15 @@ Spinnet hörs som ett rasp på is och ett dovare knaster i snö. Snön skjuter u
 
 | Modell | Körkänsla | 0–40 km/h med Original |
 | --- | --- | ---: |
-| PV544 | Snabb styrning och kraftig motorbroms | 3,29 s |
-| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 3,77 s |
-| 145 | Lugn styrning, kränger mer i kurvor | 3,79 s |
-| 244 | Direkt styrning, lätt att ställa ut | 3,27 s |
-| 245 | Stadigare bakvagn än 244 | 3,61 s |
-| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,10 s |
-| 745 | Lätt motorbroms, håller långa sladdar | 3,37 s |
+| PV544 | Snabb styrning och kraftig motorbroms | 3,62 s |
+| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 4,34 s |
+| 145 | Lugn styrning, kränger mer i kurvor | 4,44 s |
+| 244 | Direkt styrning, lätt att ställa ut | 3,96 s |
+| 245 | Stadigare bakvagn än 244 | 4,25 s |
+| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,73 s |
+| 745 | Lätt motorbroms, håller långa sladdar | 3,97 s |
 
-Tiderna är mätta i version 30 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
+Tiderna är mätta i version 35 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
 
 ## Dubbla spakar
 
@@ -179,6 +256,7 @@ Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-place
 
 | Tangent | Funktion |
 | --- | --- |
+| G | Öppna listan över bilar i startvyn |
 | W A S D eller piltangenter | Gas, styrning, broms och back |
 | Mellanslag | Handbroms |
 | C | Byt mellan Nära, Följ och Överblick |
@@ -205,20 +283,23 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 ## Utveckling
 
-`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen och verktyget som formar de parkerade bilarna.
+`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen, simuleringen bakom snöröken och verktyget som formar de parkerade bilarna.
 
 Bilarna är uppdelade i flera moduler.
 
 | Modul | Innehåll |
 | --- | --- |
+| `nineties.js`, `series940.js`, `series850.js` | Mått, hjul, karosser och inredning till 940, 945, 850 och 855 |
 | `coachwork.js` | Mått, stolpar och hjulhus |
 | `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
 | `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |
 | `bumpers.js` | Stötfångare och nedre karossplåtar |
-| `front.js`, `tail.js` | Grill och strålkastare, bakljus och blinkers |
-| `lamps.js` | Lyktglas med räfflor, spegelskålar och glödlampor |
+| `front.js`, `tail.js`, `optics90.js` | Grill och strålkastare, bakljus och blinkers |
+| `lampglass.js` | Lyktglas med räfflor, spegelskålar och glödlampor |
+| `lamps.js` | Var lyktorna sitter, glödtrådarna och ljuset på marken |
 | `skin.js`, `seams.js` | Jämna ytor, och skarvarna runt dörrar, luckor och skärmar |
 | `nearby.js` | Bilden av omgivningen som lack, glas och krom speglar |
+| `registration.js` | Registreringsskyltar, skyltlyktor och snö på stötfångaren |
 | `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
 | `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
 | `cabin.js` | Kupé, instrument och förare |
@@ -237,11 +318,16 @@ Omgivningen byggs av de här modulerna.
 | `terrain.js`, `groundmesh.js` | Plogvallar, snöhögar och marknätet |
 | `snowfield.js`, `snowtex.js` | Snö, is och asfalt med sina texturer |
 | `tracks.js` | Hjulspår |
-| `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, snökorn i farten, snödrev och ljuset på dem |
-| `daylight.js`, `yardlight.js`, `film.js` | Himmel och dis, lampor och skuggor, exponering och glöd |
+| `air.js` | Allt som hänger i luften, ritat i halv storlek: ljuskäglor, snörök, avgaser och snödrev |
+| `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, avgaser och klumpar i snön, snö som vinden lyfter, och ljuset på den |
+| `snowfall.js`, `grains.js` | Snöfall och snökorn från däcken, ritade sist och närmast kameran |
+| `daylight.js`, `yardlight.js` | Himmel och dis, lampor och skuggor |
+| `film.js`, `optics.js` | Exponering och glöd, kamera, rörelseoskärpa och ljuskäglor |
 | `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
 | `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |
 | `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
+| `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
+| `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
 | `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
 
@@ -254,6 +340,15 @@ npm test
 ```
 
 För att bygga om WebAssembly-filerna kör du `sh native/build.sh` med clang och wasm-ld från LLVM 15 eller senare. Med Zig 0.12 kör du `ZIG=zig sh native/build.sh`. För att återskapa snötexturen kör du `node native/firn.mjs`.
+
+Snöröken i `dist/art/powder.webp` räknas fram av `puff.c` och packas av `pack.py`. Du behöver en C-kompilator och Python med NumPy och OpenCV. Varje moln tar ungefär en halv minut.
+
+```sh
+cd native/powder
+cc -O3 -march=native -ffast-math puff.c -o puff -lm
+for k in 0 1 2 3; do ./puff $k puff$k.raw; done
+python3 pack.py ../../dist/art/powder.webp
+```
 
 De parkerade bilarna beskrivs med kurvor och mått i `native/fleet/models.mjs`. Kör `node native/fleet/build.mjs` när du har ändrat något där. Skriptet räknar fram karosser, hjul, kupéer, snö och tre detaljnivåer och skriver `dist/art/fleet.bin`. Det tar ungefär tre minuter på två processorkärnor. Vilka bilar som står var, med lack, skylt, frost och snö, ställer du in i `game.js`.
 

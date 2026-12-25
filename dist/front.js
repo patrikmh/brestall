@@ -1,7 +1,7 @@
 import {softwarePane,flankWidth} from './corners.js'
 import {lensesAtWing} from './nose.js'
 import * as T from './three.module.js'
-import {lampGLSL,lampVertex as vertexShader,lensPlaces} from './lamps.js'
+import {lampGLSL,lampVertex as vertexShader,lensPlaces} from './lampglass.js'
 
 // The glass of the front lamps. The bowl behind it is in lamps.js. Here are the
 // ribs, which change from field to field, the moulded border and the dirt.
@@ -26,28 +26,19 @@ void main(){
  if(kind<1.5){
   bool circle=kind>.5,main_=kind>1.1||kind<.5;
   float radius=length(p),field,rim;
-  vec2 rib,bend,at,squeeze,dish;vec4 walls;
+  vec2 rib,bend;
   if(circle){
    // Two halves with their ribs half a step apart, and a plain outer ring.
    field=step(.16,p.y)+step(-.49,p.y);rim=1.-radius;
    rib=vec2(uv.x*33.+.5*step(.16,p.y),uv.y*11.);
    bend=vec2(mix(.34,.2,step(.5,mod(field,2.))),.05)*(1.-.75*smoothstep(.8,.9,radius));
-   squeeze=.098/max(.5*l.size,vec2(.01));
-   dish=vec2(.1,.082);walls=vec4(-9.,-9.,9.,9.);
   }else{
    field=step(.24,uv.y)+step(.48,uv.y)+step(.75,uv.y);rim=edge*2.;
    rib=vec2(uv.x*(54.+5.*early)+field*.15,uv.y*24.);
    bend=vec2(field<.5?.36:field<1.5?.2:field<2.5?.26:.38,.08);
-   squeeze=vec2(.112,.085)/max(.5*l.size,vec2(.01));
-   dish=vec2(.142,.108);walls=vec4(-.116,-.088,.116,.088);
   }
-  at=p*.5*l.size*squeeze;
-  Inside i=lookIn(l,V,at,walls,squeeze,dish,rib,bend,.42);
   float power=main_?(.79-.52*day)+powerBeam*1.9:powerBeam*2.9;
-  // The end of the bulb is capped, so nobody looks straight at the filament.
-  col=i.mirror*vec3(.80,.83,.86)*(1.-.78*i.cap)+vec3(.012,.013,.015)*i.cap;
-  vec3 warm=mix(vec3(1.,.70,.37),vec3(1.,.80,.53),powerBeam);
-  col+=power*(warm*(.12+.95*i.glow)+vec3(1.,.87,.64)*(2.2*i.core+3.2*i.near))*(1.-.45*i.cap);
+  col=reflectorLamp(l,V,uv,vec4(0.,0.,1.,1.),circle,rib,bend,power,mix(vec3(1.,.70,.37),vec3(1.,.80,.53),powerBeam));
   // Borders between the fields, and the lip where the glass is ground flat.
   float cut=circle?line(p.y-.16,.014)+line(p.y+.49,.012):line(uv.y-.24,.005)+line(uv.y-.48,.004)+line(uv.y-.75,.005);
   col*=1.-.3*min(1.,cut)*(circle?1.-smoothstep(.8,.86,radius):1.);
@@ -56,7 +47,7 @@ void main(){
  }else{
   float clear=step(2.5,kind);
   vec3 tint=mix(vec3(.95,.215,.004),vec3(.72,.79,.83),clear);
-  col=pressedLens(l,V,uv,vec2(.285,.5),uv*vec2(48.,17.),tint,turnSignal*(1.-clear)*4.6+clear*.06*(1.-day));
+  col=pressedLens(l,V,uv,vec2(.285,.5),uv*vec2(48.,17.),tint,tint,turnSignal*(1.-clear)*4.6+clear*.06*(1.-day));
   col+=tint*turnSignal*clear*exp(-uv.y*8.)*vec3(.61,.2,.03);
   col*=.38+.62*smoothstep(.0,.075,edge);
   col+=nearbyLight((vec4(N,0.)*viewMatrix).xyz)*tint*.22*line(edge-.027,.007);
@@ -80,7 +71,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  round.userData.shared=driving.userData.shared=true
  function addRound(body,[x,y,z],aux){
   if(gpu)for(const lens of body.children){
-   if(lens.material!==round&&lens.material!==driving)continue
+   if(lens.material!==round&&lens.material!==driving&&lens.material!==rectangular)continue
    // From here on its own directions are those of the car.
    lens.updateMatrix();lens.geometry.applyMatrix4(lens.matrix)
    lens.position.set(0,0,0);lens.rotation.set(0,0,0);lens.scale.set(1,1,1)
@@ -98,6 +89,8 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  silver.userData.shared=true
  const insert=(kind,old,id=0)=>gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...around?.uniforms,day,kind:{value:kind},early:{value:old?1:0},powerBeam,turnSignal:turns[id]},side:T.DoubleSide}):flat([0xffe6be,0x939493,0xef7918,0xcacdd3][kind])
  const lenses=[false,true].map(old=>[0,1,2,3,2,3].map((n,i)=>insert(n,old,i>3?1:0)))
+ const rectangular=lenses[0][0]
+ rectangular.userData.shared=true
  // Limit flare to the visible side of the car, with a continuous fade in
  // grazing views. Depth testing remains on for poles and other foreground objects.
  const hot=[],repeaters=[],flares=new WeakMap()
@@ -126,15 +119,16 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  function update(beam,indicator=0){
   powerBeam.value=beam
   if(!gpu){
+   rectangular.color.set(beam>.5?0xfffee7:0xffe6be)
    round.color.set(beam>.5?0xfffee7:0xffdcab)
    driving.color.set(beam>.5?0xfef1ae:0x92979c)
   }
   for(let i=0;i<2;i++){
-   const lit=Number(indicator===i*2-1)
-   turns[i].value=lit;side[i].emissiveIntensity=lit?2.54:.056
+   const lit=Math.max(0,indicator*(i*2-1))
+   turns[i].value=lit;side[i].emissiveIntensity=.056+2.484*lit
    if(!gpu)for(const l of lenses)l[2+i*2].color.set(lit?0xffdb69:0xe37b14)
   }
-  for(const [sprite,s] of repeaters)sprite.userData.level=s===indicator?.62:0
+  for(const [sprite,s] of repeaters)sprite.userData.level=.62*Math.max(0,s*indicator)
   for(let [sprite,fog] of hot){
    sprite.userData.level=(fog?.84*beam:.31+.43*beam)*(1.-.49*day.value)
    sprite.scale.x=(fog?.685:.93)+beam*.41
@@ -205,6 +199,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    const {lx,mid,bottom,face,section}=lensesAtWing({body,loft,old,fw,s,gw,main,amber,white,gpu,powerBeam,blink:turns[id],
     paint,gap:shadowTrim,rubber,mould,bright,alloy,chrome,graphite})
    const hotSpot=lensFlare(body,s*lx,mid,-2.511,.93,.42,0xffdeb7,.244)
+   if(s>0)body.userData.rear.head=hotSpot.position
    hot.push([hotSpot,false])
    if(gpu){
     const mount=section(old?.776:.774,.001)[2]
@@ -229,7 +224,6 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
    repeaters.push([lensFlare(body,s*.797,old?.59:.583,-2.467,.406,.297,0xff7211,0,s*.47,-1),s])
    repeaters.push([lensFlare(body,s*(x+.043),h,z,.34,.211,0xff7111,0,s,0),s])
-   repeaters.push([lensFlare(body,s*(model%10===5?.793:.706),model%10===5?.671:.69,2.415,.43,.324,0xff7306,0,s*.13,1),s])
    if(!gpu&&model===745){
     const x=s*.278
     box(body,x,.531,-2.486,.049,.097,.065,graphite)
@@ -253,5 +247,5 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
   }
  }
- return {fit,update,powerBeam,aim,round,driving,addRound}
+ return {fit,update,powerBeam,aim,round,rectangular,driving,addRound}
 }

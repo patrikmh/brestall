@@ -133,8 +133,9 @@ export class Redblock{
    this.firing=balance[order[this.slot]]*(1+v*(.074-.049*f+uneven))
    // A soft ignition cut close to the chassis limit. Never schedule an
    // afterfire or alter the physics clock from the audio thread.
-   if(rpm>5990&&gas>.88){
-    this.cut+=.08+.36*clip((rpm-5990)/190)
+   const cutAt=(s.rpmLimit??6200)-210
+   if(rpm>cutAt&&gas>.88){
+    this.cut+=.08+.36*clip((rpm-cutAt)/190)
     if(this.cut>=1){this.cut--;this.firing*=.27}
    }else this.cut=0
    this.cam=this.tick+n*.16

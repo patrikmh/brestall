@@ -1,131 +1,80 @@
-import {nearbyGLSL} from './nearby.js'
+import {Vector3,Box3,MathUtils} from './three.module.js'
 
-// Lamps with something inside. Behind the glass is a dish with a mirror
-// surface, cut off by the walls of the lamp, and a bulb where the dish gathers
-// the light. The ribs pressed into the glass bend the view, so each of them
-// shows its own strip of the dish. The dish mirrors the yard when the lamp is
-// off and the filament when it is lit, and both move with the camera.
-export const lampVertex=`
-varying vec2 coord;
-varying vec3 eye,faceNormal,axis;
-void main(){
- coord=uv;axis=normalMatrix*vec3(0.,0.,1.);
- vec4 v=modelViewMatrix*vec4(position,1.);
- eye=-v.xyz;
- faceNormal=normalMatrix*normal;
- gl_Position=projectionMatrix*v;
-}`
-export const lampGLSL=nearbyGLSL+`
-struct Lamp{mat3 frame;vec2 size;};
-struct Inside{vec3 mirror;float core,glow,near,wire,cap;};
-// Four looks, spread so that no two share a row or a column.
-const vec2 looks[4]=vec2[4](vec2(-.75,.25),vec2(-.25,-.75),vec2(.25,.75),vec2(.75,-.25));
-// The three directions of the lamp, and its width and height in metres. N is
-// where it faces. The rest is read from how the place on the glass changes
-// between pixels, so it follows a lamp around a corner too.
-Lamp lampAt(vec3 eye,vec3 N,vec2 uv){
- vec3 ex=-dFdx(eye),ey=-dFdy(eye);
- vec2 ux=dFdx(uv),uy=dFdy(uv);
- float det=ux.x*uy.y-ux.y*uy.x;
- det=abs(det)<1e-14?1e-14:det;
- vec3 a=(ex*uy.y-ey*ux.y)/det,b=(ey*ux.x-ex*uy.x)/det;
- a-=N*dot(N,a);b-=N*dot(N,b);
- vec3 x=normalize(a),y=cross(N,x);
- if(dot(y,b)<0.)y=-y;
- return Lamp(mat3(x,y,N),vec2(length(a),length(b)));
+// Find a separate rear flasher in the unbatched car. Some models share
+// its material with both front lamps and the little wing repeaters.
+export function rearLens(body,material){
+ const lens=new Box3(),bounds=new Box3()
+ for(const o of body.children){
+  if(!o.isMesh||o.material!==material)continue
+  o.updateMatrix()
+  if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+  bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrix)
+  if(bounds.max.z>1.5&&bounds.min.x>0)lens.union(bounds)
+ }
+ if(lens.isEmpty())return null
+ const v=lens.getCenter(new Vector3())
+ return [v.x,v.y,lens.max.z]
 }
-// How far a ray goes before it meets the dish. dish: radius at the glass, depth.
-float toDish(vec3 o,vec3 d,vec2 dish){
- float f=dish.x*dish.x/dish.y,a=dot(d.xy,d.xy),b=2.*dot(o.xy,d.xy)-f*d.z;
- float c=min(dot(o.xy,o.xy)-f*(o.z+dish.y),-1e-7);
- return -2.*c/(b+sqrt(b*b-4.*a*c));
+
+// Heating and cooling of a tungsten filament. The switch itself remains
+// digital for the dashboard and audio. Never draw the wrong side on a
+// quick left/right change. No time-based state survives a car change.
+export function filament(value,target,dt){
+ if(value*target<0)value=0
+ if(value===target)return target
+ const next=target+(value-target)*Math.exp(-dt/(target?.026:.056))
+ return Math.abs(next-target)<.003?target:next
 }
-// at: metres from the bulb. walls: left, bottom, right, top, from the bulb.
-// rib: place counted in ribs. bend: how far a rib bends the view at its edges.
-Inside lookIn(Lamp l,vec3 V,vec2 at,vec4 walls,vec2 squeeze,vec2 dish,vec2 rib,vec2 bend,float blur){
- Inside r=Inside(vec3(0.),0.,0.,0.,0.,0.);
- float f=dish.x*dish.x/(4.*dish.y);
- vec3 view=-(V*l.frame),bulb=vec3(0.,0.,f-dish.y);
- vec2 slope=2.*fract(rib)-1.,wide=min(fwidth(rib),1.);
- // Where a pixel covers whole ribs the filament is smeared out between looks.
- float soft=.3*dish.y*length(wide*bend),wire=1.6e-5+soft*soft,core=3.2e-5+soft*soft;
- for(int i=0;i<4;i++){
-  vec2 s=mod(slope+looks[i]*wide+1.,2.)-1.;
-  vec3 d=normalize(vec3((view.xy+bend*s)*squeeze,min(view.z,-.06))),o=vec3(at,0.),g=bulb-o;
-  float pass=length(g-d*max(0.,dot(g,d)));
-  r.wire+=sqrt(1.6e-5/wire)*exp(-pass*pass/wire);
-  r.glow+=.45*exp(-pass*42.);r.near+=exp(-pass*pass*1100.);
-  r.cap+=1.-smoothstep(.0085,.0115+soft,pass);
-  vec2 far=step(0.,d.xy),w=(mix(walls.xy,walls.zw,far)-o.xy)/(d.xy+(far*2.-1.)*1e-5);
-  float t=toDish(o,d,dish),n=max(0.,min(w.x,w.y)),keep=1.;
-  if(n<t){
-   o+=d*n;if(w.x<w.y)d.x=-d.x;else d.y=-d.y;
-   keep=.8;t=toDish(o,d,dish);
+
+export function makeLampRig(){
+ // Rear pairs in order of running, brake, reverse and signal. Share the
+ // same world positions between the yard, polished ice and airborne snow.
+ const bulbs=Array.from({length:8},()=>new Vector3())
+ const lampFront={value:new Vector3()},carFoot={value:new Vector3()}
+ const br={value:0},rv={value:0},flash={value:0},indicatorRGB={value:new Vector3()}
+ const uniforms={rearBulbs:{value:bulbs},lampFront,carFoot,br,rv,flash,indicatorRGB}
+ function reset(){
+  br.value=rv.value=flash.value=0
+ }
+ function update(body,tails,x,z,sn,cs,cam,dt,braking,reverse,signal,gpu){
+  const {rear:r,spec,model}=body.userData
+  const stop=br.value=gpu?filament(br.value,+braking,dt):+braking
+  const back=rv.value=gpu?filament(rv.value,+reverse,dt):+reverse
+  const blink=flash.value=gpu?filament(flash.value,signal,dt):signal
+  r.bus.stopLamp.value=stop;r.bus.reverseLamp.value=back;r.bus.signalSide.value=blink
+  body.userData.residue.value.z=stop;body.userData.residue.value.w=back
+  const sharedStop=model!==940&&model!==850&&model!==855?stop:0
+  r.red.emissiveIntensity=1.06+4.74*sharedStop
+  r.brakeChamber.emissiveIntensity=.037+7.163*stop
+  r.backChamber.emissiveIntensity=.048+4.752*back
+  if(!gpu){
+   r.red.color.set(sharedStop?0xff5843:0xf7231b)
+   r.backChamber.color.set(reverse?0xfffced:0x9f9e9c)
+   r.brakeChamber.color.set(braking?0xff3722:0x760611)
   }
-  vec3 h=o+d*t,back=reflect(d,normalize(vec3(-h.xy,2.*f)));
-  g=bulb-h;pass=length(g-back*max(0.,dot(g,back)));
-  r.core+=keep*sqrt(3.2e-5/core)*exp(-pass*pass/core);
-  r.glow+=keep*exp(-pass*34.);
-  vec3 ray=l.frame*vec3(back.xy/squeeze,abs(back.z)+.03);
-  r.mirror+=textureLod(nearby,(vec4(ray,0.)*viewMatrix).xyz,(nearbyInfo.y-1.)*blur).rgb*keep*(1.-.7*exp(-pass*pass*6000.));
+  // Body already includes suspension pitch, roll, heave and calibration.
+  // Average the height of the front pair so roll cannot tilt both beams.
+  const a=lampFront.value.copy(r.head).multiply(body.scale)
+  const half=Math.abs(a.x)
+  a.x=0;a.applyQuaternion(body.quaternion).add(body.position);a.x=half
+  const nose=spec.nose??-a.z+.10
+  carFoot.value.set(spec.width*.5,nose,spec.length-nose)
+  indicatorRGB.value.set(1,model===544?.046:.251,model===544?.003:.012)
+  for(let i=0;i<8;i++){
+   const side=i&1,group=i>>1
+   const sprite=(group===0?tails:group===1?r.stops:group===2?r.backs:r.turns)[side]
+   const b=bulbs[i].copy(sprite.position).multiply(body.scale).applyQuaternion(body.quaternion).add(body.position)
+   const dx=b.x*cs+b.z*sn,dz=b.z*cs-b.x*sn
+   b.x=x+dx;b.z=z+dz
+   // Fade additive halos when the camera travels past the wing. Keep
+   // illuminating the ground even when the lens itself is out of sight.
+   const u=cam.x-b.x,w=cam.z-b.z
+   const facing=(u*sn+w*cs)/Math.sqrt(.01+u*u+w*w)
+   const level=group===0?.51+.42*sharedStop:group===1?stop:group===2?.85*back:.62*Math.max(0,blink*(side?1:-1))
+   sprite.material.opacity=level*MathUtils.smoothstep(facing,-.12,.62)
+   sprite.visible=sprite.material.opacity>.001
+  }
+  return blink
  }
- r.mirror*=.25*nearbyInfo.z;r.core*=.25;r.glow*=.25;r.near*=.25;r.wire*=.25;r.cap*=.25;
- return r;
-}
-// The smooth outside of the glass mirrors the place where the car stands.
-vec3 lampSkin(vec3 inside,vec3 V,vec3 N,float dirt){
- float f=1.-clamp(dot(N,V),0.,1.),g=f*f,share=(.055+.92*g*g*f)*(1.-.8*dirt);
- return inside*(1.-share)+nearbyMirror((vec4(reflect(-V,N),0.)*viewMatrix).xyz,.035)*share*1.35;
-}
-// A coloured lens with small cushions pressed into the back of it.
-vec3 pressedLens(Lamp l,vec3 V,vec2 uv,vec2 bulb,vec2 rib,vec3 tint,float watts){
- vec2 far=max(bulb,1.-bulb)*l.size,squeeze=min(vec2(1.),vec2(.056)/max(far,vec2(1e-3)));
- float reach=clamp(1.12*max(far.x*squeeze.x,far.y*squeeze.y),.018,.066);
- vec2 k=l.size*squeeze;
- Inside i=lookIn(l,V,(uv-bulb)*k,vec4(-bulb*k,(1.-bulb)*k),squeeze,vec2(reach,reach*.84),rib,vec2(.46,.4),.5);
- // Red glass lets nothing but red through, however bright the filament is.
- vec3 hot=mix(tint,vec3(1.,.74,.42),.06+.36*smoothstep(.02,.2,tint.g));
- return i.mirror*tint*(1.-.35*i.cap)+watts*(tint*(.09+.6*i.glow+1.5*i.near)+hot*(1.7*i.core+2.8*i.wire));
-}
-`
-// The same lens as an ordinary material, for lamps of any shape. The cushions
-// stand in rows across the car, and keep their size around a corner.
-export function pressedGlass(m,around,day){
- m.defines.USE_UV=''
- m.customProgramCacheKey=()=>'pressed-glass'
- m.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,around().uniforms,{daytime:day})
-  // A domed glass sits on a lamp that faces straight out. Only a lens that
-  // goes round the corner of the car turns with its surface.
-  shader.vertexShader='varying vec3 moulded,axis;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   moulded=position;axis=normalMatrix*vec3(normal.xy*pow(length(normal.xy)+1e-4,3.),normal.z);`)
-  shader.fragmentShader='uniform float daytime;varying vec3 moulded,axis;\n'+lampGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   vec3 look=normalize(vViewPosition),place=moulded;
-   vec3 out_=normalize(axis);
-   Lamp lamp=lampAt(vViewPosition,dot(out_,normal)<0.?-out_:out_,vUv);
-   vec2 rib=vec2(abs(place.x)+abs(place.z),place.y)/.0056;
-   float strength=max(emissive.r,max(emissive.g,emissive.b));
-   float border=min(min(vUv.x,vUv.y)*1.,min(1.-vUv.x,1.-vUv.y));
-   outgoingLight=pressedLens(lamp,look,vUv,vec2(.5),rib,diffuse,strength);
-   outgoingLight*=.34+.66*smoothstep(.0,.06,border);
-   outgoingLight=lampSkin(outgoingLight,look,normal,0.);
-   #include <opaque_fragment>`)
- }
- return m
-}
-// Places on a lens in even steps, which the patterns in the glass need. flat:
-// as seen from straight ahead. Otherwise measured along a lens that is bent.
-export function lensPlaces(mesh,flat=true){
- const {position:p,uv}=mesh.geometry.attributes,grid=mesh.geometry.userData.grid
- if(flat||!grid){
-  const low=[1/0,1/0],high=[-1/0,-1/0]
-  for(let i=0;i<p.count;i++)for(const k of [0,1]){const v=p.getComponent(i,k);low[k]=Math.min(low[k],v);high[k]=Math.max(high[k],v)}
-  for(let i=0;i<p.count;i++)uv.setXY(i,...[0,1].map(k=>(p.getComponent(i,k)-low[k])/(high[k]-low[k])))
-  return mesh
- }
- const [rows,width]=grid,gap=(a,b)=>Math.hypot(p.getX(a)-p.getX(b),p.getY(a)-p.getY(b),p.getZ(a)-p.getZ(b))
- const along=(n,m,at)=>Array.from({length:m},(_,j)=>{const l=[0];for(let i=1;i<n;i++)l.push(l[i-1]+gap(at(i-1,j),at(i,j)));return l.map(v=>v/l.at(-1))})
- const across=along(width,rows,(i,j)=>j*width+i),up=along(rows,width,(i,j)=>i*width+j)
- for(let j=0;j<rows;j++)for(let i=0;i<width;i++)uv.setXY(j*width+i,across[j][i],up[i][j])
- return mesh
+ return {uniforms,update,reset}
 }

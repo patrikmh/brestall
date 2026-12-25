@@ -6,7 +6,7 @@ import {rowNormals,finishSkin} from '../dist/skin.js'
 import {pressSeams} from '../dist/seams.js'
 import {surroundView} from '../dist/nearby.js'
 import {groundMesh} from '../dist/groundmesh.js'
-import {lensPlaces} from '../dist/lamps.js'
+import {lensPlaces} from '../dist/lampglass.js'
 
 const {sin,cos,hypot,acos,max,min,abs,PI}=Math,degree=180/PI
 const angle=(a,b)=>acos(max(-1,min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])))*degree

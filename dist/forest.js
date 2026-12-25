@@ -83,15 +83,37 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('part',new T.Float32BufferAttribute(q,1));g.setIndex(f);return g
  }
  // Boughs wind up the stem. The low ones hang under their load, the young
- // ones at the top still point at the sky.
+ // ones at the top still point at the sky. Shoots hang down from each bough
+ // like a curtain, so that the tree is closed from the side as well.
  const spruce=v=>model(({stem,card})=>{
   stem([0,-.03,0],[0,.97,0],.016,.002,0,6)
   const n=coarse?84:148
   for(let i=0;i<n;i++){
-   const t=i/(n-1),y=.045+.915*t**.95,a=i*2.39996+v+.6*(rand()-.5),r=(.205*(1-t)**.82+.016)*(.66+.5*rand()),lift=-.46+1.25*t**1.6+.2*(rand()-.5)
-   card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.62+.2*rand())+.012,r*(.2+.18*rand())*(1-t*.8),1,2,(i%2?1:-1)*(.1+.35*rand()),.34-.16*t)
+   const t=i/(n-1),y=.045+.915*t**.95,a=i*2.39996+v+.6*(rand()-.5),r=(.205*(1-t)**.82+.016)*(.62+.56*rand()),lift=-.46+1.25*t**1.6+.26*(rand()-.5),sag=r*(.2+.18*rand())*(1-t*.8)
+   card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.62+.2*rand())+.012,sag,1,2,(i%2?1:-1)*(.1+.35*rand()),.34-.16*t)
+   if(t>.86)continue
+   const many=coarse?2:4,young=min(1,max(0,(t-.3)/.5))
+   for(let j=0;j<many;j++){
+    const q=.30+.62*(j+rand())/many,b=a+.42*(rand()-.5),from=[cos(b)*r*q,y+r*lift*.62*q-sag*q*q,sin(b)*r*q],long=(r*(.40+.30*rand())*(1-.35*q)+.008)*(1-.62*young),out=.12+.35*rand()
+    card(from,[from[0]+cos(b)*long*out,from[1]-long,from[2]+sin(b)*long*out],long*(.62+.3*rand()),0,1,1,rand()*PI)
+   }
   }
   for(let j=0;j<3;j++){const a=j*PI/3+.4;card([0,.945,0],[cos(a)*.004,1.03,sin(a)*.004],.026,0,1,1,j)}
+ })
+ // A spruce in a net, the way it is sold: every bough is folded up along the
+ // stem and tied down.
+ const bundle=()=>model(({stem,card})=>{
+  const wide=t=>(.106*max(0,1-t)**.62+.010)*min(1,.45+t*7)
+  stem([0,-.085,0],[0,.96,0],.018,.003,0,8)
+  const n=coarse?96:170
+  for(let i=0;i<n;i++){
+   const t=i/(n-1),y=-.01+.88*t,a=i*2.39996+.5*rand(),e=y+.10+.06*rand(),o=wide(min(1,e))*(.86+.3*rand())
+   card([cos(a)*.012,y,sin(a)*.012],[cos(a)*o,e,sin(a)*o],.085*(1-.45*t),-.012,1,2,(rand()-.5)*.5,.12)
+  }
+  for(const s of [-1,1])for(let j=0;j<4;j++){
+   let old=null
+   for(let i=0;i<=15;i++){const t=.02+.9*i/15,a=j*PI/2+s*t*8.5,q=wide(t)+.007,at=[cos(a)*q,t,sin(a)*q];if(old)stem(old,at,.0011,.0011,3,3);old=at}
+  }
  })
  const birch=v=>model(({stem,card})=>{
   const lean=.03*(rand()-.5);let x=0,z=0,y=-.02,r=.0135
@@ -128,7 +150,8 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    // Green needles with paler tips. From below the snow only shines through.
    vec4 t=texture2D(sheet,uv);float full=max(.05,t.a),pale=t.r/full,white=t.g/full;
    vec3 green=mix(vec3(.007,.018,.012),vec3(.050,.092,.046),min(1.,pale*2.2));
-   float load=smoothstep(.16,.66,white+.16*sin(w.x*2.3+w.y*1.7)*sin(w.z*2.1-w.y*1.1));
+   // It stays on the boughs and slides off the shoots that hang from them.
+   float load=smoothstep(.16,.62,white*(.75+.6*n.y)+.42*n.y-.21+.16*sin(w.x*2.3+w.y*1.7)*sin(w.z*2.1-w.y*1.1));
    if(top){a=t.a;c=mix(green,vec3(.75,.80,.86)*(.50+.62*pale),load);}
    else{a=t.b;c=mix(green*.9,vec3(.15,.18,.22),white*.22);}
   }
@@ -155,13 +178,18 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  }`
  const shared={...uniforms,sheet:{value:sheet}}
  const near=new T.ShaderMaterial({uniforms:shared,side:T.DoubleSide,alphaToCoverage:true,
-  vertexShader:`attribute float part;attribute vec4 instInfo;varying vec3 w,n;varying vec2 uv_;varying float part_,lamp,seed,hollow;uniform float seconds,storm;
+  vertexShader:`uniform float own;attribute float part;attribute vec4 instInfo;varying vec3 w,n;varying vec2 uv_;varying float part_,lamp,seed,hollow;uniform float seconds,storm;
   void main(){
    vec3 p=position;
    #ifdef USE_INSTANCING
    mat4 m=modelMatrix*instanceMatrix;lamp=instInfo.x;seed=instInfo.y;
    #else
-   mat4 m=modelMatrix;lamp=0.;seed=3.;
+   mat4 m=modelMatrix;seed=3.;
+   #ifdef LOOSE
+   lamp=own;
+   #else
+   lamp=0.;
+   #endif
    #endif
    vec4 q=m*vec4(p,1.);float sway=(.012+.05*storm)*p.y*p.y*length(m[1].xyz)*.12;
    q.x+=sway*sin(seconds*(1.1+.2*seed)+seed+q.x*.2)+sway*1.6*storm;q.z+=sway*.6*sin(seconds*1.7+seed*2.+q.z*.3);
@@ -256,5 +284,12 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   mine.forEach((t,i)=>m.setMatrixAt(i,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.setScalar(t.h))))
   m.layers.set(CAST);m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m)
  }
- return {update}
+ // A tree of its own that can be put anywhere, standing or tied up in a net.
+ // place tells it where in the light of the lamps it is.
+ function loose(tied){
+  const own={value:0},m=new T.ShaderMaterial({uniforms:{...shared,own},defines:{LOOSE:1},side:T.DoubleSide,alphaToCoverage:true,vertexShader:near.vertexShader,fragmentShader:near.fragmentShader})
+  const mesh=new T.Mesh(tied?bundle():spruce(1.3),m);mesh.userData.noBatch=true
+  return Object.assign(mesh,{place(x,z){own.value=lampAt(x,z)}})
+ }
+ return {update,loose}
 }

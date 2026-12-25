@@ -1,16 +1,23 @@
-import {backlight,coldSky,sideGlass,glWheelCover} from './glasslite.js'
+import {backlight,coldSky,sideGlass,ninetiesSideGlass,glWheelCover,ninetiesScreens} from './glasslite.js'
 import {carShade,casterMesh} from './occlusion.js'
 import {surroundView} from './nearby.js'
 import {pressSeams} from './seams.js'
 import {finishSkin} from './skin.js'
-import {pressedGlass} from './lamps.js'
-import {lacquer,setPigment,trimFinish,glazing} from './lacquer.js'
-import {cabin,seatDriver} from './cabin.js'
+import {pressedGlass} from './lampglass.js'
+import {lacquer,setPigment,trimFinish,glazing,roofEdge,updatePatina} from './lacquer.js'
+import {makeLampRig,rearLens} from './lamps.js'
+import {finishRegistration} from './registration.js'
+import {cabin,seatDriver,ninetiesCabin} from './cabin.js'
 import {winterTyre,sidewallBand} from './tyres.js'
-import {rushingGrains,windSheets} from './spindrift.js'
+import {windSheets} from './spindrift.js'
 import {createTrials,trials} from './trials.js'
 import {sprayedLines,springPoles} from './courses.js'
 import {scoreboard} from './scoreboard.js'
+import {createFeats} from './feats.js'
+import {openAlbum} from './album.js'
+import {createSnowmen} from './snowmen.js'
+import {rearStickers} from './decals.js'
+import {lastTree} from './spruce.js'
 import {createFilm,deepColour} from './film.js'
 import {createDaylight} from './daylight.js'
 import {CAST,yardLight} from './yardlight.js'
@@ -26,17 +33,18 @@ import {doorFurniture,windowChannel,estateStrips,fillerDoor} from './coachdetail
 import {estateGlass,estatePressing,roofRails,blendPosts} from './estate.js'
 import {gateLine} from './corners.js'
 import {tailAssembly} from './tail.js'
-import {snowfallStream,sprayStream} from './streams.js'
+import {createAir} from './air.js'
+import {createAbove,makeGrains,landing} from './grains.js'
+import {makeSnowfall} from './snowfall.js'
 import {testDrive} from './testdrive.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
 import {prepareWorld} from './visibility.js'
 import {variants,calibrate,halfTrack,stripRise,archLift} from './coachwork.js'
-import {snowRadiance,grainsVertex,grainsFragment} from './snowlight.js'
 import {chase} from './optics.js'
 import {parkFleet,MIRROR} from './fleet.js'
-import {openGarage} from './garage.js'
+import {openGarage,factoryPaint} from './garage.js'
 import {thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
 import {DriveFeedback} from './haptics.js'
@@ -45,19 +53,24 @@ import {groundMesh} from './groundmesh.js'
 import {buildWorld} from './scenery.js'
 import {reserveScenery} from './reserve.js'
 import {createFront} from './front.js'
+import {createNinetiesOptics} from './optics90.js'
 import {cluster} from './dials.js'
 import {classicSpecs,models,modelName} from './classics.js'
 import {pv544} from './pv544.js'
 import {series140} from './series140.js'
+import {nineties,alloyWheel} from './nineties.js'
+import {series940} from './series940.js'
+import {series850} from './series850.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
-import {Chassis,travel,pedalRate} from './chassis.js'
+import {engineLabel} from './specifications.js'
+import {Chassis,pedalRate} from './chassis.js'
 import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
 import {surroundings} from './road-audio.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
 import {makeSnowpack} from './winter.js'
-import {makeMist,makeCrumbs} from './powder.js'
+import {makePowder,makeMist,makeCrumbs} from './powder.js'
 import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
@@ -125,7 +138,7 @@ if(R.isWebGLRenderer)scene.add(headlight,headlight.target)
 let lamp=new T.PointLight(0xffb073,0,64);scene.add(lamp)
 const fillLamp=new T.PointLight(0xff9852,0,60)
 if(R.isWebGLRenderer)scene.add(fillLamp)
-let car,body,red,wheels,tails,choice=0,trim=0
+let car,body,wheels,tails,choice=0,trim=0
 // Compose solid parts once so each material needs only one draw per moving group.
 // Vertex colour batches preserve paint differences without a draw call per part.
 // Animated objects, mapped materials, the interactive cars and glass stay separate.
@@ -278,7 +291,8 @@ function lensMat(color,lum){
  const m=std(color,.191,.19,{emissive:color,emissiveIntensity:lum})
  return R.isWebGLRenderer?pressedGlass(m,()=>around,climate.day):m
 }
-let unlitRed=lensMat(0xc50b12,.202)
+const unlitRed=lensMat(0xc50b12,.03)
+unlitRed.userData.shared=true
 // Salt drops left by the tyres, from small pinheads to thicker aggregates.
 const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  let state=17293,random=()=>((state=(1664525*state+1013904223)>>>0)/4294967296)
@@ -297,6 +311,10 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
 const around=surroundView({R,coarse:isTouch}),shade=carShade({R,climate,coarse:isTouch,around})
+// The windows are drawn once more into the depth of the picture. Otherwise the
+// snow smoke on the far side would lie on top of the panes, cut out around the
+// seats and the wires of the heated rear window.
+const paneDepth=R.isWebGLRenderer?new T.MeshBasicMaterial({colorWrite:false,transparent:true,side:T.DoubleSide,fog:false}):null
 // Finish for a car: lacquer on the panels, frosted glazing in the windows.
 function weather(m,glass=false,body=null,old=false,wagon=false){
  if(!R.isWebGLRenderer)return m
@@ -311,17 +329,21 @@ if(steeringFace)steeringFace.map.colorSpace=T.SRGBColorSpace
 const rearIndicators=[lensMat(0xff7108,.15),lensMat(0xff7108,.15)]
 for(let m of rearIndicators){m.userData.shared=true;m.emissive.set(0xff9215)}
 const shield=canvas(384,384,makeMedallion)
+const shield90=canvas(384,384,(c,w,h)=>makeMedallion(c,w,h,true))
+shield90.anisotropy=4
 shield.anisotropy=4
 const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day,around})
+const optics90=createNinetiesOptics({gpu:!!R.isWebGLRenderer,day:climate.day,powerBeam:frontUnit.powerBeam,around})
 function build(model,color){
- const vintage=classicSpecs[model],spec=vintage||variants[model]
+ const vintage=classicSpecs[model],modern=nineties[model],direct=vintage||modern,spec=direct||variants[model]
  const wagon=model%10===5,old=model<500||model===544,ax=spec.base*.5
  let car=group(scene),body=group(car),wheels=[],tails=[],red=lensMat(0xdd0a05,1.96)
  const brakeChamber=lensMat(0x9f0011,.08),backChamber=lensMat(0xe1e6e5,.054)
  for(const m of [backChamber,brakeChamber,red])m.userData.shared=true
  const stops=[],backs=[]
- if(vintage)body.userData.classic=vintage
- body.userData.rear={red,brakeChamber,backChamber,stops,backs}
+ if(direct)body.userData.classic=direct
+ body.userData.model=model
+ body.userData.rear={red,brakeChamber,backChamber,stops,backs,turns:[]}
  body.userData.residue={value:new T.Vector4(.043,.043,0,0)}
  // The colour lies under the lacquer, which takes nearly all of the shine.
  let paint=weather(new T.MeshPhysicalMaterial({color,metalness:.12,roughness:.46,specularIntensity:.32,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.5,side:T.DoubleSide}),false,body,old,wagon)
@@ -330,29 +352,37 @@ function build(model,color){
  glass.forceSinglePass=true
  // The 244's rain channel sweeps into a rounded quarter light. The
  // backlight and side opening share one measured C-pillar profile.
- const sidePane=R.isWebGLRenderer?glass:new T.MeshBasicMaterial({map:sideGlass(canvas,wagon,old)})
+ const sidePane=R.isWebGLRenderer?glass:new T.MeshBasicMaterial({map:modern?ninetiesSideGlass(canvas,spec):sideGlass(canvas,wagon,old)})
+ const screens=modern&&!R.isWebGLRenderer?ninetiesScreens(canvas,model):null
  const sedan240=model===244
  const width=old?.884:.895,top=old?1.423:1.408
  const gap=std(0x090a0d,.38,.12,{side:T.DoubleSide}),joints=[]
  if(R.isWebGLRenderer)gap.userData.joints=joints
  let highStop
- if(vintage){
+ if(direct){
   const fittings=classicTrim({T,model,body,box,rounded,gpu:R.isWebGLRenderer,mesh,canvas,std,gap,bright,mould})
-  const make=model===544?pv544:series140
-  make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,
+  const make=modern?(modern.fwd?series850:series940):model===544?pv544:series140
+  const lamps=modern?optics90.get(modern.fwd):{headlamp:frontUnit.round,driving:frontUnit.driving}
+  make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,screens,
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
-   unlitRed,indicators:rearIndicators,headlamp:frontUnit.round,driving:frontUnit.driving,shield,...fittings})
+   unlitRed,lens:lensMat,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
   body.userData.rear.bus={stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0}}
-  const {front,rear,reverse}=body.userData.classicLights
-  frontUnit.addRound(body,front,body.userData.classicLights.aux)
+  const {front,rear,brake,reverse}=body.userData.classicLights
+  const stop=brake||rearLens(body,brakeChamber)||rear
+  const turn=rearLens(body,rearIndicators[1])||rear
+  body.userData.rear.head=new V(...front)
+  if(modern)optics90.fit(body,lamps)
+  frontUnit.addRound(body,front,body.userData.classicLights.high??body.userData.classicLights.aux)
   if(R.isWebGLRenderer){
-   seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b:model===544?.514:.194,dark:gap})
+   if(modern)ninetiesCabin({body,spec,box,rounded,cyl,loft,std,dark:gap,alloy,mould})
+   seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b:modern?.bPost??(model===544?.514:.194),dark:gap})
    if(body.userData.rs)fuse(body.userData.rs)
   }
   for(const s of [-1,1]){
-   const [x,y,z]=rear,[u,v,w]=reverse
+   const [x,y,z]=rear,[bx,by,bz]=stop,[u,v,w]=reverse
+   body.userData.rear.turns.push(glow(body,s*turn[0],turn[1],turn[2]+.025,.39,.29,model===544?0xff2506:0xff7306,0))
    tails.push(glow(body,s*x,y,z+.016,.37,.31,0xff2605,.51))
-   stops.push(glow(body,s*x,y,z+.022,.48,.41,0xff1708,0))
+   stops.push(glow(body,s*bx,by,bz+.022,.48,.41,0xff1708,0))
    backs.push(glow(body,s*u,v,w+.013,.31,.26,0xfff3d9,0))
   }
  }else buildLaterBody()
@@ -850,7 +880,7 @@ function build(model,color){
  let hy=wagon?(old?.584:.603):old?.837:.838,hz=wagon?2.38:2.367
  if(R.isWebGLRenderer){
   let chrome=std(wagon?0xb7bdc3:0xecefe9,.197,wagon?.78:.54,{emissive:0xafa998,emissiveIntensity:wagon?.105:.31})
-  for(const [stamp,x] of [['VOLVO',wagon?(old?-.538:-.583):-.606],[old?'240 GL':'740 GL',wagon?(old?.539:.565):.61]]){
+  for(const [stamp,x] of [['VOLVO',wagon?(old?-.538:-.583):-.606],[old?'240 GL':'740 GLE',wagon?(old?.539:.565):.61]]){
    const geo=badgeGeometry(stamp,stamp==='VOLVO'?(wagon?.239:.242):.246,stamp==='VOLVO'?.038:.035)
    const stamped=mesh(body,geo,chrome,x,hy,hz+.0025)
    const shadow=mesh(body,geo.clone(),gap,x,hy-(wagon?.0039:.0027),hz-.0009)
@@ -858,7 +888,7 @@ function build(model,color){
   }
  }else{
  label(body,-.49,hy,hz,.336,.087,'VOLVO','#f6f5f0')
- label(body,.485,hy,hz,.295,.084,old?'240 GL':'740 GL','#eee5d9')}
+ label(body,.485,hy,hz,.295,.084,old?'240 GL':'740 GLE','#eee5d9')}
  tailAssembly({body,loft,mesh,deckEdge,indicators:rearIndicators,old,wagon,day:climate.day,gpu:!!R.isWebGLRenderer,around,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs})
  const flapAngle=wagon?(old?-.347:-.246):-.113
  const flapY=wagon?(old?.274:.253):.221,flapZ=ax+(wagon?.399:.387)
@@ -956,7 +986,7 @@ function build(model,color){
    }
   }
   stamp('VINTER  •  NORD',0,.116,23,213)
-  stamp(model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
+  stamp(modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
   for(let k of [-1,1])for(let i=-5;i<=5;i++){
    c.save();c.rotate(k*pi*.5+.068*i);c.fillStyle=i%2?'#333741':'#1c1c21';c.fillRect(-2,-236,4,19);c.restore()
   }
@@ -981,7 +1011,7 @@ function build(model,color){
  const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
-  wheel.scale.set(vintage?.785:old?.896:.932,spec.rolling/.323,spec.rolling/.323)
+  wheel.scale.set(modern ? modern.tyre/.2234 : vintage ? .785 : old ? .896 : .932,spec.rolling/.323,spec.rolling/.323)
   const pickup={value:.058,radius:spec.rolling,hub:model===544?.123:vintage?.096:0}
   wheels.push({pivot,wheel,z,radius:spec.rolling,pickup})
   let N=R.isWebGLRenderer?(isTouch?28:40):24
@@ -989,12 +1019,12 @@ function build(model,color){
   let tor=(r,d,m,q)=>{let a=mesh(wheel,new T.TorusGeometry(r,d,isTouch?4:6,N),m,s*q,0,0);a.rotation.y=pi/2}
   if(tyreShape)mesh(wheel,tyreShape,rubber).rotation.x=s*.13+z
   else{
-   rim(.322,.145,rubber)
+   rim(.322,modern?.082:.145,rubber)
    for(let i of [-1,1])tor(.283,.039,rubber,i*.064)
-   rim(.269,.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
+   rim(.269,modern?.092:.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
   }
   let stamped=model===745||model===244,classic=model===244
-  if(!vintage){
+  if(!vintage&&!modern){
    rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
    tor(.199,.008,bright,.105)
   }
@@ -1002,6 +1032,8 @@ function build(model,color){
   let wheelSilver=std(0xa6aaac,.319,.5),hub=std(0xbac0bf,.27,.68)
   if(vintage){
    classicWheel({model,s,wheel,loft,tor,rim,T,gpu:R.isWebGLRenderer,bright,mould,shadowTrim,std,coat})
+  }else if(modern){
+   alloyWheel({T,fwd:modern.fwd,s,wheel,loft,tor,rim,bright,mould,std,mesh,cyl,canvas,gpu:R.isWebGLRenderer,rear:z>0})
   }else if(glCap&&!R.isWebGLRenderer){
    mesh(wheel,new T.CircleGeometry(.196,N),glCap,s*.131,0,0).rotation.y=s*pi*.5
   }else if(glCap){
@@ -1074,7 +1106,7 @@ function build(model,color){
    rim(.031,.01,0x243044,.146)
    box(wheel,s*.153,0,0,.003,.008,.057,bright)
   }
-  if(!vintage&&R.isWebGLRenderer){
+  if(!vintage&&!modern&&R.isWebGLRenderer){
    if(classic||!old){
     const x0=classic?.165:stamped?.165:.155
     let disc=mesh(wheel,new T.PlaneGeometry(.049,.049),new T.MeshBasicMaterial({map:shield,transparent:true,color:0x9ca5ab}),s*x0,0,0)
@@ -1087,7 +1119,7 @@ function build(model,color){
    }
   }
   if(glCap)cyl(wheel,s*.126,.16,.026,.0048,.033,rubber,8).rotation.z=pi/2
-  else cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
+  else if(!modern)cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
   if(sidewall){
    mesh(wheel,band,sidewall).rotation.y=s*pi*.5
    box(wheel,s*.125,-.198,0,.014,.013,.052,alloy)
@@ -1096,7 +1128,7 @@ function build(model,color){
   fuse(wheel);batchSolids(wheel,pickup)
   if(!R.isWebGLRenderer)batchFittings(wheel)
  }
- if(!vintage&&R.isWebGLRenderer){
+ if(!direct&&R.isWebGLRenderer){
   const {rs}=cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shade,model,old,wagon,spec,top})
   fuse(rs);fuse(rs.parent)
   mesh(rs,new T.PlaneGeometry(.389,.389),steeringFace,0,0,.021)
@@ -1105,6 +1137,7 @@ function build(model,color){
   const brakeLight=rounded(body,...highStop,wagon?.164:.198,.03,.016,brakeChamber,.005)
   body.userData.stop=brakeLight;brakeLight.userData.noBatch=true
  }
+ finishRegistration({body,model,canvas,day:climate.day,night:climate.night,gpu:!!R.isWebGLRenderer})
  // Keep the solid shell for shadow and occlusion passes. It follows the same
  // calibration as the visible panels and is then stored away from the scene.
  // The shadow maps are redrawn while driving and leave out the seats.
@@ -1114,22 +1147,28 @@ function build(model,color){
  if(R.isWebGLRenderer){gap.userData.joints=null;pressSeams({body,paint,joints,mesh,cord:pts=>tube(body,pts,.003,gap)})}
  fuse(body);batchSolids(body,null,{body,old,wagon})
  if(R.isWebGLRenderer&&body.userData.wingGlass)around.attach(body.userData.wingGlass)
- if(!vintage)calibrate(body,spec,T,cube)
+ if(!direct)calibrate(body,spec,T,cube)
  for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
+ if(paneDepth){
+  const panes=[];body.traverse(o=>{if(o.material===glass)panes.push(o)})
+  for(const o of panes){const p=new T.Mesh(o.geometry,paneDepth);p.renderOrder=60;p.layers.set(1);o.add(p)}
+  body.userData.panes=panes
+ }
  if(!R.isWebGLRenderer)batchFittings(body)
  body.userData.spec=spec
- return {car,body,red,wheels,tails,paint}
+ return {car,body,wheels,tails,paint}
 }
 
-// Keep the initial garage footprint unchanged on phones. A classic is
+// Keep the initial garage footprint unchanged on phones. Each added car is
 // built on its first selection and then reused on subsequent visits.
-const factoryPaint=[0x961124,0xd19a22,0x83bada,0xb3bac0,0xe43224,0x124b3e,0xf3eddd]
-const cars=models.map((m,i)=>classicSpecs[m]?null:build(m,factoryPaint[i]))
+const cars=models.map((m,i)=>variants[m]?build(m,factoryPaint[i]):null)
 // Describe the base car without replacing the driver's choice of trim.
 const manners={
  544:'Kvick · stark motorbroms',144:'Mjuk · livlig vid gaslyft',145:'Mjuk · lugn i kurvor',
  244:'Direkt · lätt att ställa ut',245:'Stadig · bra bakgrepp',
- 744:'Fast · rapp på gasen',745:'Stabil · lång sladd'
+ 744:'Fast · rapp på gasen',745:'Stabil · lång sladd',
+ 940:'Sedan · bakhjulsdrift',945:'Kombi · bakhjulsdrift',
+ 850:'Sedan · framhjulsdrift',855:'Kombi · framhjulsdrift'
 }
 function select(n){
  choice=(n+models.length)%models.length
@@ -1138,10 +1177,10 @@ function select(n){
   prepareWorld(item.car,[item],sky,headlight.target,!!film)
  }
  cars.forEach((v,i)=>{if(v)v.car.visible=i===choice})
- ;({car,body,red,wheels,tails}=cars[choice])
+ ;({car,body,wheels,tails}=cars[choice])
  $('model').textContent=modelName(models[choice])
  $('manners').textContent=manners[models[choice]]
- reset();tune();garage?.sync()
+ tune();reset();garage?.sync();if(garage)decorate()
 }
 const poles=masts.map(([x,z])=>new T.Vector2(x,z))
 let size=512,data=new Uint8Array(size*size)
@@ -1180,7 +1219,8 @@ const worn=canvas(2048,2048,(c,w,h)=>{
 worn.wrapS=worn.wrapT=T.RepeatWrapping;worn.anisotropy=4;worn.colorSpace=T.NoColorSpace
 
 // Everything about the car that lights or shades its surroundings.
-const uni={pos:{value:new T.Vector2},dir:{value:new T.Vector2},br:{value:0},rv:{value:0},flash:{value:0},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4}}
+const lampRig=makeLampRig()
+const uni={...lampRig.uniforms,pos:{value:new T.Vector2},dir:{value:new T.Vector2},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4}}
 const axlePoints={value:new V(.735,.73,1.385)}
 const maps=daylight?planTextures(plan):null,terrain=daylight?makeTerrain(R,isTouch,maps.map):null,surfaces=daylight?snowTextures(R,isTouch):null
 const wheelMarks=daylight?wheelTracks(R,isTouch):null,seconds={value:0}
@@ -1211,7 +1251,7 @@ function letters(parent,word,w,h,d,x,y,z,face,bezel){
  return m
 }
 // Colours and levels that the yard, the props and the snow have in common.
-const glare={lampTint:{value:new V},shopTint:{value:new V},coldTint:{value:new V},eve:{value:1},fogDensity:{value:.006},yardMap:{value:null},lampNear:{value:1}}
+const glare={lampTint:{value:new V},shopTint:{value:new V},coldTint:{value:new V},eve:{value:1},fogDensity:{value:.006},yardMap:{value:null},sunMask:{value:null},lampNear:{value:1}}
 const shared=daylight?{...climate,...daylight.uniforms,...uni,...glare,seconds}:null
 const above=(x,z)=>pack.sample(x,z)+terrain.height(x,z)
 const world=daylight?buildWorld({R,scene,coarse:isTouch,climate,uniforms:shared,textures:surfaces,plan,at:above,trees,surface}):null
@@ -1224,7 +1264,7 @@ if(world){
 // nose across the line in the middle. Some have stood there since yesterday,
 // some have just been brushed off and a few have only just arrived.
 const bay=(column,side,row)=>[-58+16*column+side*2.6,-60.7+2.6*row,side*pi/2]
-const fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,coarse:isTouch,canvas,std,rows:[
+const standing=obstacles.length,fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,coarse:isTouch,canvas,std,rows:[
  {at:bay(1,1,0),model:'saloon',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.9,snow:.9,cover:'deep',askew:.03},
  {at:bay(1,-1,3),model:'estate',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.5,cover:'swept',askew:-.04},
  {at:bay(2,1,1),model:'van',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.5,cover:'swept',askew:.02},
@@ -1254,7 +1294,7 @@ function bake(){
  if(!ground.material.uniforms.mixed.value){
   for(const [name,texture] of Object.entries(mixSurfaces(R,photos,worn,map,isTouch)))ground.material.uniforms[name].value=texture
  }
- if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight()}
+ if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight();snowmen.aim(daylight.uniforms.keyDir.value)}
  probe.position.set(x,1.25,z);sky.position.copy(probe.position);car.visible=false
  probe.update(R,scene);car.visible=true;scene.environment=env.texture;scene.environmentIntensity=.58
  around.whole(outside(),x,z)
@@ -1268,63 +1308,29 @@ if(daylight){
   root.traverse(o=>{if(o.isLight||o.isMesh&&!o.material.transparent&&!o.material.isShaderMaterial&&o.material.length!==0)o.layers.enable(CAST)})
  }
  yard=yardLight({R,scene,coarse:isTouch,uniforms:daylight.uniforms,field:pack.texture,relief:terrain.texture,show:world.show})
- glare.yardMap.value=yard.map.texture
+ glare.yardMap.value=yard.map.texture;glare.sunMask.value=yard.sunMap.texture
  ground.material=snowfield({coarse:isTouch,climate,light:daylight,yard,textures:surfaces,field:pack.texture,relief:terrain.texture,plan:maps,tracks:wheelMarks,car:uni,
   centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{axlePoints,seconds,...glare}})
 }
 const lightField={...climate,...shared,lampSites:{value:lampSites.map(p=>new T.Vector4(...p))},center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
-if(R.isWebGLRenderer)windSheets(scene,lightField,firn,pack.texture,isTouch)
-const grainsPast=R.isWebGLRenderer?rushingGrains(scene,lightField,isTouch):null
+// The picture of the world, the air in front of it and what flies closest to
+// the lens. See film.js, air.js and grains.js.
+const film=R.isWebGLRenderer?createFilm({R,coarse:isTouch,rig,climate}):null
+const snowOn=film&&{field:{value:pack.texture},relief:{value:terrain.texture}}
+const air=film&&createAir({R,coarse:isTouch,film,rig,light:lightField,ground:snowOn,drift:surfaces.drift}),foreground=film&&createAbove({R,cam,depth:air.depth,rig})
+if(film)windSheets(air,lightField,firn,pack.texture,isTouch)
 if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
 const swayPoles=world?springPoles(world.course):null
-const N=isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
+const snowmen=createSnowmen({kit:world?.kit,at:world?above:(x,z)=>pack.sample(x,z),scene,uniforms:shared,burst:burstSnow,simple(m,balls){
+ const g=group(scene);g.position.set(m.x,m.y,m.z);for(const [y,r] of balls)mesh(g,new T.SphereGeometry(r,12,9),std(0xe9eef4,.9),0,y,0);return g
+}})
+if(world)rig.ground=above
+// The snowfall. On the graphics card the flakes move by themselves. The
+// processor has its own, simpler set.
+const snowfall=film?makeSnowfall({above:foreground,light:lightField,coarse:isTouch}):null
+const N=film?0:isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
 let numSnow=0,mode=2
 for(let i=0;i<N;i++){flakes[i*3]=rnd()*50-25;flakes[i*3+1]=rnd()*12;flakes[i*3+2]=rnd()*50-25;flakeType[i]=rnd()}
-let geom=new T.BufferGeometry;geom.setAttribute('position',new T.BufferAttribute(flakes,3));geom.setAttribute('kind',new T.BufferAttribute(flakeType,1))
-const uploadStorm=R.isWebGLRenderer?snowfallStream(geom,N):null
-let fall=new T.Points(geom,new T.ShaderMaterial({
- uniforms:{...lightField,px:{value:innerHeight},wind:{value:new T.Vector2()}},
- vertexShader:`${snowRadiance}
- attribute float kind;uniform vec2 wind;uniform float px;
- varying vec4 tone;varying vec2 drift;
- void main(){
-  vec3 p=position;
-  vec2 rel=p.xz-center;
-  vec4 point=viewMatrix*vec4(p,1.);
-  gl_Position=projectionMatrix*point;
-  if(-point.z<.24||dot(rel,rel)>625.1||any(greaterThan(abs(gl_Position.xy),vec2(gl_Position.w*1.22)))){
-   gl_Position=vec4(0.,2.,0.,1.);gl_PointSize=1.;tone=vec4(0.);drift=vec2(0.);return;
-  }
-  float d=dot(rel,forward),across=dot(rel,vec2(-forward.y,forward.x));
-  float reach=max(0.,d-2.37);
-  float cone=(1.-smoothstep(.15,.55,abs(abs(across)-.58)/(.96+reach)))*(1.-smoothstep(.06,.27,abs(p.y-.7+reach*(.07-.062*power))/(1.12+reach)));
-  cone*=smoothstep(2.42,3.54,d)*exp(-reach*(.116-.069*power));
-
-  vec3 velocity=mat3(viewMatrix)*vec3(wind.x,-1.7-kind,wind.y);
-  vec2 motion=velocity.xy+velocity.z*point.xy/max(.82,-point.z);
-  drift=motion*(.010+.005*kind);
-  drift*=min(1.,.42/max(.01,length(drift)));
-  float elongate=1.+min(1.24,length(drift)*3.5);
-  // No snow falls below a roof. The map of the open sky knows where they are.
-  float open=texture2D(yardMap,siteUV(p.xz)).a;
-  float under=max(smoothstep(.22,.42,open),step(6.2,p.y));
-  float alpha=min(1.,under)*smoothstep(.24,1.58,-point.z)*(1.-smoothstep(17.,25.,length(rel)))*smoothstep(.0,.24,p.y);
-  alpha*=.33+kind*.48+cone*.43;
-  vec3 snow=scatterAt(p,0.);
-  float glimmer=pow(.5+.5*cos(seconds*(3.+kind*3.)+kind*841.),12.);
-  snow*=1.02+glimmer*.7;
-  tone=vec4(min(snow,vec3(3.4)),min(1.,alpha*(.71+.337*kind+.23*glimmer)));
-  gl_PointSize=clamp((.014+.044*kind+cone*.056)*px*elongate/max(1.,-point.z),1.2,21.);
- }`,
- fragmentShader:`varying vec4 tone;varying vec2 drift;
- void main(){
-  vec2 c=gl_PointCoord-.5;
-  vec2 flow=vec2(drift.x,-drift.y);
-  float k=clamp(dot(c,flow)/max(.000001,dot(flow,flow)),-.71,.71);
-  float radius=length(c-flow*k);
-  gl_FragColor=vec4(tone.rgb,tone.a*(1.-smoothstep(.01,.41,radius)));
- }`,transparent:true,depthWrite:false}))
-fall.frustumCulled=false;fall.layers.set(1);scene.add(fall)
 function skyChange(hour,weather){
  mode=weather
  const day=cl(min(hour-7.5,16.5-hour)/1.8,0,1),night=cl(max(7.5-hour,hour-16.5)/1.95,0,1)
@@ -1351,18 +1357,15 @@ function skyChange(hour,weather){
   glare.coldTint.value.set(.64,.87,1).multiplyScalar(1.35*eve+.02)
   glare.fogDensity.value=scene.fog.density
  }
- numSnow=mode<2?0:mode===2?Math.round(N*.38):N
- if(!R.isWebGLRenderer)numSnow=Math.round(numSnow*.55)
- geom.setDrawRange(0,numSnow);fall.visible=numSnow>0
+ numSnow=mode<2?0:Math.round(N*(mode===2?.21:.55))
  $('dial').hour=hour
  lastReflection=-1;scene.userData.refresh?.()
 }
 skyChange(16.5,2)
 function blizzard(dt){
+ snowfall?.(dt,{amount:mode<2?0:mode===2?.5:1,storm:climate.storm.value,time,view:playing?view:atan2(cam.position.x-x,cam.position.z-z),vx:playing?vx:0,vz:playing?vz:0,rush:playing&&!overlay?rig.stretch:0})
  if(!numSnow)return
  let squall=climate.storm.value,wind=.31+squall*(4.1+1.6*sin(time*1.3)),lift=min(1,speed*.08)
- fall.material.uniforms.px.value=innerHeight*(isTouch?1.12:1)
- fall.material.uniforms.wind.value.set(wind-vx,-vz-squall)
  for(let j=0;j<numSnow;j++){
   const i=j*3,r=flakeType[j],dx=flakes[i]-x,dz=flakes[i+2]-z
   const near=dx*dx+dz*dz
@@ -1373,7 +1376,6 @@ function blizzard(dt){
   if(flakes[i+1]<0)flakes[i+1]+=12
   flakes[i]-=50*Math.round((flakes[i]-x)/50);flakes[i+2]-=50*Math.round((flakes[i+2]-z)/50)
  }
-
 }
 // Inspection is separate from the driving camera. Preserve the angle when
 // switching cars so a grille or a roof can be compared from the same view.
@@ -1433,8 +1435,12 @@ R.domElement.onwheel=e=>{
 R.domElement.ondblclick=()=>{if(!playing&&!overlay)homeView()}
 let playing=false,keys={},axis=0,muted=false,motor=null,impact=0
 const tunes=models.map(()=>0)
-function tune(){trim=tunes[choice];$('trimName').textContent=['Original','Turbo','Busbygge'][trim]}
-$('tune').onclick=()=>{tunes[choice]=(trim+1)%3;tune()}
+function tune(){
+ trim=tunes[choice]
+ $('trimName').textContent=['Original','Turbo','Busbygge'][trim]
+ $('powertrain').textContent=engineLabel(models[choice],trim)
+}
+$('tune').onclick=()=>{tunes[choice]=(trim+1)%3;tune();garage?.sync()}
 $('prev').onclick=()=>select(choice-1)
 $('next').onclick=()=>select(choice+1)
 let blocked=false,overlay=false,garage
@@ -1448,7 +1454,8 @@ function readControls(){
  feedback.device(controls.pad,preferPhone)
  if(overlay)garage?.syncFeedback()
  if(controls.start){
-  if(overlay)garage?.close()
+  if(album.shown)album.close()
+  else if(overlay)garage?.close()
   else if(playing)garage?.open(false)
   else show(true)
   return
@@ -1480,17 +1487,17 @@ const indicatorPhase=()=>signal&&(time-signalStart)%.733<.37?signal:0
 if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor()
 function updateMotor(ignition=false,now){
  const pop=driveUnit.takePop()
- if(pop)exhaustFlash.fire(pop)
+ if(pop){exhaustFlash.fire(pop);bang=pop}
  if(now!==undefined&&!testing&&!unfocused&&!document.hidden)
-  feedback.update(now,chassis,speed,heavy,plough,impact,pop,handbrake(),reverse,footBrake)
+  feedback.update(now,chassis,speed,heavy,plough,impact,pop||pat,handbrake(),reverse,footBrake)
  if(motor&&!muted)motor.set({
   ...surroundings(chassis,wheels,x,z,view),
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
-  rpm,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
+  rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
   storm:climate.storm.value,camera:rig.view,chime
  })
- impact=chime=0
+ impact=chime=pat=0
 }
 function clear(){
  controller.reset();feedback.stop();keys={};axis=0
@@ -1512,7 +1519,11 @@ if(testing){
  if(k==='Enter'||k==='Space'){e.preventDefault();if(!e.repeat)demo.begin();return}
  if(!['ArrowLeft','ArrowRight','KeyT'].includes(k))return
 }
-if(overlay){if(k==='Escape'||k==='KeyV'||k==='KeyF')garage.close();return}
+if(overlay){if(album.shown){if(k==='Escape'||k==='KeyB')album.close()}else if(k==='Escape'||k==='KeyV'||k==='KeyF')garage.close();return}
+if(k==='KeyB'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){album.open();return}
+if(!playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(k==='KeyG'||(e.target===$('carName')&&(k==='Space'||k==='Enter')))){
+ e.preventDefault();garage?.openCars();return
+}
 if(k==='KeyC'&&playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.cycleCamera();return}
 if(k==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.toggleDials();return}
 if(k==='KeyP'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){meter.toggle();return}
@@ -1539,7 +1550,7 @@ const sticks=thumbsticks({
  begin:()=>{preferPhone=true},cancel:()=>driveUnit.cancel()
 })
 if(typeof window!=='undefined')window.addEventListener('orientationchange',clear)
-const chassisSet=models.map(m=>new Chassis(m,classicSpecs[m]||variants[m]))
+const chassisSet=models.map(m=>new Chassis(m,classicSpecs[m]||nineties[m]||variants[m]))
 let chassis
 let high=false,beam=0,signal=0,signalStart=0,flash=0
 function indicate(s){
@@ -1552,16 +1563,19 @@ dashCanvas.onclick=e=>{
  if(t<.4||t>.6)indicate(t<.5?-1:1)
  else garage?.toggleDials()
 }
-function updateBeams(){
+function updateBeams(dt){
  flash=indicatorPhase()
+ const blink=lampRig.update(body,tails,x,z,sin(yaw),cos(yaw),cam.position,dt,
+  footBrake||(playing&&handbrake()),reverse,flash,!!film)
  for(let i=0;i<2;i++){
-  const m=rearIndicators[i],lit=flash===i*2-1
+  const m=rearIndicators[i],lit=max(0,blink*(i*2-1))
   // Older amber glass is dark when the filament is cold.
   const vintage=!!classicSpecs[models[choice]]
-  m.emissiveIntensity=lit?3.65:vintage?.022:.166
+  m.emissiveIntensity=mix(vintage?.022:.166,3.65,lit)
   m.color.set(!R.isWebGLRenderer&&lit?0xffe379:vintage?0xb54b09:R.isWebGLRenderer?0xff7108:0xdd6e09)
  }
- uni.flash.value=flash;body.userData.rear.bus.signalSide.value=flash;frontUnit.update(beam,flash)
+ frontUnit.update(beam,blink)
+ optics90.update(blink)
 }
 
 function toggleLights(){
@@ -1572,23 +1586,6 @@ function toggleLights(){
 lights.onclick=toggleLights
 let x,z,vx,vz,yaw,omega,steer,throttle,view,speed,slip,rpm,gear,grip,reverse,roll,pitch
 let delayR=0,heavy=0,pedalDisplay=0,analogSteer=false
-function rearLights(braking,reverseGear){
- const coating=body.userData.residue.value
- coating.z=+braking;coating.w=+reverseGear
- const r=body.userData.rear
- uni.br.value=r.bus.stopLamp.value=+braking;uni.rv.value=r.bus.reverseLamp.value=+reverseGear
- red.emissiveIntensity=braking?5.8:1.06
- r.brakeChamber.emissiveIntensity=braking?7.2:.037
- r.backChamber.emissiveIntensity=reverseGear?4.8:.048
- for(let t of tails)t.material.opacity=braking?.93:.51
- for(let t of r.stops){t.visible=braking;t.material.opacity=braking?1:0}
- for(let t of r.backs){t.visible=reverseGear;t.material.opacity=reverseGear?.85:0}
- if(!R.isWebGLRenderer){
-  red.color.set(braking?0xff5843:0xf7231b)
-  r.backChamber.color.set(reverseGear?0xfffced:0x9f9e9c)
-  r.brakeChamber.color.set(braking?0xff3722:0x760611)
- }
-}
 let heave=0,snowPitch=0,snowRoll=0,plough=0
 function followSnow(dt){
  // Four individual contact patches sink into soft snow. The sprung
@@ -1648,12 +1645,40 @@ function followSnow(dt){
 const RESULTS='brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
  keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
 const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
-let chime=0
+let chime=0,bang=0,pat=0
+const before=[0,0]
+// Badges to win at any time while driving about, and their page.
+const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>nearby(a,b),parked:obstacles.slice(standing),men:snowmen.men,
+ saved:(()=>{try{return JSON.parse(localStorage.getItem(BADGES))}catch{return null}})(),keep:saved=>{try{localStorage.setItem(BADGES,JSON.stringify(saved))}catch{}}})
+// They also sit as stickers on the rear window of the car.
+const vinyl=film?rearStickers({scene,coarse:isTouch,material:map=>{const m=std(0xffffff,.42,0,{map,alphaTest:.4,alphaToCoverage:true});shade.attach(m);return m}}):null
+const decorate=()=>vinyl?.apply(body,badges.saved.won)
+const spruce=world?lastTree({woods:world.woods,scene,std,shade,at:above,spot:[199.3,52]}):null
+if(badges.got('granen'))spruce?.stand()
+const album=openAlbum({get:$,game:badges,onOpen(b){if($('glass').hidden)rest(b)}})
 function judge(dt){
  const me={x,z,yaw,vx,vz,speed,slip,hand:handbrake(),impact}
  for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  board.draw(referee.view())
+ const man=snowmen.update(dt,me)
+ if(man!==null){impact=max(impact,1.6);vx*=.93;vz*=.93}
+ // Untouched snow in front of the car, off the roads and the yards.
+ const ahead=reverse?-3:3,ax=x-sin(yaw)*ahead,az=z-cos(yaw)*ahead
+ Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
+  night:climate.night.value>.9,storm:mode===3,clear:mode===0,golds:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
+ for(const e of badges.update(dt,me)){
+  if(e.kind==='won'){album.won(e.id);chime=7;pat=.8;decorate();if(e.id==='granen'){spruce?.clear();spruce?.stand()}}
+  else if(e.kind==='tree'){chime||=2;badges.carrying?spruce?.load(body):spruce?.drop({...me,omega,vx0:before[0],vz0:before[1]},body)}
+  else if(e.kind==='step')chime||=2
+ }
+ before[0]=vx;before[1]=vz;spruce?.update(dt,x,z)
+ album.draw(dt,badges.view(),!!referee.running)
+}
+// The picture stands still while a page lies on top of it.
+function rest(b){
+ overlay=b;clear()
+ if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
 }
 // Start over. As long as the plate shows a challenge that means the start of
 // the challenge, and from there the start of the game.
@@ -1663,13 +1688,14 @@ function jumpTo(at){
  ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();referee.reset();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset();driveUnit.reset();exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} rearLights(false,false);delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
-function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();crumbs?.clear();sprayCloud.visible=false;breath=0}
-// Obstacles sorted into squares of eight metres.
+function reset(){feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0}
+// Obstacles sorted into squares of eight metres. Each is in every square that
+// it is within three metres of, so the badges can see what the car just missed.
 const squares=new Map(),none=[]
 for(const o of obstacles){
  const [cx,cz,w,h]=o
- for(let i=Math.floor((cx-w-1)/8);i<=(cx+w+1)/8;i++)for(let j=Math.floor((cz-h-1)/8);j<=(cz+h+1)/8;j++){const k=i*4096+j;squares.has(k)?squares.get(k).push(o):squares.set(k,[o])}
+ for(let i=Math.floor((cx-w-3)/8);i<=(cx+w+3)/8;i++)for(let j=Math.floor((cz-h-3)/8);j<=(cz+h+3)/8;j++){const k=i*4096+j;squares.has(k)?squares.get(k).push(o):squares.set(k,[o])}
 }
 const nearby=(x,z)=>squares.get(Math.floor(x/8)*4096+Math.floor(z/8))??none
 let approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k)),angle=a=>atan2(sin(a),cos(a))
@@ -1701,9 +1727,9 @@ footBrake=!!brake
 const open=(gas||reverse)&&!brake
 throttle=approach(throttle,open?(reverse?pressure:opening(pedal,chassis.cruise)):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
-const torque=driveUnit.step(dt,gas,reverse||stop||hand||brake,rpm,throttle,trim,partial)
+const spool=driveUnit.step(dt,gas,reverse||stop||(hand&&!chassis.fwd)||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
-chassis.step(dt,u,l,x,z,-fx,rx,snow,throttle,torque,trim,brake,hand,reverse,plough)
+chassis.step(dt,u,l,x,z,-fx,rx,snow,throttle,spool,trim,brake,hand,reverse,plough)
 grip=chassis.grip
 omega=chassis.omega
 vx+=dt*(fx*chassis.ax+rx*chassis.ay);vz+=dt*(fz*chassis.ax+rz*chassis.ay)
@@ -1742,10 +1768,9 @@ followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);car.position.s
 for(let j=0;j<4;j++){
  const w=wheels[j],t=chassis.contacts[j]
  w.pivot.rotation.y=t.angle
- w.wheel.rotation.x-=dt*t.velocity/w.radius
+ w.turning=t.velocity/chassis.rolling;w.wheel.rotation.x-=dt*w.turning
 }
-rearLights(footBrake||hand,reverse)
-if(body.userData.rs)body.userData.rs.rotation.z=steer*travel
+if(body.userData.rs)body.userData.rs.rotation.z=steer*chassis.travel
 // Follow the path through a drift. Anticipate a turn while the tyres
 // grip, then release the lead so countersteering doesn't jerk the camera.
 const forward=cl(u/4,0,1),sliding=cl((abs(slip)-.04)*2.4,0,1)
@@ -1815,20 +1840,21 @@ const start=mark%1800
 rolled+=hypot(previous.x-x,previous.z-z)
 for(let side of [-1,1])for(let s of [-1,1]){
 const spec=body.userData.spec,offset=side*spec.base*.5,track=halfTrack(spec,side)
+const driven=(side<0)===chassis.fwd
 let pos=(x,z,a)=>[x+sin(a)*offset+s*track*cos(a),z+cos(a)*offset-s*track*sin(a)]
 let [u,v]=pos(x,z,yaw),[a,b]=pos(previous.x,previous.z,previous.yaw)
 if(wheelMarks){
  // Angle between where the tyre points and where it is going.
  const heading=yaw+(side<0?wheels.find(w=>w.z<0&&w.pivot.position.x*s>0)?.pivot.rotation.y??0:0),way=atan2(a-u,b-v)
- const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=side>0?chassis.powerSlip:0
- wheelMarks.add(side+1+(s+1)/2,a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.16+deep*4.2)*(1+skid*.9+spun*.5)))
+ const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=driven?chassis.powerSlip:0
+ wheelMarks.add(side+1+(s+1)/2,a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.24+deep*4.2)*(1+skid*.9+spun*.5)))
 }
 let o=stamp,ha=pack.sample(a,b),hb=pack.sample(u,v),length=hypot(u-a,v-b)
  o.position.set((u+a)/2,(ha+hb)*.5+.012,(v+b)/2)
  o.rotation.set(-pi/2-atan2(hb-ha,length),atan2(u-a,v-b),0)
  o.scale.set((classicSpecs[models[choice]]?.186:models[choice]<500?.218:.229)+.047*min(1,abs(slip)),hypot(length,hb-ha)+.038,1);o.updateMatrix();if(R.isWebGLRenderer){
  let onSnow=snow(u,v)
- const scuff=side===1?min(1,chassis.powerSlip+abs(slip)):abs(slip)*.52
+ const scuff=driven?min(1,chassis.powerSlip+abs(slip)):abs(slip)*.52
  marks.setColorAt(mark%1800,tintMark.setScalar((.082+.051*scuff)*(1-onSnow)+onSnow*(.082-.059*scuff)))}
  marks.setMatrixAt(mark++%1800,o.matrix)}
 // One four-wheel stamp never straddles the end of the 1800-slot ring.
@@ -1839,109 +1865,153 @@ if(R.isWebGLRenderer){
 }
 marks.count=min(1800,mark);marks.instanceMatrix.needsUpdate=true
 previous.x=x;previous.z=z;previous.yaw=yaw}
-const mist=makeMist(scene,R,isTouch,lightField,{field:{value:pack.texture},relief:{value:terrain?.texture}})
-const grains=isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
-const flecks=new T.BufferGeometry(),bits=new T.BufferAttribute(grainPos,3).setUsage(T.DynamicDrawUsage)
-flecks.setAttribute('position',bits)
-const grainSeed=new Float32Array(grains)
-for(let i=0;i<grains;i++)grainSeed[i]=(i*.618034)%1
-flecks.setAttribute('seed',new T.BufferAttribute(grainSeed,1))
-const uploadSpray=R.isWebGLRenderer?sprayStream(flecks,grains):null
-let grainMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...lightField,focalPx:{value:700}},vertexShader:snowRadiance+grainsVertex,fragmentShader:grainsFragment})
-const sprayCloud=new T.Points(flecks,grainMaterial)
-sprayCloud.layers.set(1);sprayCloud.frustumCulled=false;sprayCloud.renderOrder=5;scene.add(sprayCloud)
-const crumbs=R.isWebGLRenderer?makeCrumbs(scene,grainMaterial,isTouch?320:900):null
-let speck=0,breath=0
+// Snow smoke, crumbs in the air and lumps that have landed.
+const mist=film?makePowder({R,air,coarse:isTouch,light:lightField,ground:snowOn,loader}):makeMist(lightField)
+const flying=film?makeGrains({above:foreground,light:lightField,most:isTouch?4200:9000}):null
+const crumbs=film?makeCrumbs({scene,light:lightField,focal:foreground.uniforms.focal,most:isTouch?420:1200}):null
+// The processor moves its own crumbs one by one.
+const grains=film?0:isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
+let speck=0,breath=0,roofFlakes=0,roofMist=0
+// A computer has room for more snow smoke than a phone. The plain round clouds
+// of the processor have to be larger to hang together.
+const dust=isTouch?1:1.25,plump=film?1:1.35
+// A crumb leaves the tyre. Where and when it comes down is known at once, so
+// after this only the graphics card has to think about it.
+function fling(px,py,pz,ax,ay,az){
+ if(!film){
+  const i=speck++%grains*3;grainPos[i]=px;grainPos[i+1]=py;grainPos[i+2]=pz;grainVel[i]=ax;grainVel[i+1]=ay;grainVel[i+2]=az;return
+ }
+ const own=flying.own(),rest=landing(px,py,pz,ax,ay,az,own,climate.storm.value,above)
+ flying.spawn(px,py,pz,ax,ay,az,rest.time)
+ if(own>.93||own>.62&&own<.70)crumbs.drop(rest.x,rest.y,rest.z,time+rest.time)
+}
+// A ball of rolled snow is hit: a cloud, a shower of grains and a few jets the
+// way the car is going.
+function burstSnow(px,py,pz,r,car){
+ const n=film?isTouch?34:70:60,k=min(1,.35+car.speed*.09)
+ for(let i=0;i<n;i++){
+  const a=rnd()*2*pi,h=rnd()*2-1,l=Math.sqrt(1-h*h),out=(1.4+4.2*rnd())*k,push=.35+.85*rnd()
+  fling(px+cos(a)*l*r,py+h*r,pz+sin(a)*l*r,car.vx*push+cos(a)*l*out,(.8+3.9*rnd())*k+h*.9,car.vz*push+sin(a)*l*out)
+ }
+ for(let i=0;i<(film?isTouch?5:7:3);i++){
+  const a=rnd()*2*pi,push=.45+.75*rnd(),out=1.6+2.2*rnd()
+  mist.spawn(false,px+cos(a)*r*.6,py+(rnd()-.5)*r,pz+sin(a)*r*.6,car.vx*push+cos(a)*out,.9+2.6*rnd()*k,car.vz*push+sin(a)*out,.9+1.2*rnd(),.78+.22*rnd(),(1.6+1.7*rnd())*(.62+r))
+ }
+}
 function powder(dt,sn,cs){
- let any=false
  if(playing&&!overlay&&(speed>.72||chassis.spin>1.3))for(let w of wheels){
   const side=Math.sign(w.pivot.position.x),front=w.z<0
   const depth=w.powder,fast=min(1,speed*.095)
   const drift=min(1,abs(slip)*1.18+abs(omega)*.18+.41*chassis.slide)
-  const spin=front?0:chassis.powerSlip,wall=w.bank||0
+  const spin=front===chassis.fwd?chassis.powerSlip:0,wall=w.bank||0
   const surface=snow(w.px,w.pz)
   // A pair of narrow, fast fans starts at the contact patches, even
   // before the car gets moving. Clear ice throws fewer, finer grains.
-  const spray=spin*(.16+.49*surface)
-  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65))+spray+(front?.07:.17)*drift)
+  const thrown=spin*(.16+.49*surface)
+  let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65))+thrown+(front?.07:.17)*drift)
   if(force<.025)continue
   let ejection=(fast+.39*heavy+.46*spin)*(.24+force)
   // Incoming loose snow goes over the shoulders of the tyres. A sliding
   // axle throws most of the powder toward the outside of its track.
   let slide=(vx*cs-vz*sn+omega*w.z)
   let amount=force*min(1.37,fast+.38*heavy+.85*spin)
-  w.specks+=dt*amount*(isTouch?1130:2070)
-  w.air+=dt*amount*(front?55:74)*(1-.26*spin)
+  w.specks+=dt*amount*(isTouch?1500:2700)
+  // A cloud for every half metre makes the trail hang together at speed.
+  w.air+=dt*(film?(min(front?30:50,amount*(front?34:54)*(1-.42*spin))+speed*(front?.7:1.7)*min(1,force*7))*dust:amount*(front?55:74)*(1-.26*spin))
+  w.jet=(w.jet||0)+dt*min(1.2,amount*1.5)*(front?9:28)*dust
   const jet=spin*min(12,chassis.spin)
+  // The driven front tyres throw snow along their steering angle.
+  const lateralJet=front?jet*sin(w.pivot.rotation.y)*(reverse?-1:1):0
   let base=.073+w.sink+depth*.097
   while(w.specks>=1){
    w.specks--
-   let i=speck++%grains*3,scatter=rnd(),off=(rnd()-.5)*.24
+   let scatter=rnd(),off=(rnd()-.5)*.24
    // The leading axle cuts a bow wave in a bank. Fine grains trail
    // along the rut while the heavier pieces tumble out of the lip.
    const bow=wall*(front?1:.21)*min(1,speed*.18)
-   const clump=grainSeed[i/3]>.863
+   const clump=(film?flying.own():(speck*.618034)%1)>.863
    let sideKick=side*(.91+(1.97+3.1*depth+drift*1.4+3.3*bow)*rnd())-slide*.57
    let back=(reverse?-1:1)*((.18+rnd()*.67)*speed+jet*(.58+.49*scatter))-bow*4.2
-   sideKick+=side*spin*(.72+1.34*scatter)
-   grainPos[i]=w.px+sn*off+cs*side*(.08+rnd()*.073)
-   grainPos[i+1]=base+rnd()*.16
-   grainPos[i+2]=w.pz+cs*off-sn*side*(.08+rnd()*.073)
-   grainVel[i]=sn*back+cs*sideKick+vx*.49
-   grainVel[i+1]=.46+(1.07+2.24*ejection+1.26*depth+drift*.85+bow*2+spin*(.7+surface))*scatter**(clump?1.18:1.75)
-   grainVel[i+2]=cs*back-sn*sideKick+vz*.49
+   sideKick+=side*spin*(.72+1.34*scatter)+lateralJet*(.58+.49*scatter)
+   fling(w.px+sn*off+cs*side*(.08+rnd()*.073),base+rnd()*.16,w.pz+cs*off-sn*side*(.08+rnd()*.073),
+    sn*back+cs*sideKick+vx*.49,.46+(1.07+2.24*ejection+1.26*depth+drift*.85+bow*2+spin*(.7+surface))*scatter**(clump?1.18:1.75),cs*back-sn*sideKick+vz*.49)
+  }
+  // Sheets of snow straight from the tyre.
+  while(w.jet>=1){
+   w.jet--
+   if(!film)continue
+   const back=(reverse?-1:1)*(.55*speed+jet*(.8+.3*rnd()))+.6,kick=side*(.5+1.3*rnd()+2.2*depth+wall*2)-slide*.62+side*spin*.8+lateralJet*.9
+   mist.spawn(false,w.px+cs*side*.10,base+.02,w.pz-sn*side*.10,sn*back+cs*kick+vx*.30,.32+(.8+.9*ejection+1.6*depth+.7*spin)*(.30+.70*rnd()),cs*back-sn*kick+vz*.30,
+    .40+.26*rnd()+.12*depth,min(1,.48+.62*force)*(front?.5:1),(.80+.035*speed+.45*force)*(.75+.5*rnd())*(front?.8:1),2+(rnd()<.5))
   }
   while(w.air>=1){
    w.air--
    let kick=side*(.82+rnd()*1.78+depth*(1.06+3.67*rnd())+drift*1.31+wall*1.2)-slide*.49
    let back=(reverse?-1:1)*((.12+rnd()*.41)*speed+jet*.64)-wall*(front?2:0)
-   kick+=side*spin*.96
+   kick+=side*spin*.96+lateralJet*.64
    mist.spawn(false,w.px+cs*side*.17,base+.04,w.pz-sn*side*.17,
-    sn*back+cs*kick+vx*.38,.3+(.84+depth*3.1+spin*1.22+wall*1.44)*rnd(),cs*back-sn*kick+vz*.38,
-    1.01+depth*.57+rnd()*.46-.18*spin,min(.86,.14+.66*force),1.21+depth*1.29+rnd()*.85-.27*spin)
-   if(!front&&rnd()<.28+spin*.12){
+    sn*back+cs*kick+vx*.38,.25+(film?.72:1)*(.84+depth*3.1+spin*1.22+wall*1.44)*rnd(),cs*back-sn*kick+vz*.38,
+    (film?.82:1.05)+depth*.6+rnd()*.7-.15*spin,min(1,.12+.95*force)*(.62+.55*rnd())*(front?.72:1),(1.15+depth*1.2-.2*spin)*(.65+.8*rnd())*plump)
+   if((!front||spin>.15)&&rnd()<(film?.13:.24)+spin*.10){
     // Fine mist stays suspended after larger chunks have hit the ground.
     mist.spawn(false,w.px+cs*side*.17,base,w.pz-sn*side*.17,
      sn*back*.56+cs*kick*.59+vx*.31,.57+1.8*rnd()+depth*.61,cs*back*.56-sn*kick*.59+vz*.31,
-     1.63+rnd()*.67,.21+.17*depth,2.18+depth*.76+rnd()*.98)
+     2.2+rnd()*1.3,.17+.17*depth,2.5+depth*.8+rnd()*1.4)
    }
   }
  }
- let firstLive=grainPos.length,lastLive=-3
  for(let i=0;i<grainPos.length;i+=3){
   if(grainPos[i+1]<=0)continue
-  const r=grainSeed[i/3],drag=dt*(.34+1.19*(1-r))
+  const drag=dt*(.34+1.19*(1-(i/3*.618034)%1))
   grainVel[i]+=(.74+climate.storm.value*3.23-grainVel[i])*drag
   grainVel[i+2]+=(-climate.storm.value-grainVel[i+2])*drag
   grainVel[i+1]-=(9.81+grainVel[i+1]*.27)*dt
   grainPos[i]+=grainVel[i]*dt;grainPos[i+1]+=grainVel[i+1]*dt;grainPos[i+2]+=grainVel[i+2]*dt
-  if(grainPos[i+1]<.71&&grainVel[i+1]<0&&grainPos[i+1]<=pack.sample(grainPos[i],grainPos[i+2])+.012){
-   if(r>.93&&grainVel[i+1]>-2.31||r>.62&&r<.72)crumbs?.drop(grainPos[i],.714*pack.sample(grainPos[i],grainPos[i+2])+.012,grainPos[i+2])
-   if(r>.858&&grainVel[i+1]<-2.31){
-    grainPos[i+1]=pack.sample(grainPos[i],grainPos[i+2])+.019
-    grainVel[i+1]*=-.221;grainVel[i]*=.64;grainVel[i+2]*=.64;any=true
-   }else grainPos[i+1]=-2
-  }
-  else any=true
-  if(grainPos[i+1]>.0){firstLive=min(i,firstLive);lastLive=i}
+  if(grainPos[i+1]<.71&&grainVel[i+1]<0&&grainPos[i+1]<=pack.sample(grainPos[i],grainPos[i+2])+.012)grainPos[i+1]=-2
  }
- sprayCloud.visible=any&&lastLive>=firstLive
- if(sprayCloud.visible&&uploadSpray)uploadSpray(grainPos,grainSeed,firstLive,lastLive)
- grainMaterial.uniforms.focalPx.value=.5*R.domElement.height/Math.tan(cam.fov*pi/360)
+ flying?.update(time)
+}
+// Only material stripped from the roof gets into the wake. Use the
+// existing airborne pools so this adds no render passes or textures.
+const lip=new V
+function roofWake(shed){
+ if(!playing||shed<=0)return
+ roofFlakes+=shed*(isTouch?102:178);roofMist+=shed*(isTouch?11:15)
+ if(roofFlakes<1&&roofMist<1)return
+ const edge=roofEdge(models[choice]),sn=sin(yaw),cs=cos(yaw)
+ const lateral=vx*cs-vz*sn+omega*edge.z,forward=-vx*sn-vz*cs
+ const side=cl(-lateral/max(2,speed)*1.6,-1,1)
+ while(roofFlakes>=1||roofMist>=1){
+  const cloud=roofMist>=1
+  if(cloud)roofMist--;else roofFlakes--
+  const k=mix(2*rnd()-1,Math.sign(side),abs(side)*.8)
+  const lipZ=forward<0?-.19:edge.z
+  const along=mix(lipZ,.06,rnd()*abs(side))
+  lip.set(k*edge.half,edge.y+.036-.025*k*k,along).multiply(body.scale).applyQuaternion(body.quaternion).add(body.position)
+  const px=x+sn*lip.z+cs*lip.x,pz=z+cs*lip.z-sn*lip.x
+  const across=k*(.4+rnd()*1.25)-lateral*.46
+  const downwind=forward*(.37+.35*rnd())
+  const ax=vx+cs*across+sn*downwind,az=vz-sn*across+cs*downwind
+  if(cloud)mist.spawn(false,px,lip.y-body.position.y,pz,ax,.32+rnd()*.41,az,.53+rnd()*.34,.23,.69+rnd()*.54)
+  else fling(px,lip.y,pz,ax,.63+rnd()*1.33,az)
+ }
 }
 const outlet=new V
 function plume(dt){
  let sn=sin(yaw),cs=cos(yaw)
  powder(dt,sn,cs)
- exhaustFlash.update(dt,body,car)
+ exhaustFlash.update(dt,body,car,vx,vz)
  const fire=exhaustFlash.p
- uni.flame.value.set(fire.x+sn*.33,fire.y,fire.z+cs*.33,exhaustFlash.energy)
+ uni.flame.value.set(fire.x+sn*.33,fire.y,fire.z+cs*.33,exhaustFlash.energy*(1-.7*climate.day.value))
  // Cold, moisture-rich exhaust. Each puff is born at the actual outlet,
  // inherits the car's velocity and then decelerates toward the crosswind.
  let revs=cl((rpm-820)/4500,0,1),load=throttle*.73+revs*.27
  let pulse=sin(time*13.4+sin(time*3.1)*.52)
  let flow=(24+load*23+revs*9)*(1+.22*pulse+.12*sin(time*6.2))
- breath+=dt*flow+(exhaustFlash.energy>.5?exhaustFlash.energy*dt*130:0)
+ // Simulated clouds have more to them than round ones, so fewer are needed,
+ // and in the garage only a thin veil, which leaves the car in view.
+ if(film)flow*=.46
+ breath+=dt*flow+(exhaustFlash.energy>.5?exhaustFlash.energy*dt*(film?50:130):0)
  outlet.copy(body.userData.outlet).multiply(body.scale).applyEuler(body.rotation).add(body.position)
  let ox=x+sn*outlet.z+cs*outlet.x,oz=z+cs*outlet.z-sn*outlet.x
  while(breath>=1){
@@ -1949,15 +2019,15 @@ function plume(dt){
   let age=breath/flow,jet=.96+.36*rnd()+load*3.27+exhaustFlash.energy*6.4+.22*pulse,across=(rnd()-.53)*(.58+load*1.52)+sin(time*7.9)*.26
   mist.spawn(true,ox+age*sn*jet,outlet.y+.02*rnd(),oz+age*cs*jet,
    sn*jet+cs*across+vx*.66+climate.storm.value*1.86,.086+rnd()*.37+load*.16,cs*jet-sn*across+vz*.66,
-   1.89+rnd()*.87+load*.19,(.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),1.51+.73*rnd()+load*.61)
+   1.89+rnd()*.87+load*.19,(film?(playing?.52:.24)+.22*load:.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),(1.51+.73*rnd()+load*.61)*(film?1.12:1))
  }
  fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
- mist.update(dt,x,z,sn,cs,uni.br.value)
+ film?mist.update(time):mist.update(dt,x,z,sn,cs,uni.br.value)
 }
 // What the small pictures around the car are taken of, and what is left out.
 const outside=()=>({scene,sky,land,car,layer:MIRROR})
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
-let film=null,slow=0,headroom=0
+let slow=0,headroom=0
 if(R.isWebGLRenderer){
  // Three computes attenuation before evaluating GGX. Skip the lighting
  // integral when attenuation or the clamped incident cosine is exactly zero.
@@ -1972,11 +2042,10 @@ if(R.isWebGLRenderer){
  const start=lit.indexOf('void RE_Direct_Physical('),bodyStart=lit.indexOf('{',start)
  if(start>=0&&bodyStart>start)T.ShaderChunk.lights_physical_pars_fragment=lit.slice(0,bodyStart+1)+
   '\nif(!directLight.visible)return;\n#ifndef USE_CLEARCOAT\nif(dot(geometryNormal,directLight.direction)<=0.0)return;\n#endif\n'+lit.slice(bodyStart+1)
- film=createFilm({R,coarse:isTouch,rig,climate})
 }
 const updateWorld=prepareWorld(scene,cars.filter(Boolean),sky,headlight.target,!!film)
-const exhaustFlash=makeFlash(scene,glow,!!film)
-let warmDust=!!film,cold=!!film
+const exhaustFlash=makeFlash(scene,glow,film&&mist.spawn)
+let cold=!!film
 function drawFrame(dt){
  rig.update(cam,dt,playing&&!overlay,x,z,yaw,speed,time,beam,[0,.09,.63,1.24][mode])
  if(!film)return R.render(scene,cam)
@@ -1993,7 +2062,7 @@ function drawFrame(dt){
   }
  }
  // The mirror and main view use the same poses. Update transforms once.
- updateWorld(car)
+ updateWorld(car);rig.turn(wheels,playing&&!overlay)
  shade.update(cars[choice],playing?[]:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
@@ -2004,27 +2073,19 @@ function drawFrame(dt){
  frontUnit.aim(cam,body)
  world.update(cam);fleet?.update(cam)
  land.prepare(cam)
- if(numSnow)uploadStorm(cam,flakes,flakeType,numSnow,x,z)
  film.resize()
  // Build every shader while the menu shows. The first push on the throttle
  // must not wait for the one that draws the snow.
- if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam)}
- // Submit the real powder shader once before the tyres start moving.
- // A single zero-strength point with depth writes disabled is invisible.
- const prime=warmDust&&!sprayCloud.visible
- if(prime){sprayCloud.visible=true;flecks.setDrawRange(0,1)}
+ if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam);air.prepare(cam);foreground.prepare()}
  R.setRenderTarget(film.movie);R.render(scene,cam);R.setRenderTarget(null)
- if(prime){sprayCloud.visible=false;flecks.setDrawRange(0,0)}
- warmDust=false
  land.finish()
  scene.matrixWorldAutoUpdate=true
- film.develop()
+ air.render(cam);film.develop();foreground.render(dt)
 }
 
 select(0)
-garage=openGarage({cars,feedback,setPigment,choice:()=>choice,onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause(b){overlay=b;clear()
- if(b)motor?.pause();else if(playing&&!muted)motor?.unlock()
-}})
+garage=openGarage({cars,feedback,pick:select,setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause:rest})
+$('albumLink').onclick=album.open;decorate()
 // Optional local readout. Use unmodified frame timestamps, not the clamped
 // physics delta. The gauge is inactive by default and sends no measurements.
 function frameMeter(){
@@ -2096,8 +2157,10 @@ if(!playing&&(inspect.lift!==0||inspect.zoom!==1)){
 sky.position.copy(cam.position)
 if(!playing)beam=approach(beam,high?1:0,26,dt)
 pack.flush(R)
+updateBeams(dt)
 if(!film)R.launchFloor(cam)
 uni.pos.value.set(x,z);uni.dir.value.set(-sin(yaw),-cos(yaw));seconds.value=time
+if(daylight){daylight.look.cloudTurn.value=(daylight.look.cloudTurn.value+dt*(.00006+.0007*climate.storm.value))%1;daylight.shimmer(time)}
 // The two lamps that give most light here become real ones for the car.
 let best=0,next=0,first=lampSites[0],runner=first
 for(const l of lampSites){
@@ -2114,19 +2177,18 @@ if(daylight){
 }else{lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)}
 if(under>0){fillLamp.position.set(168,4.3,z<63.6?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
 glare.lampNear.value=cl(best*1.5-.12,0,1)
-updateBeams();if(playing)gauge()
+if(playing)gauge()
 const pattern=body.userData.spec
  axlePoints.value.set(.5*pattern.frontTrack,.5*pattern.rearTrack,.5*pattern.base)
- const lenses=body.userData.classicLights?.front
- const lightHeight=(lenses?lenses[1]:.653)+heave,reach=lenses?-lenses[2]+.16:2.49
+ const lightHeight=uni.lampFront.value.y,reach=-uni.lampFront.value.z+.16
 headlight.position.set(x-sin(yaw)*reach,lightHeight,z-cos(yaw)*reach)
 headlight.target.position.set(x-sin(yaw)*18,lightHeight-1.6+beam*1.44+cl(pitch+snowPitch,-.037,.037)*8.,z-cos(yaw)*18)
 headlight.intensity=18+beam*(models[choice]===745?329:258)
 headlight.distance=29+beam*64
 headlight.angle=.472-beam*.203
 blizzard(dt)
+if(film&&!overlay)roofWake(updatePatina(body,dt,mode,speed,playing,x,z))
 plume(dt)
-grainsPast?.(playing?vx:0,playing?vz:0,view,playing&&!overlay?rig.stretch:0)
 const pendingFrame=drawFrame(dt)
 if(pendingFrame)return pendingFrame.then(()=>{requestAnimationFrame(frame)})
 requestAnimationFrame(frame)}
@@ -2322,11 +2384,15 @@ for(let i=max(0,mark-450);i<mark;i++){
  draw(marks,print)
 }
 c.putImageData(img,0,0);speedFilter()
-function spot(x,y,z,size,color){
+const modernLamps=body.userData.classicLights?.high
+function hidden(u,v,q){
+ return u>=0&&u<W&&v>=0&&v<H&&q+.0008<depth[(v|0)*W+(u|0)]
+}
+function spot(x,y,z,size,color,checkDepth=false){
  const p=temp.set(x,y,z).applyMatrix4(mat)
  if(p.z>-.08)return
  const k=-f/p.z,u=W*.5+p.x*k,v=H*.5-p.y*k,r=size*k
- if(u+r<0||v+r<0||u-r>W||v-r>H)return
+ if(u+r<0||v+r<0||u-r>W||v-r>H||(checkDepth&&hidden(u,v,-1/p.z)))return
  const grad=c.createRadialGradient(u,v,0,u,v,r)
  // Preserve each puff's hue as its alpha falls. Blending towards
  // transparent black gives overlapping snow clouds a sooty rim.
@@ -2350,23 +2416,43 @@ if(exhaustFlash.energy>0){
  spot(p.x+axis.x*.38,max(.018,p.y-.18),p.z+axis.z*.38,.59,'#ff6d164d')
  c.globalAlpha=1
 }
+// A distant lamp behind a solid pillar or a door should not shine
+// through the silhouette in the software inspection view.
+const maskGlare=!!modernLamps&&!playing
 for(let p of poles){
  c.globalAlpha=1-climate.day.value*.91
- spot(p.x,10.48,p.y,10,'#ff912a32');spot(p.x,15.7,p.y,6,'#ff912adb')}c.globalAlpha=1
+ spot(p.x,10.48,p.y,10,'#ff912a32',maskGlare);spot(p.x,15.7,p.y,6,'#ff912adb',maskGlare)}c.globalAlpha=1
 // Soft spill around the entrance, pumps and the closed supermarket.
 if(z<0||abs(z)<30){
  c.globalAlpha=.73*(1.-climate.day.value*.84)
- for(const sx of [-64,30])spot(sx,4.27,-71.66,6.1,'#f8964045')
- for(const sx of [-35,4])spot(sx,1.81,-54.23,3.8,'#ffe7c42e')
- spot(-43,6.09,-74.26,14.7,'#ffb74225')
+ for(const sx of [-64,30])spot(sx,4.27,-71.66,6.1,'#f8964045',maskGlare)
+ for(const sx of [-35,4])spot(sx,1.81,-54.23,3.8,'#ffe7c42e',maskGlare)
+ spot(-43,6.09,-74.26,14.7,'#ffb74225',maskGlare)
  c.globalAlpha=1
 }
-for(let a of [...tails,...body.userData.rear.stops,...body.userData.rear.backs]){if(!a.material.opacity)continue;let p=a.getWorldPosition(new V);if(e[8]*fx+e[10]*fz<.1){spot(p.x,p.y,p.z,.109+.197*a.material.opacity,body.userData.rear.backs.includes(a)?'#fff5d84b':'#ff12004a')}}
+for(let a of [...tails,...body.userData.rear.stops,...body.userData.rear.backs]){if(!a.material.opacity)continue;let p=a.getWorldPosition(new V);if(e[8]*fx+e[10]*fz<.1){spot(p.x,p.y,p.z,.109+.197*a.material.opacity,body.userData.rear.backs.includes(a)?'#fff5d84b':'#ff12004a',maskGlare)}}
+// The CPU renderer draws no sprites. Place the two halos exactly on
+// each pair of bowls, and test the centre against the car's depth.
+if(modernLamps){
+ const weight=T.MathUtils.smoothstep(e[8]*fx+e[10]*fz,.35,.92)
+ if(weight>0){
+  const lights=body.userData.classicLights
+  c.globalAlpha=weight*(1-.56*climate.day.value)
+  for(const s of [-1,1])for(const point of [lights.front,lights.high]){
+   const high=point===lights.high
+   if(high&&beam<.01)continue
+   const p=temp.fromArray(point)
+   p.x*=s;p.z-=.02;p.applyMatrix4(body.matrixWorld)
+   spot(p.x,p.y,p.z,high?.21*beam:.17+.08*beam,high?'#ffcd803c':'#ffdc8636',true)
+  }
+  c.globalAlpha=1
+ }
+}
 c.globalCompositeOperation='source-over'
 for(let puff of mist.pool)if(puff.life>0){
  let p=puff.position;c.globalAlpha=puff.alpha*(puff.steam?.29:.24)
- spot(p.x,p.y,p.z,puff.radius*.5,puff.shade||'#d7e1ef')}
-if(sprayCloud.visible){
+ spot(p.x,p.y,p.z,puff.radius*.5,puff.shade||'#d7e1ef',modernLamps&&puff.steam)}
+{
  c.globalAlpha=.78;c.fillStyle='#e2edfa'
  for(let i=0;i<grainPos.length;i+=6)if(grainPos[i+1]>0){
   let [u,v,q]=proj(temp.fromArray(grainPos,i).applyMatrix4(mat))

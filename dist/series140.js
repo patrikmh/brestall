@@ -1,4 +1,4 @@
-import {lensPlaces} from './lamps.js'
+import {lensPlaces} from './lampglass.js'
 
 // Swedish 140 De Luxe, model year 1971. All dimensions in metres.
 // The lower stamping is shared. The two upper bodies have different

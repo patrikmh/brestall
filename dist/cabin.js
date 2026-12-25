@@ -209,7 +209,7 @@ export function seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b,
  // when the round starts and is left out of the garage view.
  const driver=group(body),person=new T.Group()
  {
-  const coat=std({244:0x3c4a35,245:0x27435c,744:0x5a2f2c,745:0x2b2d33,144:0x273b50,145:0x483927,544:0x32473e}[model],.95,0),knit=std(0xb23a2c,.97,0),cuff=std(0xd8d2c4,.97,0),glove=std(0x15161a,.7,.01),skin=std(0xb98768,.62,0)
+  const coat=std({244:0x3c4a35,245:0x27435c,744:0x5a2f2c,745:0x2b2d33,144:0x273b50,145:0x483927,544:0x32473e,940:0x2d3e56,945:0x582832,850:0x253644,855:0x303934}[model],.95,0),knit=std(0xb23a2c,.97,0),cuff=std(0xd8d2c4,.97,0),glove=std(0x15161a,.7,.01),skin=std(0xb98768,.62,0)
   woven.add(coat).add(knit).add(cuff)
   const x=-.387,ringOf=(stations,m,n=20)=>loft(person,stations.map(([y,z,w,d,cx=x])=>Array.from({length:n+1},(_,i)=>{const a=2*Math.PI*i/n+Math.PI/2;return [cx+w*swell(Math.cos(a),.82),y,z+d*swell(Math.sin(a),.9)]})),m)
   ringOf([[.56,.02,.17,.13],[.66,.035,.175,.135],[.8,.06,.178,.13],[.93,.075,.2,.125],[1.02,.085,.208,.108],[1.066,.09,.18,.092],[1.092,.092,.12,.078],[1.112,.09,.078,.07],[1.15,.084,.07,.066],[1.158,.083,.058,.055]],coat)
@@ -222,7 +222,7 @@ export function seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b,
   ringOf([[1.266,.064,.0785,.0995],[1.271,.064,.0835,.104],[1.292,.065,.084,.1045],[1.299,.065,.081,.1015]],cuff)
   ringOf([[1.297,.066,.08,.1005],[1.315,.067,.0775,.097],[1.334,.069,.067,.084],[1.348,.071,.05,.062],[1.355,.072,.027,.033],[1.357,.072,.003,.004]],knit)
   for(const s of [-1,1]){
-   const hand=classic?[x+s*(pv?.183:.173),.964,pv?-.31:-.289]:[-.378+s*.166,1.052,-.366]
+   const hand=model===850||model===855?[-.378+s*.17,.999,-.346]:classic?[x+s*(pv?.183:.173),.964,pv?-.31:-.289]:[-.378+s*.166,1.052,-.366]
    tube(person,[[x+s*.17,1.018,.085],[x+s*.215,.985,.06],[x+s*.262,.87,-.09],[x+s*.258,.852,-.15]],.052,coat)
    tube(person,[[x+s*.26,.86,-.13],[x+s*.225,.93,-.25],[hand[0],hand[1]-.022,hand[2]+.035]],.042,coat)
    rounded(person,...hand,.05,.075,.062,glove,.022,3)
@@ -237,4 +237,69 @@ export function seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b,
  }
  mergeInterior(person,driver,woven,mesh,std,shade)
  driver.visible=false;body.userData.driver=driver
+}
+
+// Secondary fittings visible through the P80 and 900 windows. Keep all
+// static fittings available to the body's material merger and leave the
+// steering wheel on its live shaft. No additional display textures.
+export function ninetiesCabin({body,spec,box,rounded,cyl,loft,std,dark,alloy,mould}){
+ const p=spec.fwd,trim=std(p?0x474445:0x313336,.57,.11,{side:T.DoubleSide})
+ const ivory=std(0xb2b1a6,.61,.03),red=std(0xa32a25,.49,.11)
+ const block=(...args)=>box(body,...args)
+ const dial=(x,y,z,r,d,m)=>{const a=cyl(body,x,y,z,r,d,m,12);a.rotation.x=Math.PI/2}
+ const panel=p?-.431:-.429
+ if(p){
+  block(0,.775,-.483,.257,.29,.097,trim)
+  block(-.38,.943,-.49,.407,.077,.009,dark)
+  for(const x of [-.452,-.307]){
+   dial(x,.945,-.482,.037,.006,mould)
+   block(x-.011,.95,-.478,.0025,.032,.002,ivory).rotation.z=.82
+  }
+  block(.343,.805,-.455,.46,.138,.016,trim)
+  block(.205,.843,-.443,.092,.032,.01,dark)
+  block(.196,.847,-.436,.052,.007,.006,alloy)
+ }else{
+  dial(.369,.808,-.496,.018,.02,dark)
+  dial(.369,.808,-.481,.009,.012,alloy)
+  block(0,.598,-.128,.223,.171,.734,mould)
+ }
+ // Centre vents, hazard switch, heater, cassette deck and selector.
+ const ventY=p?.885:.884
+ for(const x of [-.05,.05,.637,-.659]){
+  const z=Math.abs(x)>.5?(p?-.447:-.495):panel
+  block(x,ventY,z,.097,.046,.017,dark)
+  for(let i=-1;i<=1;i++)block(x,ventY+.011*i,z+.01,.095,.002,.003,trim)
+  for(const s of [-1,1])block(x+.02*s,ventY,z+.011,.002,.044,.003,mould)
+ }
+ block(-.113,ventY-.006,panel,.019,.023,.02,red)
+ block(0,.803,panel+.009,.199,.063,.01,mould)
+ for(let i=-1;i<=1;i++){
+  dial(.063*i,.803,panel+.019,.022,.021,dark)
+  block(.063*i,.806,panel+.031,.003,.022,.002,ivory).rotation.z=i*.6
+ }
+ block(0,.713,panel,.201,.105,.032,dark)
+ block(0,.742,panel+.017,.119,.008,.003,trim)
+ block(0,.716,panel+.018,.062,.015,.003,ivory)
+ for(let i=0;i<6;i++)block(.024*(i-2.5),.685,panel+.017,.019,.009,.006,trim)
+ for(const x of [-.077,.077])dial(x,.718,panel+.022,.011,.018,mould)
+ block(0,.619,-.247,.182,.047,.276,trim)
+ block(-.012,.648,-.246,.023,.012,.144,dark)
+ cyl(body,-.012,.7,-.242,.011,.114,mould,10)
+ rounded(body,-.012,.767,-.242,.081,.05,.042,mould,.016)
+ for(const s of [-1,1]){
+  const h=spec.height-.096,z=p?-.089:-.154
+  // Folded sun visors and seat belts with metal upper guides.
+  block(s*.378,h,z,.391,.019,.119,trim).rotation.x=.075
+  block(s*.674,1.176,spec.bPost+.049,.055,.054,.047,mould)
+  block(s*.649,1.174,spec.bPost+.049,.01,.021,.047,alloy)
+  loft(body,[[.673,1.175,.045],[.69,.99,.028],[.703,.836,-.032],[.676,.534,-.09]]
+   .map(([x,y,d])=>[-1,1].map(k=>[x*s,y,spec.bPost+d+k*.023])),trim)
+  block(s*.133,.598,.102,.033,.066,.042,mould).rotation.x=-.19
+  block(s*.133,.633,.096,.028,.009,.026,red)
+  for(const q of [-1,1]){
+   const dz=q<0?-.134:.801
+   block(s*.717,.773,dz,.026,.057,.127,mould)
+   block(s*.702,.777,dz,.008,.013,.081,alloy)
+  }
+ }
 }

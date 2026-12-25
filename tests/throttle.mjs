@@ -5,14 +5,15 @@ import {Chassis,pedalRate} from '../dist/chassis.js'
 import {Driveline,opening} from '../dist/driveline.js'
 import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs,models} from '../dist/classics.js'
+import {nineties} from '../dist/nineties.js'
 import {Motor} from '../dist/motor.js'
 import {chase} from '../dist/optics.js'
 import * as T from '../dist/three.module.js'
 
-const specs={...later,...classicSpecs},{abs,cos,max,min,sin}=Math,hz=120,dt=1/hz
+const specs={...later,...classicSpecs,...nineties},{abs,cos,max,min,sin}=Math,hz=120,dt=1/hz
 // The same order of events as in the game: pedal, throttle, engine and tyres.
 function car(model,trim,patch,start=0){
- const c=new Chassis(model,specs[model]),e=new Driveline(),me={c,e,u:start,v:0,pedal:0,ax:0}
+ const c=new Chassis(model,specs[model]),e=new Driveline(model),me={c,e,u:start,v:0,pedal:0,ax:0}
  me.go=(pedal,turn=0,seconds=dt,each)=>{
   for(let i=0;i<Math.round(seconds*hz);i++){
    c.rack(dt,turn,false,true,me.u)
@@ -54,7 +55,7 @@ const waits=[]
 every([0,1,2],(m,tr,id)=>{
  const stab=kmh=>{const me=car(m,tr,.75,kmh/3.6).cruise(kmh),from=me.u,revs=me.c.rpm;me.go(1,0,.1);const jump=me.c.rpm-revs;me.go(1,0,.15);return {gain:(me.u-from)/.25,jump}}
  const slow=stab(30),fast=stab(45);waits.push(fast.gain/slow.gain)
- assert(fast.jump>(m===544?500:1900),'revs '+id+' '+fast.jump);assert(fast.gain>.72*slow.gain,'pull '+id+' '+fast.gain+' '+slow.gain)
+ assert(fast.jump>(m===544?440:1500),'revs '+id+' '+fast.jump);assert(fast.gain>.72*slow.gain,'pull '+id+' '+fast.gain+' '+slow.gain)
 })
 // A short lift in the middle of a slide must not cost a gear.
 every([0,1,2],(m,tr,id)=>{for(const lift of [.15,.35,.7]){

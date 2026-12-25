@@ -5,7 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#111a24">
 <title>Bre’ställ · Depot Mantorp</title>
-<link rel="modulepreload" href="game.js">
+<!-- Keep cached modules from earlier releases out of the v35 car materials and lighting. -->
+<script type="importmap">
+{
+  "imports": {
+    "./optics90.js": "./optics90.js?v=36",
+    "./glasslite.js": "./glasslite.js?v=35",
+    "./tail.js": "./tail.js?v=36",
+    "./registration.js": "./registration.js?v=35",
+    "./lamps.js": "./lamps.js?v=35",
+    "./badges.js": "./badges.js?v=35",
+    "./cabin.js": "./cabin.js?v=35",
+    "./chassis.js": "./chassis.js?v=36",
+    "./classicTrim.js": "./classicTrim.js?v=35",
+    "./classics.js": "./classics.js?v=35",
+    "./driveline.js": "./driveline.js?v=36",
+    "./specifications.js": "./specifications.js?v=35",
+    "./redblock.js": "./redblock.js?v=36",
+    "./dials.js": "./dials.js?v=35",
+    "./feats.js": "./feats.js?v=35",
+    "./front.js": "./front.js?v=36",
+    "./garage.js": "./garage.js?v=35",
+    "./haptics.js": "./haptics.js?v=35",
+    "./lacquer.js": "./lacquer.js?v=36",
+    "./nineties.js": "./nineties.js?v=35",
+    "./road-audio.js": "./road-audio.js?v=35",
+    "./series850.js": "./series850.js?v=36",
+    "./series940.js": "./series940.js?v=36",
+    "./snowfield.js": "./snowfield.js?v=35",
+    "./coachfinish.js": "./coachfinish.js?v=36",
+    "./fleetcoat.js": "./fleetcoat.js?v=36",
+    "./groundmesh.js": "./groundmesh.js?v=36",
+    "./lampglass.js": "./lampglass.js?v=36",
+    "./nearby.js": "./nearby.js?v=36",
+    "./occlusion.js": "./occlusion.js?v=36",
+    "./optics.js": "./optics.js?v=36",
+    "./pv544.js": "./pv544.js?v=36",
+    "./seams.js": "./seams.js?v=36",
+    "./series140.js": "./series140.js?v=36",
+    "./skin.js": "./skin.js?v=36",
+    "./thumbsticks.js": "./thumbsticks.js?v=36"
+  }
+}
+</script>
+<link rel="modulepreload" href="game.js?v=36">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
@@ -35,7 +78,20 @@ h1:after{content:"";display:block;width:1.55em;height:.063em;margin:.115em 0 0 .
 #cars{display:flex;align-items:center;gap:10px}
 #prev,#next{display:grid;place-items:center;background:#0b152a5c;width:40px;height:42px;border-radius:4px;border:1px solid #fff4}
 #model{font:italic 800 clamp(23px,2.4vw,42px)/1 Turbo,Impact,sans-serif;text-transform:uppercase;min-width:5.2em;text-align:center}
-#carName{display:grid;gap:4px;text-align:center}
+#carName{display:grid;gap:4px;text-align:center;padding:3px 0;text-shadow:var(--glow)}
+#model:after{content:"";display:inline-block;width:.27em;height:.27em;margin:0 0 .24em .4em;transform:rotate(45deg);border:solid var(--accent);border-width:0 .085em .085em 0}
+#carList{margin-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#carList button{padding:9px 2px;border-radius:4px;background:#ffffff10;font:italic 800 18px/1.05 Turbo,Impact,sans-serif}
+#carList button span{display:block;color:#cedbeb;font:600 13px/1.1 Barlow,Arial,sans-serif;margin-top:4px}
+#carList [aria-pressed=true]{color:#ffcf80;background:#ffbf4a1f;box-shadow:inset 0 0 0 1px #ffbf4ab5}
+@media(min-width:650px) and (max-height:510px){
+ #panel:has(#carList:not([hidden])){width:min(660px,94vw)}
+ #carList{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+ #carList button{padding:8px 2px}
+}
+#carList button span+span{color:#ffcf80;font-variant-numeric:tabular-nums}
+#powertrain{color:#ecf3fa;font-size:clamp(12px,1vw,16px);line-height:1.04;font-variant-numeric:tabular-nums}
+@media(max-height:500px),(max-width:550px){#manners{display:none}#powertrain{font-size:12px}}
 #manners{font-size:clamp(13px,1.07vw,18px);color:#ffd69a;line-height:1.04;white-space:nowrap;letter-spacing:.018em}
 @media(max-width:670px){#manners{font-size:12px;letter-spacing:0}}
 @media(max-width:365px){#manners{white-space:normal}}
@@ -102,7 +158,7 @@ h1{text-transform:none}
 @media(max-width:860px){#select{gap:10px}#finish{padding:7px 10px;gap:6px}#tune{padding:7px 10px}#go{padding-inline:1.15em}}
 @media(max-width:700px){#finish span{display:none}#tune{gap:5px}}
 @media(max-width:550px){#select{grid-template-columns:1fr auto auto;gap:14px 6px}#go{grid-column:span 3}#tune svg{display:none}#finish{padding:7px}#tune{padding:7px 6px}#model{font-size:clamp(17px,5vw,25px)}header{top:max(10vh,70px)}}
-@media(orientation:portrait){#glass{align-items:flex-end;justify-content:center;padding-bottom:max(15px,env(safe-area-inset-bottom))}#colours #paintList{grid-template-columns:repeat(6,1fr);gap:10px}#panel{width:min(95vw,400px)}}
+@media(orientation:portrait){#glass{align-items:flex-end;justify-content:center;padding-bottom:max(15px,env(safe-area-inset-bottom))}#colours #paintList{gap:10px}#panel{width:min(95vw,400px)}}
 @media(max-width:360px){#retrySound{top:68px}#cars{gap:1px}#prev,#next{width:29px;padding:0}}
 
 #glass,#glass *{touch-action:pan-y}#timeOfDay{touch-action:none}
@@ -153,6 +209,7 @@ h1{text-transform:none}
 </style>
 <link rel="stylesheet" href="thumbsticks.css">
 <link rel="stylesheet" href="trials.css">
+<link rel="stylesheet" href="feats.css">
 </head>
 <body>
 <audio id="backupEngine" preload="auto" playsinline loop src="art/motor.wav"></audio>
@@ -160,16 +217,18 @@ h1{text-transform:none}
 <button id="lastTest" hidden>Senaste test</button>
 <header><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13z"/><circle cx="12" cy="9" r="2.7"/></svg><span id="tag">Depot Mantorp <i></i> −6 °C</span></small><h1>Bre’ställ</h1></header>
 <div id="select">
-<div id="cars"><button id="prev" aria-label="Föregående bil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span id="carName" aria-live="polite"><b id="model">Volvo 745 GL</b><span id="manners"></span></span><button id="next" aria-label="Nästa bil"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div id="cars"><button id="prev" aria-label="Föregående bil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="carName" aria-live="polite" aria-haspopup="dialog" title="Välj bil (G)"><b id="model">Volvo 745 GLE</b><span id="powertrain"></span><span id="manners"></span></button><button id="next" aria-label="Nästa bil"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <button id="tune" title="Byt trimnivå (T)"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg><span id="trimName">Original</span></button>
 <button id="finish" title="Välj lack (F)" aria-label="Välj lack"><i id="swatch"></i><span>Lack</span></button>
 <button id="go"><span>KÖR</span></button></div>
-<div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> Handbroms</span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>M</kbd> Mätare</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
+<div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> Handbroms</span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>B</kbd> Märken</span><span><kbd>M</kbd> Mätare</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
 <button id="lights" aria-pressed="false" aria-label="Helljus" title="Helljus (H)"><svg viewBox="0 0 24 24"><path d="M11 5q-2 7 0 14C26 19 26 5 11 5Z"/><path class="lower" d="M2 9l5-3m-5 7 5-3m-5 7 5-3m-5 7 5-3"/><path class="upper" d="M2 6h5m-5 4h5m-5 4h5m-5 4h5"/></svg></button>
 <button id="weather" title="Körmiljö, vibrationer och instrument (V)" aria-label="Körmiljö, vibrationer och instrument"><svg viewBox="0 0 24 24"><path d="M6 17a4 4 0 1 1 2-7.5 5.3 5.3 0 0 1 10 2A2.8 2.8 0 1 1 18 17H6zM7 20v.2M12 21v.2M17 20v.2M3 9a4 4 0 0 1 7-3M1 4l1 1M6 2v1M11 3l-1 1"/></svg></button>
+<button id="badges" title="Märken (B)" aria-label="Märken"><i aria-hidden="true"></i><span id="badgeCount"></span></button>
 <div id="glass" hidden>
 <section id="panel" role="dialog" aria-modal="true" aria-labelledby="caption">
 <div class="line"><strong id="caption">Vinterkväll</strong><button id="accept">Klar ✓</button></div>
+<div id="carList" role="group" aria-label="Bilmodeller" hidden></div>
 <div id="conditions">
 <div class="line"><b>Tid på dygnet</b><output id="hour"></output></div>
 <input id="timeOfDay" type="range" min="0" max="23.5" step=".5" aria-label="Tid på dygnet">
@@ -182,16 +241,18 @@ h1{text-transform:none}
 <b>Instrument</b><div class="switch" id="dialView"></div>
 <b>Storlek</b><div class="switch" id="scales"></div>
 <b>Utmaningar</b><div class="switch" id="trialList"></div>
+<b>Märken</b><div class="switch"><button id="albumLink"></button></div>
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
 <summary>Spakar, handkontroll och körtips</summary>
-<p>Den gula bilen med sladdspår visar hjulspinn. Ju fler streck som lyser, desto fortare snurrar bakhjulen i förhållande till marken. Lätta på gasen tills lampan slocknar för att hitta grepp igen.</p>
+<p>Den gula bilen med sladdspår visar hjulspinn. Ju fler streck som lyser, desto fortare snurrar drivhjulen i förhållande till marken. Lätta på gasen tills lampan slocknar för att hitta grepp igen.</p>
 <p>Styr åt sidorna med vänster spak. För höger spak uppåt för gas, nedåt för broms. Håll kvar nedåt när bilen stannat för att backa.</p>
 <p>Tryck på HAND eller dra höger tumme direkt till knappen. Släpp när bakänden går ut. Båda spakarna fjädrar tillbaka när du lyfter tummarna.</p>
 <p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den.</p>
 <p id="driftModel"></p>
-<p>Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
+<p id="rwdTip">Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
 <p>Gula skyltar på parkeringen visar fyra utmaningar. Kör fram till en så står det högst upp vad du ska göra. Omstart börjar om samma utmaning.</p>
+<p>Du kan också låsa upp märken medan du kör fritt, till exempel genom att sladda en åtta. Tryck på B för att se alla.</p>
 <p>Tryck på C för att byta kamera.</p>
 <p>Håll fullgas över 3 800 varv/min i minst 0,35 s. Släpp helt och ge fullgas igen efter 0,12–0,32 s för en avgassmäll. Det lilla gula strecket på varvräknaren visar gränsen.</p>
 <p>Tryck mitt på instrumentet eller använd M för att byta mätarvy. Ytterkanterna styr blinkers.</p>
@@ -214,6 +275,11 @@ h1{text-transform:none}
  <span id="trialScore"></span>
  <svg id="trialAgain" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.4 8.4 0 1 1 2 8M4 4v6h6"/></svg>
  <i id="trialBar"></i>
+</button>
+<button id="feat" data-state="step" title="Visa alla märken" hidden>
+ <i id="featArt" aria-hidden="true"></i>
+ <span id="featWords" role="status"><strong id="featName"></strong><span id="featNote"></span></span>
+ <i id="featBar"></i>
 </button>
 <div id="spinLamp" data-level="0" role="img" aria-label="Hjulspinn" title="Hjulspinn">
  <svg viewBox="0 0 34 27" aria-hidden="true">
@@ -239,6 +305,11 @@ h1{text-transform:none}
  </div>
  <button id="hand" aria-label="Handbroms" aria-pressed="false" title="Handbroms (Mellanslag)"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="8.3"/><path d="M5 6a12 12 0 0 0 0 16M23 6a12 12 0 0 1 0 16M14 9.5v5.5M14 18.3v.2" stroke-width="2"/></svg>HAND</button>
 </div></div>
+<section id="album" role="dialog" aria-modal="true" aria-labelledby="albumTitle" hidden>
+<div id="albumPage">
+ <div class="line"><h2 id="albumTitle">Märken</h2><span id="albumCount"></span><button id="albumClose">Klar ✓</button></div>
+ <div id="albumList" role="list"></div>
+</div></section>
 <section id="testResult" role="dialog" aria-modal="true" aria-labelledby="steady" hidden>
 <div class="readings">
  <small id="testDetail"></small>
@@ -248,4 +319,4 @@ h1{text-transform:none}
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js"></script></body></html>
+<script type="module" src="game.js?v=36"></script></body></html>

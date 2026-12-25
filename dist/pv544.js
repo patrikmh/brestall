@@ -1,4 +1,4 @@
-import {lensPlaces} from './lamps.js'
+import {lensPlaces} from './lampglass.js'
 
 // PV544, B18. All dimensions in metres. The arch centres are the axle datums.
 // Bonnet, passenger cell, projecting wings and boot are separate pressings.

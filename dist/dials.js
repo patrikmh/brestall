@@ -1,3 +1,4 @@
+import {nineties} from './nineties.js'
 import {models,modelName,classicSpecs} from './classics.js'
 // Fixed dial artwork is painted once per cluster. Dynamic passes only move
 // the clock, needles, number drums and warning lamps.
@@ -298,7 +299,7 @@ export function cluster(canvas){
   previous=painted=null
   if(canvas.style)canvas.style.setProperty?.('--ratio',String(d.w/d.h))
  }
- const kms=[307745,186244,293245,214744,164144,203145,128544]
+ const kms=models.map((id,i)=>nineties[id]?.km??[307745,186244,293245,214744,164144,203145,128544][i])
  return function update(index,old,kmh,rpm,gear,hand,high,km,flash=0,pressure=null,solo=false){
   const boost=pressure!==null,bar=boost?Math.round(pressure*250)/250:null
   const id=models[index],classic=!solo&&classicSpecs[id]?id:undefined
@@ -308,7 +309,7 @@ export function cluster(canvas){
   const readout=solo?Math.round(rpm/100)*100:speed
   const tenth=boost?Math.round(bar*10):0
   if(readout!==last||drums!==index||tenth!==painted?.tenth){
-   canvas.setAttribute?.('aria-label',(classicSpecs[id]?modelName(id):'Volvo '+(old?'240':'740'))+' · '+readout+(solo?' varv/min':' km/h')+(boost?' · Turbo '+(tenth/10).toFixed(1).replace('.',',')+' bar':''))
+   canvas.setAttribute?.('aria-label',(classicSpecs[id]||nineties[id]?modelName(id):'Volvo '+(old?'240':'740'))+' · '+readout+(solo?' varv/min':' km/h')+(boost?' · Turbo '+(tenth/10).toFixed(1).replace('.',',')+' bar':''))
    last=readout;drums=index
   }
   function needle(c,{circ,stroke},px,py,a,len,wide=1,hub=13){

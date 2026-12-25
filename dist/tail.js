@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {mergeGeometries} from './geometry.js'
 import {corner,insert,flankWidth,softwarePane} from './corners.js'
-import {lampGLSL} from './lamps.js'
+import {lampGLSL} from './lampglass.js'
 
 // Volvo 240 Swedish handbook TP 2827/1 pp. 62–63, Volvo 740 1989
 // pp. 75–76. Row order is bottom to top. Columns run from the plate
@@ -49,11 +49,11 @@ const fragmentShader=lampGLSL+`
   vec2 rib=coord*vec2(wraps?43.:21.,clear?13.:17.);
   Lamp l=lampAt(eye,N,coord);
   vec3 tint=clear?vec3(.80,.86,.88):amber?vec3(.96,.25,.004):vec3(.64,.0075,.011);
-  float watts=tail?.66+stopLamp*4.13:positionOnly?.558:stop?stopLamp*4.7:clear?reverseLamp*4.9:amber&&signalSide*mode.y>.5?4.6:0.;
+  float watts=tail?.66+stopLamp*4.13:positionOnly?.558:stop?stopLamp*4.7:clear?reverseLamp*4.9:amber?4.6*max(0.,signalSide*mode.y):0.;
   // Daylight washes out the running filament. Keep the extra stop,
   // reverse and indicator currents independent of that bias.
   if(tail)watts-=.42*day*estate;
-  vec3 color=pressedLens(l,V,coord,bulb,rib,tint,watts);
+  vec3 color=pressedLens(l,V,coord,bulb,rib,tint,tint,watts);
   // Reflectors for the headlamps of others. They have no bulb. Small cube
   // corners send the light back where it came from and look dark otherwise.
   float passive=code>3.5&&!positionOnly?1.:0.;
@@ -187,6 +187,7 @@ export function tailAssembly(opts){
    insert(body,loft,[[.751,0],[.754,.009],[.768,.01],[.776,.004]].map(bead),mould,flip)
    insert(body,loft,[[.766,.01],[.77,.011],[.775,.007]].map(bead),bright,flip)
   }
+  body.userData.rear.turns.push(glow(body,s*(wagon?.793:.706),(div[1]+div[2])*.5,2.415,.43,.324,0xff7306,0))
   const pos=s*(wagon?.794:old?.503:.721)
   const brakeX=model===244?s*.427:pos
   const stopY=model===244?(div[1]+hi)*.5:wagon?.581:(lo+div[1])/2

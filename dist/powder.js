@@ -1,159 +1,198 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
-import {snowRadiance} from './snowlight.js'
+import {airDepth,overlay} from './air.js'
+import {snowRadiance,cloudLight,crumbVertex,crumbFragment} from './snowlight.js'
 import {masts} from './site.js'
 
 const {min,max,cos,sin,sqrt,abs,hypot,exp}=Math
 const lerp=(x,y,t)=>x+(y-x)*t
 
-// Four different clouds of powder. Each one is a heap of round lumps that the
-// wind has frayed. Red and green hold which way the surface faces, blue how
-// deep in a fold it lies and alpha how much of the light it stops.
-function cloudSheet(R,size){
- const out=new T.WebGLRenderTarget(size,size,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
- const m=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:'varying vec2 at;void main(){at=uv*2.;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:`varying vec2 at;
-  vec4 dice(vec2 p){return fract(sin(vec4(dot(p,vec2(12.99,78.23)),dot(p,vec2(39.35,11.14)),dot(p,vec2(73.16,52.24)),dot(p,vec2(27.62,94.67))))*43758.5453);}
-  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-   return mix(mix(dice(i).x,dice(i+vec2(1.,0.)).x,f.x),mix(dice(i+vec2(0.,1.)).x,dice(i+1.).x,f.x),f.y);}
-  float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.62,1.18,-1.18,1.62)*p+3.7;a*=.5;}return s;}
-  float heap(vec2 p,float kind){
-   p+=.42*(vec2(fbm(p*2.3+kind*7.),fbm(p*2.3+kind*7.+31.))-.5)+.13*(vec2(fbm(p*8.+kind),fbm(p*8.+kind+17.))-.5);
-   float sum=1.;
-   for(int i=0;i<30;i++){
-    vec4 r=dice(vec2(float(i)+.5,kind*3.1+1.7));
-    float size=.13+.30*r.z*r.z,turn=r.x*6.2832,far=sqrt(r.y)*(.74-size);
-    vec2 q=p-vec2(cos(turn),sin(turn)*.86)*far;float k=1.-dot(q,q)/(size*size);
-    if(k>0.)sum+=exp(9.*(sqrt(k)*size+r.w*.12))-1.;
-   }
-   return log(sum)/9.;
-  }
-  void main(){
-   vec2 cell=floor(at),p=fract(at)*2.-1.;float kind=cell.x+2.*cell.y,e=.012,h=heap(p,kind);
-   vec2 g=vec2(heap(p+vec2(e,0.),kind)-h,heap(p+vec2(0.,e),kind)-h)/e;
-   vec3 n=normalize(vec3(-g*1.15,1.));
-   float rim=1.-smoothstep(.72,.97,length(p)),around=(heap(p+.11,kind)+heap(p-.11,kind)+heap(p+vec2(.11,-.11),kind)+heap(p-vec2(.11,-.11),kind))*.25;
-   float a=(1.-exp(-h*h*17.))*rim*(.42+1.05*fbm(p*4.1+kind*3.));
-   gl_FragColor=vec4(n.xy*.5+.5,clamp(.62+(h-around)*3.4,0.,1.),clamp(a,0.,1.));
-  }`})
- pass(R,m,out);m.dispose()
- return out.texture
+// Snow smoke and exhaust. The clouds come from a flow simulation, see
+// native/powder: two that billow and two that shoot out from the left, sixteen
+// pictures each from a dense lump to thin threads. For every point the pictures
+// hold how much light gets through from six sides, so the same cloud can be lit
+// by the sky, the sun, the masts and the lamps of the car, each from its own
+// direction.
+//
+// A cloud is written once, when it is born. Where it has got to and how far it
+// has dissolved is worked out on the graphics card from its age.
+const CLOUD=12
+export function makePowder({R,air,coarse,light,ground,loader}){
+ const most=coarse?560:900,store=new T.InstancedInterleavedBuffer(new Float32Array(most*CLOUD),CLOUD,1).setUsage(T.DynamicDrawUsage),data=store.array
+ const quad=new T.PlaneGeometry(1,1),geo=new T.InstancedBufferGeometry()
+ geo.index=quad.index;geo.setAttribute('position',quad.attributes.position)
+ // Place and time of birth. Speed and length of life. Size, strength, picture
+ // (0 and 1 billow, 2 and 3 shoot, 8 more for vapour, 16 more for fire) and a
+ // number of its own.
+ for(const [i,name] of ['born','sent','made'].entries())geo.setAttribute(name,new T.InterleavedBufferAttribute(store,4,i*4))
+ geo.instanceCount=most
+ // One file holds three pictures above each other. Two textures come out of it.
+ const make=()=>new T.WebGLRenderTarget(1024,1024,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:1}),A=make(),B=make()
+ for(const t of [A,B]){R.setRenderTarget(t);const c=R.getClearAlpha();R.setClearAlpha(0);R.clear();R.setClearAlpha(c)}R.setRenderTarget(null)
+ loader.load(new URL('./art/powder.webp',import.meta.url).href,sheet=>{
+  sheet.colorSpace=T.NoColorSpace;sheet.generateMipmaps=false;sheet.minFilter=T.LinearFilter
+  const m=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{sheet:{value:sheet},part:{value:0}},vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
+   fragmentShader:`varying vec2 vUV;uniform sampler2D sheet;uniform float part;
+   void main(){vec2 at=vec2(vUV.x,clamp(vUV.y,.0005,.9995)/3.);gl_FragColor=vec4(texture2D(sheet,at+vec2(0.,(2.-part)/3.)).rgb,texture2D(sheet,at).g);}`})
+  pass(R,m,A);m.uniforms.part.value=1;pass(R,m,B);m.dispose();sheet.dispose()
+ })
+ // Mirrored clouds and jets travelling left have reversed triangle winding.
+ const batch=new T.Mesh(geo,new T.ShaderMaterial({...overlay,side:T.DoubleSide,forceSinglePass:true,
+  uniforms:{...light,...ground,sceneDepth:air.depth,threads:air.threads,subject:air.subject,lightA:{value:A.texture},lightB:{value:B.texture}},
+  vertexShader:snowRadiance+cloudLight+`uniform sampler2D field,relief;attribute vec4 born,sent,made;
+   varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay,skyA,skyB,skyC;varying vec3 skyD,skyE,skyF,sunWay;
+   vec2 cell(float n){return vec2(mod(n,8.),7.-floor(n/8.));}
+   void main(){
+    float age=seconds-born.w,t=age/sent.w,fire=step(15.5,made.z),vapour=step(7.5,made.z)*(1.-fire),kind=mod(made.z,8.),shoots=step(1.5,kind)*(1.-vapour),own=made.w;
+    if(age<0.||t<0.||t>=1.){gl_Position=vec4(0.,2.,0.,1.);return;}
+    // The air slows it down, then the wind takes over.
+    float k=mix(2.5,2.16,vapour),e=(1.-exp(-k*age))/k;
+    vec3 wind=vec3(.61+storm*3.63,0.,.21-storm),p=born.xyz+(wind*(age-e)+sent.xyz*e)*mix(1.,.34,shoots*(1.-fire));
+    p.y=born.y+sent.y*e*mix(1.,.4,shoots)+mix(-.16,.47,vapour)*(age-e);
+    p.xz+=(1.-shoots)*min(1.,age)*.26*vec2(sin(age*2.7+own*40.)+.5*sin(p.y*3.+own*9.),cos(age*2.2-own*31.));
+    float floor_=.714*textureLod(field,fieldUV(p.xz),0.).r+textureLod(relief,siteUV(p.xz),0.).x;p.y=max(p.y,.05)+floor_;
+    vec3 middle=(viewMatrix*vec4(p,1.)).xyz;
+    // A thin puff is an old one from the start, and lies flat on the ground.
+    float thin=clamp(.70-made.y,.11,.58)*(1.-shoots)*(1.-vapour)*(1.-fire);
+    // Billows turn slowly. Jets lie along their own way through the picture.
+    float grown=mix(.36+.42*sqrt(t),.16+.40*pow(t,.75),vapour),turn=own*6.283+(own-.5)*age*.9,side=fract(own*7.3)<.5?-1.:1.,half_=made.x*mix(grown,.3,shoots);
+    vec2 u=vec2(cos(turn),sin(turn)),v=vec2(-u.y,u.x)*side,corner=(u*position.x+v*position.y)*2.*half_*vec2(1.+.55*thin,1.-.6*thin);
+    if(shoots>.5){
+     vec3 go=(viewMatrix*vec4(fire>.5?vec3(-forward.x,.05,-forward.y):sent.xyz,0.)).xyz;float seen=length(go.xy)/max(.01,length(go));
+     u=seen>.05?normalize(go.xy):vec2(0.,1.);side=u.x<0.?-1.:1.;v=vec2(-u.y,u.x)*side;
+     corner=u*(position.x+.44)*made.x*mix(.55,1.,seen)+v*position.y*made.x*.92;
+    }
+    // Snow that is on its way somewhere is drawn out along the way, so that one
+    // cloud runs into the next. As it slows down it rounds off.
+    else{vec2 go=(viewMatrix*vec4(sent.xyz*exp(-k*age)+.6*wind,0.)).xy;float fast=length(go);go/=max(.01,fast);corner+=go*dot(corner,go)*min(1.15+.5*vapour,.17*fast);}
+    vec3 at=middle+vec3(corner,0.);
+    gl_Position=projectionMatrix*vec4(at,1.);
+    float f=vapour>.5?5.+10.*sqrt(t):fire>.5?1.+9.*t:15.*mix(max(thin,shoots*.16),1.,t),n=floor(f),row=(vapour>.5?mod(kind,2.):kind)*16.;vec2 uv=position.xy*.985+.5;
+    tile=vec4(cell(row+n)+uv,cell(row+min(15.,n+1.))+uv)*.125;
+    vec3 way,keyLight,mastLight,carLight,lampsFrom,beamsFrom,q=p+(vec4(corner,0.,0.)*viewMatrix).xyz;
+    vec4 near=yardAt(q);lightsAt(q,near,keyLight,mastLight,lampsFrom,carLight,beamsFrom);
+    // The sky is brighter where the sun has gone down, so it is looked up in
+    // the same six directions as the pictures hold.
+    vec3 U=(vec4(u,0.,0.)*viewMatrix).xyz,V=(vec4(v,0.,0.)*viewMatrix).xyz,W=(vec4(0.,0.,1.,0.)*viewMatrix).xyz;
+    skyA.rgb=airAround(U,q,near);skyB.rgb=airAround(-U,q,near);skyC.rgb=airAround(V,q,near);skyD=airAround(-V,q,near);skyE=airAround(W,q,near);skyF=airAround(-W,q,near);
+    #define LOCAL(d) (way=(viewMatrix*vec4(d,0.)).xyz,vec3(dot(way.xy,u),dot(way.xy,v),way.z))
+    sunWay=LOCAL(keyDir);
+    // With the way to the masts goes how much the cloud gives way for the car,
+    // and with the way to the lamps of the car how far away the car is.
+    lampWay=vec4(LOCAL(lampsFrom),fire>.5?0.:vapour>.5?.55:.88);
+    beamWay=vec4(LOCAL(beamsFrom),-(viewMatrix*vec4(center.x,.874,center.y,1.)).z);
+    // Close to the ground there is more snow smoke above, and less light.
+    float open=mix(.60+.26*day,1.12,smoothstep(0.,2.,q.y-floor_))*(.94+.12*fract(own*17.));
+    skyA.rgb*=open;skyB.rgb*=open;skyC.rgb*=open;skyD*=open;skyE*=open;skyF*=open;
+    // With the sun goes how hot a flame is, with the masts the height over the
+    // ground, where a cloud gets a soft foot.
+    sun=vec4(keyLight*open,fire*pow(1.-t,1.4));lamps=vec4(mastLight*open,(q.y-floor_)/max(.10,made.x*.09)+.25);
+    // With the lamps of the car goes how crumbly the cloud is. Young snow smoke
+    // is full of grains, later only the finest dust is left.
+    beams=vec4(carLight,(1.-vapour)*(1.-fire)*(1.-t)*(1.-t)*smoothstep(.05,.45,made.y));
+    // Where in the threads this spot lies, in metres, so that they are as fine
+    // in a large cloud as in a small one. Jets draw them out along their way.
+    // It rides along with three of the colours: fifteen is all a phone has to
+    // promise. The third says how much they have eaten of the cloud.
+    vec2 thread=position.xy*made.x*(shoots>.5?vec2(.30,.92):vec2(1.7*grown))+vec2(own*37.,own*61.)-vec2(age*.5*shoots,0.);
+    skyA.w=thread.x;skyB.w=thread.y;skyC.w=mix(mix(.62,.34,shoots),1.,t)*(1.-fire)*(1.-.52*vapour);
+    float fade=smoothstep(0.,.05,t)*(vapour>.5?1.-smoothstep(.2,1.,t):fire>.5?1.-smoothstep(.72,1.,t):(1.-smoothstep(.68,1.,t))*(1.-.62*t))*smoothstep(.9,4.6,-at.z);
+    info=vec4(f-n,made.y*fade,-at.z,max(.10,half_*.32));
+   }`,
+  fragmentShader:`${airDepth}uniform sampler2D lightA,lightB,threads;uniform vec4 subject;
+   varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay,skyA,skyB,skyC;varying vec3 skyD,skyE,skyF,sunWay;
+   // Light from any direction, put together from the six that are stored. Snow
+   // swallows next to nothing, so even the far side of a cloud is never dark.
+   float six(vec3 d,vec3 a,vec3 b){vec3 w=d*d;return dot(w,mix(b,a,step(0.,d)));}
+   void main(){
+    // Folds and threads that are finer than the stored picture. They push it out
+    // of its round shape, and eat into the cloud from its edges, more the older
+    // it is.
+    vec3 fine=vec3(skyA.w,skyB.w,skyC.w);vec2 fold=vec2(texture2D(threads,fine.xy*.31).r,texture2D(threads,fine.xy*.83+.37).r),push=(fold-.55)*.016*fine.z;
+    vec4 a=mix(texture2D(lightA,tile.xy+push),texture2D(lightA,tile.zw+push),info.x);
+    vec3 b=mix(texture2D(lightB,tile.xy+push).rgb,texture2D(lightB,tile.zw+push).rgb,info.x);
+    // It bulges towards the viewer in the middle and fades where it meets the
+    // ground, a wall or the car.
+    float room=sceneZ()-info.z+info.w*(.8*a.a-.1),soft=clamp(room/info.w,0.,1.)*clamp(lamps.w,0.,1.),cover,heat=sun.w;
+    // The driver must be able to see the car, so what lies in front of it is
+    // thinned out. subject is the frame around the car in the picture.
+    vec2 off=(gl_FragCoord.xy*2./vec2(textureSize(sceneDepth,0))-subject.xy)/(subject.zw+.012);off*=off;
+    // As it thins out the light goes right through.
+    float mean=.45+.55*dot(a.rgb+b,vec3(.16667)),through=.42*fine.z*fine.z;
+    vec3 p=mix(.40+.68*a.rgb,vec3(.78),through),n=mix(.40+.68*b,vec3(.78),through),c=(skyA.rgb*p.r+skyB.rgb*n.r+skyC.rgb*p.g+skyD*n.g+skyE*p.b+skyF*n.b)*.225;
+    c+=sun.rgb*six(sunWay,p*p,n*n)*(.60+.80*pow(max(0.,-sunWay.z),4.))+lamps.rgb*(1.55*six(lampWay.xyz,p*p,n*n)+.34*mean)+beams.rgb*(.85*six(beamWay.xyz,p,n)+.25*mean);
+    // Light that bounces about between the grains loses some of its colour, and
+    // comes out a little bluer, as from the snow on the ground.
+    c=mix(c,vec3(dot(c,vec3(.24,.69,.07))),.22)*vec3(.96,1.,1.046);
+    // Powder makes the young snow smoke uneven.
+    float dust=texture2D(threads,fine.xy*1.25,.7).g-.5,torn=(1.-(.62*fold.x+.38*fold.y))*1.4*fine.z,thick=clamp((a.a-torn*(1.-a.a)*.9)/(1.-.35*fine.z),0.,1.);thick*=.35+thick*(1.3-.65*thick);
+    cover=min(1.,thick*info.y*soft*(1.+(.35+beams.w)*dust*1.15))*(1.-lampWay.w*(1.-smoothstep(.45,1.7,dot(off,off)))*smoothstep(-.5,.9,beamWay.w-info.z));
+    c*=1.+(fold.x-.55)*.30*fine.z+(.25+beams.w)*dust*.34;
+    // Burning petrol: white where it is dense and young, then orange, then soot.
+    if(heat>0.){float hot=heat*a.a*a.a*clamp(1.75-1.5*mean,.25,1.);gl_FragColor=vec4(vec3(17.,8.,3.)*pow(vec3(hot),vec3(1.25,1.9,3.))*info.y*soft,cover*.30*(1.-heat));return;}
+    gl_FragColor=vec4(c*cover,cover);
+   }`}))
+ batch.frustumCulled=false;batch.renderOrder=2;air.scene.add(batch)
+ let head=0,fresh=0,until=-1,now=0,shot=0
+ // Only what has been born since the last picture is sent over.
+ store.onUpload(()=>{fresh=0})
+ // Old clouds lie nearest to the camera behind the car, so new ones are filled
+ // in from the end and drawn first.
+ function spawn(vapour,x,y,z,vx,vy,vz,life,strength,size,kind=shot&1){
+  shot++
+  head=(head+most-1)%most;const i=head*CLOUD;fresh=min(most,fresh+1);until=max(until,now+life)
+  data[i]=x;data[i+1]=y;data[i+2]=z;data[i+3]=now;data[i+4]=vx;data[i+5]=vy;data[i+6]=vz;data[i+7]=life
+  data[i+8]=size;data[i+9]=strength;data[i+10]=kind+(vapour?8:0);data[i+11]=(shot*.618034)%1
+ }
+ function update(time){
+  now=time;batch.visible=until>now
+  if(!fresh)return
+  store.clearUpdateRanges();const n=min(fresh,most-head);store.addUpdateRange(head*CLOUD,n*CLOUD);if(fresh>n)store.addUpdateRange(0,(fresh-n)*CLOUD)
+  store.needsUpdate=true
+ }
+ function clear(){data.fill(-1e6);head=0;fresh=most;until=-1;batch.visible=false}
+ clear()
+ return {spawn,update,clear}
 }
 
-// Billboards are instanced so a dense rooster tail costs one draw call.
-// They have finite lives in world space, including after a sudden spin.
-export function makeMist(scene,R,mobile,lightField,ground){
- const webgl=R.isWebGLRenderer,count=mobile?310:560
- let seed=910,random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
+// The same for the processor, which draws plain round clouds.
+export function makeMist(light){
+ const count=310;let seed=910,random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
  const pool=Array.from({length:count},()=>({position:new T.Vector3(),v:new T.Vector3(),life:0}))
- let head=0,n=0,offsets,sizes,colors,geo,batch
- if(webgl){
-  const quad=new T.PlaneGeometry(1,1)
-  geo=new T.InstancedBufferGeometry()
-  geo.index=quad.index;geo.setAttribute('position',quad.attributes.position);geo.setAttribute('uv',quad.attributes.uv)
-  function attrib(name,k){
-   let a=new T.InstancedBufferAttribute(new Float32Array(count*k),k)
-   a.setUsage(T.DynamicDrawUsage);geo.setAttribute(name,a);return a
-  }
-  offsets=attrib('centerP',3);sizes=attrib('extent',3);colors=attrib('mistTint',4)
-  batch=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...lightField,...ground,puff:{value:cloudSheet(R,mobile?512:1024)}},
-    vertexShader:snowRadiance+`attribute vec3 centerP,extent;uniform sampler2D field,relief;
-    // How bright, how worn by the wind (below zero for vapour), which picture
-    // and how thick.
-    attribute vec4 mistTint;varying vec4 tint;varying vec3 tile;varying vec4 turn;varying vec3 sunward,past;varying float high;
-    void main(){
-     // Clouds roll over the snow as it lies, not over the asphalt below it.
-     vec3 middle=centerP+vec3(0.,.714*textureLod(field,fieldUV(centerP.xz),0.).r,0.);
-     vec4 mv=viewMatrix*vec4(middle,1.);
-     float a=cos(extent.z),b=sin(extent.z);
-     tile=vec3((uv*.97+.015+vec2(mod(mistTint.b,2.),floor(mistTint.b*.5)))*.5,mistTint.g);
-     mv.xy+=mat2(a,b,-b,a)*(position.xy*extent.xy);
-     vec3 point=middle+(vec4(mv.xy-(viewMatrix*vec4(middle,1.)).xy,0.,0.)*viewMatrix).xyz;
-     tint=vec4(scatterAt(point,.98)*mistTint.r,mistTint.a);high=point.y-.714*textureLod(field,fieldUV(point.xz),0.).r-textureLod(relief,siteUV(point.xz),0.).x;
-     turn=vec4(a,b,(viewMatrix*vec4(0.,1.,0.,0.)).yz);
-     sunward=(viewMatrix*vec4(keyDir,0.)).xyz*min(1.,dot(keyTint,vec3(.6)));
-     tint.a*=smoothstep(.76,2.1,-mv.z);
-     vec3 toCar=(viewMatrix*vec4(center.x,.874,center.y,1.)).xyz;
-     // Where the cloud would hide the car it is thinned out.
-     past=vec3((mv.xy-toCar.xy*(mv.z/min(-.1,toCar.z)))*vec2(.756,1.14),smoothstep(.64,2.01,mv.z-toCar.z));
-     gl_Position=projectionMatrix*mv;
-    }`,
-    fragmentShader:`uniform sampler2D puff;varying vec4 tint;varying vec3 tile;varying vec4 turn;varying vec3 sunward,past;varying float high;
-    void main(){
-     // Vapour from the exhaust has no edges, only a soft middle.
-     float vapour=step(tile.z,-.001),worn=abs(tile.z)*.62;
-     vec4 t=texture2D(puff,tile.xy,vapour*3.4);
-     vec2 f=t.xy*2.-1.;vec3 n=vec3(turn.x*f.x-turn.y*f.y,turn.y*f.x+turn.x*f.y,sqrt(max(.04,1.-dot(f,f))));
-     // Bright on top, blue in the folds, and thin parts let the light through.
-     float above=dot(n.yz,turn.zw),lit=mix(.66+.40*above+.34*(t.b-.62)+.42*dot(n,sunward),.86,.62*vapour);
-     vec3 c=tint.rgb*mix(vec3(.74,.83,1.),vec3(1.04,1.03,1.),clamp(lit,0.,1.))*(.54+.62*max(0.,lit));
-     float a=mix(smoothstep(worn+.03,worn+.78,t.a),t.a*t.a*1.3,vapour)*tint.a*smoothstep(-.01,.19,high)*(1.-.62*past.z*(1.-smoothstep(.3,1.35,length(past.xy))));
-     gl_FragColor=vec4(c,a);
-    }`}))
-  batch.layers.set(1);batch.frustumCulled=false;batch.renderOrder=4;batch.visible=false
-  scene.add(batch)
- }
+ let head=0
  function spawn(steam,x,y,z,vx,vy,vz,lifetime,strength,span){
-  let p=pool[head++%count]
-  p.position.set(x,y,z);p.v.set(vx,vy,vz)
-  p.life=p.total=lifetime;p.steam=steam;p.base=strength;p.size=span;p.kind=head&3
-  p.angle=random()*6.28;p.twist=random()*3.2-1.6
+  const p=pool[head++%count]
+  p.position.set(x,y,z);p.v.set(vx,vy,vz);p.life=p.total=lifetime;p.steam=steam;p.base=strength;p.size=span;p.angle=random()*6.28
  }
  function update(dt,x,z,sn,cs,brake){
-  n=0
   for(const p of pool){
-   if(p.life<=0)continue
-   p.life-=dt
-   if(p.life<=0)continue
-   let steam=p.steam,t=1-p.life/p.total,age=t*p.total
-   let r=p.position,v=p.v,drag=exp(-dt*(steam?2.16:2.55))
-   const wind=lightField.storm.value,swirl=steam?.45:1.55
+   if(p.life<=0||(p.life-=dt)<=0)continue
+   const steam=p.steam,t=1-p.life/p.total,age=t*p.total,r=p.position,v=p.v,drag=exp(-dt*(steam?2.16:2.55)),wind=light.storm.value,swirl=steam?.45:1.55
    const WX=.61+wind*3.63+swirl*sin(age*4.26+p.angle),WZ=.21-wind+swirl*cos(age*3.15-p.angle)
    v.x=WX+(v.x-WX)*drag;v.z=WZ+(v.z-WZ)*drag
    v.y=steam?lerp(v.y,.416+.19*t,1-drag):v.y*drag+(.41*sin(age*7+p.angle)-.4)*dt
    r.addScaledVector(v,dt);r.y=max(.077,r.y)
-   p.angle+=dt*p.twist*(1.-.77*t)
    p.radius=p.size*(steam?.075+.82*t**.7:.15+1.0*sqrt(t))
    p.alpha=p.base*(1-t)**(steam?1.82:1.4)*min(1,.32+age*18)
-   if(!webgl){
-    const fx=(r.x-x)*cs-(r.z-z)*sn,fz=(r.x-x)*sn+(r.z-z)*cs
-    let warm=masts.some(([a,b])=>hypot(r.x-a,r.z-b)<13)
-    let tail=fz>2&&fz<4.2&&abs(fx)<1.64&&r.y<1.4
-    p.shade=tail&&brake?'#ff5a37':tail&&lightField.back.value?'#fffbd8':warm?'#ffd3a0':fz< -2&&abs(fx)<2.1?'#fff3c9':'#c6daed'
-    continue
-   }
-   offsets.setXYZ(n,r.x,r.y,r.z)
-   sizes.setXYZ(n,p.radius*1.24,p.radius*(steam?1.06:.96),p.angle)
-   colors.setXYZW(n,(steam?.96:1.08)*(.95+.07*cos(p.angle)),steam?-.01-t:t,p.kind,steam?p.alpha*.3:p.alpha)
-   n++
-  }
-  if(webgl){
-   batch.visible=n>0;geo.instanceCount=n
-   if(n)for(const attr of [offsets,sizes,colors]){
-    attr.clearUpdateRanges()
-    attr.addUpdateRange(0,n*attr.itemSize)
-    attr.needsUpdate=true
-   }
+   const fx=(r.x-x)*cs-(r.z-z)*sn,fz=(r.x-x)*sn+(r.z-z)*cs,warm=masts.some(([a,b])=>hypot(r.x-a,r.z-b)<13),tail=fz>2&&fz<4.2&&abs(fx)<1.64&&r.y<1.4
+   p.shade=tail&&brake?'#ff5a37':tail&&light.back.value?'#fffbd8':warm?'#ffd3a0':fz< -2&&abs(fx)<2.1?'#fff3c9':'#c6daed'
   }
  }
- function clear(){for(let p of pool)p.life=0;head=n=0;if(batch)batch.visible=false}
- return {pool,spawn,update,clear}
+ return {pool,spawn,update,clear(){for(const p of pool)p.life=0;head=0}}
 }
 
 // Lumps that have come to rest beside the tracks. They stay until newer ones
-// need their places.
-export function makeCrumbs(scene,material,most){
- const at=new Float32Array(most*3),seed=new Float32Array(most),geo=new T.BufferGeometry()
- // One is added to the seed of a lump that lies still.
- for(let i=0;i<most;i++)seed[i]=1.62+.379*((i*.618034)%1)
- const place=new T.BufferAttribute(at,3).setUsage(T.DynamicDrawUsage);geo.setAttribute('position',place);geo.setAttribute('seed',new T.BufferAttribute(seed,1))
- geo.boundingSphere=new T.Sphere(new T.Vector3(),1);geo.setDrawRange(0,0)
- const points=new T.Points(geo,material);points.layers.set(1);points.frustumCulled=false;points.renderOrder=2;points.visible=false;scene.add(points)
+// need their places. Each knows when it lands and is not seen before that.
+export function makeCrumbs({scene,light,focal,most}){
+ const store=new T.InterleavedBuffer(new Float32Array(most*4).fill(1e9),4).setUsage(T.DynamicDrawUsage),data=store.array,geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.InterleavedBufferAttribute(store,3,0));geo.setAttribute('lands',new T.InterleavedBufferAttribute(store,1,3))
+ const material=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...light,focalPx:focal},vertexShader:snowRadiance+crumbVertex,fragmentShader:crumbFragment})
+ const points=new T.Points(geo,material);points.layers.set(1);points.frustumCulled=false;points.renderOrder=2;points.visible=false;geo.setDrawRange(0,0);scene.add(points)
  let head=0,full=0
  return {
-  drop(x,y,z){
-   const i=head*3;at[i]=x;at[i+1]=y;at[i+2]=z
-   place.addUpdateRange(i,3);place.needsUpdate=true
+  drop(x,y,z,when){
+   const i=head*4;data[i]=x;data[i+1]=y;data[i+2]=z;data[i+3]=when
+   store.addUpdateRange(i,4);store.needsUpdate=true
    head=(head+1)%most;full=max(full,head||most);geo.setDrawRange(0,full);points.visible=true
   },
   clear(){head=full=0;geo.setDrawRange(0,0);points.visible=false}
