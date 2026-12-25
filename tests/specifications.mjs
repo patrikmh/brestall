@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {Chassis,pedalRate} from '../dist/chassis.js'
 import {Driveline} from '../dist/driveline.js'
-import {specification,torqueAt,crankTorque,engineLabel} from '../dist/specifications.js'
+import {specification,torqueAt,crankTorque,engineLabel,trimsOf,charged,DIESEL} from '../dist/specifications.js'
 import {models,classicSpecs} from '../dist/classics.js'
 import {variants} from '../dist/coachwork.js'
 import {nineties} from '../dist/nineties.js'
@@ -21,6 +21,8 @@ const ratings=[
  [945,0,185,2950,96,5500,4.10,3.5],
  [850,0,220,3300,125,6200,2.74,3.2],
  [855,0,220,3300,125,6200,2.74,3.2],
+ [244,3,140,2800,60,4800,3.54,3.5],
+ [245,3,140,2800,60,4800,3.54,3.5],
  [744,1,254,2900,119.3,5300,3.73,3.5],
  [745,1,254,2900,119.3,5300,3.73,3.5],
  [940,1,264,3450,121,4800,3.73,3.5],
@@ -47,7 +49,7 @@ for(const [id,tr,nm,at,kw,rev,final,turns] of ratings){
  }
  assert.equal(torqueAt(e,e.limit+1),0)
  assert(engineLabel(id,tr).includes(e.code))
- if(tr){
+ if(charged(tr)){
   assert(full(at)>crankTorque(c.spec,at,2,tr,0))
   assert.equal(new Driveline(id).boostRPM,at)
  }
@@ -75,7 +77,20 @@ for(const id of [850,855]){
   close(crankTorque(t,rpm,2,1,1),300)
  }
 }
-console.log('PASS 17 factory drivetrains, torque, power, gearing, steering, trim reset and T-5 first gear')
+// The diesel is there for the 240 only. Nothing blows into it, it is heavier
+// than the B230F and most of that is over the front wheels.
+for(const id of models)assert.deepEqual(trimsOf(id),id===244||id===245?[0,DIESEL,1,2]:[0,1,2])
+assert.equal(charged(DIESEL),false)
+for(const id of [244,245]){
+ const oil=specification(id,DIESEL),petrol=specification(id)
+ assert(oil.mass>petrol.mass&&oil.share>petrol.share&&oil.engine.diesel&&!petrol.engine.diesel)
+ for(const rpm of [900,2800,4800])close(crankTorque(oil,rpm,2,DIESEL,1),crankTorque(oil,rpm,2,DIESEL,0))
+ // Flat out for a second, then a lift and the pedal again: no boost, no bang.
+ const unit=new Driveline(id);for(let i=0;i<240;i++)unit.step(1/120,true,false,4600,1,DIESEL)
+ assert(unit.spool===0&&unit.pressure<=0)
+ for(let i=0;i<24;i++)unit.step(1/120,false,false,4300,0,DIESEL);unit.step(1/120,true,false,4300,1,DIESEL);assert.equal(unit.takePop(),0)
+}
+console.log('PASS',ratings.length,'factory drivetrains, torque, power, gearing, steering, trim reset, diesel and T-5 first gear')
 
 // Unobstructed packed snow, no drifts or extra depth. Run the same closed
 // loop as game.js, including pedal smoothing, RPM, spool and shifts.
@@ -111,6 +126,11 @@ for(const id of models){
  close(a.t80,launch(id,0,180).t80,.06)
  console.log(id,'0–40 / 0–80 / 0–100 km/h (s)',...[a.t40,a.t80,a.t100].map(t=>t.toFixed(2)))
 }
+for(const id of [244,245]){
+ const oil=launch(id,DIESEL)
+ assert(oil.t80>1.15*times[id].t80,'the diesel is the slow one')
+ console.log(id,'diesel 0–40 / 0–80 / 0–100 km/h (s)',...[oil.t40,oil.t80,oil.t100].map(t=>t.toFixed(2)))
+}
 for(const id of [144,145]){
  close(times[id].shifts[0],60,1)
  close(times[id].shifts[1],95,1)
@@ -119,4 +139,4 @@ close(times[744].shifts[0],59,1)
 close(times[744].shifts[1],102,1)
 assert(times[850].t80<times[940].t80&&times[940].t80<times[745].t80)
 for(const [sedan,estate] of pairs)assert(times[sedan].t80<times[estate].t80)
-console.log('PASS 33 packed snow runs, no gear hunting, workshop shifts and 120/180 Hz comparison')
+console.log('PASS 35 packed snow runs, no gear hunting, workshop shifts and 120/180 Hz comparison')

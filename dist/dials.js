@@ -102,7 +102,8 @@ function decorate(c,d,boost,solo){
   const i=j===0,ox=i?x:tx,oy=i?y:ty,or=i?r:tr
   dial(ox,oy,or,old)
   const last=i?(old?200:220):7000,start=i?20:0,step=i?10:500
-  if(!i){ring(ox,oy,or*.72,89,129,12,old?'#f59140':'#ed2844');ring(ox,oy,or*.79,88,130,1.7,fine)}
+  // The red part begins just under six thousand, for a diesel a good deal earlier.
+  if(!i){const red=d.red?-126+d.red*.036:89;ring(ox,oy,or*.72,red,129,12,old?'#f59140':'#ed2844');ring(ox,oy,or*.79,red-1,130,1.7,fine)}
   for(let num=start;num<=last;num+=step){
    let a=i?angle(num,old):-126+num*.036
    const major=num%(step*2)===0
@@ -122,8 +123,9 @@ function decorate(c,d,boost,solo){
    label('km/h',x,y+93,21,ink,.98)
   }else{
    label('1/min × 1000',tx,ty+tr*.6,tr*.132,fine,.93)
-   // A narrow brass index shows the start of the high-rpm range.
-   stroke([...at(tx,ty,tr*.55,10.8),...at(tx,ty,tr*.61,10.8)],'#f5b765',4)
+   // A narrow brass index shows the start of the high-rpm range, where the
+   // exhaust can be made to bang. A diesel never does.
+   if(!d.red)stroke([...at(tx,ty,tr*.55,10.8),...at(tx,ty,tr*.61,10.8)],'#f5b765',4)
   }
  }
  c.restore()
@@ -283,10 +285,11 @@ function ribbonUpdate(c,a,d,kmh,gear,odo,flash,hand,high){
 export function cluster(canvas){
  let c,model,last,base,art,drums,plate,panel,backdrop,previous,painted
  const scaled=1.25
- function prepare(old,boost,solo,classic){
+ function prepare(old,boost,solo,classic,red){
   const d=classic&&!solo?{old,solo,boost,classic,pv:classic===544,limit:classic===544?160:200,
    w:boost?1242:1002,h:268,tx:882,ty:134,tr:107,bx:1122,by:134}:solo?{old,solo,boost,w:boost?480:240,h:240,tx:120,ty:120,tr:107,bx:360,by:120}:
    {...(old?dash240:dash740),boost,solo,bx:old?637:258,by:old?151:145}
+  d.red=red
   canvas.width=Math.round(d.w*scaled);canvas.height=Math.round(d.h*scaled)
   const page=document.createElement('canvas');page.width=canvas.width;page.height=canvas.height
   const p=page.getContext('2d');p.scale(scaled,scaled)
@@ -300,10 +303,11 @@ export function cluster(canvas){
   if(canvas.style)canvas.style.setProperty?.('--ratio',String(d.w/d.h))
  }
  const kms=models.map((id,i)=>nineties[id]?.km??[307745,186244,293245,214744,164144,203145,128544][i])
- return function update(index,old,kmh,rpm,gear,hand,high,km,flash=0,pressure=null,solo=false){
+ // red: where the red part of the rev counter begins, if not in the usual place.
+ return function update(index,old,kmh,rpm,gear,hand,high,km,flash=0,pressure=null,solo=false,red=0){
   const boost=pressure!==null,bar=boost?Math.round(pressure*250)/250:null
   const id=models[index],classic=!solo&&classicSpecs[id]?id:undefined
-  if(model?.old!==old||model.solo!==solo||model.boost!==boost||model.classic!==classic)prepare(old,boost,solo,classic)
+  if(model?.old!==old||model.solo!==solo||model.boost!==boost||model.classic!==classic||model.red!==red)prepare(old,boost,solo,classic,red)
   const {w,h,x,y,tx,ty,tr}=model,{box,label,gradient}=art
   const speed=Math.max(0,Math.round(kmh))
   const readout=solo?Math.round(rpm/100)*100:speed

@@ -1,0 +1,108 @@
+// What makes one engine sound unlike another. Cylinders, firing order, bore,
+// stroke, compression and valves are published figures. Lengths of pipe and
+// everything about silencers and iron are estimates, held against recordings.
+// Sources and measurements: docs/motorljud.md.
+import {specification,charged} from './specifications.js'
+
+const {PI,abs,cos,max,min}=Math
+const four=[1,3,4,2],five=[1,2,4,5,3],six=[1,5,3,6,2,4]
+// head: width of the exhaust valves of one cylinder, in millimetres round the
+// edge that opens. branch: metres from each valve to where the pipes meet.
+// rattle: how much the valve gear is heard next to others of its kind.
+export const engines={
+ B18A:{order:four,bore:84.14,stroke:80,ratio:8.5,head:35,branch:[.44,.25,.25,.44],kind:'rods',air:'carburettor',rattle:1.5},
+ B20A:{order:four,bore:88.92,stroke:80,ratio:8.7,head:35,branch:[.41,.24,.24,.41],kind:'rods',air:'carburettor',rattle:1.1},
+ B230F:{order:four,bore:96,stroke:80,ratio:9.8,head:35,branch:[.37,.27,.27,.37],kind:'red',air:'injection'},
+ B230FB:{order:four,bore:96,stroke:80,ratio:9.8,head:35,branch:[.37,.27,.27,.37],kind:'red',air:'injection',rattle:.7},
+ B230FT:{order:four,bore:96,stroke:80,ratio:8.7,head:35,branch:[.30,.20,.16,.24],kind:'red',air:'injection'},
+ B5254F:{order:five,bore:83,stroke:90,ratio:10.5,head:54,branch:[.46,.33,.24,.33,.46],kind:'white',air:'injection'},
+ B5234T:{order:five,bore:81,stroke:90,ratio:8.5,head:54,branch:[.34,.24,.17,.24,.34],kind:'white',air:'injection'},
+ D24:{order:six,bore:76.5,stroke:86.4,ratio:23,head:31,branch:[.36,.27,.20,.24,.31,.40],kind:'oil',air:'pump'}
+}
+export const litres=e=>PI/4*(e.bore/100)**2*e.stroke/100*e.order.length
+
+// Metres of pipe before the first silencer, between the two and after the
+// last, and its width in millimetres. hush: how high the silencers let sound
+// through, in Hz. The limits for noise came down year by year, and the pipes
+// got quieter and darker. ring: where the whole system sings.
+// air: how high the way in for the air sounds. wall: what the engine bay lets
+// out. fan: a fixed fan roars with the revs. The 940 is taken to
+// have an electric one.
+const systems={
+ 544:{pipe:[1.10,1.05,.98],bore:42,hush:[1240,1090],ring:[[214,1.6,1.7],[850,2.0,2.7],[1720,1.3,2.8]],gain:.86,air:1.16,wall:1.1,fan:1},
+ 144:{pipe:[1.22,1.30,1.16],bore:45,hush:[880,760],ring:[[174,1.6,2.5],[620,2.2,2.3],[1230,1.1,2.2]],gain:.92,air:.78,wall:1.05,fan:1},
+ 145:{pipe:[1.22,1.30,1.36],bore:45,hush:[830,715],ring:[[151,1.8,2.7],[555,2.2,2.3],[1100,1.1,2.1]],gain:.92,air:.78,wall:1.03,fan:1},
+ 244:{pipe:[1.26,1.52,1.28],bore:51,hush:[640,570],ring:[[143,1.4,2.8],[392,2.7,2.0],[860,.9,1.7]],gain:1,air:1.05,wall:1,fan:1.6},
+ 245:{pipe:[1.26,1.52,1.47],bore:51,hush:[615,550],ring:[[123,1.6,3.1],[346,2.7,2.0],[755,.9,1.6]],gain:1,air:1.05,wall:1,fan:1.6},
+ 744:{pipe:[1.34,1.70,1.38],bore:51,hush:[540,480],ring:[[122,1.5,3.0],[318,2.2,1.2],[690,1.4,2.3]],gain:1.22,air:.88,wall:.86,fan:.8},
+ 745:{pipe:[1.34,1.70,1.57],bore:51,hush:[520,465],ring:[[105,1.7,3.3],[280,2.2,1.2],[610,1.4,2.2]],gain:1.22,air:.88,wall:.86,fan:.8},
+ 940:{pipe:[1.40,1.80,1.50],bore:54,hush:[450,410],ring:[[104,1.3,3.3],[520,3.6,2.4],[1010,1.6,1.5]],gain:1.5,air:.70,wall:.76,fan:.2},
+ 945:{pipe:[1.40,1.80,1.68],bore:54,hush:[435,398],ring:[[90,1.5,3.6],[462,3.6,2.4],[900,1.6,1.4]],gain:1.5,air:.70,wall:.76,fan:.2},
+ 850:{pipe:[1.25,2.20,1.70],bore:57,hush:[510,478],ring:[[131,1.3,2.3],[561,2.6,2.1],[946,.8,3]],gain:1.06,air:1,wall:1,fan:1},
+ 855:{pipe:[1.25,2.20,1.86],bore:57,hush:[495,465],ring:[[115,1.5,2.6],[500,2.6,2.1],[845,.8,2.8]],gain:1.06,air:1,wall:1,fan:1}
+}
+// The iron, the valve gear, the way in for the air and the fan. Modes are
+// where something rings, as frequency, sharpness and strength. Three of the
+// four are matched to a recording. There is none to measure of the push rod
+// engine, so it is built from the red one with what is known to differ.
+const kinds={
+ // Push rods, rockers with a gap to take up, and gears instead of a belt.
+ rods:{loud:.55,level:.62,calm:2.6,near:1.5,modes:[[236,.9,4],[860,1.8,.42],[1690,3.4,.50]],decay:150,strike:.034,uneven:.5,tone:1.85,noise:.7,bed:.060,whisper:.026,
+  tick:.105,rattle:[[1840,1.6,1.25],[3500,1,1.05]],set:[1,.62,.86,.48],tickDecay:760,start:.90,
+  horn:[[205,3.2,2.2],[470,1.3,3.4],[900,2,1]],draw:6,hiss:1.05,scatter:.095,rough:27,gurgle:.62,share:[1.06,.87,1,.79],
+  fan:{hz:330,gain:.16},whine:{teeth:21,gain:.007}},
+ // Overhead camshaft and a large, slow piston.
+ red:{loud:.62,level:.62,calm:2,near:1.25,modes:[[191,.84,4],[778,1.95,.247],[1549,4.7,.344]],decay:120,strike:.0255,uneven:.35,tone:1.85,noise:.68,bed:.0486,whisper:.0165,
+  tick:.0197,rattle:[[2061,1.41,.928],[4329,.738,.956]],set:[1,.86,.93,.80],tickDecay:1005,start:1,
+  horn:[[188,5,2.06],[477,1.06,3]],draw:4,hiss:.60,scatter:.070,rough:16,gurgle:.18,share:[1.02,.94,.99,.90],
+  fan:{hz:298,gain:.20},whine:{teeth:36,gain:.002},recording:.55},
+ // Aluminium, twenty valves and tappets that adjust themselves.
+ white:{loud:.86,level:1.05,calm:2.5,near:3.3,modes:[[241,5.6,2.18],[484,8,.374],[1078,8,.02]],decay:401,strike:.0787,uneven:.3,tone:2,noise:.0886,bed:.0306,whisper:.0006,
+  tick:.010,rattle:[[3155,3.25,.111],[6314,2.38,.073]],set:[1,.95,.97,.93,.98],tickDecay:1218,start:1.16,
+  horn:[[174,4.78,1.7],[358,4.14,.721],[584,4.36,1.3]],draw:2.63,hiss:.0345,scatter:.055,rough:11,gurgle:.08,share:[1.06,.91,1.03,.85,.97],
+  fan:{hz:315,gain:.0005},whine:{teeth:23,gain:.0008}},
+ // Swirl chambers. The fuel lights all at once and hits the block.
+ oil:{loud:.42,level:.36,calm:1.3,near:.72,modes:[[287,8,4],[665,3.99,4],[1120,8,6.4],[3643,5.36,.169]],decay:965,strike:2.23,uneven:.75,tone:1.14,noise:.047,bed:.314,whisper:.0196,
+  tick:.103,rattle:[[4767,5,1.54],[7625,1.93,.14]],set:[1,.84,.95,.78,.90,.87],tickDecay:585,start:.68,
+  horn:[[110,3.75,.913],[327,2.15,3]],draw:4,hiss:.0546,scatter:.045,rough:19,gurgle:0,share:[1,.95,.98,.93,.97,.94],
+  fan:{hz:407,gain:.0145},whine:{teeth:28,gain:.002}}
+}
+// Each turbo whistles in its own register, from idle and up. A small wheel
+// spins faster. The last one has a valve that opens straight into the air.
+const turbos={kit:{hz:705,rise:1140,gain:.86},T3:{hz:787,rise:1280,gain:.76},TD04:{hz:935,rise:1660,gain:.62},'16T':{hz:1010,rise:1960,gain:.80},wild:{hz:929,rise:1790,gain:1.04,open:true}}
+// Fourier series of the gas that the pistons push out. Each valve is open a
+// little more than half a turn in two. Four such strokes follow one another
+// and boom, five overlap and six almost add up to a steady stream.
+export function breath(n,open=190){
+ const part=k=>{const x=k*open/720;return n*4*open/720/PI*abs(cos(PI*x)/(1-4*x*x))}
+ return [part(n),part(2*n)]
+}
+export function voice(model,trim=0){
+ const spec=specification(model,trim).engine,E=engines[spec.code],K=kinds[E.kind],S=systems[model]
+ const n=E.order.length,litre=litres(E),diesel=E.air==='pump',wild=trim===2,turbo=charged(trim),kit=trim===1&&!spec.boosted
+ // Hot petrol exhaust carries sound faster than the cool one of a diesel.
+ const sound=diesel?[480,430,395]:[590,500,440]
+ // A large cylinder with small valves takes longer to empty.
+ const slow=litre/n/E.head/(.579/35)
+ const mean=E.branch.reduce((a,b)=>a+b)/n
+ // How fast the gas goes through the pipe at full power, in metres a second.
+ const speed=litre/1000*spec.powerAt/120*(diesel?1.25:1.36)*(turbo?1.45:1)/(PI/4*((wild?63:S.bore)/1000)**2)
+ const damp=turbo?wild?.88:.70:1,size=Math.sqrt(litre/n/.487)*(10.5/E.ratio)**.3
+ return {
+  code:spec.code,cylinders:n,order:E.order,diesel,idle:spec.idle,limit:spec.limit,litre,
+  late:E.order.map(c=>2.2*(E.branch[c-1]-mean)/sound[0]),share:E.order.map(c=>K.share[c-1]),
+  breath:breath(n),pedal:diesel?1:.86,idling:diesel?.16:.22,
+  scatter:K.scatter*(wild?1.5:1),shake:K.scatter*.28,rough:K.rough+(wild?15:0),gurgle:K.gurgle+(wild?.5:0),
+  // The numbers hold for an ordinary Volvo five, see docs/motorljud.md. The
+  // others follow from how much gas comes out of each cylinder, and how fast.
+  exhaust:{pipe:S.pipe,sound,back:wild?[.50,.36,.52]:[.28,.23,.29],loss:[1400,5700,2700],
+   box:S.hush.map(hz=>hz*(wild?2.1:turbo?.84:1)),leak:wild?.14:0,mouth:80,
+   fall:10+15*slow,rise:8+5*slow,burst:.66*damp*size,push:2*size,grow:3,
+   roar:.21*(speed/74)**2,colour:S.ring,direct:wild?.5:0,gain:S.gain,heat:0,grit:1.14},
+  block:{modes:K.modes,decay:K.decay,strike:K.strike,uneven:K.uneven,tone:K.tone,noise:K.noise,bed:K.bed},
+  valves:{tick:K.tick*(E.rattle??1),bed:K.whisper*(E.rattle??1),modes:K.rattle,set:E.order.map(c=>K.set[c-1]),decay:K.tickDecay},
+  intake:{modes:K.horn.map(([hz,q,g])=>[hz*S.air,q,g]),draw:K.draw*(wild?1.5:turbo?.7:1),hiss:K.hiss*(wild?1.6:1),fall:46,rise:22},
+  fan:{...K.fan,gain:K.fan.gain*S.fan},whine:K.whine,engine:K.level*S.wall,calm:K.calm,near:K.near,gain:K.loud*(wild?.92:turbo?1.12:1),recording:K.recording??0,
+  start:K.start,turbo:turbo?turbos[wild?'wild':kit?'kit':E.kind==='white'?'16T':model<900?'T3':'TD04']:null
+ }
+}

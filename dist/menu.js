@@ -1,4 +1,4 @@
-import {specification,crankTorque} from './specifications.js'
+import {specification,crankTorque,charged,trimsOf,DIESEL} from './specifications.js'
 import {classicSpecs} from './classics.js'
 import {nineties} from './nineties.js'
 import {trials} from './trials.js'
@@ -15,7 +15,9 @@ export const manners={
  940:'Vill ha ett kort gaspådrag',945:'Tung bak, vill ha lite fart',
  850:'Sladdar på handbromsen',855:'Ge bakänden tid att gå ut'
 }
-export const trims=['Original','Turbo','Busbygge']
+export const trims=['Original','Turbo','Busbygge','Diesel']
+const oily={244:'Trög, och ryker svart när du gasar',245:'Tung och trög, ryker svart när du gasar'}
+export const manner=(model,trim=0)=>trim===DIESEL&&oily[model]||manners[model]
 export function about(model,trim=0){
  const spec=specification(model,trim),fwd=!!nineties[model]?.fwd
  return `${drawn(model)} från ${spec.year}, ${fwd?'framhjulsdrift':'bakhjulsdrift'}`
@@ -25,7 +27,7 @@ export function about(model,trim=0){
 // boost and rounded to five.
 export function figures(model,trim=0){
  const spec=specification(model,trim),{engine}=spec
- if(!trim||trim===1&&engine.boosted)return {hk:engine.hk,nm:round(engine.peak),kg:spec.mass}
+ if(!charged(trim)||trim===1&&engine.boosted)return {hk:engine.hk,nm:round(engine.peak),kg:spec.mass}
  let nm=0,watts=0
  for(let rpm=engine.idle;rpm<=engine.limit;rpm+=25){const t=crankTorque(spec,rpm,2,trim,1);nm=max(nm,t);watts=max(watts,t*rpm*PI/30)}
  const five=v=>round(v/5)*5
@@ -49,10 +51,11 @@ export function createMenu({get:$,best=()=>({})}){
  function needles(values){for(const [k,row] of Object.entries(rows))row?.style.setProperty('--at',share(k,values[k]).toFixed(4))}
  return {
   car(model,trim){
-   put($('about'),about(model,trim));put($('manner'),manners[model])
+   put($('about'),about(model,trim));put($('manner'),manner(model,trim))
    last=figures(model,trim);clearTimeout(timer);needles(last)
    for(const [k,row] of Object.entries(rows))put(row?.querySelector('strong'),last[k].toLocaleString('sv-SE'))
-   document.querySelectorAll('#tune [data-trim]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.trim===trim))
+   const offered=trimsOf(model)
+   document.querySelectorAll('#tune [data-trim]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.trim===trim);b.hidden=!offered.includes(+b.dataset.trim)})
   },
   // All needles go to the end and back, as when the ignition is switched on.
   sweep(){clearTimeout(timer);needles({hk:1e9,nm:1e9,kg:1e9});timer=setTimeout(()=>needles(last),430)},

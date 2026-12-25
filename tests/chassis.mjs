@@ -5,6 +5,7 @@ import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs,models} from '../dist/classics.js'
 import {nineties} from '../dist/nineties.js'
 import {Driveline} from '../dist/driveline.js'
+import {trimsOf,charged,DIESEL} from '../dist/specifications.js'
 // Keep the driveline and its sound checks together under npm test.
 import './audio.mjs'
 const variants={...later,...classicSpecs,...nineties}
@@ -89,7 +90,7 @@ for(const m of models){
  // controlled yaw response here, and test its handbrake entries separately.
  const minSlip=fwd?.03:.095
  const peaks=[]
- for(const tr of [0,1,2]){
+ for(const tr of trimsOf(m)){
   for(const path of [snow,ice,()=>.5]){
    let start,catchTime
    const manoeuvre=drift(1)
@@ -109,7 +110,7 @@ for(const m of models){
    const launch=simulate(m,tr,path,()=>[0,1],0,18)
    assert(launch.changes>0&&launch.maxRpm>=3800&&launch.pops===0)
    close(launch.v,0)
-   if(tr===0)close(launch.pressure,0)
+   if(!charged(tr))close(launch.pressure,0)
    else close(launch.pressure,tr===2?1.36:.78,.005)
    const left=simulate(m,tr,path,drift(1),11,5)
    const right=simulate(m,tr,path,drift(-1),11,5)
@@ -126,7 +127,8 @@ for(const m of models){
      if(!Number.isFinite(lift)&&unit.hot>=.36)lift=t
      return [0,t<lift||t>=lift+.2?1:0]
     },0,9,hz)
-    assert.equal(fire.pops,1,[m,tr,path.name,hz,lift].join(' '))
+    // Everything but the diesel bangs once.
+    assert.equal(fire.pops,tr===DIESEL?0:1,[m,tr,path.name,hz,lift].join(' '))
    }
   }
  }
@@ -146,7 +148,7 @@ for(const m of models){
  const lift=simulate(m,0,()=>.75,t=>[.5,t<.5?.6:0],roadSpeed,1.2,120,true)
  const stop=simulate(m,0,snow,()=>[0,0,false,true],roadSpeed,5)
  feel[m]={starts,steer,coast,lift,stop}
- for(const tr of [0,1,2]){
+ for(const tr of trimsOf(m)){
   const launch=simulate(m,tr,ice,()=>[0,1],0,.5)
   assert(launch.spin>.85 && launch.u<1 && launch.rpm>3500,'flare '+m+' '+tr+' '+JSON.stringify(launch))
   const exit=simulate(m,tr,ice,t=>[0,t<.5?1:0],0,1)
@@ -177,7 +179,7 @@ console.log('PASS distinct starts, coast, braking, roll, lift-off, wheelspin and
 // answers a stab within two tenths of a second, on snow and on ice.
 {
  const waits=[]
- for(const m of models.filter(m=>!variants[m].fwd))for(const tr of [0,1])for(const patch of [.75,.35]){
+ for(const m of models.filter(m=>!variants[m].fwd))for(const tr of trimsOf(m).filter(tr=>tr!==2))for(const patch of [.75,.35]){
   const drive=stab=>{
    const trace=[]
    simulate(m,tr,()=>patch,(t,engine,car)=>{trace.push(car.slip);return [.42,stab&&t>=1.2?1:.3]},35/3.6,2.2,120,true)
@@ -185,11 +187,12 @@ console.log('PASS distinct starts, coast, braking, roll, lift-off, wheelspin and
   }
   const still=drive(false),stab=drive(true),at=stab.findIndex((s,i)=>abs(s-still[i])>.052)
   waits.push(at/120-1.2)
-  assert(waits.at(-1)<.22,'throttle answer '+[m,tr,patch,waits.at(-1).toFixed(3)])
+  assert(waits.at(-1)<(tr===DIESEL?.25:.22),'throttle answer '+[m,tr,patch,waits.at(-1).toFixed(3)])
   // Half lock and full throttle is a slide that stays, at a useful speed.
-  // It goes round in a circle that fits between the lamp posts.
+  // It goes round in a circle that fits between the lamp posts. The diesel is
+  // too weak to hang out quite as far.
   let rate=0;const slide=simulate(m,tr,()=>patch,(t,engine,car)=>{rate=abs(car.omega);return [.42,t<.4?.3:1]},35/3.6,6,120,true),speed=3.6*hypot(slide.u,slide.v)
-  assert(slide.peak<.95&&slide.final>.42&&slide.final<.75&&speed>27&&speed<45,'held slide '+[m,tr,patch,slide.peak,slide.final,speed])
+  assert(slide.peak<.95&&slide.final>(tr===DIESEL?.3:.42)&&slide.final<.75&&speed>27&&speed<45,'held slide '+[m,tr,patch,slide.peak,slide.final,speed])
   if(patch>.7)assert(speed/3.6/rate<29,'radius '+[m,tr,speed/3.6/rate])
   // Letting go of everything straightens the car up again.
   const lift=simulate(m,tr,()=>patch,t=>t<1.6?[.42,1]:[0,0],35/3.6,3.4,120,true)
@@ -204,7 +207,7 @@ console.log('PASS distinct starts, coast, braking, roll, lift-off, wheelspin and
 // keeps its course over patches of ice, and for a while with one side on ice.
 {
  let widest=0
- for(const m of models)for(const tr of [0,1,2])for(const start of [0,35/3.6])for(const [ground,most,time] of [[(x,z)=>.5+.5*sin(x*1.7+z*.9)*sin(z*.6+1),8,6],[x=>x<0?0:.9,25,2.5]]){
+ for(const m of models)for(const tr of trimsOf(m))for(const start of [0,35/3.6])for(const [ground,most,time] of [[(x,z)=>.5+.5*sin(x*1.7+z*.9)*sin(z*.6+1),8,6],[x=>x<0?0:.9,25,2.5]]){
   let way=0,worst=0;const run=simulate(m,tr,ground,(t,engine,car)=>{way+=car.omega/120;worst=max(worst,abs(way));return [0,1]},start,time,120,true)
   worst*=180/Math.PI;widest=max(widest,worst);assert(worst<most&&run.peak<.09,'straight '+[m,tr,start,most,worst,run.peak])
  }
@@ -227,4 +230,4 @@ function release(ticks,hot=60,rpm=4500,block=false){
 for(const t of [0,1,9,11,33,50,100])close(release(t),0)
 for(const t of [12,21,32])assert(release(t,35,3800)>0)
 close(release(21,34),0);close(release(21,44,3799),0);close(release(21,60,4300,true),0)
-console.log('PASS',models.length,'body styles, 3 tunes, 2 surfaces, boost, launch, brakes, turn symmetry, catch, reverse and timed lift')
+console.log('PASS',models.length,'body styles, 3 or 4 tunes, 2 surfaces, boost, launch, brakes, turn symmetry, catch, reverse and timed lift')

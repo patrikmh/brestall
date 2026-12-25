@@ -14,6 +14,7 @@ Adapted glTF assets, optimised geometry and packed textures for real-time render
 Snörök, avgaser och lågor i powder.webp kommer från spelets egen strömningssimulering i native/powder.
 
 Ljud i vinter.pcm, motor.wav, turbo.wav och busbygge.wav
+(stotstang.wav, femman.wav och diesel.wav är helt simulerade)
 
 Två inspelningar av j_soundeffects från Freesound används under CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/

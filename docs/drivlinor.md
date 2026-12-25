@@ -1,4 +1,4 @@
-# Drivlinor i Bre’ställ v33
+# Drivlinor i Bre’ställ v41
 
 Varje bil i garaget har en vald förebild. Motorer och växellådor varierade med marknad, årsmodell och utrustning. I tabellen står motorns effekt i metriska hästkrafter och vridmomentet vid vevaxeln. Vikten är spelets körklara massa med en förare på 75 kg. Underlagen för vikt och axellast skiljer sig åt mellan länder. Här används avrundade typvärden.
 
@@ -19,6 +19,15 @@ Varje bil i garaget har en vald förebild. Motorer och växellådor varierade me
 | 855 | 1994 GLT 20V | B5254F | 170 vid 6 200 | 220 vid 3 300 | AW50-42 | 2,74 | 1 493 | 60 % |
 
 PV:n har fyra manuella utväxlingar. Spelet sköter kopplingen och växlar åt dig. 140-serien har tre automatväxlar. De övriga har fyra automatväxlar. På 850 och 855 driver framhjulen. De andra nio driver på bakhjulen.
+
+## Diesel
+
+| Bil | Motor | hk vid r/min | Nm vid r/min | Växellåda | Slutväxel | kg | Framaxel |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
+| 244 GL D6 | D24 1985 | 82 vid 4 800 | 140 vid 2 800 | M46 | 3,54 | 1 462 | 55,5 % |
+| 245 GL D6 | D24 1985 | 82 vid 4 800 | 140 vid 2 800 | M46 | 3,54 | 1 506 | 53,5 % |
+
+Den raka sexan kom från Volkswagen och såldes i 240 i Sverige från 1979. Lådan har fyra växlar och överväxel, och spelet sköter kopplingen. Motorn saknar turbo, och pumpen stryper bränslet strax över 4 800 varv. Den röda delen på varvräknaren börjar därför vid 5 000.
 
 ## Turbo och Busbygge
 
@@ -59,11 +68,14 @@ Kör `node tests/specifications.mjs` i projektroten. Testet håller full gas på
 | 945 | 3,84 s | 9,54 s | 13,87 s |
 | 850 | 3,30 s | 7,89 s | 11,03 s |
 | 855 | 3,38 s | 8,09 s | 11,38 s |
+| 244 Diesel | 4,10 s | 12,92 s | 21,46 s |
+| 245 Diesel | 4,18 s | 13,32 s | 23,11 s |
 
 ## Underlag och avgränsningar
 
 - **PV544.** [Volvos verkstadshandbok B18A, s. 2–44](https://volvo1800pictures.com/document/servicemanual/servicemanual_part_2a_engine_b18a_2.pdf#page=17) ger DIN-värdena. [Svenska PV-broschyren, s. 11](https://www.solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf#page=11) ger styrning, mått och utväxlingar. [Volvos försäljarhandbok](https://volvo1800pictures.com/document/sales_handbook/sales_handbook.pdf#page=88) anger 1 010 kg utan förare. Framaxelns andel är uppskattad.
 - **144 och 145.** [Svenska 140-broschyren 1971, s. 18–19](https://www.240.se/litteratur/RSP50058.pdf#page=18) och [145-broschyren, s. 6](https://www.240.se/litteratur/RSP50154_2.pdf#page=6) anger motor, styrning och slutväxel. [BW35, s. 3](https://www.240.se/litteratur/tp11470.pdf#page=3) anger utväxlingar och ungefär 60 och 95 km/h vid kickdown. Vikterna utgår från mittpunkterna i [engelska broschyren 1971, s. 8](https://www.240.se/litteratur/RSP50104.pdf#page=8). Axelandelarna är uppskattade med stöd av [Volvos tekniska genomgång 1970, s. 5](https://www.240.se/litteratur/eng70.pdf#page=5).
 - **244 till 745.** [Volvo Cars of North America 1987, s. 28–35](https://volvoclub.org.uk/press/pdf/presskits/1987MY-PressKit.pdf#page=28) anger motorer, växellådor, däck, vikter och balans. Spelet använder mittpunkter i viktintervallen, 3,91 på båda GLE och omräknade SAE-nettovärden i hk. [240-instruktionsboken, s. 110](https://volvotips.com/brochures/240-260/instruction-books/Volvo-240-owners-manual-USA-Canada-1987.pdf#page=110) anger 85 kW och 185 Nm. [Volvos senare B230F-diagram](https://www.240.se/litteratur/MSPV5580.pdf#page=9) ger kurvans ungefärliga form. [740-handboken](https://manualzz.com/doc/8573060/volvo-740-car-owner-s-manual) och [Volvos verkstadsdata, avsnitt 4](https://www.scribd.com/document/497984450/Volvo-940-Workshop-Manual-1990-1998) kompletterar med backväxlar, momentomvandlare och växlingspunkter.
+- **244 och 245 Diesel.** [D24](https://en.wikipedia.org/wiki/Volkswagen_D24_engine) ger cylindermått, effekt och vridmoment. Utväxlingar, slutväxel och kompression kommer från svenska registreringsuppgifter för två 245 med D24 på car.info. [Svenska Wikipedia](https://sv.wikipedia.org/wiki/Volvo_240) anger 18,1 sekunder till 100 km/h och 150,6 km/h i toppfart för 244 GL D6. I spelet tar det längre tid eftersom banan är packad snö. Massa och axelandel är uppskattade från bensinbilen med en 40 kg tyngre motor längst fram. Kurvans form mellan de kända punkterna är också uppskattad.
 - **940 och 945.** [Volvos motordata, grupp 20](https://volvoclub.org.uk/tech/data/700-900DataSheet91_94-Sec2a.pdf#page=1), schweiziska typintyg för [sedan](https://typenscheine.ch/de/Info/1V5078-VOLVO940) och [kombi](https://typenscheine.ch/de/Info/1V5079-VOLVO940) samt AutoWeek för [sedan](https://www.autoweek.nl/auto/9495/volvo-940-gle-2-3i/) och [kombi](https://www.autoweek.nl/auto/9502/volvo-940-estate-gle-2-3i/). Den nederländska 2.3i-automatens vikt kombineras med typintygets axelandelar och slutväxel. AW71L bygger på [Volvos 940-data](https://volvoclub.org.uk/press/pdf/presskits/1995MY-PressKit.pdf#page=26). [940 Turbo](https://www.volvoclub.org.uk/faq/FAQPDFVersions/Driveline.pdf#page=26) har 3,73. För turboversionerna används ett uppskattat vikttillägg på 20 kg.
 - **850 och 855.** [Volvos T-5-presentation, s. 7–8 och 12](https://volvoclub.org.uk/press/pdf/presskits/850T5PressKit1993.pdf#page=7) innehåller motorer, vänddiameter, momentbegränsning och slutväxel. [Volvos specifikationer för 850, s. 28–29](https://volvoclub.org.uk/press/pdf/presskits/1995MY-PressKit.pdf#page=28) kompletterar styrning och växellåda. Vikterna kommer från AutoWeeks uppgifter för [GLT](https://www.autoweek.nl/auto/8414/volvo-850-glt-2-5i-20v/), [GLT kombi](https://www.autoweek.nl/auto/9488/volvo-850-glt-2-5i-20v-estate/), [T-5](https://www.autoweek.nl/auto/9481/volvo-850-t-5-2-3i-turbo-20v/) och [T-5 kombi](https://www.autoweek.nl/auto/9490/volvo-850-t-5-2-3i-20v-turbo-estate/). Spelet använder cirka 60 procent på framaxeln även för T-5.

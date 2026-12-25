@@ -1,4 +1,4 @@
-import {specification} from './specifications.js'
+import {specification,charged,DIESEL} from './specifications.js'
 // Run on the physics clock. The turbo drives the torque curve, dial and induction
 // sound together. A lift is measured at the pedal, independent of actuator lag,
 // wheel slip, automatic changes of gear and the display refresh rate.
@@ -33,12 +33,12 @@ export class Driveline {
   this.pop=0
  }
  step(dt,gas,blocked,rpm,pedal,trim,partialTrigger=false){
-  const demand=trim?sat((rpm-1350)/((trim===1?this.boostRPM:3690)-1350))*pedal:0
+  const demand=charged(trim)?sat((rpm-1350)/((trim===1?this.boostRPM:3690)-1350))*pedal:0
   // The turbine keeps spinning when the pedal comes up. The pressure behind it
   // is let out at once and is back as soon as the throttle opens again.
   this.shaft+=(demand-this.shaft)*(1-Math.exp(-dt*(demand>this.shaft?(trim===1?9.5:7.6):1.5)))
   this.spool+=(Math.min(demand,this.shaft)-this.spool)*(1-Math.exp(-dt*28))
-  const target=boostLimit[trim]*this.spool-.48*(1-pedal)
+  const target=(boostLimit[trim]??0)*this.spool-.48*(1-pedal)
   this.pressure+=(target-this.pressure)*(1-Math.exp(-dt*20))
   this.cooldown=Math.max(0,this.cooldown-dt)
   // A fast trigger release or squeeze still passes through intermediate
@@ -59,7 +59,8 @@ export class Driveline {
     }
     this.lift=-1
    }
-   this.hot=rpm>=3800&&pedal>=.88?Math.min(1,this.hot+dt):0
+   // A diesel has nothing left to burn in the exhaust.
+   this.hot=trim!==DIESEL&&rpm>=3800&&pedal>=.88?Math.min(1,this.hot+dt):0
   }else{
    if(this.down)this.lift=this.hot+epsilon>=.35&&rpm>=3800&&this.cooldown===0?0:-1
    if(this.lift>=0){
