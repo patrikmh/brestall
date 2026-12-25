@@ -345,8 +345,11 @@ export function lacquer(material,options){
   clearcoatSpecularDirect*=calmRoof;
   // A clean panel is a mirror. Lamps, lit windows and the bright edge of the
   // sky stand out from it, and an even field of snow stays in the background.
+  // The first pictures are drawn before there is anything to mirror.
+  #ifdef USE_ENVMAP
   vec3 shine=getIBLRadiance(geometryViewDir,geometryClearcoatNormal,.02+.6*covered)*1.724;
   clearcoatRadiance=shine*sqrt(dot(shine,vec3(.24,.69,.07))+.0001)*mix(2.05,1.3,noon)*(1.-mix(.5,.3,noon)*roofFilm);
+  #endif
  #endif`)
    .replace('#include <opaque_fragment>',reflections+spill+'\n#include <opaque_fragment>')
  }
