@@ -1,8 +1,8 @@
 import * as T from './three.module.js'
-import {siteGLSL} from './site.js'
+import {siteGLSL,masts,doorways,station} from './site.js'
 import {skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
-import {localLights,creaseGLSL} from './lacquer.js'
+import {creaseGLSL} from './lacquer.js'
 import {dentShift,shatterGLSL} from './occlusion.js'
 
 // Finish of the parked cars. All solid parts of a car are one mesh, and every
@@ -10,6 +10,38 @@ import {dentShift,shatterGLSL} from './occlusion.js'
 // the same as on the rest of the yard: the measured sky, the nearest lamps,
 // the lit snow around the car and the headlamps of whoever drives past.
 export const LAMPS=4
+// Radiance of the lit things around the lot, in the reflected direction from
+// the exact position of the car. The parked cars share one picture of the
+// surroundings, taken from one spot, and these sit right for each of them. The
+// places come from the site plan.
+const number=v=>v.toFixed(2),lamps=masts.length
+const localLights=`
+const vec3 mastHeads[${lamps}]=vec3[${lamps}](${masts.map(([x,z])=>`vec3(${number(x)},15.6,${number(z)})`).join()});
+float inside(vec2 p,vec2 middle,vec2 half_,float soft){vec2 d=abs(p-middle)-half_;return 1.-smoothstep(-soft,soft,max(d.x,d.y));}
+vec3 yardLights(vec3 at,vec3 ray){
+ float front=(-74.5-at.z)/min(-.0001,ray.z);
+ vec2 hit=at.xy+ray.xy*front;
+ vec3 sum=vec3(0.);
+ if(front>0.&&ray.z<-.08){
+  float shop=inside(hit,vec2(29.5,2.2),vec2(24.5,1.75),.16)+inside(hit,vec2(70.4,2.2),vec2(4.8,1.75),.16);
+  float doors=inside(hit,vec2(${number(doorways[0])},2.4),vec2(3.1,2.3),.2)+inside(hit,vec2(${number(doorways[1])},2.4),vec2(3.1,2.3),.2);
+  float towers=inside(hit,vec2(${number(doorways[0])},5.7),vec2(5.4,5.6),.2)+inside(hit,vec2(${number(doorways[1])},5.3),vec2(5.1,5.2),.2);
+  sum=vec3(.80,.47,.045)*inside(hit,vec2(12.2,5.86),vec2(6.5,1.42),.3)+vec3(.03,.12,.38)*inside(hit,vec2(25.9,5.86),vec2(6.7,1.42),.3)
+   +vec3(.44,.42,.36)*inside(hit,vec2(28.7,11.7),vec2(16.6,1.2),.9)
+   +vec3(.34,.25,.15)*shop*(.62+.38*cos(hit.x*1.282))+vec3(.52,.42,.28)*doors+vec3(.14,.022,.008)*towers*(1.-min(1.,doors));
+  sum*=smoothstep(.08,.24,-ray.z);
+ }
+ for(int i=0;i<${lamps};i++){
+  vec3 mast=mastHeads[i]-at;
+  float d2=dot(mast,mast),hot=dot(mast*inversesqrt(d2),ray);
+  if(hot>.93)sum+=vec3(1.,.72,.42)*(1.9*pow(hot,2600.)+.2*pow(hot,190.))/(1.+.0009*d2);
+ }
+ float up=(4.55-at.y)/max(.0001,ray.y);
+ vec2 roof=abs(at.xz+ray.xz*up-vec2(${number(station.x)},${number(station.z)}));
+ float canopy=(1.-smoothstep(5.3,5.7,roof.x))*(1.-smoothstep(10.6,11.1,roof.y))*smoothstep(0.,.13,ray.y);
+ return sum+canopy*(vec3(.033,.23,.222)*smoothstep(4.9,5.4,max(roof.x,roof.y-5.4))+vec3(.62,.86,.93)*exp(-abs(roof.x-3.35)*4.57)*(.45+.55*cos(roof.y*1.68)));
+}
+`
 // Shut lines and the edges of the panes are kept as distances on a sheet with
 // four views of each car: side, front, tail and top. Lengths in metres.
 export const sheet={cell:.008,w:944,h:376,reach:[.032,.064],

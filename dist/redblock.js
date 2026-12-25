@@ -42,13 +42,14 @@ export class Redblock{
  constructor(rate){
   this.rate=rate
   this.dt=1/rate
-  this.gasLag=1-Math.exp(-91/rate)
-  this.follow=1-Math.exp(-53/rate)
+  this.gasLag=1-Math.exp(-190/rate)
+  this.follow=1-Math.exp(-92/rate)
   this.spinUp=1-Math.exp(-18/rate)
   this.spinDown=1-Math.exp(-6.3/rate)
   this.valveDecay=Math.exp(-413/rate)
   this.shiftDecay=Math.exp(-18/rate)
   this.liftDecay=Math.exp(-8.1/rate)
+  this.biteDecay=Math.exp(-9.5/rate)
   this.grain=1-Math.exp(-67/rate)
   this.airBand=new Band(3470,1.3,rate)
   this.dump=new Band(1380,.93,rate)
@@ -79,7 +80,7 @@ export class Redblock{
   this.ventDecay=Math.exp(-(trim===2?6.6:9.1)/this.rate)
   this.pipe.fill(0)
   this.pos=this.cam=this.slot=this.phase=this.wobble=this.air=this.turbo=0
-  this.idlePos=this.loadPos=this.gas=this.shift=this.vent=this.lift=0
+  this.idlePos=this.loadPos=this.gas=this.shift=this.vent=this.lift=this.bite=0
   this.valveTime=1
   this.firing=1;this.pressure=0;this.rpm=850;this.cut=0;this.ripple=0
   this.activeStart=false;this.starter=16000
@@ -102,6 +103,11 @@ export class Redblock{
     this.valveTime=0
    }
   }
+  // A throttle that is thrown open swallows a gulp of air, and the first strokes
+  // after it bark. It is over in a tenth of a second and is heard before the
+  // revs have had time to climb.
+  const rise=s.throttle-prev.throttle
+  if(!changed&&rise>.09)this.bite=Math.min(1,Math.max(this.bite,rise*1.45))
   if(!changed&&prev.throttle>.43&&s.throttle<.43)this.lift=clip((prev.rpm-1300)/3000)
  }
  step(s,n,v,bank){
@@ -109,7 +115,7 @@ export class Redblock{
   this.rpm+=this.follow*(s.rpm-this.rpm)
   this.gas+=this.gasLag*(s.throttle-this.gas)
   this.turbo+=(boost>this.turbo?this.spinUp:this.spinDown)*(boost-this.turbo)
-  this.cam*=this.valveDecay;this.shift*=this.shiftDecay;this.lift*=this.liftDecay
+  this.cam*=this.valveDecay;this.shift*=this.shiftDecay;this.lift*=this.liftDecay;this.bite*=this.biteDecay
   const gas=this.gas*(1-this.shift*.8),rpm=this.rpm,f=clip((rpm-820)/5200)
   const coast=(1-gas)*f,load=gas*(.78+.22*f)
   this.wobble+=dt*8.34
@@ -148,17 +154,18 @@ export class Redblock{
   const bark=this.bark.step(source*(.9+.22*n))
   const beat=Math.sin(theta*.5+Math.PI*this.slot)
   const harmonics=.033*Math.sin(theta)+.026*Math.sin(theta*2-.55)+.028*beat
-  let motor=(.4+.49*gas+.121*f+.078*this.turbo)*(p.body*bass+.44*head+
-    (.102+p.edge*load+.15*coast)*bark+harmonics+.11*source)
+  const bite=this.bite
+  let motor=(.4+.49*gas+.121*f+.078*this.turbo+.17*bite)*(p.body*bass+.44*head+
+    (.102+p.edge*load+.15*coast+.42*bite)*bark+harmonics+.11*source)
   motor+=this.lump.step(source)*(.26+.16*coast+.031*trim)
   // Parallel exhaust saturation adds smaller-speaker harmonics while
   // keeping a low, muffled stock tailpipe and a harder modified one.
   const hot=pipe*(1.9+load*2.7)
   motor+=hot/(1+Math.abs(hot))*(.031+load*(trim===2?.158:trim===1?.049:.072))
-  motor+=this.filter.step(v*.31+source)*(this.intake*load+.042*f)
+  motor+=this.filter.step(v*.31+source)*(this.intake*load+.042*f+(.2+.7*this.intake)*bite)
   motor+=this.camBand.step(n*this.cam)*(.123-.042*f)
   motor+=.034*this.shift*beat+.056*this.lift*bark
-  motor+=this.airBand.step(v)*(.015*load+.015*this.lift)
+  motor+=this.airBand.step(v)*(.015*load+.015*this.lift+.05*bite)
   if(trim){
    // Compressor speed follows the spool, not crank RPM or vehicle speed.
    const spool=this.turbo

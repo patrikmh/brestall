@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {dentShift,shatterGLSL} from './occlusion.js'
+import {lampGLSL,lampVertex as vertexShader,lensPlaces} from './lampglass.js'
 
 // Glass face, viewed from the front. U grows from the grille to the wing.
 // The P80 has two reflectors behind one cover. The 900's smaller pair of
@@ -49,59 +49,71 @@ function glass(kind,high){
  return {width,height,data:pixels}
 }
 
-const vertexShader=`${dentShift}
- varying vec2 st;varying float broken;
- varying vec3 eye,axis;
- void main(){
-  st=uv;broken=1.-shift.w;
-  vec4 p=modelViewMatrix*vec4(position,1.);
-  eye=-p.xyz;
-  axis=normalMatrix*normal;
-  gl_Position=projectionMatrix*p;
- }`
-const fragmentShader=`
- varying vec2 st;varying float broken;
- ${shatterGLSL}
- varying vec3 eye,axis;
- uniform sampler2D low,high;
- uniform float beam,day,pane;
- void main(){
-  vec3 c=mix(texture2D(low,st).rgb,texture2D(high,st).rgb,broken>.5?0.:beam);
-  if(broken>.5)c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.35)*.6; // No light behind the glass.
-  vec3 view=normalize(eye),n=normalize(axis);
-  float edge=pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
-  float sky=exp(-abs(reflect(-view,n).y-.18+(.65-st.y)*.52)*24.);
-  float warm=smoothstep(.03,.39,c.r-c.b);
-  c*=mix(.53+.40*day,1.35+beam*.45,warm);
-  c+=vec3(.69,.82,1.)*(.09*edge+.17*sky)*(.46+.54*day);
-  if(broken>.5)c=shatter(c,st*vec2(5.7,4.1)+pane);
-  gl_FragColor=vec4(c,1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
- }`
+// The bulbs of each lamp: how strong they are with the lights on, and how much
+// the high beam adds. The P80 has one bowl for each beam behind its glass.
+export const circuits={H1:[[0,1],[.84,0]],H4:[[.84,.8]],spot:[[0,1]],fog:[[0,0]],round:[[0,0]],park:[[.09,0]],amber:[[0,1]],clear:[[0,1]]}
+export const divide=.44
+const kinds=Object.keys(circuits)
 
-function texture({data,width,height}){
- const map=new T.DataTexture(new Uint8Array(data.buffer),width,height)
- map.colorSpace=T.SRGBColorSpace
- map.flipY=map.generateMipmaps=true
- map.minFilter=T.LinearMipmapLinearFilter
- map.magFilter=T.LinearFilter
- map.needsUpdate=true
- return map
+// On the graphics card there is a real bowl behind the glass, see lampglass.js.
+// The pictures above are for the processor.
+const fragmentShader=lampGLSL+`
+uniform float kind,beam,day;uniform vec4 watts;
+varying vec2 coord;
+varying vec3 eye,faceNormal,axis;
+float line(float u,float w){
+ float f=fwidth(u)*.6+.0004;
+ return 1.-smoothstep(w-f,w+f,abs(u));
 }
+void main(){
+ vec2 uv=coord,p=uv*2.-1.;
+ vec3 V=normalize(eye),N=normalize(faceNormal),col;
+ if(dot(V,N)<0.)N=-N;
+ Lamp l=lampAt(eye,N,uv);
+ vec3 light=nearbyLight((vec4(N,0.)*viewMatrix).xyz);
+ float edge=min(min(uv.y,uv.x),min(1.-uv.y,1.-uv.x)),rim=edge*2.;
+ if(kind<4.5){
+  bool twin=kind<.5,circle=kind>3.5,inner=twin&&uv.x<${divide};
+  vec4 cell=twin?(inner?vec4(0.,0.,${divide},1.):vec4(${divide},0.,1.,1.)):vec4(0.,0.,1.,1.);
+  vec2 rib,bend;float field=step(.3,uv.y)+step(.7,uv.y);
+  if(twin){rib=vec2(uv.x*52.+field*.2,uv.y*9.);bend=inner?vec2(.12,.03):vec2(field>.5&&field<1.5?.22:.34,.05);}
+  else if(kind<1.5){rib=vec2(uv.x*38.+field*.2,uv.y*18.);bend=vec2(field>.5&&field<1.5?.2:.36,.07);}
+  else if(kind<2.5){rib=vec2(uv.x*21.,uv.y*6.);bend=vec2(.17,.05);}
+  else if(kind<3.5){rib=vec2(uv.x*27.,uv.y*5.);bend=vec2(.42,.04);}
+  else{rib=vec2(uv.x*13.,uv.y*3.);bend=vec2(.16,.03);rim=1.-length(p);}
+  vec2 w=broken>.5?vec2(0.):inner||!twin?watts.xy:watts.zw;
+  col=reflectorLamp(l,V,uv,cell,circle,rib,bend,w.x*(.94-.62*day)+w.y*beam*2.4,mix(vec3(1.,.70,.37),vec3(1.,.80,.53),beam));
+  // The wall between the bowls, borders in the glass and its ground lip.
+  if(twin)col*=1.-.72*line(uv.x-${divide},.006);
+  if(kind<1.5)col*=1.-.26*min(1.,line(uv.y-.3,.005)+line(uv.y-.7,.005));
+  col*=.42+.58*smoothstep(.0,circle?.16:.1,rim);
+ }else{
+  bool amber=kind>5.5&&kind<6.5;
+  vec3 tint=amber?vec3(.95,.215,.004):vec3(.74,.80,.83),shine=kind<5.5?vec3(1.,.80,.53):vec3(1.,.235,.004);
+  col=pressedLens(l,V,uv,vec2(kind<5.5?.4:.3,.5),uv*vec2(34.,15.),tint,shine,broken>.5?0.:watts.x*(1.-.7*day)+watts.y*beam*4.6);
+  col*=.38+.62*smoothstep(.0,.075,edge);
+ }
+ col+=light*(.14*line(rim-.05,.012)+.08*line(rim-.018,.01));
+ float grain=fract(sin(dot(floor(uv*431.),vec2(38.26,13.07)))*625.72),salt=(1.-smoothstep(.0,.15,uv.y))*(.2+.5*grain);
+ col=mix(lampSkin(col,V,N,salt),light*vec3(.5,.5,.48),salt*.6);
+ if(broken>.5)col=shatter(col,coord*vec2(5.7,4.1)+kind*3.7);
+ gl_FragColor=vec4(col,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+}`
 
-export function createNinetiesOptics({gpu,day,powerBeam}){
+export function createNinetiesOptics({gpu,day,powerBeam,around}){
  const units=new Map(),lenses=new Map(),turns=[{value:0},{value:0}]
  function lamp(kind,side=-1){
   const key=kind+side,beam=turns[side]??powerBeam
   if(units.has(key))return units.get(key)
-  const low=glass(kind,false),lit=side>=0||['spot','H1','H4'].includes(kind)?glass(kind,true):low
   let material
   if(gpu){
-   const cold=texture(low)
+   const bulbs=circuits[kind]
    material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,
-    uniforms:{day,beam,pane:{value:units.size*3.7},low:{value:cold},high:{value:lit===low?cold:texture(lit)}}})
+    uniforms:{...around?.uniforms,day,beam,kind:{value:kinds.indexOf(kind)},watts:{value:new T.Vector4(...bulbs[0],...bulbs.at(-1))}}})
   }else{
+   const low=glass(kind,false),lit=side>=0||['spot','H1','H4'].includes(kind)?glass(kind,true):low
    material=new T.MeshBasicMaterial({side:T.DoubleSide})
    lenses.set(material,()=>beam.value>.5?lit:low)
   }
@@ -122,6 +134,13 @@ export function createNinetiesOptics({gpu,day,powerBeam}){
   for(const lens of body.children){
    const m=lens.material
    if(!m||(!faces.has(m)&&m!==kit.parking&&!kit.signals.includes(m)))continue
+   // The pattern in a swept lens needs even steps along its curved face. It
+   // starts at the grille on both sides of the car.
+   if(gpu&&lens.geometry.userData.grid&&!faces.has(m)){
+    lensPlaces(lens,false)
+    const {position:p,uv}=lens.geometry.attributes,n=lens.geometry.userData.grid[1]
+    if(Math.abs(p.getX(0))>Math.abs(p.getX(n-1)))for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i))
+   }
    // Swept lamps already follow their curved face in UV space. Only the
    // rectangular reflectors need a projection. Never mutate a cached box.
    if(kit.parking&&faces.has(m)){
@@ -143,8 +162,8 @@ export function createNinetiesOptics({gpu,day,powerBeam}){
   }
  }
  function update(flash){
-  turns[0].value=Number(flash===-1)
-  turns[1].value=Number(flash===1)
+  turns[0].value=Math.max(0,-flash)
+  turns[1].value=Math.max(0,flash)
  }
  return {get,fit,update}
 }

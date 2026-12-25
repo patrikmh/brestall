@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
 import {rearLens} from '../dist/lamps.js'
 import {RoundedBoxGeometry} from '../dist/rounded.js'
-import {createNinetiesOptics} from '../dist/optics90.js'
+import {createNinetiesOptics,divide} from '../dist/optics90.js'
 import {classicSpecs} from '../dist/classics.js'
 import {classicTrim} from '../dist/classicTrim.js'
 import {series140} from '../dist/series140.js'
@@ -185,9 +185,15 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
     const hit=ray.intersectObject(body,true)[0]
     assert.equal(hit?.object.material===material,true,tag+' hidden '+name+' on '+s)
     near(hit.point.z,z,.02,name+' depth')
+    // On the graphics card each bowl has its own bulbs. Which one is in front
+    // of the ray decides what lights up there.
+    if(gpu){
+     const {kind,watts:{value:w}}=material.uniforms,own=kind.value===0&&hit.uv.x>divide?[w.z,w.w]:[w.x,w.y]
+     return [0,1].map(state=>255*Math.min(1,own[0]+own[1]*state))
+    }
     return [0,1].map(state=>{
      powerBeam.value=state
-     const {data,width,height}=gpu?material.uniforms[state?'high':'low'].value.image:hit.object.userData.lens()
+     const {data,width,height}=hit.object.userData.lens()
      const px=Math.floor(hit.uv.x*width),py=Math.floor((1-hit.uv.y)*height)
      return data[4*(px+py*width)]
     })

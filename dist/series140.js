@@ -1,3 +1,5 @@
+import {lensPlaces} from './lampglass.js'
+
 // Swedish 140 De Luxe, model year 1971. All dimensions in metres.
 // The lower stamping is shared. The two upper bodies have different
 // backlights, rear door apertures and rear headers.
@@ -30,6 +32,8 @@ export function series140(ctx){
  const glassMat=gpu?glass:sidePane
  if(!gpu)glassMat.side=T.DoubleSide
  const cabinFloor=std(0x221f1c,.89,0),vinyl=std(0x44332b,.64,.04)
+ // Behind small dark lettering. A mirror there would swallow the words.
+ const brushed=std(0xc4c8cb,.36,.45)
  const lampWhite=std(0xfaf0d2,.28,.18,{emissive:0xffe6bc,emissiveIntensity:.31})
  const belt=.929,roof=1.392,fw=-.762,b=.194,c=1.068
  const rise=z=>clamp((fw-z)/(fw-nose))
@@ -267,7 +271,7 @@ export function series140(ctx){
   back.scale.set(.075,.046,.026);back.rotation.y=.19*s
   block(s*.938,1.022,-.498,.151,.093,.027,bright,.013,2).rotation.y=.19*s
   block(s*.941,1.022,-.488,.141,.082,.011,gap,.005).rotation.y=.19*s
-  block(s*.943,1.022,-.478,.135,.076,.009,alloy,.004).rotation.y=.19*s
+  block(s*.943,1.022,-.478,.135,.076,.009,ctx.wing??alloy,.004).rotation.y=.19*s
  }
  const paneEnd=(front,u,t,d=0)=>{
   const z=front?screen(t):rear(t),y=lerp(front?belt:beltY(rear(0)),roof,t)
@@ -389,7 +393,7 @@ export function series140(ctx){
     const a=pi*.5*min(1,i*.246)
     return [[-.007,-h],[d*.63,-h],[d,-h+.006],[d,h-.006],[d*.63,h],[-.007,h]].map(([r,v])=>[s*(u+sin(a)*r),.499+v,z-r*cos(a)])
    })
-   skin(s>0?strips:strips.reverse(),m)
+   lensPlaces(skin(s>0?strips:strips.reverse(),m),false)
   }
   cornerLamp(.005,.035,chrome);cornerLamp(.012,.029,signal)
  }
@@ -481,12 +485,12 @@ export function series140(ctx){
   skin([ledge(.748,0,.201),ledge(.748,.014,.209),ledge(.744,.023,.214),ledge(.721,.058,.232),
    ledge(.716,.059,.233),ledge(.711,.044,.23),ledge(.71,0,.221)],chrome)
   skin([ledge(.706,.006,.228),ledge(.707,.056,.231)],gap)
-  block(.445,.752,pz+.005,.195,.037,.011,bright,.005)
+  block(.445,.752,pz+.005,.195,.037,.011,brushed,.005)
   emblem('Automatic',.445,.75,pz+.012,.174,.022)
  }
  const ex=estate?-.491:-.453,ey=estate?.612:.755,ez=estate?tail:pz
  emblem('VOLVO',ex,ey,ez+.006,.208,.028)
- block(ex,ey-.045,ez+.006,.186,.035,.01,bright,.004)
+ block(ex,ey-.045,ez+.006,.186,.035,.01,brushed,.004)
  emblem('de Luxe',ex,ey-.045,ez+.012,.151,.02)
  // Parcel shelf, bench seat, vinyl front seats with pleating and open
  // head restraints, door cards, ribbon speedometer and two-spoke wheel.

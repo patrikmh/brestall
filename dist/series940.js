@@ -1,3 +1,5 @@
+import {lensPlaces} from './lampglass.js'
+
 // 900 series. Distances are in metres from the axle midpoint. The 945
 // keeps the long roof, narrower upright lamp clusters and one-piece hatch.
 // The saloon's outer lamps wrap round the wing, its inner pair lift with
@@ -316,7 +318,7 @@ export function series940(ctx){
   block(s*.837,.922,-.653,.101,.064,.148,gap,.02)
   block(s*.917,.963,-.643,.194,.116,.136,graphite,.036,3).rotation.y=s*.26
   block(s*.93,.964,-.584,.176,.102,.016,gap,.008,2).rotation.y=s*.26
-  block(s*.932,.965,-.577,.159,.087,.011,alloy,.005,2).rotation.y=s*.26
+  block(s*.932,.965,-.577,.159,.087,.011,ctx.wing??alloy,.005,2).rotation.y=s*.26
  }
  windowPanel((u,t,d)=>endWindow(true,u*2-1,t,d),[.042,.042,.046,.059])
  windowPanel((u,t,d)=>endWindow(false,u*2-1,t,d),estate?[.049,.049,.054,.072]:[.057,.057,.05,.067],false,estate)
@@ -454,6 +456,7 @@ export function series940(ctx){
   const lens=skin(flip?lines.map(row=>row.reverse()):lines,mat)
   const {uv}=lens.geometry.attributes
   ys.forEach((v,j)=>stations.forEach((u,i)=>uv.setXY(j*stations.length+i,flip?1-stations[stations.length-1-i]:u,v)))
+  if(gpu)lensPlaces(lens,false)
  }
  for(const s of sides){
   const light=(ctx.signals??indicators)[s>0?1:0]

@@ -5,13 +5,22 @@ import {specification} from './specifications.js'
 const sat = x => Math.max(0,Math.min(1,x))
 const boostLimit = [0,.78,1.36]
 const epsilon = 1e-6
+// How far the throttle opens for a pedal position. The first few percent of the
+// travel open it to where the engine carries the car at the speed it already
+// has. Everything above that is pull, so the pedal has no dead travel at any
+// speed, and it still reaches full throttle at the end.
+export function opening(pedal,cruise=0){
+ if(pedal<=0)return 0
+ const take=sat(pedal/.05),floor=.97*cruise*take*take*(3-2*take)
+ return floor+(1-floor)*Math.min(1,pedal)
+}
 export class Driveline {
  constructor(model=745){this.reset(model)}
  reset(model=this.model){
   this.model=model
   const {engine}=specification(model,1)
   this.boostRPM=engine.boosted?engine.at:3690
-  this.spool=0
+  this.shaft=this.spool=0
   this.pressure=-.48
   this.cooldown=0
   this.cancel()
@@ -25,7 +34,10 @@ export class Driveline {
  }
  step(dt,gas,blocked,rpm,pedal,trim,partialTrigger=false){
   const demand=trim?sat((rpm-1350)/((trim===1?this.boostRPM:3690)-1350))*pedal:0
-  this.spool+=(demand-this.spool)*(1-Math.exp(-dt*(demand>this.spool?(trim===1?6.6:5):12)))
+  // The turbine keeps spinning when the pedal comes up. The pressure behind it
+  // is let out at once and is back as soon as the throttle opens again.
+  this.shaft+=(demand-this.shaft)*(1-Math.exp(-dt*(demand>this.shaft?(trim===1?9.5:7.6):1.5)))
+  this.spool+=(Math.min(demand,this.shaft)-this.spool)*(1-Math.exp(-dt*28))
   const target=boostLimit[trim]*this.spool-.48*(1-pedal)
   this.pressure+=(target-this.pressure)*(1-Math.exp(-dt*20))
   this.cooldown=Math.max(0,this.cooldown-dt)

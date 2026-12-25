@@ -1,5 +1,9 @@
 import {backlight,coldSky,sideGlass,ninetiesSideGlass,glWheelCover,ninetiesScreens} from './glasslite.js'
-import {carShade,casterMesh,dentShift,shatterGLSL} from './occlusion.js'
+import {carShade,casterMesh} from './occlusion.js'
+import {surroundView} from './nearby.js'
+import {pressSeams} from './seams.js'
+import {finishSkin} from './skin.js'
+import {pressedGlass} from './lampglass.js'
 import {lacquer,setPigment,trimFinish,glazing,roofEdge,updatePatina} from './lacquer.js'
 import {makeLampRig,rearLens} from './lamps.js'
 import {finishRegistration} from './registration.js'
@@ -66,7 +70,7 @@ import {createBreakables} from './breakables.js'
 import {createShards} from './shards.js'
 import {createDamage} from './damage.js'
 import {free,watch} from './sightline.js'
-import {Driveline} from './driveline.js'
+import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
 import {surroundings} from './road-audio.js'
@@ -268,6 +272,9 @@ function rounded(o,x,y,z,w,h,d,m,r=.012,n=1){
  return mesh(o,new RoundedBoxGeometry(w,h,d,R.isWebGLRenderer&&(!isTouch||r>.026)?n:1,r),m,x,y,z)
 }
 function tube(o,pts,r,m,closed=false){
+ // Thin dark lines on the paint are gaps between panels. They are made last,
+ // when the skin they lie on is finished.
+ if(m.userData?.joints&&r<.0049)return m.userData.joints.push(closed?[...pts,pts[0]]:pts)
  let path=new T.CatmullRomCurve3(pts.map(p=>new V(...p)),closed,'catmullrom',.16)
  return mesh(o,new T.TubeGeometry(path,Math.max(3,pts.length*2),r,R.isWebGLRenderer?7:4,closed),m)
 }
@@ -279,67 +286,19 @@ function loft(o,profiles,material){
   if(i&&j)faces.push(a-width-1,a-width,a,a-width-1,a,a-1)
  }
  let g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(faces);g.computeVertexNormals()
+ g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(faces);g.computeVertexNormals();g.userData.grid=[profiles.length,width]
  return mesh(o,g,material)
 }
 const std=(color,roughness=.45,metalness=.1,extras={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extras})
 const rubber=std(0x101217,.78,0),mould=std(0x171820,.47,.12),alloy=std(0xa6abad,.24,.8),bright=std(0xd5d9de,.13,.86),shadowTrim=std(0x090b0f,.65,.14)
-const lens=canvas(256,128,(c,w,h)=>{
- let g=c.createRadialGradient(127,66,2,127,66,146);g.addColorStop(0,'#fff');g.addColorStop(.24,'#eeeeee');g.addColorStop(.66,'#aaa');g.addColorStop(1,'#676767');c.fillStyle=g;c.fillRect(0,0,w,h)
- for(let i=0;i<256;i+=9){c.fillStyle='#1114';c.fillRect(i,0,2,h);c.fillStyle='#fffa';c.fillRect(i+2,0,1,h)}
- for(let j=0;j<h;j+=8){c.fillStyle='#fff5';c.fillRect(0,j,w,1);c.fillStyle='#1114';c.fillRect(0,j+5,w,2)}
-})
-// Prismatic lens and reflector behind the filament.
-const litLens=canvas(256,128,(c,w,h)=>{
- c.translate(128,64);c.scale(1.48,1)
- let g=c.createRadialGradient(0,0,1,0,0,91)
- for(let [r,col] of [[0,'#fffada'],[.065,'#fff9d8'],[.11,'#ffd3ab'],[.21,'#fd6341'],[.32,'#eb3220'],[.51,'#c5160d'],[.69,'#aa0f12'],[.84,'#760607'],[1,'#340105']])g.addColorStop(r,col)
- c.fillStyle=g;c.fillRect(-90,-65,180,130)
- for(let k=6;k<=74;k+=7){
-  c.strokeStyle=k<26?'#ffcd9088':'#fa621957';c.lineWidth=2;c.beginPath();c.arc(0,0,k,0,2*pi);c.stroke()
- }
- for(let x=-86;x<=86;x+=7){c.fillStyle='#ffbe9d66';c.fillRect(x,-64,1,128);c.fillStyle='#1602005e';c.fillRect(x+4,-64,2,128)}
- for(let h=-62;h<64;h+=9){c.fillStyle='#3b0f2144';c.fillRect(-90,h,180,2)}
-})
+// Coloured glass over a bulb, for the lamps that are not part of the large
+// clusters. The strength of the lamp is that of the emission.
 function lensMat(color,lum){
- const m=std(color,.191,.19,{map:R.isWebGLRenderer?lens:null,emissive:color,emissiveIntensity:lum,emissiveMap:R.isWebGLRenderer?lens:null})
- if(!R.isWebGLRenderer)return m
- m.customProgramCacheKey=()=> 'pressed-lens-3'
- m.onBeforeCompile=shader=>{
-  shader.uniforms.skylight=climate.day
-  shader.vertexShader=dentShift+'varying float broken;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbroken=1.-shift.w;')
-  shader.fragmentShader='uniform float skylight;varying float broken;\n'+shatterGLSL+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(broken>.5)totalEmissiveRadiance=vec3(0.);').replace('#include <opaque_fragment>',[
-   'vec2 glassUV=vMapUv;',
-   'vec2 flutes=glassUV*vec2(23.,13.);',
-   'vec2 resolve=1.-smoothstep(vec2(.28),vec2(.89),fwidth(flutes));',
-   'vec2 optic=cos(flutes*6.283185)*resolve;',
-   'float border=min(min(glassUV.x,glassUV.y),min(1.-glassUV.x,1.-glassUV.y));',
-   'float cap=1.-smoothstep(.0,.051,abs(glassUV.y-.907));',
-   'float core=exp(-19.*dot(glassUV-.5,glassUV-.5));',
-   'float nV=abs(dot(normal,normalize(vViewPosition)));',
-   'vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);',
-   'float sky=smoothstep(.03,.25,reflected.y);',
-   'float mirror=exp(-abs(reflected.y-.17-.029*optic.x)*13.);',
-   'outgoingLight*=1.+.118*optic.x+.09*optic.y+.082*optic.x*optic.y;',
-   'outgoingLight+=diffuse*(.085+.26*skylight)*(.46+.52*core+.28*sky+.097*optic.x);',
-   'outgoingLight+=vec3(.124,.163,.22)*(.46*mirror+.39*sky+.59*cap+.32*pow(1.-nV,2.))*(.36+.64*skylight);',
-   'outgoingLight*=.58+.42*smoothstep(.005,.052,border);',
-   'if(broken>.5)outgoingLight=shatter(outgoingLight,glassUV*vec2(4.7,3.4));',
-   '#include <opaque_fragment>'
-  ].join('\n'))
- }
- return m
+ const m=std(color,.191,.19,{emissive:color,emissiveIntensity:lum})
+ return R.isWebGLRenderer?pressedGlass(m,()=>around,climate.day):m
 }
-const clearPrism=R.isWebGLRenderer?canvas(256,144,(c,w,h)=>{
- c.translate(128,72);c.scale(1.43,1)
- let g=c.createRadialGradient(0,0,1,0,0,92)
- for(let [v,k] of [[0,'#fff'],[.14,'#fffce7'],[.37,'#e3dbcd'],[.63,'#877e6b'],[1,'#23202a']])g.addColorStop(v,k)
- c.fillStyle=g;c.fillRect(-94,-72,188,144)
- for(let z=6;z<80;z+=7){c.beginPath();c.arc(0,0,z,0,pi*2);c.strokeStyle='#fffb';c.stroke()}
- for(let j=-88;j<90;j+=6){c.fillStyle='#25232980';c.fillRect(j,-72,2,144)}
- for(let j=-72;j<72;j+=8){c.fillStyle='#fff7';c.fillRect(-90,j,180,1.4)}
-}):null
-let unlitRed=lensMat(0xc50b12,.202)
+const unlitRed=lensMat(0xc50b12,.03)
+unlitRed.userData.shared=true
 // Salt drops left by the tyres, from small pinheads to thicker aggregates.
 const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  let state=17293,random=()=>((state=(1664525*state+1013904223)>>>0)/4294967296)
@@ -357,7 +316,7 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  }
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
-const shade=carShade({R,climate,coarse:isTouch})
+const around=surroundView({R,coarse:isTouch}),shade=carShade({R,climate,coarse:isTouch,around})
 // The windows are drawn once more into the depth of the picture. Otherwise the
 // snow smoke on the far side would lie on top of the panes, cut out around the
 // seats and the wires of the heated rear window.
@@ -379,21 +338,22 @@ const shield=canvas(384,384,makeMedallion)
 const shield90=canvas(384,384,(c,w,h)=>makeMedallion(c,w,h,true))
 shield90.anisotropy=4
 shield.anisotropy=4
-const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day})
-const optics90=createNinetiesOptics({gpu:!!R.isWebGLRenderer,day:climate.day,powerBeam:frontUnit.powerBeam})
+const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day,around})
+const optics90=createNinetiesOptics({gpu:!!R.isWebGLRenderer,day:climate.day,powerBeam:frontUnit.powerBeam,around})
 function build(model,color){
  const vintage=classicSpecs[model],modern=nineties[model],direct=vintage||modern,spec=direct||variants[model]
  const wagon=model%10===5,old=model<500||model===544,ax=spec.base*.5
  let car=group(scene),body=group(car),wheels=[],tails=[],red=lensMat(0xdd0a05,1.96)
- if(R.isWebGLRenderer){red.emissiveMap=litLens;red.emissive.set(0xffdfd1)}
- const brakeChamber=lensMat(0x9f0011,.08),backChamber=lensMat(0xe1e6e5,.054)
- if(R.isWebGLRenderer){
-  brakeChamber.emissiveMap=litLens;brakeChamber.emissive.set(0xffcec1)
-  backChamber.emissiveMap=clearPrism;backChamber.emissive.set(0xfff8e6)
- }
+ const brakeChamber=lensMat(0xac0b05,.08),backChamber=lensMat(0xe1e6e5,.054)
  for(const m of [backChamber,brakeChamber,red])m.userData.shared=true
  const stops=[],backs=[]
  if(direct)body.userData.classic=direct
+ // The probe around the car holds the real surroundings, so the wing mirrors
+ // show the shop, the lamps and the forest without a shader of their own.
+ if(R.isWebGLRenderer){
+  const wing=body.userData.wingGlass=around.attach(std(0x8198a8,.078,.907,{envMapIntensity:1.98,side:T.DoubleSide}))
+  wing.userData.shared=true
+ }
  body.userData.model=model
  body.userData.rear={red,brakeChamber,backChamber,stops,backs,turns:[]}
  body.userData.residue={value:new T.Vector4(.043,.043,0,0)}
@@ -408,7 +368,8 @@ function build(model,color){
  const screens=modern&&!R.isWebGLRenderer?ninetiesScreens(canvas,model):null
  const sedan240=model===244
  const width=old?.884:.895,top=old?1.423:1.408
- const gap=std(0x090a0d,.38,.12,{side:T.DoubleSide})
+ const gap=std(0x090a0d,.38,.12,{side:T.DoubleSide}),joints=[]
+ if(R.isWebGLRenderer)gap.userData.joints=joints
  let highStop
  if(direct){
   const fittings=classicTrim({T,model,body,box,rounded,gpu:R.isWebGLRenderer,mesh,canvas,std,gap,bright,mould})
@@ -416,7 +377,7 @@ function build(model,color){
   const lamps=modern?optics90.get(modern.fwd):{headlamp:frontUnit.round,driving:frontUnit.driving}
   make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,screens,
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
-   unlitRed,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
+   unlitRed,lens:lensMat,wing:body.userData.wingGlass,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
   body.userData.rear.bus={stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0}}
   const {front,rear,brake,reverse}=body.userData.classicLights
   const stop=brake||rearLens(body,brakeChamber)||rear
@@ -940,7 +901,7 @@ function build(model,color){
  }else{
  label(body,-.49,hy,hz,.336,.087,'VOLVO','#f6f5f0')
  label(body,.485,hy,hz,.295,.084,old?'240 GL':'740 GLE','#eee5d9')}
- tailAssembly({body,loft,mesh,deckEdge,indicators:rearIndicators,old,wagon,day:climate.day,gpu:!!R.isWebGLRenderer,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs})
+ tailAssembly({body,loft,mesh,deckEdge,indicators:rearIndicators,old,wagon,day:climate.day,gpu:!!R.isWebGLRenderer,around,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs})
  const flapAngle=wagon?(old?-.347:-.246):-.113
  const flapY=wagon?(old?.274:.253):.221,flapZ=ax+(wagon?.399:.387)
  for(let s of [-1,1]){
@@ -1192,8 +1153,10 @@ function build(model,color){
  // Keep the solid shell for shadow and occlusion passes. It follows the same
  // calibration as the visible panels and is then stored away from the scene.
  // The shadow maps are redrawn while driving and leave out the seats.
+ if(R.isWebGLRenderer)for(const surface of [paint,glass])finishSkin({body,paint:surface})
  const hidden=R.isWebGLRenderer?{caster:casterMesh(body),silhouette:casterMesh(body,body.children.filter(o=>o.userData.cabin))}:{}
  for(const m of Object.values(hidden))body.add(m)
+ if(R.isWebGLRenderer){gap.userData.joints=null;pressSeams({body,paint,joints,mesh,cord:pts=>tube(body,pts,.003,gap)})}
  fuse(body);batchSolids(body,null,{body,old,wagon})
  if(!direct)calibrate(body,spec,T,cube)
  for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
@@ -1346,6 +1309,7 @@ function bake(){
  if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight();snowmen.aim(daylight.uniforms.keyDir.value);blots.aim(daylight.uniforms.keyDir.value)}
  probe.position.set(x,1.25,z);sky.position.copy(probe.position);car.visible=false
  probe.update(R,scene);car.visible=true;scene.environment=env.texture;scene.environmentIntensity=.58
+ around.whole(outside(),x,z)
 }
 scene.userData.bake=bake;scene.userData.refresh=()=>{captured=false;relight=true}}
 // Everything solid that stands still throws a shadow on the snow.
@@ -1698,7 +1662,7 @@ const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
 let chime=0,bang=0,pat=0
 const before=[0,0]
 // Badges to win at any time while driving about, and their page.
-const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>around(a,b),parked:obstacles.slice(standing),men:snowmen.men.filter(m=>!m.pin),
+const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>closeTo(a,b),parked:obstacles.slice(standing),men:snowmen.men.filter(m=>!m.pin),
  saved:(()=>{try{return JSON.parse(localStorage.getItem(BADGES))}catch{return null}})(),keep:saved=>{try{localStorage.setItem(BADGES,JSON.stringify(saved))}catch{}}})
 // They also sit as stickers on the rear window of the car.
 const vinyl=film?rearStickers({scene,coarse:isTouch,material:map=>{const m=std(0xffffff,.42,0,{map,alphaTest:.4,alphaToCoverage:true});shade.attach(m);return m}}):null
@@ -1711,7 +1675,7 @@ const damage=world?createDamage({fits(mesh){
  const m=mesh.material,k=Array.isArray(m)?'':m.customProgramCacheKey?.()??''
  if(/fleet/.test(k))return {cell:9}
  if(mesh.parent?.userData.turned)return null
- if(m.isShaderMaterial||/pressed-lens/.test(k))return {cell:.09,lens:true}
+ if(m.isShaderMaterial||/pressed-glass/.test(k))return {cell:.09,lens:true}
  return {cell:mesh.userData.cabin?9:/lacquer/.test(k)?.13:/trim/.test(k)?.26:/glazing/.test(k)?.24:mesh.geometry.attributes.position.count<400?.12:9}
 }}):null
 const measures={}
@@ -1735,7 +1699,9 @@ const mirrorAt=side=>q=>q.x0*side>.70&&q.x1*side>.70&&q.y0>.80&&q.y1<1.2&&q.z0>-
 function drop(inside,kind,mass,push){
  const off=damage.tear(body,inside);if(!off)return false
  const g=new T.Group,wide=body.scale.x,m=off.box.min,n=off.box.max,mid=[(m.x+n.x)/2*wide,(m.y+n.y)/2,(m.z+n.z)/2],half=[(n.x-m.x)/2*wide,(n.y-m.y)/2,(n.z-m.z)/2]
- for(const o of off.meshes){o.matrixAutoUpdate=false;o.frustumCulled=false;g.add(o)}
+ // It still wears the finish of the car, which mirrors the small pictures of
+ // the surroundings. On this layer it is left out of them, see nearby.js.
+ for(const o of off.meshes){o.matrixAutoUpdate=false;o.frustumCulled=false;o.layers.set(1);g.add(o)}
  g.matrixAutoUpdate=false;scene.add(g)
  // A bumper has a bar across and an arm along each side.
  const end=mid[2]<0?-1:1,boxes=kind==='bumper'?[[mid[0],mid[1],mid[2]+end*(half[2]-.09),half[0],half[1],.09],[mid[0]-half[0]+.04,mid[1],mid[2],.04,half[1]*.7,half[2]],[mid[0]+half[0]-.04,mid[1],mid[2],.04,half[1]*.7,half[2]]]:[[...mid,...half.map(v=>max(.02,v))]]
@@ -1900,7 +1866,7 @@ const crash=createCrash({nearby,loose,parked:sleds,ground:above}),forms=models.m
 // How much shorter the car is after its crashes, and the size that is left.
 const crush={nose:0,rear:0};let hull=forms[0]
 // What the badges see: everything that still stands, where it stands now.
-const around=(x,z)=>{const list=nearby(x,z).filter(o=>!o.off);for(const p of sleds)if(p.moved&&!list.includes(p.box)&&hypot(p.x-x,p.z-z)<12)list.push(p.box);return list}
+const closeTo=(x,z)=>{const list=nearby(x,z).filter(o=>!o.off);for(const p of sleds)if(p.moved&&!list.includes(p.box)&&hypot(p.x-x,p.z-z)<12)list.push(p.box);return list}
 let approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k)),angle=a=>atan2(sin(a),cos(a))
 function drive(dt){
 const pedal=keys.KeyW||keys.ArrowUp?1:max(sticks.pedal,controls?.gas||0)
@@ -1928,7 +1894,7 @@ else if(!reverse){
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
 footBrake=!!brake
 const open=(gas||reverse)&&!brake
-throttle=approach(throttle,open?(reverse?pressure:pedal):0,pedalRate(open),dt)
+throttle=approach(throttle,open?(reverse?pressure:opening(pedal,chassis.cruise)):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
 const spool=driveUnit.step(dt,gas,reverse||stop||(hand&&!chassis.fwd)||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
@@ -2238,6 +2204,8 @@ function plume(dt){
  fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
  film?mist.update(time):mist.update(dt,x,z,sn,cs,uni.br.value)
 }
+// What the small pictures around the car are taken of, and what is left out.
+const outside=()=>({scene,sky,land,car,layer:MIRROR})
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
 let slow=0,headroom=0
 if(R.isWebGLRenderer){
@@ -2280,6 +2248,7 @@ function drawFrame(dt){
  wheelMarks.update(x,z)
  yard.step()
  scene.userData.bake()
+ around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
  reflect()
  frontUnit.aim(cam,body)
  world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
@@ -2360,7 +2329,7 @@ updateMotor(false,now)
 damage?.prepare(body,dt<.02?4:2)}
 if(!playing&&showFront)orbit+=angle(2.23-orbit)*(1-Math.exp(-7*dt))
 let a=playing?view+peek.step(dt):yaw+orbit+.59+(inspect.active?0:.064*sin(time*.27))
-rig.pose(cam,dt,playing,x,z,a,speed,omega,slip,heave,roll,plough,time,isTouch||innerWidth<=950||innerHeight<=550,yaw-a)
+rig.pose(cam,dt,playing,x,z,a,speed,omega,slip,heave,roll,plough,time,isTouch||innerWidth<=950||innerHeight<=550,yaw-a,playing?chassis.jab:0)
 if(!playing&&(inspect.lift!==0||inspect.zoom!==1)){
  cam.position.y+=inspect.lift
  cam.lookAt(x,.786+inspect.lift*.078,z)

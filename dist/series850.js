@@ -1,3 +1,5 @@
+import {lensPlaces} from './lampglass.js'
+
 // Volvo P80: a common nose and passenger cell, then separate saloon and
 // estate pressings from the back door to the bumper. The origin is midway
 // between the axles, +z points aft. All the glazing sits in real apertures.
@@ -313,7 +315,7 @@ export function series850(ctx){
   block(s*.826,.962,-.619,.091,.074,.144,mould,.018,2)
   block(s*.916,.986,-.585,.198,.119,.149,paint,.049,3).rotation.y=.32*s
   block(s*.936,.985,-.521,.193,.111,.042,mould,.021,2).rotation.y=.32*s
-  block(s*.943,.985,-.501,.168,.088,.013,mirror,.006).rotation.y=.32*s
+  block(s*.943,.985,-.501,.168,.088,.013,ctx.wing??mirror,.006).rotation.y=.32*s
   if(estate){
    // Slim, elevated roof rails and the rubber feet at each mounting.
    for(const v of [.112,.529,.865]){
@@ -421,6 +423,7 @@ export function series850(ctx){
    return s===dir?row:row.reverse()
   })
   const glass=skin(rows,material)
+  if(gpu&&!base)lensPlaces(glass,false)
   if(dir<0&&!base&&s!==dir){
    const {uv}=glass.geometry.attributes
    for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i))
@@ -429,8 +432,8 @@ export function series850(ctx){
  // The amber bulbs sit behind fluted, colourless lenses. Keep one
  // circuit for both ends and the little exposed amber side repeater.
  const clearSignal=bulb=>{
-  const m=std(0xced0ce,.21,.23,{map:backChamber.map,emissive:0xff8506,
-    emissiveMap:backChamber.emissiveMap})
+  const m=ctx.lens?ctx.lens(0xced0ce,0):std(0xced0ce,.21,.23)
+  m.emissive.set(0xff8506)
   m.userData.shared=true
   Object.defineProperty(m,'emissiveIntensity',{get:()=>max(0,bulb.emissiveIntensity-.17)})
   // The software path reads diffuse colour directly, without emission.
