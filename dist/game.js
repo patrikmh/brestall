@@ -1264,7 +1264,7 @@ worn.wrapS=worn.wrapT=T.RepeatWrapping;worn.anisotropy=4;worn.colorSpace=T.NoCol
 
 // Everything about the car that lights or shades its surroundings.
 const lampRig=makeLampRig()
-const uni={...lampRig.uniforms,pos:{value:new T.Vector2},dir:{value:new T.Vector2},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4},bonfire:{value:new T.Vector4}}
+const uni={...lampRig.uniforms,pos:{value:new T.Vector2},dir:{value:new T.Vector2},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4},bonfire:{value:new T.Vector4(0,0,0,0)}}
 const axlePoints={value:new V(.735,.73,1.385)}
 const maps=daylight?planTextures(plan):null,terrain=daylight?makeTerrain(R,isTouch,maps.map):null,surfaces=daylight?snowTextures(R,isTouch):null
 const wheelMarks=daylight?wheelTracks(R,isTouch):null,seconds={value:0}

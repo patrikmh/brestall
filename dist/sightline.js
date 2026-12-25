@@ -1,9 +1,13 @@
-import {halls,shelters,trucks} from './site.js'
+import {halls,shelters,trucks,timber} from './site.js'
 
 // What can stand between the camera and the car. The camera must not end up
-// inside a shop, a lorry or a heap of snow, and the car has to be in sight.
-const {abs,max,min}=Math
-const solid=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w,h]),...trucks.map(([x,z,l,turn])=>turn?[x,z,l,1.3]:[x,z,1.3,l]),...shelters.map(([x,z])=>[x,z,2.7,1.45]),[-15.2,-197.2,6.3,4.1],[-4.6,-198.7,1.35,2.8]]
+// inside a shop, a lorry, a stack of logs or a heap of snow, and the car has to
+// be in sight.
+const {abs,max,min,cos,sin}=Math
+const solid=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w,h]),...trucks.map(([x,z,l,turn])=>turn?[x,z,l,1.3]:[x,z,1.3,l]),...shelters.map(([x,z])=>[x,z,2.7,1.45]),
+ // The logs, square by square as they lie at an angle, and the stack of bales.
+ ...timber.flatMap(([x,z,l,a])=>[-2,-1,0,1,2].map(i=>{const t=i/4*(l-4);return [x+t*cos(a),z-t*sin(a),2.1,2.1]})),[194.46,-177.75,4.9,2],
+ [-15.2,-197.2,6.3,4.1],[-4.6,-198.7,1.35,2.8]]
 const MARGIN=.42
 // How much of the way from the car at x and z out to another place is free of
 // walls, from nothing to one.

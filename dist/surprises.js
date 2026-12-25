@@ -112,14 +112,14 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
  }
 
  // ── The gnome, who keeps his spruce between himself and the car ──
- const halo=canvas(64,64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);for(const [t,a] of [[0,1],[.18,.5],[.5,.12],[1,0]])g.addColorStop(t,`rgba(255,255,255,${a})`);c.fillStyle=g;c.fillRect(0,0,w,h)})
+ const halo=canvas(64,64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);for(let i=0;i<9;i++){const t=i/8,a=(1-t)**3.2;g.addColorStop(t,`rgba(255,255,255,${a})`)}c.fillStyle=g;c.fillRect(0,0,w,h)})
  const glow=(colour,size)=>{const s=new T.Sprite(new T.SpriteMaterial({map:halo,color:colour,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));s.scale.setScalar(size);s.layers.set(1);s.userData.noBatch=true;s.renderOrder=3;scene.add(s);return s}
  if(models.gnome){
-  const m=puppet({model:models.gnome,scene,uniforms,coarse,streak:170,frosted:.25,shadow:[.75,.65],canvas}),[tx,tz]=gnome,R=1.32,light=glow(0xffa04a,1.1)
+  const m=puppet({model:models.gnome,scene,uniforms,coarse,streak:170,frosted:.25,shadow:[.75,.65],canvas}),[tx,tz]=gnome,R=1.32,light=glow(0xffa04a,.62),blaze=uniforms.bonfire.value
   let a=PI/2,still=0,side=1,clock=0,face=0,pace=0,seen=0
   things.push({name:'gnome',get at(){return [tx+sin(a)*R,0,tz+cos(a)*R]},m,
    step(dt,me){
-    const d=hypot(me.x-tx,me.z-tz);m.root.visible=light.visible=d<130;if(d>130)return
+    const d=hypot(me.x-tx,me.z-tz);m.root.visible=light.visible=d<130;if(d>130){if(blaze.w<0)blaze.w=0;return}
     clock+=dt;const back=atan2(tx-me.x,tz-me.z)
     // When it has been quiet for a while he cannot help having a look.
     if(me.speed<1&&d<34){still+=dt;if(still>7.6){still=0;side=-side}}else still=0
@@ -127,7 +127,8 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
     const x=tx+sin(a)*R,z=tz+cos(a)*R,y=max(0,at(x,z)-.05),to=atan2(me.x-x,me.z-z),walk=a+Math.sign(w)*PI/2,want=pace>.25?walk:to;face+=bend(want-face)*(1-exp(-8*dt))
     const q=clock*11,rel=cl(bend(to-face),-1.2,1.2);m.lift.set(0,pace*.045*abs(sin(q)),0);m.at('body').set(.10*pace,0,pace*.10*sin(q));m.at('head').set(-.05+.10*pace,rel*(1-pace*.7),.18*side*peek);m.at('cap').set(.06*sin(q*2)*pace,0,-.10*sin(q)*pace);m.at('arm').set(-.25-.12*sin(q)*pace,0,-.14*peek)
     m.own.glowing.value=.25+.75*uniforms.eve.value;m.show(hypot(me.eye.x-x,me.eye.z-z)/me.zoom);settle(m,x,y,z,face)
-    light.position.copy(m.where('arm',[-.212,.235,.165]));light.material.opacity=.55*uniforms.eve.value*(.9+.1*sin(clock*9)*sin(clock*5.3));light.updateMatrix();light.updateMatrixWorld(true)
+    // The lantern shines on the snow around him, unless something larger burns.
+    const lit=uniforms.eve.value*(.9+.1*sin(clock*9)*sin(clock*5.3)),{x:lx,y:ly,z:lz}=light.position.copy(m.where('arm',[-.212,.235,.165]));light.material.opacity=.6*lit;light.updateMatrix();light.updateMatrixWorld(true);if(blaze.w<=0)blaze.set(lx,ly,lz,-.34*lit)
     if(me.playing&&(abs(bend(a-back))>.40&&d<27&&sees(me,x,.6,z,34,.84)||d<5.4)){if((seen+=dt)>.45)note('tomte')}else seen=0
    }})
  }
@@ -248,10 +249,10 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
    step(dt,me){
     const d=hypot(me.x-gx,me.z-gz),f=me.flame;clock+=dt
     if(burn<0){if(f.energy>.3&&hypot(f.x-gx,f.z-gz)<4.4&&me.playing)burn=0;else return}
-    burn+=dt;if(burn>64){heat.value=0;uniforms.bonfire.value.w=0;fire.visible=spark.visible=false;return}
+    burn+=dt;if(burn>64)return
     if(burn<26)shape(burn)
-    const flicker=.88+.12*sin(clock*13)*sin(clock*7.3)+.06*sin(clock*29);heat.value=soft(cl(burn/5))*(1-soft(cl((burn-17)/26)))
-    time.value=clock;fire.visible=spark.visible=heat.value>.01;uniforms.bonfire.value.set(gx,gy+1.7+.5*heat.value,gz,heat.value*flicker);spark.material.uniforms.tall.value=me.tall
+    const flicker=.88+.12*sin(clock*13)*sin(clock*7.3)+.06*sin(clock*29),was=heat.value;heat.value=soft(cl(burn/5))*(1-soft(cl((burn-17)/26)))
+    time.value=clock;fire.visible=spark.visible=heat.value>.01;if(was+heat.value>0)uniforms.bonfire.value.set(gx,gy+1.7+.5*heat.value,gz,heat.value*flicker);spark.material.uniforms.tall.value=me.tall
     // A pillar of smoke that leans with the wind, thinner when only embers are left.
     if(d<130)for(smoke+=dt*(coarse?7:12)*min(1,heat.value*3+.25*cl((60-burn)/10));smoke>=1;smoke--)me.spawn(gx+1.2*(random()-.5),gy+2.2+2.4*heat.value*random(),gz+1.2*(random()-.5),.5+.5*random(),1.6+1.4*random(),.3*(random()-.5),2.6+1.4*random(),.75,2.0+1.8*random())
     if(burn>1.4&&d<70&&me.playing&&(seen+=dt)>.4)note('bock')

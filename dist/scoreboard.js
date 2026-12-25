@@ -14,9 +14,10 @@ export function scoreboard({get,again}){
  const el=Object.fromEntries(['trial','trialIcon','trialName','trialNote','trialScore','trialMarks','trialBar'].map(n=>[n,get(n)])),old={}
  const set=(name,key,value)=>{const k=name+key;if(old[k]===value)return;old[k]=value;if(key==='text')el[name].textContent=value;else if(key==='html')el[name].innerHTML=value;else if(key==='hidden')el[name].hidden=value;else if(key==='bar')el[name].style.transform='scaleX('+value+')';else if(key==='live')el[name].setAttribute('aria-live',value);else el[name].dataset[key]=value}
  let shownTrial=null
- // In portrait the plate hangs under the instruments, whatever their size.
- // Without instruments it hangs under the round buttons.
- const dial=get('dial'),place=()=>{const r=dial.getBoundingClientRect?.();r?.height?el.trial.style.setProperty('--under',r.bottom+'px'):el.trial.style.removeProperty('--under')}
+ // In portrait the plate hangs under the instruments, whatever their size, and
+ // so does the one for the badges beside it. Without instruments they hang
+ // under the round buttons.
+ const dial=get('dial'),hud=(el.trial.parentElement??el.trial).style,place=()=>{const r=dial.getBoundingClientRect?.();r?.height?hud.setProperty('--under',r.bottom+'px'):hud.removeProperty('--under')}
  globalThis.addEventListener?.('resize',()=>setTimeout(place,60))
  if(globalThis.ResizeObserver)new ResizeObserver(place).observe(dial)
  // Let go of the focus, or the handbrake on the space bar would press again.

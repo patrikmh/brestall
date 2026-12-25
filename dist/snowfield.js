@@ -71,11 +71,12 @@ export const carLightGLSL=`
 uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame,bonfire;
 uniform vec3 lampFront,rearBulbs[8],indicatorRGB;
 const vec3 ruby=vec3(1.,.026,.009),ivory=vec3(1.,.839,.629);
-// Something large that burns out in the field.
+// Something large that burns out in the field. Below zero it is a lantern,
+// which only reaches the snow close by.
 vec3 blaze(vec3 w,vec3 n){
- if(bonfire.w<=0.)return vec3(0.);
+ if(bonfire.w==0.)return vec3(0.);
  vec3 d=bonfire.xyz-w;float q=dot(d,d);
- return vec3(2.5,1.06,.17)*bonfire.w*(.30+.70*max(0.,dot(n,d)*inversesqrt(q+.01)))/(1.+q*.045);
+ return vec3(2.5,1.06,.17)*abs(bonfire.w)*(.30+.70*max(0.,dot(n,d)*inversesqrt(q+.01)))/(1.+q*(bonfire.w<0.?1.4:.045));
 }
 // The two headlamps have a flat cut-off with a kick to the right, a wide
 // carpet close to the car and a narrow core that carries further out.
