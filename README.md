@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 35 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 37 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,9 +12,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Gas, lyktor och speglingar i version 35
+## Gas, lyktor och speglingar i version 37
 
-[Se bilarna i version 34 och 35](docs/bilar-v35.webp). Bilderna i varje par är tagna från samma plats.
+[Se bilarna i version 34 och 37](docs/bilar-v37.webp). Bilderna i varje par är tagna från samma plats.
 
 Gasen svarar direkt på alla elva bilarna:
 
@@ -181,7 +181,7 @@ Spinnet hörs som ett rasp på is och ett dovare knaster i snö. Snön skjuter u
 | 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,73 s |
 | 745 | Lätt motorbroms, håller långa sladdar | 3,97 s |
 
-Tiderna är mätta i version 35 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
+Tiderna är mätta i version 37 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
 
 ## Dubbla spakar
 
