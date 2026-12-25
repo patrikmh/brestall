@@ -155,12 +155,14 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   if(p.cell<9){
    const root=new Int32Array(n).map((_,i)=>i),find=i=>{while(root[i]!==i)i=root[i]=root[root[i]];return i},index=b.index?.array,count=index?index.length:n
    for(let k=0;k<count;k+=3){const a=find(index?index[k]:k);for(const j of [1,2]){const c=find(index?index[k+j]:k+j);if(c!==a)root[c]=a}}
-   const seen=new Map;for(let i=0;i<n;i++){const a=root[i]=find(i);let q=seen.get(a);if(!q)seen.set(a,q={id:a,x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9,gone:false});const x=rest[i*3],y=rest[i*3+1],z=rest[i*3+2];q.x0=min(q.x0,x);q.x1=max(q.x1,x);q.y0=min(q.y0,y);q.y1=max(q.y1,y);q.z0=min(q.z0,z);q.z1=max(q.z1,z)}
+   // The folded edges along the doors, see seams.js, belong to the skin and
+   // never come off by themselves.
+   const uv=b.attributes.uv,seen=new Map;for(let i=0;i<n;i++){const a=root[i]=find(i);let q=seen.get(a);if(!q)seen.set(a,q={id:a,seam:uv?.getX(i)===2&&uv.getY(i)===2,x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9,gone:false});const x=rest[i*3],y=rest[i*3+1],z=rest[i*3+2];q.x0=min(q.x0,x);q.x1=max(q.x1,x);q.y0=min(q.y0,y);q.y1=max(q.y1,y);q.z0=min(q.z0,z);q.z1=max(q.z1,z)}
    p.root=root;p.pieces=[...seen.values()]
   }
   p.bent=b
  }
- const pick=(own,inside)=>own.parts.filter(p=>p.pieces&&!p.lens).map(p=>({p,ids:new Set(p.pieces.filter(q=>!q.gone&&inside(q)).map(q=>q.id))})).filter(q=>q.ids.size)
+ const pick=(own,inside)=>own.parts.filter(p=>p.pieces&&!p.lens).map(p=>({p,ids:new Set(p.pieces.filter(q=>!q.gone&&!q.seam&&inside(q)).map(q=>q.id))})).filter(q=>q.ids.size)
  const wear=p=>{if(p.mesh.geometry!==p.bent){p.mesh.geometry=p.bent;p.bent.boundingSphere=p.whole.boundingSphere;p.mesh.frustumCulled=false}p.hurt=true}
  // Something has come loose at one end and hangs: move(x,y,z) gives how far a
  // place on the pieces that inside points out goes.

@@ -58,7 +58,7 @@ const kinds=Object.keys(circuits)
 // On the graphics card there is a real bowl behind the glass, see lampglass.js.
 // The pictures above are for the processor.
 const fragmentShader=lampGLSL+`
-uniform float kind,beam,day;uniform vec4 watts;
+uniform float kind,beam,day,pane;uniform vec4 watts;
 varying vec2 coord;
 varying vec3 eye,faceNormal,axis;
 float line(float u,float w){
@@ -71,6 +71,8 @@ void main(){
  if(dot(V,N)<0.)N=-N;
  Lamp l=lampAt(eye,N,uv);
  vec3 light=nearbyLight((vec4(N,0.)*viewMatrix).xyz);
+ // No light behind a broken glass.
+ vec4 power=broken>.5?vec4(0.):watts;
  float edge=min(min(uv.y,uv.x),min(1.-uv.y,1.-uv.x)),rim=edge*2.;
  if(kind<4.5){
   bool twin=kind<.5,circle=kind>3.5,inner=twin&&uv.x<${divide};
@@ -81,7 +83,7 @@ void main(){
   else if(kind<2.5){rib=vec2(uv.x*21.,uv.y*6.);bend=vec2(.17,.05);}
   else if(kind<3.5){rib=vec2(uv.x*27.,uv.y*5.);bend=vec2(.42,.04);}
   else{rib=vec2(uv.x*13.,uv.y*3.);bend=vec2(.16,.03);rim=1.-length(p);}
-  vec2 w=broken>.5?vec2(0.):inner||!twin?watts.xy:watts.zw;
+  vec2 w=inner||!twin?power.xy:power.zw;
   col=reflectorLamp(l,V,uv,cell,circle,rib,bend,w.x*(.94-.62*day)+w.y*beam*2.4,mix(vec3(1.,.70,.37),vec3(1.,.80,.53),beam));
   // The wall between the bowls, borders in the glass and its ground lip.
   if(twin)col*=1.-.72*line(uv.x-${divide},.006);
@@ -90,13 +92,13 @@ void main(){
  }else{
   bool amber=kind>5.5&&kind<6.5;
   vec3 tint=amber?vec3(.95,.215,.004):vec3(.74,.80,.83),shine=kind<5.5?vec3(1.,.80,.53):vec3(1.,.235,.004);
-  col=pressedLens(l,V,uv,vec2(kind<5.5?.4:.3,.5),uv*vec2(34.,15.),tint,shine,broken>.5?0.:watts.x*(1.-.7*day)+watts.y*beam*4.6);
+  col=pressedLens(l,V,uv,vec2(kind<5.5?.4:.3,.5),uv*vec2(34.,15.),tint,shine,power.x*(1.-.7*day)+power.y*beam*4.6);
   col*=.38+.62*smoothstep(.0,.075,edge);
  }
  col+=light*(.14*line(rim-.05,.012)+.08*line(rim-.018,.01));
  float grain=fract(sin(dot(floor(uv*431.),vec2(38.26,13.07)))*625.72),salt=(1.-smoothstep(.0,.15,uv.y))*(.2+.5*grain);
  col=mix(lampSkin(col,V,N,salt),light*vec3(.5,.5,.48),salt*.6);
- if(broken>.5)col=shatter(col,coord*vec2(5.7,4.1)+kind*3.7);
+ if(broken>.5)col=shatter(col,coord*vec2(5.7,4.1)+pane);
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -111,7 +113,7 @@ export function createNinetiesOptics({gpu,day,powerBeam,around}){
   if(gpu){
    const bulbs=circuits[kind]
    material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,
-    uniforms:{...around?.uniforms,day,beam,kind:{value:kinds.indexOf(kind)},watts:{value:new T.Vector4(...bulbs[0],...bulbs.at(-1))}}})
+    uniforms:{...around?.uniforms,day,beam,pane:{value:units.size*3.7},kind:{value:kinds.indexOf(kind)},watts:{value:new T.Vector4(...bulbs[0],...bulbs.at(-1))}}})
   }else{
    const low=glass(kind,false),lit=side>=0||['spot','H1','H4'].includes(kind)?glass(kind,true):low
    material=new T.MeshBasicMaterial({side:T.DoubleSide})

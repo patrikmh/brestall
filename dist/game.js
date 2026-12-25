@@ -1708,10 +1708,11 @@ function darken(){
 // pieces they are is told by where they sit on the body.
 const fallen={front:0,rear:0},steam={left:0,due:0},dented=new Set
 const bumperAt=front=>{
- const f=forms[choice],near=q=>q.y0>.16&&q.y1>.36&&q.y1<.668&&(front?q.z1<.8-f.nose&&q.z0<.3-f.nose:q.z0>f.tail-.85&&q.z1>f.tail-.35)
+ const f=forms[choice],wide=q=>q.x1-q.x0>1.5,there=q=>q.y1<.668&&(front?q.z1<.8-f.nose&&q.z0<.3-f.nose:q.z0>f.tail-.85&&q.z1>f.tail-.35),near=q=>q.y0>.16&&q.y1>.36&&there(q)
  // The beam goes all the way across. What starts above it is grille or badge.
- let top=0;for(const p of damage.survey(body).parts)if(!p.lens)for(const q of p.pieces??[])if(q.x1-q.x0>1.5&&near(q))top=max(top,q.y1)
- return q=>near(q)&&(q.x1-q.x0>1.5||q.y0<top-.012)
+ let top=0,low=1;for(const p of damage.survey(body).parts)if(!p.lens)for(const q of p.pieces??[])if(wide(q)&&near(q)){top=max(top,q.y1);low=min(low,q.y0)}
+ // Its lower lip and the opening in it go along. The tow bar stays.
+ return q=>there(q)&&(wide(q)?near(q)||q.y0>low-.07:q.y0<top-.012&&(near(q)||front&&q.y0>low-.02&&q.z0<.1-f.nose))
 }
 const mirrorAt=side=>q=>q.x0*side>.70&&q.x1*side>.70&&q.y0>.80&&q.y1<1.2&&q.z0>-1.1&&q.z1<-.35
 function drop(inside,kind,mass,push){
