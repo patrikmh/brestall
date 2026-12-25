@@ -30,6 +30,8 @@ export function makeSnowpack(mask,plan){
    const s=sat((seedNoise(i,j)-100)/39)
    h=s*s*(4+15*noise(x,z,14)+sin(3.9*z-1.6*x+8*noise(x,z,2.4))*2+8*noise(x-6,z,6))
    if(kind[k*4]||kind[k*4+1])h*=.55
+   // Wind keeps the lake clean, apart from ribbons that have frozen fast.
+   if(kind[k*4+3]===255)h=roundDepth(.045*sat((noise(x*.55+z*.8,z*.55-x*.8,7)-.60)*7)*(.6+.8*noise(x,z,14)))
    // The island in the middle of the big road is never ploughed.
    if(kind[k*4+1]>60&&abs(across[k])<1.35)h=max(h,roundDepth(sat((1.35-abs(across[k]))*2)*(.13+.16*noise(x,z,17))))
   }
@@ -205,6 +207,14 @@ export function makeSnowpack(mask,plan){
   gl.texSubImage2D(gl.TEXTURE_2D,0,x0,top,width,height,gl.RED,gl.UNSIGNED_BYTE,patch)
   clean()
  }
+ // Lay the snow anew within a square. fn gets the place and the depth there in
+ // metres, and gives the new depth back. For what is put in place later on.
+ function lay_(x,z,reach,fn){
+  for(let j=max(0,floor((z-reach-Z0)*4));j<=min(H-1,(z+reach-Z0)*4);j++)for(let i=max(0,floor((x-reach-X0)*4));i<=min(W-1,(x+reach-X0)*4);i++){
+   const k=j*W+i;depth[k]=unpacked[k]=max(0,min(250,roundDepth(fn(X0+i*.25,Z0+j*.25,unpacked[k]*cm,noise(X0+i*.25,Z0+j*.25,17)))))
+  }
+  texture.needsUpdate=true
+ }
  function reset(){depth.set(unpacked);clean();texture.needsUpdate=true}
- return {sample,crush,texture,reset,flush}
+ return {sample,crush,texture,reset,flush,lay:lay_}
 }

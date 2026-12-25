@@ -1,7 +1,7 @@
 // The site plan of Depot Mantorp, measured from the air. Metres, with the shop
 // front along x and z growing towards the big road in the south. Physics,
 // snow, light and both renderers read the same plan.
-const {min,max,hypot,abs,floor,ceil,sqrt,PI}=Math
+const {min,max,hypot,abs,floor,ceil,sqrt,sin,cos,PI}=Math
 export const site={x0:-144,z0:-312,w:464,h:560}
 
 // The track ends here. Everything inside can be driven on.
@@ -37,8 +37,19 @@ export const roads=[
  {kind:'lane',pts:[[124.8,170,7],[125,221,7]]},
  {kind:'trail',pts:[[84,-64,3.6],[96,-52,3.4],[110,-34,3.4],[113,0,3.4],[112,34,3.6]]},
  {kind:'trail',pts:[[110,-34,3.4],[114,-90,3.4],[112,-150,3.4],[106,-205,3.4],[92,-245,3.4],[78,-272,3.8]]},
- {kind:'trail',pts:[[113,-88,3.4],[150,-96,3.4],[196,-118,3.4],[245,-128,3.6]]}
+ {kind:'trail',pts:[[113,-88,3.4],[150,-96,3.4],[196,-118,3.4],[245,-128,3.6]]},
+ // Down to the ice from the north and from Hedvägen, and the way to the farm.
+ {kind:'trail',pts:[[171,-106,4],[177,-90,4.2],[180,-68,5]]},
+ {kind:'lane',pts:[[148,37,6],[152,20,5.4],[161,3,5.6],[168,-17,6.4]]},
+ {kind:'trail',pts:[[111.6,-146,3.8],[124,-153,3.8],[139,-157,4],[157,-160.6,4.6]]}
 ]
+// The lake in the field. Wind and skaters keep most of the ice clear.
+export const lake=Array.from({length:48},(_,i)=>{
+ const a=i/48*2*PI,r=1+.10*sin(2*a+.6)+.075*sin(3*a-1.1)+.035*sin(5*a+2)
+ return [183+46*r*cos(a),-36+33.5*r*sin(a)]
+})
+// Metres to the shore, negative out on the ice.
+export const shore=(x,z)=>abs(x-183)>66||abs(z+36)>54?20:polygon(lake,x,z)
 // Asphalt that is ploughed as a whole.
 export const yards=[
  [[-17,-75.4],[84.4,-75.4],[84.4,-66],[-17,-66]],
@@ -48,12 +59,15 @@ export const yards=[
  [[-67,-101],[-30,-101],[-30,-92],[-67,-92]],[[-67,-87],[-29,-87],[-16,-66],[-75,-66],[-75,-77]],
  [[147.4,35],[213.4,35],[213.6,80],[208,88.6],[163,88.6],[158.6,94],[158,104],[146.4,104],[146.4,88]],
  [[-52,174],[-37,174],[-37,206],[-41,226],[-52,232],[-70,234],[-70,230],[-52,230]],
- [[112,165],[129,165],[129,211],[190,211],[190,236],[112,236]]
+ [[112,165],[129,165],[129,211],[190,211],[190,236],[112,236]],
+ // The ice, and the yard between the cottage and the barn.
+ lake,[[141,-163.4],[172,-165],[176,-171],[160,-175],[141,-171]]
 ]
 // Solid buildings: centre, half width, half depth, height.
 export const halls={
  depot:[29,-135,46,60,8],annex:[-22.6,-138.5,5.6,26.5,5.2],annexFront:[-21,-89,4,11,4.4],kiosk:[38.7,37,3.6,6.8,3.4],
  furniture:[-137,-88,33,11,7],furnitureSouth:[-137,-51,33,14,7],shed:[50.4,-247.6,5,3.6,3],
+ cottage:[149,-179.6,5.2,3.7,3.1],barn:[171.6,-181.4,10,5.6,4.6],
  stable:[-83.2,194.8,4.8,10.2,4.4],travel:[-59.5,202,7.5,27,5.6],cars:[165,187.6,35,21.4,7.4],service:[205.5,59.3,4.8,8.2,3.8]
 }
 export const doorways=[-1,60]
@@ -65,6 +79,44 @@ export const flagpoles=Array.from({length:8},(_,i)=>[74.6-.2*i,-50+9.8*i])
 export const streetLamps=[[-101,135.8,0,1],[-59,135.8,0,1],[-17,135.8,0,1],[24,131.4,0,1],[64,128.6,0,1],[140,126.8,0,1],[178,126.8,0,1],
  [109.6,74,-1,0],[107.6,112,-1,0],[84,31.4,0,1],[122,31.6,0,1],[220,32,0,1],[249.3,-8,1,0],[245,-72,1,0],[241,-150,1,0],
  [-91,104,1,0],[-91,62,1,0],[-91,20,1,0],[-91.6,-22,1,0],[-92,-64,1,0],[-74,-138,1,0],[-66,-203.6,.5,.87],[-6,-238.2,.5,.87],[52,-270,.5,.87],[-38.4,170.4,1,0]]
+// ── The country around ──
+// Beyond the map the land rises: wooded hills in the west and the south, low
+// ridges in the north and open farmland in the east. The big roads lie in
+// cuttings. The same sum is worked out here, for the trees, and on the GPU.
+const ramp=(a,b,t)=>{t=max(0,min(1,(t-a)/(b-a)));return t*t*(3-2*t)}
+const outward={west:[142,-119,-153],east:[136],north:[266],south:[301,-46,114]}
+function gaps(x,z,near,far){
+ let g=1
+ for(const [side,on] of [['west',x<-140],['east',x>316]])if(on)for(const v of outward[side])g=min(g,ramp(near,far,abs(z-v)))
+ for(const [side,on] of [['north',z<-308],['south',z>244]])if(on)for(const v of outward[side])g=min(g,ramp(near,far,abs(x-v)))
+ return g
+}
+export function country(x,z){
+ const d=hypot(max(abs(x-88)-226,0),max(abs(z+32)-274,0));if(d<=0)return 0
+ const tall=4.5+15*(1-ramp(-180,60,x))*ramp(-330,-140,z)+11*ramp(180,330,z)
+ const roll=.62+.24*sin(x*.0131+1.7*sin(z*.0083)+.6)+.18*sin(z*.0117-1.1*sin(x*.0071)+2.1)
+ return gaps(x,z,9,60)*(ramp(0,190,d)*tall*roll+.55*ramp(0,40,d)*sin(x*.052+2*sin(z*.031))*sin(z*.047+1.3))
+}
+const cut=(v,axis)=>`g=min(g,smoothstep(9.,60.,abs(p.${axis}-(${v.toFixed(1)}))));`
+export const countryGLSL=`
+float country(vec2 p){
+ vec2 q=max(abs(p-vec2(88.,-32.))-vec2(226.,274.),0.);float d=length(q);if(d<=0.)return 0.;
+ float g=1.;
+ if(p.x<-140.){${outward.west.map(v=>cut(v,'y')).join('')}}else if(p.x>316.){${outward.east.map(v=>cut(v,'y')).join('')}}
+ if(p.y<-308.){${outward.north.map(v=>cut(v,'x')).join('')}}else if(p.y>244.){${outward.south.map(v=>cut(v,'x')).join('')}}
+ float tall=4.5+15.*(1.-smoothstep(-180.,60.,p.x))*smoothstep(-330.,-140.,p.y)+11.*smoothstep(180.,330.,p.y);
+ float roll=.62+.24*sin(p.x*.0131+1.7*sin(p.y*.0083)+.6)+.18*sin(p.y*.0117-1.1*sin(p.x*.0071)+2.1);
+ return g*(smoothstep(0.,190.,d)*tall*roll+.55*smoothstep(0.,40.,d)*sin(p.x*.052+2.*sin(p.y*.031))*sin(p.y*.047+1.3));
+}`
+// How thickly the woods stand out there, from open field to closed forest. The
+// view to the church in the north-west is kept free.
+export function wooded(x,z){
+ const way=Math.atan2(x-40,-z),notch=ramp(.07,.17,abs(Math.atan2(sin(way+.652),cos(way+.652)))),d=hypot(max(abs(x-88)-232,0),max(abs(z+32)-280,0))
+ const north=ramp(-250,-330,z),east=ramp(300,340,x)*(1-ramp(170,250,z)),wave=.5+.5*sin(x*.019+1.3*sin(z*.013)+z*.011)
+ const thick=min(1,mix(mix(1,.30+.8*wave,north),.12+.55*wave+.5*ramp(120,260,d),east))
+ return gaps(x,z,10,17)*notch*thick
+}
+const mix=(a,b,t)=>a+(b-a)*t
 // Every lamp that reaches the ground: x, height, z, strength.
 export const lampSites=[...masts.map(([x,z])=>[x,15.5,z,1]),...streetLamps.map(([x,z,u,v])=>[x+u*1.4,7.9,z+v*1.4,.62])]
 // Artics on the south side: middle, half length, turned across, what it pulls.
@@ -75,6 +127,22 @@ export const hedges=[[-78.4,-69,-34],[-78.4,-29,6],[-78.4,12,53],[-78.4,72,86]]
 // Mountains of ploughed snow: middle, radii, height.
 export const heaps=[[69,121,6.4,5.4,2.9],[-71.5,121,4.6,6,2.3],[73.5,-31,3.4,9,2],[-19,-178,3.4,7,2.2],[85.6,-211,4.6,5.4,2.5],[209.6,83.6,4,5.2,2.2],[-76.4,-166,3,4,1.4],
  [133,232,5,3.8,2],[25,59.6,5.6,2.6,1.6]]
+// ── Along the edges ──
+// Places in the woods where the moose may stand, as x, z and heading. The sign
+// that warns for him is the closest thing to a clue.
+export const mooseSpots=[[-107.5,66,1.9],[-108.5,14,1.1],[-96.5,170,2.6],[-76,-215.5,.5],[-106,112,1.5],[-38,-237,.2]]
+export const goat=[35,182,1.28],angler=[197,-47,2.5],gnome=[139.9,-176.4,.5],wreck=[-99.6,-22.5,2.45]
+// Bales in white plastic: x, z, layer and heading.
+export const bales=[...[0,1].flatMap(j=>Array.from({length:7-j},(_,i)=>[190.2+1.42*(i+j*.5),-176.4,j,0])),...Array.from({length:6},(_,i)=>[190.2+1.42*i,-179.1,0,0]),
+ ...Array.from({length:8},(_,i)=>[233.6+.12*sin(i*2.1),-177+1.5*i,0,PI/2]),[229.4,-158.5,0,.6],[118.6,-121.4,0,.3],[119.9,-120.2,0,1.2],[61,205.6,0,.9],[57.8,207.4,0,.2]]
+// Logs in stacks beside Bygdevägen: middle, length along the road and heading.
+export const timber=[[-66.8,-207.6,10.5,.51],[-52.4,-215.7,7.5,.51]]
+export const tower=[-110.6,97.4],jetty=[199.4,-1.2,9]
+// Boulders that the ice left behind, each with its size.
+export const rocks=[[127.4,-116.6,2.1],[204.6,-79.4,1.1],[-101.6,86.2,1.2],[-114,43,1.5],[-99.8,-6,1],[-104.6,158.8,1.3],[-83.6,-209.4,1.4],[23.8,-262.5,1.2],[-24,209.6,1.1],[85.6,176.4,1.3],[229,-117,1.2],[132,-31,.9],[216.5,12.4,1.2],[-111,128.6,1],[-90.4,154,.9]]
+// Pole fences and dry stone walls, as runs along x or z.
+export const fences=[[136.4,-191.6,184.6,-191.6],[136.4,-191.4,136.4,-164.6],[184.8,-191.4,184.8,-170],[203,24.6,240,24.6]]
+export const walls=[[-20,213.4,24,213.4],[52,219.6,92,219.6],[204,-88.6,204,-112]]
 // Poles of the power line along the big road.
 export const poles=[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300].map(x=>[x,152.6])
 export const zones=[{name:'Parkeringen',at:[43,24,.16]},{name:'Lastbilarna',at:[38,112,1.36]},{name:'Macken',at:[152,38,-2.51]},{name:'Baksidan',at:[-58,-202.4,-1.05]}]
@@ -102,50 +170,93 @@ export function obstacles(){
  for(const k of [-6.6,6.6])add('pump',[s.x,s.z+k,.62,2.1])
  for(const k of [-3.4,3.4])add('pump',[s.truck[0],s.truck[1]+k,.55,1.3])
  add('mast',[...s.totem,1.1,1.1])
+ // Along the edges.
+ for(const [x,z,layer] of bales)if(!layer)add('bale',[x,z,.62,.62])
+ for(const [x,z,l,a] of timber)for(let i=0;i<5;i++){const t=(i/4-.5)*(l-2.4);add('logs',[x+t*cos(a),z-t*sin(a),1.5,1.5])}
+ for(const k of [-1,1])for(const q of [-1,1])add('pole',[tower[0]+k*.95,tower[1]+q*.95,.14,.14])
+ for(const [x,z,r] of rocks)add('rock',[x,z,r*.78,r*.72])
+ for(const [kind,runs] of [['fence',fences],['rock',walls]])for(const [a,b,c,d] of runs)add(kind,[(a+c)/2,(b+d)/2,max(.2,abs(c-a)/2),max(.2,abs(d-b)/2)])
+ add('jetty',[jetty[0],jetty[1]-jetty[2]/2,.8,jetty[2]/2]);add('straw',[goat[0],goat[1],1.8,1.1]);add('angler',[angler[0],angler[1],.45,.45])
  return list
 }
-// Trees and bushes: x, z, height, kind (0 spruce, 1 birch, 2 bush), solid.
+// Trees and bushes: x, z, height, kind (0 spruce, 1 birch, 2 bush, 3 pine,
+// 4 reeds), solid.
 export function woods(plan){
  let seed=52711;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const out=[],solid=obstacles(),cells=new Map(),key=(x,z)=>floor(x/6)+' '+floor(z/6)
+ const glades=[...mooseSpots.map(([x,z])=>[x,z,4.2]),[gnome[0],gnome[1],2.6],[wreck[0],wreck[1],3.6],[goat[0],goat[1],14]]
+ // From the nearest road there is an opening between the trees to where the
+ // moose stands, wide enough to catch sight of him while driving past.
+ const views=mooseSpots.map(([x,z])=>{let best=[0,0,1e9];for(const {kind,line} of lines)if(kind!=='trail')for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],ex=b[0]-a[0],ez=b[1]-a[1],t=max(0,min(1,((x-a[0])*ex+(z-a[1])*ez)/(ex*ex+ez*ez))),u=a[0]+ex*t,v=a[1]+ez*t,d=hypot(u-x,v-z);if(d<best[2])best=[u,v,d]}return [x,z,(best[0]-x)/best[2],(best[1]-z)/best[2],best[2]]})
  function free(x,z,gap,clear){
   if(plan.paved(x,z)<clear)return false
   if(plan.kind[(max(0,min(plan.H-1,floor((z-site.z0)*2)))*plan.W+max(0,min(plan.W-1,floor((x-site.x0)*2))))*4+2]>20)return false
   for(const [a,b,w,h] of solid)if(abs(x-a)<w+clear&&abs(z-b)<h+clear)return false
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const t of cells.get(key(x+i*6,z+j*6))??[])if(hypot(t[0]-x,t[1]-z)<gap)return false
+  for(const [a,b,r] of glades)if(hypot(x-a,z-b)<r+gap*.2)return false
+  for(const [a,b,u,v,l] of views){const s=(x-a)*u+(z-b)*v;if(s>0&&s<l&&abs((x-a)*v-(z-b)*u)<2.1+s*.16)return false}
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const t of cells.get(key(x+i*6,z+j*6))??[])if(hypot(t[0]-x,t[1]-z)<min(gap,(gap+t[5])*.5))return false
   return true
  }
- function plant(n,x0,x1,z0,z1,spruce,low,high,gap,clear=3,where=()=>true){
-  for(let i=0;i<n*6&&n>0;i++){
+ // spruce and pine are shares of the whole, the rest are birches.
+ function plant(n,x0,x1,z0,z1,spruce,low,high,gap,clear=3,where=()=>true,pine=0){
+  for(let i=0,all=n*7;i<all&&n>0;i++){
    const x=x0+(x1-x0)*rand(),z=z0+(z1-z0)*rand(),k=rand(),h=low+(high-low)*rand()
    if(!where(x,z)||!free(x,z,gap,clear))continue
-   const t=[x,z,h,k<spruce?0:1,plan.inside(x,z)>-2];out.push(t);n--
+   const t=[x,z,h,k<spruce?0:k<spruce+pine?3:1,h>3&&plan.inside(x,z)>-2,gap];out.push(t);n--
    const c=key(x,z);cells.has(c)?cells.get(c).push(t):cells.set(c,[t])
   }
  }
- // The wood west of Runvägen, thicker outside the track.
- plant(46,-121,-93,24,136,.34,8,15,4.6)
- plant(64,-143,-119,-34,180,.42,9,17,3.6)
- plant(26,-122,-72,150,206,.3,7,13,4.4)
- plant(40,-143,-60,206,246,.4,9,16,3.8)
- plant(10,-120,-93,-34,24,.3,6,12,5)
+ // The spruce that the gnome uses to hide behind.
+ out.push([gnome[0],gnome[1],5.2,0,true])
+ const beyond=d=>(x,z)=>plan.inside(x,z)<-d
+ // The wood west of Runvägen: tall and open where a car can still get through,
+ // with a wall of spruce behind the bank.
+ plant(58,-121,-93,24,136,.38,9,17,4.8,3,undefined,.34)
+ plant(16,-120,-93,-34,24,.3,8,15,5,3,undefined,.36)
+ plant(210,-143.5,-112,-34,180,.60,8,18,2.5,3,beyond(1.5),.24)
+ plant(80,-143,-94,-30,180,.96,1.1,3.2,1.6,2.6,beyond(-13))
+ plant(30,-122,-72,150,206,.36,8,15,4.4,3,undefined,.26)
+ plant(150,-143.5,-46,183,247,.52,9,18,2.6,3,beyond(1.5),.28)
  // Groves along Bygdevägen and behind the far bend.
- plant(17,-106,-20,-250,-150,.35,6,13,5,3.4,(x,z)=>z<-150+x*.0||x<-74)
- plant(46,-90,70,-311,-262,.55,9,17,4)
- plant(16,-143,-104,-230,-126,.4,7,14,4.6)
- plant(5,58,100,-296,-262,.7,8,13,6)
- // Field edges to the east and the last trees by the filling station.
- plant(40,120,318,-311,-222,.5,8,16,5,4,(x,z)=>plan.inside(x,z)<-4)
- plant(34,296,319,-300,120,.4,8,15,5,3)
- plant(12,222,262,96,132,.4,6,12,5)
- plant(44,120,319,156,246,.35,7,14,5,4,(x,z)=>plan.inside(x,z)<-5)
- plant(26,-30,120,236,247,.4,8,14,4.4)
+ plant(26,-106,-20,-262,-186,.42,8,15,4.6,3.6,(x,z)=>plan.inside(x,z)>-3,.32)
+ plant(190,-143.5,96,-311.5,-196,.56,9,18,2.7,3.4,beyond(1.5),.26)
+ plant(46,-143,-108,-192,-126,.5,8,16,3.2,3.4,beyond(1),.2)
+ plant(9,58,100,-296,-262,.6,8,14,5.5,3,undefined,.2)
+ // Around the farm and the lake, and the islands of trees in the fields.
+ plant(16,128,142,-203,-170,.2,8,14,3.8,2.6,undefined,.1)
+ plant(22,138,206,-206,-193,.45,9,15,3.6,2.6,undefined,.15)
+ plant(11,122,246,-84,14,.1,6,11,5,1.4,(x,z)=>shore(x,z)<9,.2)
+ plant(9,206,222,-104,-90,.3,7,12,3,2,undefined,.3)
+ plant(8,120,131,-124,-111,.25,7,12,2.8,2.4,undefined,.3)
+ plant(7,86,104,150,186,.2,7,12,4,3)
+ // The far side of the big road and the last trees by the filling station.
+ plant(150,112,320,-311.5,-205,.46,8,17,2.9,4,(x,z)=>plan.inside(x,z)<-3,.24)
+ plant(60,296,319.5,-300,120,.4,8,16,3.4,3.4,undefined,.2)
+ plant(26,216,266,96,132,.42,6,13,3.8,3.4,undefined,.1)
+ plant(110,150,319,150,247,.5,8,16,3,4,(x,z)=>plan.inside(x,z)<-3,.22)
+ plant(84,-38,150,229,247.5,.5,8,16,2.7,4,beyond(2),.24)
+ // Saplings stand along every edge of the wood.
+ plant(90,-143,319,-311,247,.9,.9,2.6,1.6,2.4,(x,z)=>{const e=plan.inside(x,z);return e<3&&e>-9&&(x<-88||z<-190||z>140)})
  // Bushes stand spread over the open land.
- for(let i=0;i<420;i++){
+ for(let i=0;i<620;i++){
   const x=-120+400*rand(),z=-285+515*rand(),h=.6+1.5*rand()**2
   if(plan.inside(x,z)>-14&&free(x,z,2.4,1.6)&&(x>84||z<-200||z>146||x<-92||rand()<.2))out.push([x,z,h,2,false])
  }
- return out
+ // Reeds round the lake, in dense patches with openings where the trails end.
+ for(let i=0;i<1500;i++){
+  const a=2*PI*rand(),q=rand(),[x,z]=[183+58*cos(a)*(.7+.42*q),-36+45*sin(a)*(.7+.42*q)],d=shore(x,z)
+  if(d<-3.2||d>1.5||sin(a*3+1)+.7*sin(a*7+2)<-.1-.2*rand()||plan.kind[(floor((z-site.z0)*2)*plan.W+floor((x-site.x0)*2))*4+2]>8)continue
+  if(abs(x-jetty[0])<2.6&&abs(z-jetty[1]+4)<7)continue
+  out.push([x,z,1.1+.8*rand(),4,false])
+ }
+ // Last summer's grass sticks up beside the roads and in the open fields.
+ for(let i=0;i<16000;i++){
+  const x=-128+416*rand(),z=-292+528*rand(),d=plan.paved(x,z)
+  if(d<1.7||d>11||(x>-78&&x<90&&z>-206&&z<131)||plan.inside(x,z)<-7||shore(x,z)<4)continue
+  if(sin(x*.31+1.9*sin(z*.17))+sin(z*.37+1.3*sin(x*.13))<.35+.12*d+.5*rand()||!free(x,z,.6,1.6))continue
+  for(let k=0;k<3;k++)out.push([x+.9*k*(rand()-.5),z+.9*k*(rand()-.5),(.38+.42*rand()**2)*(1-.12*k),4,false])
+ }
+ return out.map(t=>t.slice(0,5))
 }
 
 // ── Geometry of the plan ──
@@ -187,7 +298,7 @@ export const lines=roads.map(r=>({...r,line:thin(follow(r.pts,r.kind==='trail'?4
 
 // Sample the plan on a half-metre grid. ground: distance to ploughed ground,
 // edge: distance to the end of the track, across and along: position on the
-// nearest road, kind: weights of street, main road and trail.
+// nearest road, kind: weights of street, main road and trail, and the width.
 export function survey(){
  const W=site.w*2,H=site.h*2,far=24,n=W*H
  const ground=new Float32Array(n).fill(far),edge=new Float32Array(n).fill(far),across=new Float32Array(n),along=new Float32Array(n),near=new Float32Array(n).fill(far),kind=new Uint8Array(n*4)
@@ -253,6 +364,8 @@ export function survey(){
    if(hit)box([end[0]],[end[1]],11,(k,x,z)=>{const d=hypot(x-end[0],z-end[1]),keep=max(0,min(1,(d-7)/4));kind[k*4]*=keep;kind[k*4+1]*=keep})
   }
  }
+ // The ice is marked where the width of a road would be. No road is that wide.
+ fill(lake,k=>{if(!kind[k*4]&&!kind[k*4+1])kind[k*4+3]=255})
  rim(limit,edge,far);let inside=new Uint8Array(n);fill(limit,k=>{inside[k]=1})
  for(let k=0;k<n;k++)if(!inside[k])edge[k]=-edge[k]
  function read(map,x,z){

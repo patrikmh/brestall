@@ -36,3 +36,11 @@
 #trialList button{line-height:1.15}
 #trialList small{display:block;margin-top:3px;font:600 12px/1 Barlow,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#a9b8cc}
 #trialList [data-medal="1"] small{color:#e09a66}#trialList [data-medal="2"] small{color:#d5dfe9}#trialList [data-medal="3"] small{color:#ffcb3f}
+/* What has been found, and a hint for the rest. */
+#eggs{display:contents}
+#findCount{float:right;color:#ffcc72;letter-spacing:0;text-transform:none}
+#finds{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:14px;line-height:1.25;color:#9fb0c6}
+#finds li{position:relative;padding-left:22px}
+#finds li:before{content:"";position:absolute;left:3px;top:.28em;width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1px #9fb0c6}
+#finds .ok{color:#fff}#finds .ok:before{background:#ffcb3f;box-shadow:none}
+@media (max-height:430px) and (min-width:540px){#finds{grid-column:auto}}

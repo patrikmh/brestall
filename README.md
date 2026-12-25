@@ -4,13 +4,37 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 39 är spelklar i `dist/`. Den samlar krockarna, de nya butikerna, gasresponsen och menyn från version 36 till 38. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 40 är spelklar i `dist/`. Den har skogen, sjön och påskäggen, tillsammans med krockarna, de nya butikerna, gasresponsen och menyn från version 36 till 39. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Skog, sjö, snöiga bilar och påskägg i version 40
+
+[Se de parkerade bilarna i version 39 och 40](docs/parkerade-v40.webp) och [utkanterna i version 39 och 40](docs/utkanter-v40.webp). Bilderna i varje par är tagna från samma plats en klar eftermiddag. Vill du leta själv ska du vänta med [bilderna på påskäggen](docs/paskagg-v40.webp).
+
+**De parkerade bilarna**
+
+- **Snön** – ligger tjockt på tak, huvar, speglar, takräcken och kofångare, och har glidit eller borstats av på olika sätt. På en suv som nyss har kommit fram har huven smält ren. Hos bilhandlaren står sex bilar som inte har rörts på hela veckan.
+- **Drivor** – snön har blåst ihop runt hjulen och längs sidorna. Den är tunnare i lä under bilen.
+- **Detaljer** – alla sju modeller har fått nya strålkastare, emblem och modellnamn. Kombin och skåpbilen har dragkrok. Terrängbilen har snorkel och extraljus på taket, och skåpbilen har stege och text på sidorna.
+- **Krockar** – bilarna går att knuffa undan som förut. Snön rasar av vid en smäll, och drivorna ligger kvar där bilen stod.
+
+**Utkanterna**
+
+- **Sjön** – norr om macken ligger blank is med sprickor på djupet. Du kan köra på den, och greppet är därefter.
+- **Skogen** – har fått tallar, stubbar, vindfällen och stenblock, och fortsätter över kullarna bortom vallen i stället för att ta slut.
+- **Gården** – en röd stuga med adventsljusstakar, ladugård och en snölykta i nordost.
+- **Vägkanterna** – timmervältor, ensilagebalar, gärdsgårdar, stenmurar, ett jakttorn, en brygga och torrt gräs. Balar och halm tar emot mjukt, timmer och sten hårt. Skyltarna, brevlådorna och sparken går att köra omkull.
+
+**Påskäggen**
+
+Det finns sju. Tryck V för att se hur många du har hittat och få en ledtråd till resten. Webbläsaren sparar dem. Ingen i skogen kommer till skada, hur du än kör.
+
+Platserna finns i `site.js` och beteendet i `surprises.js`. Kör `node tests/wild.mjs` när du har ändrat något där. Testet jagar älgen med en simulerad bil från varje plats och kontrollerar att han kommer undan.
 
 ## Titel, logga och huvudmeny i version 38
 
@@ -316,7 +340,7 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 ## Utveckling
 
-`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen, simuleringen bakom snöröken, verktyget som formar de parkerade bilarna och skripten för loggan, ikonen och garagets bilder.
+`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen, simuleringen bakom snöröken, verktygen som formar de parkerade bilarna, djuren och människorna, och skripten för loggan, ikonen och garagets bilder.
 
 Bilarna är uppdelade i flera moduler.
 
@@ -339,7 +363,7 @@ Bilarna är uppdelade i flera moduler.
 | `tyres.js` | Vinterdäck med mönster |
 | `coachfinish.js` | Fälgar och slask |
 | `fleet.js`, `fleetcoat.js` | De parkerade bilarna: placering, lack, glas, frost och smuts |
-| `inflate.js` | Packar upp bilmodellerna i `art/fleet.bin` |
+| `inflate.js` | Packar upp modellerna i `art/fleet.bin` och `art/wild.bin` |
 
 Kulörerna finns i `garage.js`. Det tredje värdet anger hur mycket metallic lacken har.
 
@@ -357,7 +381,9 @@ Omgivningen byggs av de här modulerna.
 | `daylight.js`, `yardlight.js` | Himmel och dis, lampor och skuggor |
 | `film.js`, `optics.js` | Exponering och glöd, kamera, rörelseoskärpa och ljuskäglor |
 | `storefront.js`, `rooms.js`, `fuelstation.js` | Affären, rummen bakom glaset och macken |
-| `surroundings.js`, `props.js`, `forest.js` | Grannhus, föremål på gården och skog |
+| `surroundings.js`, `props.js`, `forest.js` | Grannhus och gården, föremål på parkeringen och skog |
+| `outskirts.js` | Det som står längs kanterna: balar, timmer, stenar, staket, brygga och torn |
+| `wild.js`, `surprises.js` | Djuren och människorna, och alla påskägg |
 | `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
 | `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
 | `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
@@ -389,6 +415,8 @@ python3 pack.py ../../dist/art/powder.webp
 ```
 
 De parkerade bilarna beskrivs med kurvor och mått i `native/fleet/models.mjs`. Kör `node native/fleet/build.mjs` när du har ändrat något där. Skriptet räknar fram karosser, hjul, kupéer, snö och tre detaljnivåer och skriver `dist/art/fleet.bin`. Det tar ungefär tre minuter på två processorkärnor. Vilka bilar som står var, med lack, skylt, frost och snö, ställer du in i `game.js`.
+
+Älgen, haren, tomten och pimplaren formas i `native/wild/`. Kör `node native/wild/build.mjs` när du har ändrat något där. Det tar ungefär 20 sekunder och skriver `dist/art/wild.bin`.
 
 Bilderna på korten i garaget och ikonen tas av spelet självt. Kör om dem när en bil eller loggan har fått ett nytt utseende. Du behöver Playwright med Chromium, och Python med NumPy och OpenCV för korten.
 

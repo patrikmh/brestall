@@ -10,6 +10,8 @@ export const firm={
  wall:{low:0,top:3,hard:1,made:'metal'},truck:{low:.35,top:3,hard:1,made:'metal'},machine:{low:0,top:3,hard:.95,made:'metal'},pump:{low:0,top:1.7,hard:.9,made:'metal'},
  mast:{low:0,top:3,hard:1,made:'metal'},post:{low:0,top:3,hard:.95,made:'metal'},pole:{low:0,top:3,hard:1,made:'wood'},tree:{low:0,top:3,hard:.9,made:'wood'},
  rail:{low:.3,top:1,hard:.8,made:'metal'},kerb:{low:0,top:.36,hard:.75,made:'stone'},shelter:{low:0,top:2.4,hard:.7,made:'metal'},
+ logs:{low:0,top:2.2,hard:1,made:'wood'},rock:{low:0,top:.9,hard:1,made:'stone'},fence:{low:.1,top:1.1,hard:.55,made:'wood'},jetty:{low:.2,top:.55,hard:.85,made:'wood'},
+ bale:{low:0,top:1.2,hard:.35,made:'snow'},straw:{low:0,top:2.4,hard:.2,made:'twigs'},angler:{low:0,top:1.2,hard:.1,made:'snow'},
  heap:{low:0,top:1.2,hard:.2,made:'snow'},hedge:{low:0,top:1.1,hard:.14,made:'twigs'},car:{low:.28,top:1.05,hard:.62,made:'metal'}
 }
 // How much a loose thing says about itself in the car, by its mass.

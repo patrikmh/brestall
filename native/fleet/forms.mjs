@@ -35,6 +35,14 @@ export function sweep(path,section,kind,{up=()=>[0,1,0],caps=true}={}){
   rows[r].forEach(p=>{m.points.push(p);m.normals.push(n)})
   for(let j=1;j+1<w;j++){m.faces.push(turn>0?[c,c+j+1,c+j]:[c,c+j,c+j+1]);m.kinds.push(idOf(kind))}
  }
+ return outward(m)
+}
+// A section can be given in either direction. The outside always ends up
+// outside, or the sky would be measured from within and the part turn black.
+function outward(m){
+ const c=[0,1,2].map(k=>m.points.reduce((s,p)=>s+p[k],0)/m.points.length);let v=0
+ for(const t of m.faces){const [a,b,d]=t.map(i=>minus(m.points[i],c)),n=times(b,d);v+=a[0]*n[0]+a[1]*n[1]+a[2]*n[2]}
+ if(v<0){m.faces=m.faces.map(([a,b,d])=>[a,d,b]);m.normals=m.normals.map(n=>n.map(k=>-k))}
  return m
 }
 export const round=(r,n=8,squash=1)=>Array.from({length:n},(_,i)=>[r*cos(2*PI*i/n),r*squash*sin(2*PI*i/n)])
