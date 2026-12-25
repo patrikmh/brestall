@@ -19,7 +19,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 Nästan allt löst på banan går nu att köra sönder, och bilen får märken av det. Den går alltid att köra vidare med. En omstart lagar bilen och ställer tillbaka allt.
 
 - **Bilen** – plåten bucklas där den träffas. En stolpe lämnar en djup grop och en vägg trycker in hela fronten. Lyktor går sönder och slocknar, stötfångare och backspeglar kan lossna och kylaren kan börja koka. Står du still efter en krock går kameran runt och visar skadan.
-- **Studs och snurr** – en smäll på hörnet snurrar bilen. Väggar och stolpar tar emot hårt, snöhögar och häckar mjukt.
+- **Studs och snurr** – en smäll på hörnet snurrar bilen, och tar den bara i en stolpe med kanten glider den förbi med sladd. Väggar tar emot hårt, snöhögar och häckar mjukt.
 - **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Hus, lastbilar, lyktstolpar och träd står kvar, men träden tappar snön.
 - **Parkerade bilar** – knuffas undan, får bucklor och tappar sin snö. Några har larm.
 - **Snögubbar** – 26 stycken står utspridda, även bakom affären och ute på fälten.
