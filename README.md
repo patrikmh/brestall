@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 37 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 38 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,9 +12,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Titel, logga och huvudmeny i version 37
+## Titel, logga och huvudmeny i version 38
 
-[Se menyn i version 35 och 37, titelsekvensen, garaget och utmaningarna](docs/meny-v37.webp). Bilderna är tagna i mobilformat, med spelets egen grafik.
+[Se menyn i version 35 och 38, titelsekvensen, garaget och utmaningarna](docs/meny-v38.webp). Bilderna är tagna i mobilformat, med spelets egen grafik.
 
 Medan spelet laddas växer två hjulspår fram under loggan och blir till fyra när bilen ställer ut. Sedan står loggan i snöiga bokstäver över parkeringen. Prickarna i Ä:t är två extraljus. Bilen sladdar runt under bokstäverna och kameran klipper mellan fem platser. Tryck någonstans, på en tangent eller på A så tänds extraljusen rakt in i bilden och du kommer till menyn.
 
