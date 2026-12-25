@@ -315,7 +315,7 @@ export function series850(ctx){
   block(s*.826,.962,-.619,.091,.074,.144,mould,.018,2)
   block(s*.916,.986,-.585,.198,.119,.149,paint,.049,3).rotation.y=.32*s
   block(s*.936,.985,-.521,.193,.111,.042,mould,.021,2).rotation.y=.32*s
-  block(s*.943,.985,-.501,.168,.088,.013,mirror,.006).rotation.y=.32*s
+  block(s*.943,.985,-.501,.168,.088,.013,ctx.wing??mirror,.006).rotation.y=.32*s
   if(estate){
    // Slim, elevated roof rails and the rubber feet at each mounting.
    for(const v of [.112,.529,.865]){

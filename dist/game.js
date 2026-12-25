@@ -342,6 +342,12 @@ function build(model,color){
  for(const m of [backChamber,brakeChamber,red])m.userData.shared=true
  const stops=[],backs=[]
  if(direct)body.userData.classic=direct
+ // The probe around the car holds the real surroundings, so the wing mirrors
+ // show the shop, the lamps and the forest without a shader of their own.
+ if(R.isWebGLRenderer){
+  const wing=body.userData.wingGlass=around.attach(std(0x8198a8,.078,.907,{envMapIntensity:1.98,side:T.DoubleSide}))
+  wing.userData.shared=true
+ }
  body.userData.model=model
  body.userData.rear={red,brakeChamber,backChamber,stops,backs,turns:[]}
  body.userData.residue={value:new T.Vector4(.043,.043,0,0)}
@@ -365,7 +371,7 @@ function build(model,color){
   const lamps=modern?optics90.get(modern.fwd):{headlamp:frontUnit.round,driving:frontUnit.driving}
   make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,screens,
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
-   unlitRed,lens:lensMat,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
+   unlitRed,lens:lensMat,wing:body.userData.wingGlass,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
   body.userData.rear.bus={stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0}}
   const {front,rear,brake,reverse}=body.userData.classicLights
   const stop=brake||rearLens(body,brakeChamber)||rear
@@ -1146,7 +1152,6 @@ function build(model,color){
  for(const m of Object.values(hidden))body.add(m)
  if(R.isWebGLRenderer){gap.userData.joints=null;pressSeams({body,paint,joints,mesh,cord:pts=>tube(body,pts,.003,gap)})}
  fuse(body);batchSolids(body,null,{body,old,wagon})
- if(R.isWebGLRenderer&&body.userData.wingGlass)around.attach(body.userData.wingGlass)
  if(!direct)calibrate(body,spec,T,cube)
  for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
  if(paneDepth){

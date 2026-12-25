@@ -271,7 +271,7 @@ export function series140(ctx){
   back.scale.set(.075,.046,.026);back.rotation.y=.19*s
   block(s*.938,1.022,-.498,.151,.093,.027,bright,.013,2).rotation.y=.19*s
   block(s*.941,1.022,-.488,.141,.082,.011,gap,.005).rotation.y=.19*s
-  block(s*.943,1.022,-.478,.135,.076,.009,alloy,.004).rotation.y=.19*s
+  block(s*.943,1.022,-.478,.135,.076,.009,ctx.wing??alloy,.004).rotation.y=.19*s
  }
  const paneEnd=(front,u,t,d=0)=>{
   const z=front?screen(t):rear(t),y=lerp(front?belt:beltY(rear(0)),roof,t)

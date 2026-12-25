@@ -318,7 +318,7 @@ export function series940(ctx){
   block(s*.837,.922,-.653,.101,.064,.148,gap,.02)
   block(s*.917,.963,-.643,.194,.116,.136,graphite,.036,3).rotation.y=s*.26
   block(s*.93,.964,-.584,.176,.102,.016,gap,.008,2).rotation.y=s*.26
-  block(s*.932,.965,-.577,.159,.087,.011,alloy,.005,2).rotation.y=s*.26
+  block(s*.932,.965,-.577,.159,.087,.011,ctx.wing??alloy,.005,2).rotation.y=s*.26
  }
  windowPanel((u,t,d)=>endWindow(true,u*2-1,t,d),[.042,.042,.046,.059])
  windowPanel((u,t,d)=>endWindow(false,u*2-1,t,d),estate?[.049,.049,.054,.072]:[.057,.057,.05,.067],false,estate)
