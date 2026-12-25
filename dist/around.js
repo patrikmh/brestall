@@ -15,7 +15,7 @@ const near=(d,r)=>1/(1+(d/r)**2)
 const [parkX,parkZ]=[-2,28]
 const poleZ=flagpoles.map(p=>p[1]),farm=halls.cottage,stable=halls.stable
 export function createAround(random=Math.random){
- const air=new Array(2*places.length).fill(0);let calls=[],me={x:0,z:0,view:0},clock=0
+ const air=new Array(2*places.length).fill(0);let calls=[],me={x:0,z:0,view:0},clock=0,old=0
  const due={}
  // Something is about to be heard, some time between a and b seconds from now.
  const again=(name,a,b)=>due[name]=clock+a+(b-a)*random()
@@ -29,7 +29,8 @@ export function createAround(random=Math.random){
  return {air,say,
   // night and storm: from 0 to 1. fire: how much the goat burns.
   step(dt,now){
-   me=now;clock+=dt
+   // What nobody has fetched since the last picture is too late to be heard.
+   calls.splice(0,old);me=now;clock+=dt
    const {x,z,view=0,night=0,storm=0,fire=0,speed=0}=me,calm=1-.75*storm
    const put=(i,gain,px=x,pz=z)=>{const dx=px-x,dz=pz-z,d=hypot(dx,dz);air[2*i]=gain;air[2*i+1]=d>1?(cos(view)*dx-sin(view)*dz)/d*min(1,d/10):0}
    const park=clip(1-box([parkX,parkZ,76,98],x,z)/45),out=polygon(limit,x,z)
@@ -48,9 +49,10 @@ export function createAround(random=Math.random){
    often('halyard',mast<42,1.2+2.6*(1-storm),4.5-2*storm,()=>say('halyard',74,poleZ[random()*poleZ.length|0],.34+.3*storm,13))
    often('song',onIce>.15,9,26,()=>{const a=random()*lake.length|0;say('song',lake[a][0],lake[a][1],.62,34,.1)})
    often('crack',ice<-2&&speed>2,4,13,()=>say('crack',x+16*random()-8,z+16*random()-8,.44,14,.2))
+   old=calls.length
   },
   // What is due now, once.
-  take(){if(!calls.length)return null;const c=calls;calls=[];return c}
+  take(){old=0;if(!calls.length)return null;const c=calls;calls=[];return c}
  }
 }
 

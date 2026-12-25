@@ -112,7 +112,7 @@ export class Motor{
   this.engine.update(s,before,changed)
   this.road.update(s,before,changed)
   if(data.pop>0){this.bang=Math.min(1.1,data.pop);this.popTime=0}
-  if(this.winter)this.mechanics(s)
+  if(this.winter)this.mechanics(s);this.forget()
   this.controls=s
  }
  // Everything in the car that clicks, thuds and hisses, as it happens.
@@ -129,15 +129,15 @@ export class Motor{
   if(news.click)play('switch',.34)
   if(news.bump)play('bump',.35+.75*news.bump,{pitch:1.05-.15*news.bump})
   if(news.bank)play('bank',.30+.85*news.bank,{pan:.45*Math.sign(road.right.previous-road.left.previous),pitch:1.08-.2*news.bank})
-  for(const k in news)news[k]=0
   if(s.trim===2){
    if(engine.blew){play('flutter',.62*engine.blew,{pitch:1.05});play('dump',.34*engine.blew,{take:0,pitch:1.1})}
    // What is left in the pipes goes off when he lets go.
    else if(engine.lifted>.35)play('bangs',.30*engine.lifted,{dull:.25,pitch:1.1,wait:.05})
   }else if(engine.blew)play('dump',.40*engine.blew,{take:1,pitch:.95})
-  engine.blew=engine.lifted=0
   if(s.pop>0)play('bang',(s.trim===2?1.05:s.trim===1?.85:.62)*Math.min(1.1,s.pop),{pitch:s.trim===2?.92:1.04})
  }
+ // All of it is news only once, also when there was nothing to play it with.
+ forget(){const {engine,road}=this;for(const k in road.news)road.news[k]=0;engine.blew=engine.lifted=0}
  // Lumps of snow that the tyres throw into the wheel arches.
  sow(){
   for(const [t,side] of [[this.road.left,-1],[this.road.right,1]]){
@@ -401,8 +401,9 @@ export function createMotor(report=()=>{}){
  }
  return {
   set(d){
-   if(d.model!==latest?.model||d.trim!==latest?.trim)supply(tapeOf(d.model,d.trim))
+   const other=d.model!==latest?.model||d.trim!==latest?.trim
    latest={...d,pop:0,impact:0,chime:0,crash:null,calls:null,ignition:false}
+   if(other)stock()
    if(d.ignition)pendingStart=true
    if(!audible())return
    if(primary||queued){
