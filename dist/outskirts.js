@@ -146,15 +146,9 @@ export function outskirts({kit,coarse,at,plan}){
   for(let i=0;i<900&&trunks.length<26;i++){const x=site.x0+6+260*rand(),z=site.z0+6+(site.h-12)*rand();if(!wooded(x,z)||plan.inside(x,z)>-3||plan.inside(x,z)<-16)continue;trunks.push([x,at(x,z)*.6-.05,z,rand()*7,1,.05*(rand()-.5),0])}
   kit.repeat(stump,stumps,{cast:false,fine:true,near:coarse?40:80});const m=kit.repeat(windfall,trunks,{cast:true}),M=new T.Matrix4,S=new T.Matrix4;trunks.forEach((t,i)=>{m.getMatrixAt(i,M);const s=.9+.7*rand();m.setMatrixAt(i,M.multiply(S.makeScale(s,s,6+6*rand())))})
  }
- // ── In the farmyard: two snowmen, a lantern of snowballs and a kick sled ──
+ // ── In the farmyard: a lantern of snowballs and a kick sled ──
  {
-  const ball=(g,x,y,z,r,p=P.snow,s=[1,1,1])=>g.mesh(new T.SphereGeometry(r,r>.12?16:9,r>.12?12:7).scale(...s),p,{x,y,z}),coal=paint(0x101114,.7),carrot=paint(0xd9641c,.6),scarf=paint(0x9a2320,.9,0,'cloth')
-  for(const [x,z,ry,big] of [[143.6,-168.9,.5,1],[142.4,-169.6,.75,.68]]){
-   const g=kit.at(x,at(x,z)*.6,z,ry),b=big,f=g.at(0,0,0).fine();ball(g,0,.40*b,0,.44*b,P.snow,[1,.92,1]);ball(g,0,.99*b,0,.31*b);ball(g,0,1.43*b,0,.215*b)
-   for(const s of [-1,1]){ball(f,s*.075*b,1.49*b,.19*b,.024*b,coal);f.bar([s*.26*b,1.05*b,0],[s*.66*b,1.32*b,.08],.014,bark,5);f.bar([s*.56*b,1.25*b,.06],[s*.70*b,1.22*b,.16],.008,bark,4)}
-   f.cyl(0,1.42*b,.31*b,.032*b,.22*b,carrot,{r2:.004,rx:PI/2,n:7});for(let i=0;i<3;i++)ball(f,0,(.88+.12*i)*b,.30*b*(i===2?.93:1),.021*b,coal);for(let i=-2;i<3;i++)ball(f,i*.032*b,(1.35+.010*i*i)*b,.195*b,.012*b,coal)
-   g.cyl(0,1.235*b,0,.205*b,.07*b,scarf,{n:14});f.box(.1*b,1.08*b,.24*b,.07*b,.3*b,.03,scarf,{rz:.1});g.cyl(0,1.60*b,0,.24*b,.022,P.black,{n:16});g.cyl(0,1.72*b,0,.15*b,.24*b,P.black,{n:16});g.cap(0,1.84*b,0,.28*b,.28*b,.07,{nx:4,nz:4})
-  }
+  const ball=(g,x,y,z,r,p=P.snow,s=[1,1,1])=>g.mesh(new T.SphereGeometry(r,r>.12?16:9,r>.12?12:7).scale(...s),p,{x,y,z})
   // The candle shines through the gaps, and through the snow itself.
   const warm=[.34,.31,.25,.16,.07,.02].map(v=>paint(0xffe0bd,.9,0,'snow',{night:v})),x=145.8,z=-170.4,g=kit.at(x,at(x,z)*.7,z),q=.075;for(let j=0;j<6;j++){const n=10-j*2,r=n*q/PI;for(let i=0;i<max(1,n);i++){const a=(i+.5*(j%2))/max(1,n)*2*PI;ball(g,r*cos(a)*(n>0),q+j*q*1.62,r*sin(a)*(n>0),q,warm[j])}}g.cyl(0,.13,0,.05,.22,paint(0xffb45c,.4,0,'light',{night:14}),{n:8});for(const y of [.2,.36])g.cyl(0,y,0,.10-.12*(y-.2),.12,paint(0xffa04a,.5,0,'light',{night:7}),{n:9});kit.light(x,.6,z,.5,1)
   const s=kit.at(155.2,at(155.2,-172.6)*.6,-172.6,2.2).fine();for(const e of [-1,1]){s.tube([[e*.2,.03,1.1],[e*.2,.02,.2],[e*.2,.02,-.75],[e*.2,.12,-.92]],.011,P.zinc,{n:5});s.bar([e*.2,.02,.05],[e*.2,.95,.18],.017,fresh,5);s.bar([e*.2,.03,-.55],[e*.2,.40,-.42],.014,fresh,5)}s.bar([-.27,.95,.18],[.27,.95,.18],.018,fresh,6);for(let i=0;i<5;i++)s.box(0,.40,-.42+i*.085,.4,.018,.06,fresh,{r:0});s.cap(0,.41,-.25,.4,.42,.1,{nx:4,nz:4})

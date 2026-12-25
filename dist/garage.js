@@ -1,3 +1,5 @@
+import {specification,engineLabel} from './specifications.js'
+import {nineties} from './nineties.js'
 import {zones} from './site.js'
 import {trials,shown} from './trials.js'
 import {models,modelName,classicSpecs} from './classics.js'
@@ -6,8 +8,14 @@ import {eggs} from './surprises.js'
 const palette=[
  ['Vinröd',0x961124,.3],['Senapsgul',0xd19a22,0],['Isblå',0x83bada,.45],['Silvergrå',0xb3bac0,1],
  ['Polarvit',0xf3eddd,0],['Mörkgrön',0x124b3e,.55],['Midnattsblå',0x142447,.6],['Svart',0x12161a,0],
- ['Signalröd',0xe43224,0],['Koppar',0xbb5421,.9],['Champagne',0xb59b75,.95],['Petrol',0x247988,.8]]
-export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCamera,jump,best=()=>({}),finds=null,onPause}){
+ ['Signalröd',0xe43224,0],['Koppar',0xbb5421,.9],['Champagne',0xb59b75,.95],['Petrol',0x247988,.8],
+ ['Gräddgul',0xf3d65e,0],['Fjällgrön',0x135654,.85],['Grafitgrå',0x555f72,.91],['Rubinröd',0xa31835,.68]]
+// Keep one source of truth for the first build, repainting and saved slots.
+const defaults=models.map((id,i)=>nineties[id]?.paint??[0,1,2,3,8,5,4][i])
+export const factoryPaint=defaults.map(index=>palette[index][1])
+// Group the two body styles together without moving a saved garage slot.
+const displayOrder=[940,945,850,855,744,745,244,245,144,145,544]
+export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),finds=null,onPause}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -17,7 +25,6 @@ export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCam
  const reduce=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches
  let motion=[0,1,2].includes(config.motion)?config.motion:reduce?0:1
  let vibration=[0,1,2,3].includes(config.vibration)?config.vibration:reduce?0:2
- const defaults=[0,1,2,3,8,5,4]
  const colors=cars.map((v,i)=>palette[config.colors?.[i]]?config.colors[i]:defaults[i])
  let tach=config.tach===true
  let camera=[0,1,2].includes(config.camera)?config.camera:1
@@ -29,6 +36,20 @@ export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCam
   })
  }
  function select(id,i){Array.from($(id).children).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
+ const choices=buttons('carList',displayOrder.map(modelName),i=>{
+  const slot=models.indexOf(displayOrder[i])
+  if(slot!==choice())pick(slot)
+  close()
+ })
+ const ratings=choices.map((b,i)=>{
+  const id=displayOrder[i],detail=document.createElement('span')
+  const type=id===544?'Tvådörrars':id%10===5?'Kombi':'Sedan'
+  detail.textContent=type+' · '+(nineties[id]?.fwd?'Framhjulsdrift':'Bakhjulsdrift')
+  b.appendChild(detail)
+  const rating=document.createElement('span')
+  b.appendChild(rating)
+  return rating
+ })
  const times=[8,12,16.5,23]
  buttons('presets',['Gryning','Dag','Kväll','Natt'],i=>{hour=times[i];change()})
  buttons('weatherModes',['Klart','Mulet','Snöfall','Snöyra'],i=>{mode=i;change()})
@@ -82,9 +103,19 @@ export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCam
    const [,tone,metallic]=palette[colors[i]]
    v.paint.color.setHex(tone);setPigment(v.paint,metallic)
   })
-  const model=models[choice()],spec=classicSpecs[model]
-  const title=modelName(model)+(spec?' ('+spec.year+', '+spec.engine+')':'')
-  $('driftModel').textContent=title+' · '+[
+  const model=models[choice()],spec=classicSpecs[model]||nineties[model]
+  select('carList',displayOrder.indexOf(model))
+  $('rwdTip').hidden=!!spec?.fwd
+  choices.forEach((b,i)=>{
+   const id=displayOrder[i],tr=trimFor(models.indexOf(id)),car=specification(id,tr)
+   const {engine}=car
+   const info=tr===2?'Busbygge':tr===1&&!engine.boosted?'Turbobygge':engine.hk+' hk · '+Math.round(engine.peak)+' Nm'
+   ratings[i].textContent=info
+   b.title=engineLabel(id,tr)+' · '+car.box+' · '+car.mass+' kg med förare'
+  })
+  const tr=trimFor(choice()),car=specification(model,tr)
+  const title=modelName(model)+' ('+car.year+') · '+engineLabel(model,tr)+' · '+car.box+' · '+car.mass+' kg med förare'
+  $('driftModel').textContent=title+' · '+(spec?.tip??[
    'Den långa kombin behöver lite tid för att börja rotera. Styr emot tidigt när den väl släpper.',
    'Den kortare hjulbasen gör att bilen svarar snabbt. Prova små rattutslag och korta gaspådrag.',
    'Kombin har mer vikt över bakhjulen än 244. Ge den lite mer gas när du vill få ut bakänden.',
@@ -92,14 +123,16 @@ export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCam
    'Ta med lite fart in i svängen med B20-motorn. Lätta på gasen och ge på igen när bakänden börjar gå ut.',
    'Kombins tyngre bakparti svarar lite senare än sedanens. Börja motstyra medan bilen fortfarande roterar.',
    'PV:n är lätt och smalspårig. Prova små rattutslag och korta gaspådrag för att fånga sladden.'
-  ][choice()]
+  ][choice()])
   let i=colors[choice()]
   $('swatch').style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))
   $('tone').textContent=palette[i][0];select('paintList',i)
  }
  let appliedHour,appliedMode
  function change(){
-  $('timeOfDay').value=hour;$('hour').textContent=String(Math.floor(hour)).padStart(2,'0')+(hour%1?':30':':00')
+  $('timeOfDay').value=hour;
+  // Whoever picks a clear night is told what there is to see.
+  $('hour').textContent=(!mode&&(hour<=5.5||hour>=18.5)?'Norrsken · ':'')+String(Math.floor(hour)).padStart(2,'0')+(hour%1?':30':':00')
   $('hud').dataset.size=size
   $('hud').dataset.mode=tach?'rpm':'all'
   select('dialView',+tach)
@@ -110,16 +143,25 @@ export function openGarage({cars,feedback,setPigment,choice,onSky,onMotion,onCam
   }
   save()
  }
- function open(colors){
-  onPause(true);syncFeedback();results();$('glass').hidden=false
-  $('caption').textContent=colors?'Välj lack':'Körmiljö'
-  $('conditions').hidden=colors;$('colours').hidden=!colors
-  $('panel').scrollTop=0;$('accept').focus()
+ function openCars(){
+  open(false,true)
  }
- function close(){$('glass').hidden=true;onPause(false);document.activeElement?.blur()}
+ function open(colors,choosing=false){
+  onPause(true);syncFeedback();results();$('glass').hidden=false
+  $('carList').hidden=!choosing
+  $('caption').textContent=choosing?'Välj bil':colors?'Välj lack':'Körmiljö'
+  $('conditions').hidden=colors||choosing;$('colours').hidden=!colors
+  $('panel').scrollTop=0;$('accept').focus()
+  $('menu').inert=$('hud').inert=true
+ }
+ function close(){
+  $('menu').inert=$('hud').inert=false
+  $('glass').hidden=true;onPause(false);document.activeElement?.blur()
+ }
+ $('carName').onclick=openCars
  $('weather').onclick=()=>open(false);$('finish').onclick=()=>open(true)
  $('timeOfDay').oninput=e=>{hour=+e.target.value;change()}
  $('glass').onclick=e=>{if(e.target===$('glass'))close()}
  $('accept').onclick=close
- onMotion(motion);select('motion',motion);sync();change();return {sync,open,close,syncFeedback,cycleCamera:()=>changeCamera((camera+1)%3),toggleDials:()=>dialView(!tach)}
+ onMotion(motion);select('motion',motion);sync();change();return {sync,open,openCars,close,syncFeedback,cycleCamera:()=>changeCamera((camera+1)%3),toggleDials:()=>dialView(!tach)}
 }

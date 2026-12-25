@@ -6,8 +6,8 @@ import {variants} from '../dist/coachwork.js'
 import {openGarage} from '../dist/garage.js'
 
 const car={spin:0,slide:0,gear:1}
-function sample(f,now,{spin=0,slide=0,gear=1,speed=9,heavy=0,plough=0,impact=0,pop=0,hand=false,reverse=false,brake=false}={}){
- Object.assign(car,{spin,slide,gear})
+function sample(f,now,{spin=0,slide=0,gear=1,fwd=false,speed=9,heavy=0,plough=0,impact=0,pop=0,hand=false,reverse=false,brake=false}={}){
+ Object.assign(car,{spin,slide,gear,fwd})
  f.update(now,car,speed,heavy,plough,impact,pop,hand,reverse,brake)
 }
 const commands=[],pulses=[]
@@ -180,6 +180,13 @@ sample(drive,1900,{spin:0,brake:true})
 sample(drive,2050)
 assert.equal(commands.length,beforeBrake,'no grip thump when braking')
 drive.stop()
+
+for(const fwd of [false,true]){
+ const n=commands.length
+ sample(drive,2200,{spin:7,speed:0,hand:true,fwd})
+ assert.equal(commands.length-n,Number(fwd),'only front wheels can spin with the handbrake on')
+ drive.stop()
+}
 
 // The brake trigger is proportional. Full pressure retains keyboard behaviour.
 function slow(pressure){

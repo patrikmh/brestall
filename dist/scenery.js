@@ -101,5 +101,5 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  }
  // While shadows are traced nothing may be hidden.
  function show(on){kit.show(on);if(on)for(const s of swap){for(const m of s.near)m.visible=true;s.rough.visible=false}}
- return {kit,update,show,middle,course}
+ return {kit,update,show,middle,course,woods}
 }

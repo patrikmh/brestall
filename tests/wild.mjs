@@ -28,8 +28,8 @@ assert.equal(createHunt({saved:{length:3}}).got.size,0);assert.equal(new Set(egg
 // ── The real plan, with a kit that builds nothing ──
 const plan=S.survey(),trees=S.woods(plan),obstacles=S.obstacles(),scene=new T.Scene
 const kit=new Proxy({repeat:(g,rows)=>{const m=new T.InstancedMesh(new T.BufferGeometry,new T.MeshBasicMaterial,rows.length);m.geometry.setAttribute('instTint',new T.InstancedBufferAttribute(new Uint8Array(rows.length*4).fill(255),4,true));return m},prototype:f=>{f(kit);return null}},{get:(o,k)=>o[k]??(()=>kit)})
-const value=v=>({value:v}),uniforms={eve:value(1),bonfire:value(new T.Vector4)},climate={aurora:value(0),glimmer:value(0)};let seed=5;const random=()=>((seed=(seed*16807)%2147483647)/2147483647)
-const hunt=createHunt(),world=surprises({scene,kit,uniforms,coarse:false,canvas:()=>new T.Texture,at:(x,z)=>.17,plan,trees,obstacles,models,hunt,climate,random})
+const value=v=>({value:v}),uniforms={eve:value(1),bonfire:value(new T.Vector4)};let seed=5;const random=()=>((seed=(seed*16807)%2147483647)/2147483647)
+const hunt=createHunt(),world=surprises({scene,kit,uniforms,coarse:false,canvas:()=>new T.Texture,at:(x,z)=>.17,plan,trees,obstacles,models,hunt,random})
 const me={x:0,z:0,vx:0,vz:0,speed:0,playing:true,night:0,sky:1,zoom:1,tall:700,eye:new T.Vector3(0,1.6,0),ahead:new T.Vector3(0,0,-1),flame:{energy:0,x:0,y:0,z:0},spawn(...a){assert.ok(a.every(Number.isFinite),'vapour')}}
 // Moves the car towards a place at so many metres a second, looking there or
 // at something else.
@@ -62,10 +62,10 @@ hare.put(1);{const [x,,z]=hare.at;[me.x,me.z]=[x+30,z];let least=99;drive(()=>[h
  const [x,z]=S.goat;[me.x,me.z]=[x,z-5];Object.assign(me.flame,{x,z:z-9,energy:1});drive([x,z-5],0,1);assert.ok(goat.burn<0);me.flame.energy=0;me.flame.z=z-3;drive([x,z-5],0,1);assert.ok(goat.burn<0)
  me.flame.energy=1;drive([x,z-5],0,.1);me.flame.energy=0;let most=0;drive([x,z-8],1,30,()=>most=max(most,uniforms.bonfire.value.w));assert.ok(most>.8&&hunt.got.has('bock'));drive([x,z-8],0,45);assert.equal(uniforms.bonfire.value.w,0)
 }
-// The man on the ice, the car in the woods and the sky.
-[me.x,me.z]=[S.angler[0]+9,S.angler[1]-12];drive([me.x,me.z],0,24,undefined,S.angler);assert.ok(hunt.got.has('fiskare'))
+// The man on the ice, who only gets a bite if one waits, and the car in the woods.
+[me.x,me.z]=[S.angler[0]+9,S.angler[1]-12];drive([me.x,me.z],0,6,undefined,S.angler);assert.ok(hunt.got.has('fiskare')&&!hunt.got.has('napp'));drive([me.x,me.z],0,18,undefined,S.angler);assert.ok(hunt.got.has('napp'))
 ;[me.x,me.z]=[S.wreck[0]+12,S.wreck[1]];drive([S.wreck[0],S.wreck[1]],3,2);assert.ok(hunt.got.has('vrak'))
-assert.equal(climate.aurora.value,0);me.night=1;drive([me.x,me.z-30],0,30);assert.equal(climate.aurora.value,0);me.sky=0;drive([me.x,me.z-30],0,30);assert.ok(climate.aurora.value>.9);assert.equal(hunt.got.size,eggs.length)
+assert.equal(hunt.got.size,eggs.length)
 // Nobody stands on a road or inside something.
 for(const [x,z] of [S.gnome,S.wreck,S.goat,...S.mooseSpots])assert.ok(plan.paved(x,z)>2.5)
 console.log('PASS the ones that hide',Object.keys(models).length,'creatures',eggs.length,'easter eggs')

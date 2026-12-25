@@ -1,24 +1,25 @@
 // Run from the repository root with node tests/chassis.mjs (Node 24).
 import assert from 'node:assert/strict'
-import {Chassis,pedalRate,travel} from '../dist/chassis.js'
+import {Chassis,pedalRate} from '../dist/chassis.js'
 import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs,models} from '../dist/classics.js'
+import {nineties} from '../dist/nineties.js'
 import {Driveline} from '../dist/driveline.js'
 // Keep the driveline and its sound checks together under npm test.
 import './audio.mjs'
-const variants={...later,...classicSpecs}
+const variants={...later,...classicSpecs,...nineties}
 const {abs,sin,cos,max,min,hypot}=Math
 const close=(a,b,tol=1e-6)=>assert(abs(a-b)<=tol,`Expected ${b}, measured ${a}`)
 const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
- const car=new Chassis(model,variants[model]),engine=new Driveline()
+ const car=new Chassis(model,variants[model]),engine=new Driveline(model)
  let u=start,v=0,s=0,dt=1/hz,pedal=0,lastG=1,changes=0
  let peak=0,pops=0,lock=-1,pressure=-1,maxRpm=0,t40=Infinity,peakRoll=0,maxPowerSlip=0
  for(let i=0;i<seconds*hz;i++){
   const t=i/hz,[turn,gas,hand=false,brake=false,back=false]=control(t,engine,car)
   car.rack(dt,turn,false,analogue,u)
   pedal+=(gas-pedal)*(1-Math.exp(-dt*pedalRate(gas)))
-  const factor=engine.step(dt,!!gas,hand||brake||back||gas>0&&gas<.87,car.rpm,pedal,trim)
-  car.step(dt,u,v,0,-s,0,1,patch,pedal,factor,trim,brake,hand,back,0)
+  const spool=engine.step(dt,!!gas,hand||brake||back||gas>0&&gas<.87,car.rpm,pedal,trim)
+  car.step(dt,u,v,0,-s,0,1,patch,pedal,spool,trim,brake,hand,back,0)
   const d=car.omega*dt,dx=u+dt*car.ax,dy=v+dt*car.ay
   u=cos(d)*dx-sin(d)*dy;v=sin(d)*dx+cos(d)*dy
   s+=hypot(u,v)*dt
@@ -30,14 +31,14 @@ const simulate=(model,trim,patch,control,start,seconds,hz=120,analogue=false)=>{
   pressure=max(pressure,engine.pressure)
   if(car.gear!==lastG){assert(t-lock>=.57);changes++;lastG=car.gear;lock=t}
   assert(Number.isFinite(u+v+car.omega+car.rpm+car.roll+car.pitch))
-  assert(abs(car.omega)<=2.36&&car.gear>0&&car.gear<car.gears.length&&car.rpm<=6200)
+  assert(abs(car.omega)<=2.36&&car.gear>0&&car.gear<car.gears.length&&car.rpm<=car.engine.limit)
   peak=max(peak,abs(car.slip))
  }
  return {u,v,peak,final:car.slip,s,pops,changes,pressure,maxRpm,t40,peakRoll,maxPowerSlip,spin:car.powerSlip,rpm:car.rpm}
 }
 
 const ice=()=>0,snow=()=>1
-close(travel/Math.PI,3.5)
+close(new Chassis(745,variants[745]).travel/Math.PI,3.5)
 // At full stick the rack reaches the original parking lock. At speed,
 // small thumb movements should be precise but still allow a fast catch.
 const roadSpeed=40/3.6
@@ -71,9 +72,10 @@ for(const m of models){
  for(let i=0;i<78;i++)keys.rack(1/120,-1,false,false,0)
  assert(keys.steer<-.9,'keyboard reversal '+m)
  const wheel=rack.contacts[2]
- const diameter=2*(rack.base/Math.sin(wheel.angle)+.0925)
+ const diameter=2*(rack.base/Math.sin(wheel.angle)+rack.spec.width/2)
  const early=m===144||m===145
- close(diameter,early?9.25:(m===544||m<500)?9.8:9.9)
+ const fwd=!!variants[m].fwd
+ close(diameter,early?9.25:(m===544||m<500)?9.8:fwd?10.2:9.9)
  assert.equal(rack.gears.length-1,early?3:4)
  assert(rack.contacts[0].angle>wheel.angle)
  for(let i=0;i<120;i++)rack.rack(1/120,0,false,false,8)
@@ -83,6 +85,9 @@ for(const m of models){
  const snowStop=simulate(m,0,snow,stopping,40/3.6,7)
  assert(iceStop.s>1.8*snowStop.s&&abs(iceStop.u)<.001&&abs(snowStop.u)<.001)
  const drift=dir=>t=>t<.2?[0,.2]:t<.86?[dir*.68,1]:t<1.53?[-dir*.71,.19]:[0,.12]
+ // On the 850 a throttle stab washes out the fronts. Require a small
+ // controlled yaw response here, and test its handbrake entries separately.
+ const minSlip=fwd?.03:.095
  const peaks=[]
  for(const tr of [0,1,2]){
   for(const path of [snow,ice,()=>.5]){
@@ -96,7 +101,7 @@ for(const m of models){
     return manoeuvre(t)
    }
    const run=simulate(m,tr,path,course,roadSpeed,5,120,true)
-   assert(run.peak>.095&&abs(run.final)<.022,'stick slide and recovery on '+m)
+   assert(run.peak>minSlip&&abs(run.final)<.022,'stick slide and recovery on '+m)
    assert(catchTime>0&&catchTime<.45,'yaw reversal on '+m)
    catches.push(catchTime)
   }
@@ -109,7 +114,7 @@ for(const m of models){
    const left=simulate(m,tr,path,drift(1),11,5)
    const right=simulate(m,tr,path,drift(-1),11,5)
    close(left.peak,right.peak);close(left.u,right.u)
-   assert(left.peak>.095&&abs(left.final)<.022)
+   assert(left.peak>minSlip&&abs(left.final)<.022)
    if(path===snow)peaks.push(left.peak*180/Math.PI)
    const h=simulate(m,tr,path,t=>[t<.63?.7:t<1.12?-.7:0,.14,t<.62],11,4)
    assert(h.peak>.1&&abs(h.final)<.05)
@@ -168,11 +173,11 @@ assert(feel[144].lift.peak>1.4*feel[145].lift.peak)
 assert(feel[244].lift.peak>1.4*feel[245].lift.peak)
 console.log('PASS distinct starts, coast, braking, roll, lift-off, wheelspin and grip recovery')
 
-// The throttle has to be felt at once. At 35 km/h in a light turn the tail
+// Rear drive only. At 35 km/h in a light turn the tail
 // answers a stab within two tenths of a second, on snow and on ice.
 {
  const waits=[]
- for(const m of models)for(const tr of [0,1])for(const patch of [.75,.35]){
+ for(const m of models.filter(m=>!variants[m].fwd))for(const tr of [0,1])for(const patch of [.75,.35]){
   const drive=stab=>{
    const trace=[]
    simulate(m,tr,()=>patch,(t,engine,car)=>{trace.push(car.slip);return [.42,stab&&t>=1.2?1:.3]},35/3.6,2.2,120,true)

@@ -20,7 +20,7 @@ export const paints={
  zinc:paint(0xb4bbc0,.42,.85,'zinc'),dull:paint(0x8d959b,.55,.7,'zinc'),steel:paint(0xc9ced2,.22,.95,'steel'),iron:paint(0x2b3038,.5,.35),black:paint(0x15171b,.55,.05),
  rubber:paint(0x121316,.86,0,'plastic'),plastic:paint(0x24262b,.55,0,'plastic'),concrete:paint(0x8d8c88,.9,0,'concrete'),kerb:paint(0x9d9b95,.86,0,'concrete'),
  white:paint(0xe6e7e4,.45,0),yellow:paint(0xf0b323,.45,0),red:paint(0xa92318,.45,0),blue:paint(0x174a94,.42,0),orange:paint(0xd2541c,.5,0),
- snow:paint(0xe9eef4,.9,0,'snow'),ice:paint(0xcfe2ee,.08,0,'ice'),wood:paint(0x8a6a48,.75,0,'wood'),reflex:paint(0xf4f0e4,.3,0,'reflex'),
+ snow:paint(0xe9eef4,.9,0,'snow'),lump:paint(0xe9eef4,.9,0,'snow',{wear:1}),ice:paint(0xcfe2ee,.08,0,'ice'),wood:paint(0x8a6a48,.75,0,'wood'),reflex:paint(0xf4f0e4,.3,0,'reflex'),
  lamp:paint(0xffe3b8,.4,0,'light',{night:9}),tube:paint(0xeaf4ff,.4,0,'light',{glow:5}),warm:paint(0xffd9a0,.4,0,'light',{night:6})
 }
 
@@ -180,9 +180,13 @@ export function kitMaterial({uniforms,textures,coarse,pane=false,lofty=false}){
     // Snow that lies on things follows the same rules as snow on the ground.
     vec4 g=texture2D(grainMap,kitUV/.8),k=texture2D(driftMap,kitUV*.11+.2);
     vec2 s=(g.xy*2.-1.)*.42*near_+(k.xy*2.-1.)*.3*(1.-smoothstep(.02,.16,kitPix));
+    // A loose block is rough. It is lit from above and dark where it meets the
+    // ground, and gets the same light from the lamps as the snow around it.
+    float block=step(.9,kitWear),foot=1.;
+    if(block>0.){s+=(texture2D(driftMap,kitUV*.83+.1).xy*2.-1.)*.62*(1.-smoothstep(.01,.08,kitPix));foot=.66+.34*smoothstep(-.7,.3,kitBase.y);}
     vec3 n=normalize(kitBase-kitX*s.x-kitY*s.y),bleed=vec3(.07,.12,.19);
     vec3 key=max(vec3(0.),(dot(n,keyDir)+bleed)/(1.+bleed));
-    vec3 light_=skyLight(n)*skyGain*kitOpen*(.86+.28*k.b)+kitGround*max(0.,.4-.4*n.y)+kitLamps+kitBeams+keyTint*key*kitSun;
+    vec3 light_=(skyLight(n)*skyGain*kitOpen*(.86+.28*k.b)+kitGround*max(0.,.4-.4*n.y)+(block>0.?kitGround*(.62+.5*max(0.,n.y*.75+.25)):kitLamps))*foot+kitBeams+keyTint*key*kitSun;
     vec3 c=vec3(.83,.865,.905)*kitTint.rgb*1.16*light_*(.97+.06*(g.b-.5));
     vec3 h=normalize(kitV+keyDir);
     if(kitFar<30.)c+=keyTint*kitSun*glint(kitUV,normalize(vec3(dot(h,kitX),dot(h,kitBase),dot(h,kitY))),kitPix)*4.*(1.-smoothstep(16.,30.,kitFar));

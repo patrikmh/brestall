@@ -3,27 +3,34 @@
 import {badgeGeometry} from './badges.js'
 import {scriptGeometry,rimStamp} from './classicBadges.js'
 export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,bright,mould}){
- const sheet=canvas(864,198,(c,w,h)=>{
+ const modern=model>=850
+ const makePlate=sticker=>canvas(864,198,(c,w,h)=>{
   const g=c.createLinearGradient(0,0,0,h)
   for(const [u,col] of [[0,'#93958f'],[.25,'#f3f1df'],[1,'#c7c9bd']])g.addColorStop(u,col)
   c.fillStyle=g;c.fillRect(0,0,w,h)
   c.strokeStyle='#393835';c.lineWidth=7;c.strokeRect(5,5,w-10,h-10)
-  c.fillStyle='#192027';c.font='bold 164px Arial';c.textAlign='center'
+  c.fillStyle='#192027';c.font=modern?'bold 152px Arial, DejaVu Sans, sans-serif':'bold 164px Arial';c.textAlign='center'
   c.fillText('GBG',210,157,327);c.fillText(String(model),650,157,313)
   for(const x of [30,w-30]){
    c.beginPath();c.arc(x,98,10,0,Math.PI*2);c.fill();c.fillStyle='#a1a198'
    c.beginPath();c.arc(x-1,96,7,0,Math.PI*2);c.fill();c.fillStyle='#252423'
   }
+  if(!sticker)return
   c.fillStyle='#83652b';c.fillRect(395,38,77,122)
   c.fillStyle='#ceb25b';c.fillRect(399,42,69,114)
-  c.fillStyle='#514428';c.font='bold 38px Arial';c.fillText(model===544?'64':'71',433,85)
+  c.fillStyle='#514428';c.font='bold 38px Arial';c.fillText(model>=850?'95':model===544?'64':'71',433,85)
   c.fillRect(406,94,53,3);c.fillStyle='#dad9cf';c.fillRect(407,106,52,39)
  })
- sheet.anisotropy=4
- const white=std(0xffffff,.39,.12,{map:sheet,emissiveMap:sheet,emissive:0xfff5df,emissiveIntensity:.49})
+ const plates=new Map()
  function plate(x,y,z,angleX=0,front=false){
   if(!front)body.userData.plateY=y
-  const sign=front?-1:1
+  const sign=front?-1:1,sticker=!modern||!front
+  if(!plates.has(sticker)){
+   const sheet=makePlate(sticker)
+   sheet.anisotropy=4
+   plates.set(sticker,std(0xffffff,.39,.12,{map:sheet,emissiveMap:sheet,emissive:0xfff5df,emissiveIntensity:.49}))
+  }
+  const white=plates.get(sticker)
   rounded(body,x,y,z,.49,.12,.012,mould,.005).rotation.x=angleX
   const p=mesh(body,new T.PlaneGeometry(.48,.11),white,x,y-.007*sign*Math.sin(angleX),z+.007*sign*Math.cos(angleX))
   p.rotation.x=angleX
@@ -40,7 +47,7 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
   }
   const hood=text==='V O L V O'
   const script=['Volvo','544','B18'].includes(text)
-  if(gpu&&(text==='VOLVO'||hood||script)){
+  if(gpu&&(text==='VOLVO'||text==='850'||hood||script)){
    const letters=script?scriptGeometry(text,width,height):badgeGeometry(text,width,height)
    if(hood){
     // Separate pins follow the slightly convex leading edge of the bonnet.
@@ -56,7 +63,7 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
     const enamel=place(letters.clone(),std(0xa50711,.28,.22),.0035)
     enamel.scale.set(.982,.9,.22)
    }
-   if(text==='VOLVO'&&!front)box(body,x,y+.002,z+.002,width*.98,.0024,.0032,bright)
+   if(text==='VOLVO'&&!front&&!modern)box(body,x,y+.002,z+.002,width*.98,.0024,.0032,bright)
    return
   }
   const flap=text==='mudflap'
@@ -73,7 +80,7 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
    c.font=flap?'900 76px Georgia, serif':script?'italic bold 90px Georgia, serif':'bold 92px Arial,sans-serif'
    c.textBaseline='middle';c.textAlign='center'
    c.translate(w*.5,h*.54);c.scale((w-(flap?83:21))/c.measureText(label).width,1)
-   if(script||text==='VOLVO'||hood){
+   if(script||text==='VOLVO'||text==='850'||hood){
     c.lineWidth=9;c.strokeStyle='#151719';c.strokeText(label,0,0)
     c.fillStyle=text==='B18'?'#d82d23':'#fff9ea'
    }else c.fillStyle='#141618'

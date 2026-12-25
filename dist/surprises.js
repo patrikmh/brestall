@@ -17,7 +17,7 @@ export const eggs=[
  {id:'hare',name:'Skogsharen',found:'Bättre vinterdäck än du',hint:'Något vitt rör sig på fälten'},
  {id:'bock',name:'Julbocken',found:'Det luktar bränd halm i hela Mantorp',hint:'Halm och ett avgasrör som smäller'},
  {id:'vrak',name:'Bilen som blev kvar',found:'Genvägen genom skogen var ingen genväg',hint:'En parkering utan p-skiva, långt från butiken'},
- {id:'norrsken',name:'Norrskenet',found:'Stanna en stund, det är gratis',hint:'Kör en klar natt och titta norrut'}]
+ {id:'napp',name:'Abborren',found:'Den som väntar vid hålet får se',hint:'Stå still och ha tålamod vid ett hål i isen'}]
 // Keeps count, and holds back the news while something else is going on.
 export function createHunt({saved,keep=()=>{}}={}){
  const got=new Set((Array.isArray(saved)?saved:[]).filter(id=>eggs.some(e=>e.id===id))),queue=[];let left=0
@@ -35,7 +35,7 @@ export function leg(p,front,k=1){const s=max(0,-sin(p)),c=cos(p);return front?[-
 
 // me: where the car is, how fast it goes, the eye and where that looks, what
 // the picture shows, and the flame from the exhaust. spawn lets out vapour.
-export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstacles,models,hunt,climate,random=Math.random}){
+export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstacles,models,hunt,random=Math.random}){
  const things=[],V=new T.Vector3,note=id=>hunt.find(id)
  const sees=(me,x,y,z,far,wide=.88)=>{V.set(x,y,z).sub(me.eye);const d=V.length();return d<far&&(me.shows?me.shows(V.set(x,y,z)):V.dot(me.ahead)>wide*d)}
  const ground=(x,z)=>{const inside=x>site.x0&&x<site.x0+site.w&&z>site.z0&&z<site.z0+site.h,h=at(x,z)+(inside?0:country(x,z));return h-min(.26,h*.6)}
@@ -148,7 +148,7 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
     const dx=me.x-x,dz=me.z-z,d=hypot(dx,dz);clock+=dt;if(d>150)return
     quiet=me.playing&&me.speed<1.6&&d<32?quiet+dt:0
     // He waves to those who stop, and with some patience they see him get one.
-    wave=go(wave,quiet>1.2&&quiet<4.4||me.speed>9&&d<15?1:0,6,dt);if(quiet>11&&bite<-1)bite=0;if(bite>=0){bite+=dt;if(bite>8.5)bite=-9}
+    wave=go(wave,quiet>1.2&&quiet<4.4||me.speed>9&&d<15?1:0,6,dt);if(quiet>11&&bite<-1)bite=0;if(bite>=0){bite+=dt;if(bite>1.6&&sees(me,x,.6,z,40,.84))note('napp');if(bite>8.5)bite=-9}
     const up=bite>=0?soft(cl(bite*.8))*(1-soft(cl((bite-7.4)*1.2))):0,rel=cl(bend(atan2(dx,dz)-yaw),-1.3,1.3)*cl(2-d/22)*(1-up)
     const jig=max(0,sin(clock*2.1))**6*.13*(1-wave)*(1-up)+.02*sin(clock*.8);twitch=bite>=0&&bite<1.1?.16*sin(clock*34):0
     m.at('arm').set(-jig-.85*up-twitch-.9*wave,.1*up,-(1.25+.38*sin(clock*8.4))*wave);m.at('rod').set(-.12*wave,0,0);m.at('head').set(.16*(1-cl(2-d/22))-.05+.10*up,rel*.9,.04*sin(clock*.7));m.at('body').set(.03*sin(clock*1.3)*.3-.05*up,rel*.10,0);m.lift.set(0,0,0)
@@ -243,7 +243,7 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
    vertexShader:`attribute vec4 own;uniform vec3 spot;uniform float heat,time,tall;varying float a;
    void main(){float t=fract(time*(.24+.22*own.x)+own.y),r=.3+1.2*own.z;vec3 p=spot+vec3((own.w-.5)*2.4,1.2+own.z,(own.x-.5)*2.4)+vec3(sin(t*7.+own.w*40.)*.35*t+t*t*2.6,t*(5.5+5.*own.z),cos(t*6.+own.x*37.)*.35*t);
    a=heat*(1.-t)*smoothstep(0.,.08,t)*(.5+.5*sin(time*30.+own.y*60.));vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(tall*.024*r/max(.5,-q.z),1.,7.);}`,
-   fragmentShader:'varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(5.,1.9,.35)*a*smoothstep(.5,.1,d),1.);}'}));spark.frustumCulled=false;spark.userData.noBatch=true;spark.layers.set(1);spark.renderOrder=6;spark.visible=false;scene.add(spark)
+   fragmentShader:'varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(5.,1.9,.35)*a*(1.-smoothstep(.1,.5,d)),1.);}'}));spark.frustumCulled=false;spark.userData.noBatch=true;spark.layers.set(1);spark.renderOrder=6;spark.visible=false;scene.add(spark)
   things.push({name:'goat',at:[gx,gy,gz],light(){if(burn<0)burn=0},get burn(){return burn},
    step(dt,me){
     const d=hypot(me.x-gx,me.z-gz),f=me.flame;clock+=dt
@@ -258,14 +258,11 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
    }})
  }
 
- // ── The car that stayed in the woods, and the light in the north ──
+ // ── The car that stayed in the woods ──
  {
-  let near=0,look=0,wait=0
-  things.push({name:'rest',step(dt,me){
+  let near=0
+  things.push({name:'wreck',step(dt,me){
    if(me.playing&&hypot(me.x-wreck[0],me.z-wreck[1])<16&&sees(me,wreck[0],.8,wreck[1],24,.8)){if((near+=dt)>.5)note('vrak')}else near=0
-   // It takes a while for the eye to get used to the dark.
-   const clear=me.night>.6&&me.sky===0;wait=clear?wait+dt:0;climate.aurora.value=clear?soft(cl((wait-2)/14)):0;climate.glimmer.value+=dt
-   if(clear&&me.playing&&wait>9&&me.ahead.z<-.72){if((look+=dt)>1.8)note('norrsken')}else look=0
   }})
  }
  return {things,by:Object.fromEntries(things.map(t=>[t.name,t])),step(dt,me){for(const t of things)t.step(min(dt,.1),me)}}

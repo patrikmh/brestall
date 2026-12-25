@@ -8,7 +8,8 @@ import {classicSpecs,models} from '../dist/classics.js'
 import {Chassis} from '../dist/chassis.js'
 import {Driveline} from '../dist/driveline.js'
 
-const variants={...later,...classicSpecs}
+import {nineties} from '../dist/nineties.js'
+const variants={...later,...classicSpecs,...nineties}
 const raw=readFileSync(new URL('../dist/art/vinter.pcm',import.meta.url))
 const samples=readBank(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
 assert.equal(readBank(new ArrayBuffer(23)),null)
@@ -105,12 +106,13 @@ assert(diff(road(544,40),road(144,40))>.0005)
 // front surface, engine and weather fixed when comparing rear patches.
 for(const bank of [null,samples]){
  const scrub=(spin,d={})=>road(745,0,spin,d,bank)
- const ice=scrub(8,{rearGripL:0,rearGripR:0})
- const snow=scrub(8,{rearGripL:1,rearGripR:1})
+ const ice=scrub(8,{driveGripL:0,driveGripR:0})
+ const snow=scrub(8,{driveGripL:1,driveGripR:1})
  const brightness=a=>power(a.subarray(1).map((x,i)=>x-a[i]))/power(a)
  assert(brightness(ice)>1.5*brightness(snow))
  assert(power(scrub(8))>2*power(scrub(4)))
  assert(power(scrub(4))>10*power(scrub(0)))
+ assert(power(scrub(8,{hand:true,fwd:true}))>power(scrub(0,{hand:true,fwd:true})))
  for(const lock of [{hand:true},{brake:true}])assert.deepEqual(scrub(8,lock),scrub(0,lock))
 }
 for(const stop of [{hand:true},{brake:true},{shifting:true},{gear:2},{resume:true},{}]){
@@ -151,10 +153,10 @@ assert(scene(20,-68).wall>scene(20,-51).wall)
 assert.equal(scene(20,0).wall,0)
 assert.equal(scene(84,-90).wallPan<0,true)
 
-// Fixed ground speed and pedal. Only the REAR wheels cross the ice.
+// Fixed ground speed and pedal. Only the driven wheels cross the ice.
 // Check the actual wheel and crank velocities, plus the audio follower.
 for(const model of models)for(const trim of [0,1,2]){
- const c=new Chassis(model,variants[model]),unit=new Driveline()
+ const c=new Chassis(model,variants[model]),unit=new Driveline(model)
  const m=new Motor(rate,samples),gas=.46,dt=1/120
  const history=[]
  for(let i=0;i<3;i++){
@@ -162,15 +164,15 @@ for(const model of models)for(const trim of [0,1,2]){
   for(let j=0;j<240;j++){
    const k=unit.step(dt,true,false,c.rpm,gas,trim)
    c.rack(dt,0,false,false,8)
-   c.step(dt,8,0,0,0,0,1,(_x,z)=>z>0&&i===1?0:1,gas,k,trim,false,false,false,0)
+   c.step(dt,8,0,0,0,0,1,(_x,z)=>(c.fwd?z<0:z>0)&&i===1?0:1,gas,k,trim,false,false,false,0)
    if(j%2===1){
     m.set({model,trim,throttle:gas,speed:8,rpm:c.rpm,boost:unit.spool,spin:c.spin})
     m.write(new Float32Array(800))
    }
   }
   assert(Math.abs(c.rpm-m.engine.rpm)<18)
-  assert(Math.abs(c.contacts[1].velocity-8-c.spin)<1e-5)
-  assert.equal(c.contacts[0].velocity,8)
+  assert(Math.abs(c.contacts[c.fwd?0:1].velocity-8-c.spin)<1e-5)
+  assert.equal(c.contacts[c.fwd?1:0].velocity,8)
   history.push(c.rpm)
  }
  assert(history[1]>history[0]+700,[model,trim,history])
