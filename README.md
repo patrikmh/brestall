@@ -4,13 +4,31 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 34 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 37 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Titel, logga och huvudmeny i version 37
+
+[Se menyn i version 35 och 37, titelbilden och garaget](docs/meny-v37.webp). Bilderna är tagna i mobilformat, med spelets egen grafik.
+
+Medan spelet laddas växer två hjulspår fram under loggan och blir till fyra när bilen ställer ut. Sedan står loggan i snöiga bokstäver över parkeringen. Prickarna i Ä:t är två extraljus. Bilen sladdar runt under bokstäverna och kameran klipper mellan fem platser. Tryck någonstans, på en tangent eller på A så tänds extraljusen rakt in i bilden och du kommer till menyn.
+
+- **Bilen** – står skarp mot en suddig bakgrund. Dra med fingret för att gå runt den och nyp för att zooma. Den bil och den trim du hade senast är kvar nästa gång.
+- **Siffrorna** – effekt, vridmoment och vikt visas på skalor som är lika för alla bilar, så att nålarna går att jämföra. Värdena för hemmabyggena räknas fram ur samma motorkurva som driver bilen.
+- **Välj bil** – tryck på bilnamnet eller G. Varje bil visas i den lack den har just nu.
+- **Utmaningar** – tryck på knappen ovanför KÖR eller U. Prickarna visar dina medaljer. Välj en utmaning så flyttas bilen dit.
+- **Vädret** – knappen högst upp visar vad som är inställt och öppnar inställningarna.
+- **Handkontroll** – bläddra bland bilarna med vänsterspaken och kör med A.
+- **Hemskärmen** – lägg till spelet på hemskärmen så öppnas det i helskärm med egen ikon. På iPhone har en sådan app ett eget minne, så märken och medaljer från Safari följer inte med.
+
+Med minskad rörelse i systemet står bilden stilla i titeln och kameran byter plats direkt. Utan WebGL 2 öppnas menyn utan titelbild.
+
+Loggan är ritad i `native/logo.mjs`. Ändra kurvorna där, kör `node native/logo.mjs` och sedan `node tests/menu.mjs`.
 
 ## Vinterljus och snö i version 34
 
@@ -173,7 +191,7 @@ Styrningen blir lugnare nära mitten när farten ökar. När bakänden släpper 
 
 Öppna väderknappen eller tryck V. Under **Vibrationer** kan du välja Av, Svag, Normal eller Stark. Valet sparas i webbläsaren. Tryck **Prova** för att känna en kort puls på enheten som visas. Vid första besöket är Normal förvalt, eller Av om du har valt minskad rörelse i systemet.
 
-- **Handkontroll** – anslut den till enheten, öppna spelet och tryck på en knapp. Spelet använder webbläsarens standardlayout. På en Xbox-kontroll styr du med vänsterspaken eller styrkorset. För högerspaken uppåt för gas och nedåt för broms och back. RT och LT fungerar fortfarande och har företräde framför högerspaken. A drar handbromsen, Y växlar helljus och B återställer bilen. Meny startar, pausar och återupptar körningen.
+- **Handkontroll** – anslut den till enheten, öppna spelet och tryck på en knapp. Spelet använder webbläsarens standardlayout. På en Xbox-kontroll styr du med vänsterspaken eller styrkorset. För högerspaken uppåt för gas och nedåt för broms och back. RT och LT fungerar fortfarande och har företräde framför högerspaken. A drar handbromsen, Y växlar helljus och B återställer bilen. Meny startar, pausar och återupptar körningen. I huvudmenyn byter du bil med vänsterspaken och kör med A.
 - **Telefon** – styr på skärmen för att välja telefonen om den stöder [Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate). Chrome på Android stöder funktionen. Safari på iPhone kan använda en [kompatibel handkontroll](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/) men saknar stöd för telefonens egen vibrationsmotor.
 - **Under körning** – hjulspinn, förlorat och återvunnet grepp, snödrivor, handbroms, växling, avgassmällar och kollisioner ger olika pulser. Telefonen varierar längden. Handkontroller med två motorer använder den snabba för däck och den tyngre för snö och stötar. Ljudet kan stängas av separat.
 
@@ -261,7 +279,7 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 ## Utveckling
 
-`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen, simuleringen bakom snöröken och verktyget som formar de parkerade bilarna.
+`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen, simuleringen bakom snöröken, verktyget som formar de parkerade bilarna och skripten för loggan, ikonen och garagets bilder.
 
 Bilarna är uppdelade i flera moduler.
 
@@ -302,6 +320,8 @@ Omgivningen byggs av de här modulerna.
 | `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
 | `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
 | `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
+| `boot.js`, `stage.js`, `marquee.js`, `logotype.js` | Laddningsbilden, titeln, kameran i menyn och vägen därifrån, bokstäverna över parkeringen och loggans kurvor |
+| `menu.js`, `garage.js`, `cards.js`, `menu.css` | Texterna och skalorna i menyn, garaget och inställningarna, bilderna på korten och hela utseendet |
 | `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
 
@@ -325,6 +345,14 @@ python3 pack.py ../../dist/art/powder.webp
 ```
 
 De parkerade bilarna beskrivs med kurvor och mått i `native/fleet/models.mjs`. Kör `node native/fleet/build.mjs` när du har ändrat något där. Skriptet räknar fram karosser, hjul, kupéer, snö och tre detaljnivåer och skriver `dist/art/fleet.bin`. Det tar ungefär tre minuter på två processorkärnor. Vilka bilar som står var, med lack, skylt, frost och snö, ställer du in i `game.js`.
+
+Bilderna på korten i garaget och ikonen tas av spelet självt. Kör om dem när en bil eller loggan har fått ett nytt utseende. Du behöver Playwright med Chromium, och Python med NumPy och OpenCV för korten.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist &
+node native/cards.mjs http://127.0.0.1:8000/
+node native/icon.mjs http://127.0.0.1:8000/
+```
 
 ## Material
 

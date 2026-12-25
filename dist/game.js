@@ -43,6 +43,8 @@ import {parkFleet,MIRROR} from './fleet.js'
 import {openGarage,factoryPaint} from './garage.js'
 import {thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
+import {createStage} from './stage.js'
+import {createMenu,trims} from './menu.js'
 import {DriveFeedback} from './haptics.js'
 import {survey,woods,obstacles as siteObstacles,masts,lampSites,zones} from './site.js'
 import {groundMesh} from './groundmesh.js'
@@ -58,7 +60,6 @@ import {nineties,alloyWheel} from './nineties.js'
 import {series940} from './series940.js'
 import {series850} from './series850.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
-import {engineLabel} from './specifications.js'
 import {Chassis,pedalRate} from './chassis.js'
 import {Driveline} from './driveline.js'
 import {makeFlash} from './afterfire.js'
@@ -71,6 +72,8 @@ import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
 import * as T from './three.module.js'
+// Let the curtain start to move before everything is built in one go.
+await globalThis.curtain?.building()
 const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.16,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
 document.body.prepend(R.domElement)
 const isTouch=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches
@@ -1202,14 +1205,6 @@ function build(model,color){
 // Keep the initial garage footprint unchanged on phones. Each added car is
 // built on its first selection and then reused on subsequent visits.
 const cars=models.map((m,i)=>variants[m]?build(m,factoryPaint[i]):null)
-// Describe the base car without replacing the driver's choice of trim.
-const manners={
- 544:'Kvick · stark motorbroms',144:'Mjuk · livlig vid gaslyft',145:'Mjuk · lugn i kurvor',
- 244:'Direkt · lätt att ställa ut',245:'Stadig · bra bakgrepp',
- 744:'Fast · rapp på gasen',745:'Stabil · lång sladd',
- 940:'Sedan · bakhjulsdrift',945:'Kombi · bakhjulsdrift',
- 850:'Sedan · framhjulsdrift',855:'Kombi · framhjulsdrift'
-}
 function select(n){
  choice=(n+models.length)%models.length
  if(!cars[choice]){
@@ -1219,7 +1214,6 @@ function select(n){
  cars.forEach((v,i)=>{if(v)v.car.visible=i===choice})
  ;({car,body,wheels,tails}=cars[choice])
  $('model').textContent=modelName(models[choice])
- $('manners').textContent=manners[models[choice]]
  tune();reset();garage?.sync();if(garage)decorate()
 }
 const poles=masts.map(([x,z])=>new T.Vector2(x,z))
@@ -1401,8 +1395,11 @@ function skyChange(hour,weather){
  lastReflection=-1;scene.userData.refresh?.()
 }
 skyChange(16.5,2)
+// The flakes are kept where the camera looks. On the road that is ahead.
+const gaze=new V
 function blizzard(dt){
- snowfall?.(dt,{amount:mode<2?0:mode===2?.5:1,storm:climate.storm.value,time,view:playing?view:atan2(cam.position.x-x,cam.position.z-z),vx:playing?vx:0,vz:playing?vz:0,rush:playing&&!overlay?rig.stretch:0})
+ if(!playing||stage.leads)cam.getWorldDirection(gaze);else gaze.set(-sin(view),0,-cos(view))
+ snowfall?.(dt,{amount:mode<2?0:mode===2?.5:1,storm:climate.storm.value,time,view:atan2(-gaze.x,-gaze.z),vx:playing?vx:0,vz:playing?vz:0,rush:playing&&!overlay?rig.stretch:0})
  if(!numSnow)return
  let squall=climate.storm.value,wind=.31+squall*(4.1+1.6*sin(time*1.3)),lift=min(1,speed*.08)
  for(let j=0;j<numSnow;j++){
@@ -1474,24 +1471,34 @@ R.domElement.onwheel=e=>{
 R.domElement.ondblclick=()=>{if(!playing&&!overlay)homeView()}
 let playing=false,keys={},axis=0,muted=false,motor=null,impact=0
 const tunes=models.map(()=>0)
+// The car and the tunes are the same as last time.
+const parked=(()=>{try{return testing?{}:JSON.parse(localStorage.getItem('brestall-car-1'))??{}}catch{return {}}})()
+models.forEach((id,i)=>{const t=parked.trims?.[id];if(t===1||t===2)tunes[i]=t})
 function tune(){
  trim=tunes[choice]
- $('trimName').textContent=['Original','Turbo','Busbygge'][trim]
- $('powertrain').textContent=engineLabel(models[choice],trim)
+ $('trimName').textContent=trims[trim]
+ menu.car(models[choice],trim)
+ if(!testing)try{localStorage.setItem('brestall-car-1',JSON.stringify({model:models[choice],trims:Object.fromEntries(models.map((id,i)=>[id,tunes[i]]).filter(([,t])=>t))}))}catch{}
 }
-$('tune').onclick=()=>{tunes[choice]=(trim+1)%3;tune();garage?.sync()}
-$('prev').onclick=()=>select(choice-1)
-$('next').onclick=()=>select(choice+1)
-let blocked=false,overlay=false,garage
+const menu=createMenu({get:$,best:()=>referee.saved})
+$('tune').onclick=e=>{const pick=e.target.closest?.('[data-trim]');tunes[choice]=pick?+pick.dataset.trim:(trim+1)%3;tune();garage?.sync()}
+// The camera loses its focus, and finds the next car. Quick taps add up.
+let ahead=0
+const browse=d=>{ahead+=d;stage.refocus(()=>{const n=choice+ahead;ahead=0;select(n)})}
+$('prev').onclick=()=>browse(-1)
+$('next').onclick=()=>browse(1)
+let blocked=false,overlay=false,garage,stage
 const feedback=new DriveFeedback({mobile:isTouch||globalThis.navigator?.maxTouchPoints>0})
 const controller=createGamepadInput()
 let controls=null,unfocused=false,preferPhone=false
+let leafed=0
 function readControls(){
  if(testing||unfocused||document.hidden)return
  controls=controller.poll()
  if(controls.active)preferPhone=false
  feedback.device(controls.pad,preferPhone)
  if(overlay)garage?.syncFeedback()
+ if(stage?.leads){if(controls.start||controls.hand)stage.begin();return}
  if(controls.start){
   if(album.shown)album.close()
   else if(overlay)garage?.close()
@@ -1501,7 +1508,12 @@ function readControls(){
  }
  if(overlay)return
  if(controls.lights)toggleLights()
- if(playing&&controls.reset)restart()
+ if(playing){if(controls.reset)restart();return}
+ // In the menu the stick leafs through the cars, one for each push, and A drives.
+ const way=abs(controls.steer)>.6?Math.sign(controls.steer):0
+ if(way&&way!==leafed)browse(way)
+ leafed=way
+ if(controls.hand)show(true)
 }
 const handbrake=()=>!!(keys.Space||controls?.hand||sticks.hand)
 function audioState(state){
@@ -1525,6 +1537,7 @@ let trip=0,footBrake=false
 const indicatorPhase=()=>signal&&(time-signalStart)%.733<.37?signal:0
 if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor()
 function updateMotor(ignition=false,now){
+ if(stage?.leads)return
  const pop=driveUnit.takePop()
  if(pop){exhaustFlash.fire(pop);bang=pop}
  if(now!==undefined&&!testing&&!unfocused&&!document.hidden)
@@ -1542,12 +1555,16 @@ function clear(){
  controller.reset();feedback.stop();keys={};axis=0
  sticks.clear();driveUnit.cancel();exhaustFlash.clear()
 }
+// The driver sits in the car when it moves.
+const aboard=on=>{for(const c of cars)if(c?.body.userData.driver)c.body.userData.driver.visible=on}
 function show(on){
+ stage?.settle()
  homeView();playing=on
- for(const c of cars)if(c?.body.userData.driver)c.body.userData.driver.visible=on
+ aboard(on)
  if(!R.isWebGLRenderer)resize()
  $('menu').hidden=on;$('hud').hidden=!on
- clear();reset();sound(on)
+ clear();reset();sound(on);stage?.turn(on)
+ menu.results();if(!on)menu.sweep()
 }
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
@@ -1567,6 +1584,7 @@ if(k==='KeyC'&&playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.cy
 if(k==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.toggleDials();return}
 if(k==='KeyP'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){meter.toggle();return}
 if(!e.repeat&&(k==='KeyV'||k==='KeyF'&&!playing)){garage?.open(k==='KeyF');return}
+if(!playing&&!e.repeat&&k==='KeyU'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.openTrials();return}
 if(!e.repeat&&(k==='KeyQ'||k==='KeyE'))indicate(k==='KeyQ'?-1:1)
 if(k=='Space'||k.startsWith('Arrow')||k=='Enter')e.preventDefault()
 if(!playing){if(e.repeat)return;if(k==='KeyR'||k==='Escape')homeView();if(k==='KeyH')toggleLights();if(k=='Enter'||k=='Space'||k=='KeyW'||k=='ArrowUp')show(true);if(k=='ArrowLeft')$('prev').click();if(k=='ArrowRight')$('next').click();if(k=='KeyT')$('tune').click()}
@@ -1817,6 +1835,21 @@ const path=yaw-cl(slip,-1.24,1.24)*(.78+.09*sliding)*forward
 const lead=cl(omega*.075,-.079,.079)*(1-sliding)*forward
 const swing=angle(path+lead-view)*(1-Math.exp(-dt*(7.6-2.2*sliding)))
 view+=cl(swing,-2.58*dt,2.58*dt)
+}
+// While the title shows nobody drives. The car is put where the stage wants it
+// and everything that follows from its motion works as on the road.
+function lead(dt,p){
+ ({x,z,yaw,vx,vz,omega}=p);view=yaw
+ const fx=-sin(yaw),fz=-cos(yaw),u=vx*fx+vz*fz,l=vx*-fz+vz*fx
+ speed=hypot(u,l);slip=atan2(l,max(1.6,abs(u)));throttle=.86;rpm=4400;reverse=false;roll=p.roll;pitch=p.pitch
+ Object.assign(chassis,{spin:p.spin,powerSlip:min(.75,p.spin*.1),slide:abs(slip),slip,omega})
+ followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);car.position.set(x,0,z);car.rotation.y=yaw
+ for(const w of wheels){
+  const front=w.z<0;w.pivot.rotation.y=front?p.lock:0
+  w.turning=(speed*(front?1:cos(slip))+(front===chassis.fwd?p.spin:0))/chassis.rolling;w.wheel.rotation.x-=dt*w.turning
+ }
+ if(body.userData.rs)body.userData.rs.rotation.z=p.lock/chassis.lock*chassis.travel
+ trail()
 }
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
 const spinLamp=$('spinLamp')
@@ -2088,7 +2121,8 @@ function drawFrame(dt){
  if(!film)return R.render(scene,cam)
  // Keep full scale at a stable 30 Hz. Recover one step at a time after a
  // sustained period of headroom, with a long dead band to avoid oscillation.
- if(dt>.034)slow+=dt;else slow=max(0,slow-dt*1.6)
+ // The frames behind the curtain say nothing about how fast the device is.
+ if(stage.loading)slow=0;else if(dt>.034)slow+=dt;else slow=max(0,slow-dt*1.6)
  if(!fixedScale&&slow>2.6&&quality>.64){quality=max(.64,quality*.85);headroom=slow=0;resize()}
  if(quality<1&&playing&&!overlay){
   if(dt>0&&dt<.021)headroom+=dt
@@ -2103,7 +2137,7 @@ function drawFrame(dt){
  shade.update(cars[choice],playing?[]:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
- yard.step()
+ stage.loading?yard.step(8):yard.step()
  scene.userData.bake()
  reflect()
  frontUnit.aim(cam,body)
@@ -2119,9 +2153,9 @@ function drawFrame(dt){
  air.render(cam);film.develop();foreground.render(dt)
 }
 
-select(0)
-garage=openGarage({cars,feedback,pick:select,setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause:rest})
-$('albumLink').onclick=album.open;decorate()
+select(max(0,models.indexOf(parked.model)))
+garage=openGarage({cars,feedback,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause:rest})
+$('albumLink').onclick=album.open;$('contests').onclick=garage.openTrials;menu.results();decorate()
 // Optional local readout. Use unmodified frame timestamps, not the clamped
 // physics delta. The gauge is inactive by default and sends no measurements.
 function frameMeter(){
@@ -2165,6 +2199,13 @@ const demo=testing?testDrive({
  stop(){show(false);meter.reset()}
 }):null
 if(testing){skyChange(18,3);high=true;beam=1}
+// The way into the game: the curtain, the title and the camera of the menu.
+stage=createStage({
+ cam,film,scene,coarse:isTouch,get:$,uniforms:shared,textures:surfaces,halo,quick:testing,show,
+ still:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
+ panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},ready:()=>film?yard.ready&&!cold:true
+})
+if(stage.leads){playing=true;aboard(true);$('menu').hidden=true}
 let last=performance.now(),time=0
 function frame(now){
 if(demo){
@@ -2179,6 +2220,7 @@ if(demo){
 meter.update(now)
 readControls()
 let dt=cl((now-last)/1000,0,R.isWebGLRenderer?.08:.148);last=now;time+=dt
+if(stage.leads){const steps=stage.steps(dt);for(const p of steps)lead(dt/steps.length,p)}else
 if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)drive(dt/n);judge(dt)}trail();
 updateMotor(false,now)}
 if(!playing&&showFront)orbit+=angle(2.23-orbit)*(1-Math.exp(-7*dt))
@@ -2190,6 +2232,7 @@ if(!playing&&(inspect.lift!==0||inspect.zoom!==1)){
  cam.fov=2*Math.atan(Math.tan(cam.fov*pi/360)/inspect.zoom)*180/pi
  cam.updateProjectionMatrix()
 }
+stage.camera(dt,{x,z,yaw,angle:a,lift:inspect.lift,zoom:inspect.zoom})
 sky.position.copy(cam.position)
 if(!playing)beam=approach(beam,high?1:0,26,dt)
 pack.flush(R)
@@ -2213,7 +2256,7 @@ if(daylight){
 }else{lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)}
 if(under>0){fillLamp.position.set(168,4.3,z<63.6?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
 glare.lampNear.value=cl(best*1.5-.12,0,1)
-if(playing)gauge()
+if(playing&&!stage.leads)gauge()
 const pattern=body.userData.spec
  axlePoints.value.set(.5*pattern.frontTrack,.5*pattern.rearTrack,.5*pattern.base)
  const lightHeight=uni.lampFront.value.y,reach=-uni.lampFront.value.z+.16
