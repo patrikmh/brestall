@@ -146,6 +146,8 @@ for(const o of obstacles())assert(firm[o[4]],String(o[4]))
  // One mesh can hold the glass of all four corners, and each breaks by itself.
  const amber=new T.Mesh(mergeGeometries([[-.7,-2.36],[.7,-2.36],[-.7,2.4],[.7,2.4]].map(([x,z])=>new T.BoxGeometry(.2,.1,.02).translate(x,.6,z))),new T.MeshBasicMaterial),four=new T.Group;amber.material.userData.road=false;four.add(amber);four.updateMatrixWorld(true);const lit=createDamage({fits:()=>({cell:.09,lens:true})})
  assert.equal(lit.dent(four,{...nose,u:.6,wide:.5,force:12},size).broken.length,1);const all=lit.lamps(four);assert.equal(all.length,4);assert.deepEqual(all.filter(l=>l.broken).map(l=>[l.side,Math.sign(l.z),l.main]),[[1,-1,false]])
+ // Coloured glass at the front is a turn signal, and at the back it is the lamp.
+ lit.repair(four);delete amber.material.userData.road;const plain=createDamage({fits:()=>({cell:.09,lens:true})});plain.prepare(four);assert(plain.lamps(four).every(l=>l.main===l.z>0))
  // A piece that falls off leaves the car, and comes back.
  const bar=new T.Mesh(new T.BoxGeometry(1.7,.15,.1),new T.MeshBasicMaterial);bar.position.set(0,.45,-2.4);const other=new T.Group;other.add(bar);other.updateMatrixWorld(true)
  const off=damage.tear(other,q=>q.z1<-2);assert.equal(off.meshes.length,1);near(off.box.max.x-off.box.min.x,1.7,1e-6);assert.equal(damage.tear(other,q=>q.z1<-2),null);damage.repair(other);assert(damage.tear(other,q=>q.z1<-2))

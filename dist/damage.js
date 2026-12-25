@@ -139,12 +139,13 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   // How far each corner has moved, and how badly the finish has suffered.
   p.shift=new T.BufferAttribute(new Float32Array(n*4),4);for(let i=0;i<n;i++)p.shift.array[i*4+3]=1
   // Every corner of the car has lamps of its own, also when one mesh holds the
-  // same kind of glass for all four. The main ones light the road.
+  // same kind of glass for all four. The main ones light the road. Coloured
+  // glass without a kind of its own only does so at the back.
   if(p.lens){
-   const at=p.corner=new Int8Array(n).fill(-1),kind=p.mesh.material.uniforms?.kind?.value,main=p.mesh.material.userData.road??(kind===undefined||kind===0||kind===1.25)
+   const at=p.corner=new Int8Array(n).fill(-1),kind=p.mesh.material.uniforms?.kind?.value,road=p.mesh.material.userData.road??(kind===undefined?null:kind===0||kind===1.25)
    for(const end of [-1,1])for(const side of [-1,1]){
     const sum=[0,0,0];let k=0;for(let i=0;i<n;i++)if(rest[i*3]*side>0&&rest[i*3+2]*end>0){k++;at[i]=p.lamps.length;for(let j=0;j<3;j++)sum[j]+=rest[i*3+j]}
-    if(k)p.lamps.push({side,x:sum[0]/k,y:sum[1]/k,z:sum[2]/k,main,broken:false})
+    if(k)p.lamps.push({side,x:sum[0]/k,y:sum[1]/k,z:sum[2]/k,main:road??end>0,broken:false})
    }
   }
   b.setAttribute('shift',p.shift);p.gone=new Uint8Array(n)

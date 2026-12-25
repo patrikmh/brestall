@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 39 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 39 är spelklar i `dist/`. Den samlar krockarna, de nya butikerna, gasresponsen och menyn från version 36 till 38. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
