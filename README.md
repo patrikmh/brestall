@@ -14,7 +14,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## Titel, logga och huvudmeny i version 37
 
-[Se menyn i version 35 och 37, titelbilden och garaget](docs/meny-v37.webp). Bilderna är tagna i mobilformat, med spelets egen grafik.
+[Se menyn i version 35 och 37, titelsekvensen, garaget och utmaningarna](docs/meny-v37.webp). Bilderna är tagna i mobilformat, med spelets egen grafik.
 
 Medan spelet laddas växer två hjulspår fram under loggan och blir till fyra när bilen ställer ut. Sedan står loggan i snöiga bokstäver över parkeringen. Prickarna i Ä:t är två extraljus. Bilen sladdar runt under bokstäverna och kameran klipper mellan fem platser. Tryck någonstans, på en tangent eller på A så tänds extraljusen rakt in i bilden och du kommer till menyn.
 
