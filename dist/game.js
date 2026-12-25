@@ -2089,15 +2089,16 @@ function fling(px,py,pz,ax,ay,az){
 }
 // A ball of rolled snow is hit: a cloud, a shower of grains and a few jets the
 // way the car is going.
-function burstSnow(px,py,pz,r,car){
- const n=film?isTouch?34:70:60,k=min(1,.35+car.speed*.09)
+// much: how much snow there is in it.
+function burstSnow(px,py,pz,r,car,much=1){
+ const n=(film?isTouch?34:70:60)*much,k=min(1,.35+car.speed*.09)
  for(let i=0;i<n;i++){
   const a=rnd()*2*pi,h=rnd()*2-1,l=Math.sqrt(1-h*h),out=(1.4+4.2*rnd())*k,push=.35+.85*rnd()
   fling(px+cos(a)*l*r,py+h*r,pz+sin(a)*l*r,car.vx*push+cos(a)*l*out,(.8+3.9*rnd())*k+h*.9,car.vz*push+sin(a)*l*out)
  }
- for(let i=0;i<(film?isTouch?5:7:3);i++){
+ for(let i=0;i<(film?isTouch?5:7:3)*much;i++){
   const a=rnd()*2*pi,push=.45+.75*rnd(),out=1.6+2.2*rnd()
-  mist.spawn(false,px+cos(a)*r*.6,py+(rnd()-.5)*r,pz+sin(a)*r*.6,car.vx*push+cos(a)*out,.9+2.6*rnd()*k,car.vz*push+sin(a)*out,.9+1.2*rnd(),.78+.22*rnd(),(1.6+1.7*rnd())*(.62+r))
+  mist.spawn(false,px+cos(a)*r*.6,py+(rnd()-.5)*r,pz+sin(a)*r*.6,car.vx*push+cos(a)*out,.9+2.6*rnd()*k,car.vz*push+sin(a)*out,.9+1.2*rnd(),.78+.22*rnd(),(1.6+1.7*rnd())*(.62+r)*(.4+.6*much))
  }
 }
 function powder(dt,sn,cs){

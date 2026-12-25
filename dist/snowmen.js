@@ -221,7 +221,8 @@ export function createSnowmen({kit,at,burst=()=>{},simple=null,scene,uniforms,bl
  }
  function smash(m,car){
   m.down=true;show(m,false);busy=true;const z=m.size
-  if(m.pin)burst(m.x,m.y+.7*z,m.z,.30,car);else for(const [y,r] of sizes)burst(m.x,m.y+y*z,m.z,r*z,car)
+  // Ten skittles at once would hide each other in the cloud.
+  if(m.pin)burst(m.x,m.y+.7*z,m.z,.22,car,.2);else for(const [y,r] of sizes)burst(m.x,m.y+y*z,m.z,r*z,car)
   if(!kit)return
   const lump=()=>{const b=bits[next];next=(next+1)%loose.lumps.count;return b}
   // Higher parts go over the roof, lower ones are pushed along in front.
