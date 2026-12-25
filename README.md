@@ -20,7 +20,7 @@ Nästan allt löst på banan går nu att köra sönder, och bilen får märken a
 
 - **Bilen** – plåten bucklas där den träffas. En stolpe lämnar en djup grop och en vägg trycker in hela fronten. Lyktor går sönder och slocknar, stötfångare och backspeglar kan lossna och kylaren kan börja koka. Står du still efter en krock går kameran runt och visar skadan.
 - **Studs och snurr** – en smäll på hörnet snurrar bilen, och tar den bara i en stolpe med kanten glider den förbi med sladd. Väggar tar emot hårt, snöhögar och häckar mjukt.
-- **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Hus, lastbilar, lyktstolpar och träd står kvar, men träden tappar snön.
+- **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Kameran går då över taket, så att du ser bilen. Hus, lastbilar, lyktstolpar och träd står kvar, men träden tappar snön.
 - **Parkerade bilar** – knuffas undan, får bucklor och tappar sin snö. Några har larm.
 - **Snögubbar** – 26 stycken står utspridda, även bakom affären och ute på fälten.
 - **Kägelbanan** – tio snögubbar står uppställda som käglor vid startplatsen Lastbilarna. Kör eller sladda in i dem och försök ta alla i ett svep. De reser sig igen när du har kört därifrån.

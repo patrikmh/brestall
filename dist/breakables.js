@@ -295,8 +295,19 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   }
   return out
  }
+ // How high a roof that has come down reaches at a place, so that the camera
+ // can go over it.
+ function lid(x,z){
+  let y=-9
+  for(const g of groups.values())if(g.down)for(const t of g.parts){
+   const b=t.kind==='roof'&&t.body;if(!b)continue
+   const dx=x-b.x,dz=z-b.z,r=b.r,u=dx*r[0]+dz*r[6],w=dx*r[2]+dz*r[8];if(abs(u)>3.1||abs(w)>1.9)continue
+   y=max(y,b.y+.35-(abs(r[4])>.4?(dx*r[1]+dz*r[7])/r[4]:0))
+  }
+  return y
+ }
  const dark=(x,z)=>{for(const g of groups.values())if(g.down&&abs(x-g.box.x)<2.6&&abs(z-g.box.z)<1.5)return true;return false}
- return {things,groups,world,tally,scars,dark,meet,update,reset,loosen,adopt,near,moved,
+ return {things,groups,world,tally,scars,dark,lid,meet,update,reset,loosen,adopt,near,moved,
   // What has been said since last time, for the sound.
   listen(){const h=heard;heard=[];return h},
   // True once, when something has moved and lies still again.
