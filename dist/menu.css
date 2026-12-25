@@ -1,0 +1,213 @@
+/* The title and the menu. Every control leans like the logo, fifteen degrees,
+   and amber is kept for what is lit: lamps, needles and the way out on the
+   road. */
+:root{--lean:-15deg;--panel:#0a1322;--line:#c9dbf733;--ease:cubic-bezier(.2,.8,.2,1)}
+[data-act=load] :is(#badges,#weather,#lights),[data-act=title] :is(#badges,#weather,#lights){display:none}
+
+/* ── Curtain and title ── */
+#curtain{transition:opacity .75s,visibility 0s .75s}
+#curtain.gone{opacity:0;visibility:hidden;pointer-events:none}
+#curtain.gone #curtainLogo{opacity:0;transition:opacity .28s}
+#curtain[aria-valuenow="100"] #curtainLogo{--lamps:#ffbe50}
+#curtain #ruts{transition:opacity .25s}#curtain.gone #ruts{opacity:0}
+#title{width:100%;background:none!important;color:#fff!important;opacity:1!important;outline-offset:-6px;cursor:pointer}
+#title span{position:absolute;left:0;right:0;bottom:max(9vh,env(safe-area-inset-bottom));font:italic 800 clamp(22px,2.1vw,38px)/1 Turbo,Impact,sans-serif;letter-spacing:.01em;text-shadow:0 1px 3px #0a1426cc,0 0 22px #0a1426b8;animation:call 2.6s ease-in-out 1.1s infinite both}
+#title.taken span{animation:none;opacity:0;transition:opacity .12s}
+@keyframes call{0%{opacity:0}38%,62%{opacity:1}100%{opacity:.18}}
+@media(max-aspect-ratio:1/1){#title span{bottom:13vh;font-size:27px}}
+/* The lamps over the Ä, straight into the lens. */
+#flash{opacity:0;background:radial-gradient(circle at var(--x,60%) var(--y,30%),#fffdf6 0,#fff3d6 24%,#ffd48af2 52%,#ffb654e0 100%)}
+#flash.on{opacity:1;transition:opacity .2s cubic-bezier(.5,0,.9,.6)}
+#flash.fade{opacity:0;transition:opacity .75s cubic-bezier(.1,.5,.3,1)}
+/* A blink of the eye when the car is brought back from the road. */
+body::after{content:"";position:fixed;inset:0;z-index:19;background:#070d18;opacity:0;pointer-events:none}
+body.dip::after{animation:dip .5s ease-out}
+@keyframes dip{0%{opacity:1}30%{opacity:1}100%{opacity:0}}
+
+/* ── The menu ── */
+#menu{position:fixed;inset:0;pointer-events:none}
+#menu::before{content:"";position:absolute;inset:0;transition:opacity .3s;background:
+ linear-gradient(90deg,#070f1ed9 0,#070f1eb0 24%,#070f1e00 52%),
+ linear-gradient(0deg,#070f1ed0 0,#070f1e00 30%)}
+#menu header{position:absolute;left:var(--edge);top:max(5.6vh,env(safe-area-inset-top),18px)}
+#menu h1{margin:0;width:clamp(190px,23vw,430px)}
+#menu small{display:block;margin-top:.62em;color:var(--ice);font-size:clamp(14px,1.05vw,19px)}
+/* High beam lights the lamps of the logo too. */
+#menu .logo{--lamps:#ffbe50;transition:filter .25s}
+#menu:has(+#lights[aria-pressed=true]) .logo{--lamps:#fff0c4;filter:drop-shadow(0 0 10px #ffb43ca8)}
+#select{position:absolute;inset:auto var(--edge) max(6vh,env(safe-area-inset-bottom),18px);display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"card . start" "setup . start";align-items:end;gap:clamp(12px,2.6vh,26px) 24px}
+#card{grid-area:card;width:clamp(280px,26vw,450px)}#setup{grid-area:setup}#start{grid-area:start}
+#select button{pointer-events:auto}
+/* A panel gets the car to itself. */
+#select,#menu header,#help{transition:opacity .22s,visibility 0s}
+body:has(#glass:not([hidden])) :is(#select,#help){opacity:0;visibility:hidden}
+body:has(#glass:not([hidden])) #menu::before{opacity:.25}
+body:has(#panel.wide):has(#glass:not([hidden])) #menu header{opacity:0}
+#carName{display:block;padding:0;text-align:left;white-space:nowrap}
+#model{font:italic 800 clamp(35px,4.1vw,76px)/.95 Turbo,Impact,sans-serif;letter-spacing:-.012em}
+#model:after{content:"";display:inline-block;width:.2em;height:.2em;margin:0 0 .22em .34em;transform:rotate(45deg);border:solid var(--accent);border-width:0 .06em .06em 0}
+#card p{margin:.5em 0 0;color:var(--ice);font-size:clamp(13px,1.06vw,19px);line-height:1.3}
+#manner{display:block}
+/* Three scales with a needle, like the speedometer of an old 140. */
+#figures{margin:clamp(9px,1.9vh,20px) 0 0;display:grid;gap:clamp(4px,1vh,11px)}
+#figures div{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 14px}
+#figures dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#figures dd{display:contents}
+#figures dd>span{grid-column:2;width:5.7em;text-align:right;color:var(--ice);font-size:clamp(13px,1vw,17px);white-space:nowrap}
+#figures strong{color:#fff;font:italic 800 clamp(19px,1.7vw,31px)/1 Turbo,Impact,sans-serif;font-variant-numeric:tabular-nums}
+.scale{grid-column:1;align-self:center;position:relative;display:block;height:clamp(11px,1vw,17px);overflow:hidden;
+ background:linear-gradient(90deg,#dfe9f8b0 0 1.5px,transparent 1.5px) 0 0/calc((100% - 1.5px)/4) 100%,linear-gradient(90deg,#dfe9f866 0 1px,transparent 1px) 0 100%/calc((100% - 1.5px)/20) 46%,linear-gradient(#dfe9f866,#dfe9f866) 0 100%/100% 1px no-repeat;background-repeat:repeat-x,repeat-x,no-repeat}
+.scale i{position:absolute;inset:0;transform:translateX(calc(var(--at,0)*(100% - 3px)));transition:transform .62s cubic-bezier(.3,1.35,.45,1)}
+.scale i:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);box-shadow:0 0 7px #ffae3cb3}
+
+/* Controls. The outside leans and the content stands straight. */
+#cars button,#tune,#finish,#go,#contests{transform:skewX(var(--lean));border-radius:3px}
+#cars button svg,#tune button span,#finish>span,#go>span,#contests>span{transform:skewX(calc(var(--lean)*-1))}
+#setup{display:flex;align-items:stretch;gap:9px;height:clamp(44px,3.6vw,62px);margin-left:.5em}
+#cars{display:flex;gap:3px}
+#cars button{display:grid;place-items:center;width:clamp(42px,3.4vw,58px);padding:0;background:#0b1526b8;border:1px solid var(--line)}
+#cars button:hover,#finish:hover,#contests:hover{background:#1a2942d9;color:#fff}
+#tune{display:flex;background:#0b1526b8;border:1px solid var(--line);overflow:hidden}
+#tune button{padding:0 clamp(12px,1.15vw,22px);font-size:clamp(15px,1.12vw,20px);color:#dfe8f6}
+#tune button span{display:block}
+#tune button[aria-pressed=true]{background:#f3f6fb;color:#0c1626}
+#tune button:not([aria-pressed=true]):hover{background:#1a2942;color:#fff}
+#finish{padding:0 clamp(12px,1.1vw,22px);background:#0b1526b8;border:1px solid var(--line);font-size:clamp(15px,1.12vw,20px);white-space:nowrap}
+#finish>span{display:flex;align-items:center;gap:9px}
+#swatch,#paintList button{width:24px;height:24px;border-radius:50%;border:1px solid #fff9;background:linear-gradient(165deg,#fff8,transparent 36%,#0004 80%,#fff5),var(--col,#961124)}
+#start{display:grid;justify-items:end;gap:9px;margin-right:.7em}
+#go{min-width:clamp(170px,15.5vw,300px);padding:.42em 1.2em .48em;background:var(--accent);color:#131b28;font:italic 800 clamp(33px,3.3vw,62px)/1 Turbo,Impact,sans-serif;letter-spacing:.015em;box-shadow:0 0 0 1px #ffe2a6 inset,0 10px 34px #ffa52a2e}
+#go:hover{background:#ffd074;color:#131b28;box-shadow:0 0 0 1px #fff1cf inset,0 0 44px #ffb03c73}
+#go>span{display:block;white-space:nowrap}
+#contests{height:clamp(40px,3vw,54px);padding:0 clamp(14px,1.2vw,24px);background:#0b1526b8;border:1px solid var(--line);font-size:clamp(15px,1.12vw,20px)}
+#contests>span,#medals{display:flex;align-items:center;gap:10px}#medals{gap:4px}
+#medals i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #dfe9f880}
+#medals [data-medal="1"]{background:#d9905a;box-shadow:none}#medals [data-medal="2"]{background:#d5dfe9;box-shadow:none}#medals [data-medal="3"]{background:#ffcb3f;box-shadow:none}
+#help{position:absolute;left:var(--edge);right:var(--edge);bottom:max(14px,2vh);display:none;flex-wrap:wrap;gap:4px clamp(10px,1.3vw,22px);color:var(--ice);font-size:14px}
+kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px;border:1px solid #ffffff66;margin-right:5px}
+@media(pointer:fine) and (min-width:900px) and (min-height:550px){#help{display:flex}#select{bottom:max(9vh,64px)}}
+
+/* Top right: badges, high beam and the weather that is set. The frame leans,
+   what is in it does not. */
+#menu:not([hidden])~:is(#lights,#weather,#badges),#accept,#albumClose{isolation:isolate;border-color:transparent;border-radius:3px;background:none;box-shadow:none;backdrop-filter:none}
+#menu:not([hidden])~:is(#lights,#weather,#badges)::before,#accept::before,#albumClose::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:3px;border:1px solid var(--line);background:#0b1526b8;transform:skewX(var(--lean));transition:background .16s}
+#menu:not([hidden])~:is(#lights,#weather,#badges):hover{color:#fff}
+#menu:not([hidden])~:is(#lights,#weather,#badges):hover::before{background:#1a2942d9}
+#menu:not([hidden])~#lights[aria-pressed=true]{color:#101826}
+#menu:not([hidden])~#lights[aria-pressed=true]::before{border-color:#fff0c8;background:#ffdc93;box-shadow:0 0 18px #ffbe508a}
+#menu:not([hidden])~:is(#lights,#weather,#badges){height:42px;top:var(--top)}
+#menu:not([hidden])~#badges{right:calc(var(--right) + 6px);min-width:112px}
+#menu:not([hidden])~#lights{right:calc(var(--right) + 122px);width:48px}
+#menu:not([hidden])~#weather{right:calc(var(--right) + 174px);display:flex;align-items:center;gap:9px;width:auto;padding:0 17px 0 13px;white-space:nowrap;font-size:15px}
+#menu[hidden]~#weather #sky{display:none}#sky i{font-style:normal}
+
+/* Phones lying down: all of it in less height. */
+@media(max-height:500px) and (min-aspect-ratio:1/1){
+ #menu h1{width:clamp(180px,27vw,250px)}
+ #select{bottom:max(14px,env(safe-area-inset-bottom));gap:11px 12px}
+ #card{width:clamp(240px,34vw,310px)}
+ #figures strong{font-size:19px}
+}
+@media(max-width:760px) and (min-aspect-ratio:1/1){#finish #paintName{display:none}#tune button{padding-inline:10px}#go{min-width:140px}}
+/* The smallest ones, and a browser that keeps its bars. */
+@media(max-width:660px) and (min-aspect-ratio:1/1){
+ #menu h1{width:26vw}#card{width:212px}#sky i{display:none}
+ #cars button{width:38px}#tune button{padding-inline:8px;font-size:14px}#finish{padding:0 10px}
+ #go{min-width:0;font-size:28px}#contests{padding:0 12px}
+}
+@media(max-height:300px) and (min-aspect-ratio:1/1){#figures,#menu header small{display:none}}
+/* Phones standing up: the car above, everything about it below. */
+@media(max-aspect-ratio:1/1){
+ :root{--edge:20px}
+ #menu::before{background:linear-gradient(180deg,#070f1ea6 0,#070f1e00 24%),linear-gradient(0deg,#070f1ef2 0,#070f1ed1 34%,#070f1e00 62%)}
+ #menu header{top:calc(var(--top) + 62px)}
+ #menu h1{width:min(56vw,340px)}
+ #select{grid-template-columns:minmax(0,1fr);grid-template-areas:"card" "setup" "start";gap:16px;bottom:max(26px,calc(env(safe-area-inset-bottom) + 8px))}
+ #card{width:auto}#model{font-size:clamp(38px,11.4vw,60px)}
+ #setup{margin-inline:.45em;height:46px;gap:7px}
+ #cars button{width:42px}
+ #tune{flex:1}#tune button{flex:1;padding:0 4px;font-size:15px}
+ #finish{padding:0 11px}#paintName{display:none}
+ #start{grid-template-columns:auto 1fr;justify-items:stretch;align-items:stretch;margin-inline:.45em}
+ #go{min-width:0;font-size:36px}#contests{height:auto;padding:0 12px}#contests>span{display:grid;justify-items:start;gap:6px}
+}
+@media(max-width:430px){#sky i{display:none}}
+@media(max-width:366px) and (max-aspect-ratio:1/1){
+ :root{--edge:14px}#setup{gap:4px}#cars button{width:34px}#tune button{font-size:14px;letter-spacing:-.01em}#finish{padding:0 8px}
+ #menu:not([hidden])~#weather #sky{display:none}#menu:not([hidden])~#weather{width:48px;padding:0;justify-content:center}
+}
+.testing #badges{display:none}
+.testing #go{min-width:0}
+
+/* The instruments come on when the camera is on its way round the car. */
+[data-act=drive] :is(#dial,#sticks){animation:arrive .6s ease-out .45s backwards}
+@keyframes arrive{from{opacity:0}}
+
+/* ── Panels ── */
+#glass{z-index:5;position:fixed;inset:0;display:flex;justify-content:end;align-items:stretch;background:linear-gradient(90deg,transparent 38%,#070d1d73)}
+#glass,#glass *{touch-action:pan-y}
+#panel{width:min(400px,94vw);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:22px max(22px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) 24px;color:#fff;background:#0a1322f2;border-left:1px solid var(--line)}
+#panel.wide{width:min(980px,96vw)}
+.line{display:flex;align-items:center;justify-content:space-between}
+#panel>.line:first-child{position:sticky;top:-22px;z-index:2;margin:-22px -24px 0;padding:20px 24px 12px;background:#0a1322}
+#caption{font:italic 800 34px/1 Turbo,Impact,sans-serif}
+#accept,#albumClose{position:relative;margin-right:6px;padding:10px 20px;color:#0c1626}
+#accept::before,#albumClose::before{border:0;background:#f3f6fb}
+#accept:hover,#albumClose:hover{color:#0c1626}#accept:hover::before,#albumClose:hover::before{background:#fff}
+#panel b{display:block;margin:20px 0 9px;color:var(--ice);font-size:15px}
+#hour{padding-top:10px;color:#fff;font:italic 800 23px/1 Turbo,Impact,sans-serif;font-variant-numeric:tabular-nums}
+#timeOfDay{display:block;width:100%;height:29px;margin:0 0 9px;accent-color:var(--accent);touch-action:none}
+.switch{display:flex;gap:2px;overflow:hidden;border-radius:3px;background:#c9dbf726}
+.switch button{flex:1;padding:11px 3px;background:#14203a;color:#dfe8f6;font-size:15px}
+.switch button:hover{background:#1f2f50;color:#fff}
+.switch button[aria-pressed=true]{background:#f3f6fb;color:#0c1626}
+#paintList{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;gap:18px;margin:24px 0 20px}
+#paintList button{width:clamp(40px,7vh,60px);height:auto;aspect-ratio:1}
+#paintList button[aria-pressed=true]{outline:2px solid #fff;outline-offset:4px}
+#tone{margin:0;text-align:center;font:italic 800 26px/1 Turbo,Impact,sans-serif}
+#vibrationCheck{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 0;color:#c7d7e9;font-size:14px}
+#tryVibration{min-width:76px;padding:8px 12px;border:1px solid #c9dbf766;border-radius:3px;font-size:15px}
+#tryVibration:disabled{opacity:.42;cursor:default;color:#c7d7e9}
+#driftTips{grid-column:1/-1;margin-top:16px;border-top:1px solid var(--line);color:#cbd6e5;font-size:15px;line-height:1.45}
+#driftTips summary{padding:12px 0;color:#fff;cursor:pointer}
+#driftTips p{margin:0 0 .76em}#driftTips p:last-child{margin-bottom:0}
+/* The garage. Each card shows the car in the colour it has right now. */
+#carList{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px;margin-top:8px}
+#carList button{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 14px 12px;text-align:left;border-radius:3px;background:linear-gradient(180deg,#22325a,#121d35);font:italic 800 25px/1 Turbo,Impact,sans-serif}
+#carList button:hover{background:linear-gradient(180deg,#273960,#17243f);color:#fff}
+#carList canvas{order:-1;width:100%;height:auto;aspect-ratio:2.5}
+#carList span{color:var(--ice);font:600 14px/1.15 Barlow,Arial,sans-serif}
+#carList span+span{color:#fff;font-variant-numeric:tabular-nums}
+#carList [aria-pressed=true]{background:#f3f6fb;color:#0c1626}
+#carList [aria-pressed=true]:hover{background:#fff;color:#0c1626}
+#carList [aria-pressed=true] span{color:#44536b}#carList [aria-pressed=true] span+span{color:#0c1626}
+/* The challenges. */
+#trialCards{display:grid;gap:10px;margin-top:8px}
+#trialCards button{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:2px 14px;padding:13px 15px;text-align:left;border-radius:3px;background:linear-gradient(180deg,#1d2b49,#111c33)}
+#trialCards button:hover{background:linear-gradient(180deg,#273960,#17243f);color:#fff}
+#trialCards svg{grid-row:span 2;width:38px;height:38px;stroke-width:1.7;color:var(--metal,#c9dbf7)}
+#trialCards strong{font:italic 800 24px/1 Turbo,Impact,sans-serif}
+#trialCards em{grid-column:2/-1;color:var(--ice);font:600 14px/1.25 Barlow,Arial,sans-serif}
+#trialCards span{color:var(--metal,var(--ice));font:italic 800 20px/1 Turbo,Impact,sans-serif;white-space:nowrap}
+#trialCards [data-medal="1"]{--metal:#e09a66}#trialCards [data-medal="2"]{--metal:#d5dfe9}#trialCards [data-medal="3"]{--metal:#ffcb3f}
+
+@media(max-height:500px){
+ #panel{width:min(430px,60vw);padding-top:12px;padding-left:18px}
+ #panel>.line:first-child{top:-12px;margin:-12px -18px 0;padding:11px 18px 8px}#caption{font-size:27px}
+ #accept,#albumClose{padding:8px 16px}
+ #panel b{margin:13px 0 7px;font-size:14px}.switch button{padding:9px 2px;font-size:14px}
+ #panel.wide{width:min(860px,96vw)}#carList{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#carList button{padding:6px 11px 9px;font-size:21px}#carList span{font-size:13px}
+ #paintList{gap:12px;margin:12px 0}#paintList button{width:40px}
+ #trialCards{gap:7px}#trialCards button{padding:9px 13px}
+}
+@media(max-aspect-ratio:1/1){
+ #glass{align-items:flex-end;justify-content:center;background:linear-gradient(0deg,#070d1d8c,transparent 70%)}
+ #panel,#panel.wide{width:100%;max-height:min(78vh,760px);padding:20px 20px max(24px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line)}
+ #panel>.line:first-child{top:-20px;margin:-20px -20px 0;padding:18px 20px 12px}
+ #carList{grid-template-columns:repeat(2,minmax(0,1fr))}#carList button{padding:6px 12px 10px;font-size:22px}
+ #paintList{grid-template-columns:repeat(8,1fr);gap:12px}#paintList button{width:100%;max-width:44px}
+}
+@media(prefers-reduced-motion:reduce){
+ #title span{animation:none}.scale i,#flash.on,#flash.fade,#ruts i,#ruts svg{transition:none}body.dip::after{animation:none}
+ [data-act=drive] :is(#dial,#sticks){animation:none}
+}

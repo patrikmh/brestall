@@ -1,6 +1,8 @@
 import * as T from './three.module.js'
 import {mergeGeometries} from './geometry.js'
 import {corner,insert,flankWidth,softwarePane} from './corners.js'
+import {lampGLSL} from './lampglass.js'
+import {dentShift} from './occlusion.js'
 
 // Volvo 240 Swedish handbook TP 2827/1 pp. 62–63, Volvo 740 1989
 // pp. 75–76. Row order is bottom to top. Columns run from the plate
@@ -16,18 +18,18 @@ export const rearLayouts={
 // One draw for the two complete assemblies, with independent circuits.
 // The same physical glass carries both the reflection and the light
 // transmitted from the recessed bulb. Only the filament switches on/off.
-const vertexShader=`
+const vertexShader=`${dentShift}
  attribute vec2 circuit;
- varying vec2 coord,mode;
+ varying float broken;varying vec2 coord,mode;
  varying vec3 eye,face;
  void main(){
-  coord=uv;mode=circuit;
+  coord=uv;mode=circuit;broken=1.-shift.w;
   vec4 v=modelViewMatrix*vec4(position,1.);
   eye=-v.xyz;face=normalMatrix*normal;
   gl_Position=projectionMatrix*v;
  }
 `
-const fragmentShader=`
+const fragmentShader=lampGLSL+`
  uniform float day,stopLamp,reverseLamp,signalSide,estate,early;
  varying vec2 coord,mode;
  varying vec3 eye,face;
@@ -37,117 +39,57 @@ const fragmentShader=`
  }
  void main(){
   vec3 N=normalize(face),V=normalize(eye);
-  float incidence=max(0.,dot(N,V));
-  vec3 R=(vec4(reflect(-V,N),0.)*viewMatrix).xyz;
+  if(dot(N,V)<0.)N=-N;
   // Combined 21/5 W, brake, reverse, turn, dark reflector/fog, 5 W only.
   float code=mode.x;
   bool tail=code<.5,positionOnly=code>4.5,stop=abs(code-1.)<.1,clear=abs(code-2.)<.1,amber=abs(code-3.)<.1;
   bool wraps=estate>.5||tail||amber||(early>.5&&abs(code-4.)<.1);
   float u=coord.x,v=coord.y;
-  float cx=wraps?mix(mix(.293,.243,early),.313,estate):.5;
-  float cy=tail&&estate>.5?.627:.5;
-  vec2 p=vec2((u-cx)*(wraps?3.62:2.22),2.*(v-cy));
-  float side=wraps?smoothstep(.42,.91,u):0.;
+  vec2 bulb=vec2(wraps?mix(mix(.293,.243,early),.313,estate):.5,tail&&estate>.5?.627:.5);
   float edge=min(min(u,1.-u)*(wraps?2.45:1.28),min(v,1.-v));
-  float window=1.-smoothstep(.0,.11,edge);
-  vec2 pitch=coord*vec2(wraps?43.:21.,clear?13.:17.);
-  vec2 aa=1.-smoothstep(vec2(.28),vec2(.94),fwidth(pitch));
-  vec2 ribs=cos(6.283185*pitch)*aa;
-  float dimple=ribs.x*ribs.y;
-  float emboss=.54*ribs.x+.19*ribs.y+.27*dimple;
-  float bounce=fract(52.982*fract(dot(floor(coord*vec2(613.,231.)),vec2(.06711,.005837))));
-  vec2 q=p+vec2(.098*R.x*mode.y,.13*R.y)+ribs*.036;
-  float radius=length(q);
-  // Prismatic ribs break up the reflection of the metal cup. Two
-  // concentric shoulders and a darker return remain visible when off.
-  float cup=exp(-abs(radius-.637)*18.);
-  float inside=exp(-abs(radius-.422)*32.);
-  float cutoff=1.-smoothstep(.835,1.08,radius);
-  float lower=1.-smoothstep(.31,.74,v);
-  float foil=cos(68.*v+3.1*R.y)*aa.y;
-  float shaft=exp(-abs(q.x+.12)*15.)*exp(-abs(q.y)*1.71);
-  float vertical=cos(6.283185*floor(23.*u)/4.)*aa.x;
-  float bowl=exp(-2.6*dot(q,q));
-  float prism=(.47+.37*ribs.x+.12*ribs.y+.09*dimple);
-  float flute=.5+.5*cos(31.*u+R.x*2.+3.*ribs.x);
-  float stray=exp(-19.*abs(p.x-.41*R.x+.14))*(.67+.26*ribs.y);
-  float bandsY=cos((v+.04*R.y)*13.)*.13+.11*cos(17.*u+R.x);
-  float bands=1.-.23*line(v-.125,.009)-.25*line(v-.9,.011);
-  float rim=(.32+.68*smoothstep(.009,.079,edge))*(1.-.21*side*side);
-  vec3 dye=clear?vec3(.344,.398,.413):amber?vec3(.659,.118,.0017):vec3(.178,.0018,.0051);
-  if(code>3.5&&!positionOnly)dye*=.81+.14*estate;
-  // Ribs in the larger estate lens break up the reflection. The
-  // reflector is deeper than the clear reversing-light cell above it.
-  if(estate>.5){
-   float bevel=smoothstep(.03,.13,v)*(1.-smoothstep(.88,.985,v));
-   dye*=mix(.72,1.,bevel)*(.92+.12*flute);
-   if(amber)dye*=vec3(1.,.79,.65);
-  }
-  float para=.124+.59*bowl+.203*flute+.31*stray+bandsY+.042*dimple;
-  para+=.269*cutoff+.29*cup*(.42+.46*lower+.47*ribs.x)+.32*shaft+.084*foil+.111*vertical;
-  vec3 color=dye*(.33+.79*day)*(.37+.64*para+.15*emboss);
-  color*=bands*(.81+.23*emboss+.19*prism-.064*side+.072*bounce);
-  if(clear)color+=vec3(.16,.18,.184)*(.39+.61*day)*(.64+.49*emboss+.23*prism);
-  vec3 spec=clear?vec3(.52,.63,.694):amber?vec3(.916,.432,.048):vec3(.8,.046,.023);
-  color+=spec*(.24+.76*day)*(.113*cup+.057*inside+.066*shaft)*(.67+.43*prism+.18*ribs.y);
+  vec2 rib=coord*vec2(wraps?43.:21.,clear?13.:17.);
+  Lamp l=lampAt(eye,N,coord);
+  vec3 tint=clear?vec3(.80,.86,.88):amber?vec3(.96,.25,.004):vec3(.66,.012,.005);
   float watts=tail?.66+stopLamp*4.13:positionOnly?.558:stop?stopLamp*4.7:clear?reverseLamp*4.9:amber?4.6*max(0.,signalSide*mode.y):0.;
   // Daylight washes out the running filament. Keep the extra stop,
   // reverse and indicator currents independent of that bias.
   if(tail)watts-=.42*day*estate;
-  vec3 tint=clear?vec3(1.,.823,.543):amber?vec3(1.,.233,.0022):vec3(1.,.005,.0013);
-  float filament=exp(-31.*dot(q,q));
-  float cluster=exp(-4.2*dot(q,q))*(.48+.38*prism+.34*emboss)+.37*exp(-abs(q.y)*4.3-abs(q.x)*1.6);
-  float power=(.105+.105*prism+.093*emboss+.86*cluster+.072*bounce)*(.98-.62*side);
-  color+=tint*power*watts;
-  color+=mix(tint,vec3(1.,.77,.47),amber||clear?.76:.27)*filament*(.65+.65*prism+.42*emboss)*watts;
-  // The fluted reflector is below the tail lamp on the estate,
-  // beside the bulb on the saloon. No diode array on either series.
-  if(code>3.5 && !positionOnly && v<.998 && estate<.5){
-   float facets=.51+.31*dimple+.18*cos((u+v)*93.)*aa.x*aa.y;
-   color=mix(color,vec3(.214,.0024,.006)*(.52+.81*facets)*(.36+.77*day),.47);
-  }
+  if(broken>.5)watts=0.;
+  vec3 color=pressedLens(l,V,coord,bulb,rib,tint,tint,watts);
+  // Reflectors for the headlamps of others. They have no bulb. Small cube
+  // corners send the light back where it came from and look dark otherwise.
+  float passive=code>3.5&&!positionOnly?1.:0.;
   if(tail&&estate>.5){
    float cut=mix(.348,.217,early);
-   float ref=1.-smoothstep(cut-.011,cut+.011,v);
-   float catEye=.71+.21*dimple+.13*cos((u+v)*97.)*aa.x*aa.y;
-   color=mix(color,vec3(.157,.0007,.003)*(catEye+.46*day),ref);
+   passive=1.-smoothstep(cut-.011,cut+.011,v);
    color*=1.-.68*line(v-cut,.014);
-   color+=vec3(.045,.018,.009)*line(v-cut+.032,.006);
   }
-  color*=rim;
-  // The ridges are behind the polished outer skin. Its reflected sky
-  // and narrow horizon continue across every cell, even when unlit.
-  float sky=smoothstep(.01,.29,R.y);
-  float horizon=exp(-abs(R.y-.102-.017*ribs.x)*24.);
-  float edgeLight=exp(-abs(R.y-.36)*38.);
-  float glint=pow(max(0.,dot(R,normalize(vec3(.48,.35,.8)))),164.);
-  float shine=(.37+.63*day)*(.044*sky+.027*horizon+.095*edgeLight+.18*pow(1.-incidence,4.)+.36*glint);
-  color+=vec3(.62,.74,.94)*shine*(.55+.28*window+.14*bounce);
-  color+=vec3(.087,.071,.061)*line(v-.959,.008)*(.63+day);
-  color+=vec3(.059,.071,.095)*line(v-.933,.012)*(.46+.7*flute);
-  color+=vec3(.10,.091,.088)*(line(u-.027,.004)+line(u-.98,.005))*(.31+.53*day);
-  color+=vec3(.13,.135,.147)*pow(max(0.,dot(R,normalize(vec3(-.69,.13,.71)))),82.)*(.46+.33*day);
-  // A thin lip, cooler than the reflector. Individual red lens
-  // prisms merge into a legible filament when viewed from behind.
-  float opticBand=exp(-abs(v-.727)*18.)*(.42+.58*flute);
-  float lowerEdge=exp(-abs(v-.079)*36.);
-  vec3 flare=vec3(1.,.112,.024)*float(tail||positionOnly)+vec3(1.,.29,.041)*float(amber)+
-               vec3(1.,.934,.729)*float(clear)+vec3(1.,.047,.011)*float(stop);
-  color+=flare*watts*(.097*opticBand+.033*lowerEdge+.26*exp(-dot(q,q)*8.))*(1.-.83*side);
-  color+=vec3(.039,.045,.054)*window*flute*rim;
-  color+=dye*(.059+.091*day)*(.54+prism)*rim;
-  color*=.76+.24*smoothstep(.0,.024,edge);
+  if(passive>0.){
+   vec2 cell=coord*l.size/.0032,k=fract(vec2(cell.x+.5*floor(cell.y),cell.y))-.5;
+   float fine=1.-smoothstep(.3,.9,fwidth(cell.x)+fwidth(cell.y));
+   float corner=mix(.5,.5+.9*k.x*sign(k.y)+.35*k.y,fine);
+   vec3 around=nearbyLight((vec4(N,0.)*viewMatrix).xyz);
+   color=mix(color,tint*(around*(.3+.8*corner)+.05*watts),passive);
+  }
+  // The moulded edge round each cell is thicker and lets less light out.
+  color*=(.30+.70*smoothstep(.0,.075,edge));
+  color+=tint*nearbyLight((vec4(N,0.)*viewMatrix).xyz)*.3*line(edge-.03,.007);
+  float grain=fract(52.982*fract(dot(floor(coord*vec2(613.,231.)),vec2(.06711,.005837))));
+  float salt=(1.-smoothstep(.0,.13,v))*(.14+.36*grain);
+  color=lampSkin(color,V,N,salt);
+  color=mix(color,nearbyLight((vec4(N,0.)*viewMatrix).xyz)*vec3(.5,.5,.48),salt*.5);
+  if(broken>.5)color=shatter(color,coord*vec2(4.6,2.8)+code*3.3);
   gl_FragColor=vec4(color,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }
 `
 export function tailAssembly(opts){
- const {body,loft,mesh,indicators,old,wagon,day,gpu,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs}=opts
+ const {body,loft,mesh,indicators,old,wagon,day,gpu,around,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs}=opts
  const model=(old?240:740)+(wagon?5:4),layout=rearLayouts[model]
  const sections=[]
  const bus={day,stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0},estate:{value:+wagon},early:{value:+old}}
- const glass=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:bus}):null
+ const glass=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:Object.assign(bus,around?.uniforms)}):null
  body.userData.rear.bus=bus
  const div=wagon?(old?[.517,.628,.7,.767,.867]:[.516,.63,.707,.776,.888]):(old?[.518,.625,.738]:[.53,.639,.747])
  const lo=div[0],hi=div.at(-1),x0=old?.342:.304

@@ -3,14 +3,18 @@ import {halls,shelters,trucks} from './site.js'
 // What can stand between the camera and the car. The camera must not end up
 // inside a shop, a lorry or a heap of snow, and the car has to be in sight.
 const {abs,max,min}=Math
-const solid=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w,h]),...trucks.map(([x,z,l,turn])=>turn?[x,z,l,1.3]:[x,z,1.3,l]),...shelters.map(([x,z])=>[x,z,2.7,1.45]),[-15.2,-197.2,6.3,4.1],[-4.6,-198.7,1.35,2.8]]
+const solid=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w,h]),...trucks.map(([x,z,l,turn])=>turn?[x,z,l,1.3]:[x,z,1.3,l]),[-15.2,-197.2,6.3,4.1],[-4.6,-198.7,1.35,2.8]]
+// The shelters for trolleys can be knocked down. watch() is told which boxes to
+// look at, and one that has fallen says so with off.
+let huts=shelters.map(([x,z])=>[x,z,2.7,1.45])
+export const watch=list=>{huts=list}
 const MARGIN=.42
 // How much of the way from the car at x and z out to another place is free of
 // walls, from nothing to one.
 export function free(x,z,ex,ez){
  const dx=ex-x,dz=ez-z;let t=1
- for(const [a,b,w,h] of solid){
-  if(abs(a-x)>w+14||abs(b-z)>h+14)continue
+ for(const list of [solid,huts])for(const o of list){
+  const [a,b,w,h]=o;if(o.off||abs(a-x)>w+14||abs(b-z)>h+14)continue
   let from=-1e9,to=1e9
   for(const [p,d,m,s] of [[x,dx,a,w+MARGIN],[z,dz,b,h+MARGIN]]){
    if(abs(d)<1e-6){if(abs(p-m)>s)from=2;continue}

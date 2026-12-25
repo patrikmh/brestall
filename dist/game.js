@@ -1,5 +1,9 @@
 import {backlight,coldSky,sideGlass,ninetiesSideGlass,glWheelCover,ninetiesScreens} from './glasslite.js'
 import {carShade,casterMesh} from './occlusion.js'
+import {surroundView} from './nearby.js'
+import {pressSeams} from './seams.js'
+import {finishSkin} from './skin.js'
+import {pressedGlass} from './lampglass.js'
 import {lacquer,setPigment,trimFinish,glazing,roofEdge,updatePatina} from './lacquer.js'
 import {makeLampRig,rearLens} from './lamps.js'
 import {finishRegistration} from './registration.js'
@@ -11,7 +15,8 @@ import {sprayedLines,springPoles} from './courses.js'
 import {scoreboard} from './scoreboard.js'
 import {createFeats} from './feats.js'
 import {openAlbum} from './album.js'
-import {createSnowmen} from './snowmen.js'
+import {createSnowmen,blotsFor} from './snowmen.js'
+import {createBlots} from './blots.js'
 import {rearStickers} from './decals.js'
 import {lastTree} from './spruce.js'
 import {createFilm,deepColour} from './film.js'
@@ -43,6 +48,8 @@ import {parkFleet,MIRROR} from './fleet.js'
 import {openGarage,factoryPaint} from './garage.js'
 import {thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
+import {createStage} from './stage.js'
+import {createMenu,trims} from './menu.js'
 import {DriveFeedback} from './haptics.js'
 import {survey,woods,obstacles as siteObstacles,masts,lampSites,zones} from './site.js'
 import {groundMesh} from './groundmesh.js'
@@ -58,9 +65,13 @@ import {nineties,alloyWheel} from './nineties.js'
 import {series940} from './series940.js'
 import {series850} from './series850.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
-import {engineLabel} from './specifications.js'
 import {Chassis,pedalRate} from './chassis.js'
-import {Driveline} from './driveline.js'
+import {createCrash,formOf,crumpled,heft} from './crash.js'
+import {createBreakables} from './breakables.js'
+import {createShards} from './shards.js'
+import {createDamage} from './damage.js'
+import {free,watch} from './sightline.js'
+import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
 import {createMotor,preloadMotor} from './motor.js'
 import {surroundings} from './road-audio.js'
@@ -71,6 +82,8 @@ import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
 import * as T from './three.module.js'
+// Let the curtain start to move before everything is built in one go.
+await globalThis.curtain?.building()
 const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.16,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
 document.body.prepend(R.domElement)
 const isTouch=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches
@@ -262,6 +275,9 @@ function rounded(o,x,y,z,w,h,d,m,r=.012,n=1){
  return mesh(o,new RoundedBoxGeometry(w,h,d,R.isWebGLRenderer&&(!isTouch||r>.026)?n:1,r),m,x,y,z)
 }
 function tube(o,pts,r,m,closed=false){
+ // Thin dark lines on the paint are gaps between panels. They are made last,
+ // when the skin they lie on is finished.
+ if(m.userData?.joints&&r<.0049)return m.userData.joints.push(closed?[...pts,pts[0]]:pts)
  let path=new T.CatmullRomCurve3(pts.map(p=>new V(...p)),closed,'catmullrom',.16)
  return mesh(o,new T.TubeGeometry(path,Math.max(3,pts.length*2),r,R.isWebGLRenderer?7:4,closed),m)
 }
@@ -273,65 +289,19 @@ function loft(o,profiles,material){
   if(i&&j)faces.push(a-width-1,a-width,a,a-width-1,a,a-1)
  }
  let g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(faces);g.computeVertexNormals()
+ g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(faces);g.computeVertexNormals();g.userData.grid=[profiles.length,width]
  return mesh(o,g,material)
 }
 const std=(color,roughness=.45,metalness=.1,extras={})=>new T.MeshStandardMaterial({color,roughness,metalness,...extras})
 const rubber=std(0x101217,.78,0),mould=std(0x171820,.47,.12),alloy=std(0xa6abad,.24,.8),bright=std(0xd5d9de,.13,.86),shadowTrim=std(0x090b0f,.65,.14)
-const lens=canvas(256,128,(c,w,h)=>{
- let g=c.createRadialGradient(127,66,2,127,66,146);g.addColorStop(0,'#fff');g.addColorStop(.24,'#eeeeee');g.addColorStop(.66,'#aaa');g.addColorStop(1,'#676767');c.fillStyle=g;c.fillRect(0,0,w,h)
- for(let i=0;i<256;i+=9){c.fillStyle='#1114';c.fillRect(i,0,2,h);c.fillStyle='#fffa';c.fillRect(i+2,0,1,h)}
- for(let j=0;j<h;j+=8){c.fillStyle='#fff5';c.fillRect(0,j,w,1);c.fillStyle='#1114';c.fillRect(0,j+5,w,2)}
-})
-// Prismatic lens and reflector behind the filament.
-const litLens=canvas(256,128,(c,w,h)=>{
- c.translate(128,64);c.scale(1.48,1)
- let g=c.createRadialGradient(0,0,1,0,0,91)
- for(let [r,col] of [[0,'#fffada'],[.065,'#fff9d8'],[.11,'#ffd3ab'],[.21,'#fd6341'],[.32,'#eb3220'],[.51,'#c5160d'],[.69,'#aa0f12'],[.84,'#760607'],[1,'#340105']])g.addColorStop(r,col)
- c.fillStyle=g;c.fillRect(-90,-65,180,130)
- for(let k=6;k<=74;k+=7){
-  c.strokeStyle=k<26?'#ffcd9088':'#fa621957';c.lineWidth=2;c.beginPath();c.arc(0,0,k,0,2*pi);c.stroke()
- }
- for(let x=-86;x<=86;x+=7){c.fillStyle='#ffbe9d66';c.fillRect(x,-64,1,128);c.fillStyle='#1602005e';c.fillRect(x+4,-64,2,128)}
- for(let h=-62;h<64;h+=9){c.fillStyle='#3b0f2144';c.fillRect(-90,h,180,2)}
-})
+// Coloured glass over a bulb, for the lamps that are not part of the large
+// clusters. The strength of the lamp is that of the emission.
 function lensMat(color,lum){
- const m=std(color,.191,.19,{map:R.isWebGLRenderer?lens:null,emissive:color,emissiveIntensity:lum,emissiveMap:R.isWebGLRenderer?lens:null})
- if(!R.isWebGLRenderer)return m
- m.customProgramCacheKey=()=> 'pressed-lens-3'
- m.onBeforeCompile=shader=>{
-  shader.uniforms.skylight=climate.day
-  shader.fragmentShader='uniform float skylight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',[
-   'vec2 glassUV=vMapUv;',
-   'vec2 flutes=glassUV*vec2(23.,13.);',
-   'vec2 resolve=1.-smoothstep(vec2(.28),vec2(.89),fwidth(flutes));',
-   'vec2 optic=cos(flutes*6.283185)*resolve;',
-   'float border=min(min(glassUV.x,glassUV.y),min(1.-glassUV.x,1.-glassUV.y));',
-   'float cap=1.-smoothstep(.0,.051,abs(glassUV.y-.907));',
-   'float core=exp(-19.*dot(glassUV-.5,glassUV-.5));',
-   'float nV=abs(dot(normal,normalize(vViewPosition)));',
-   'vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);',
-   'float sky=smoothstep(.03,.25,reflected.y);',
-   'float mirror=exp(-abs(reflected.y-.17-.029*optic.x)*13.);',
-   'outgoingLight*=1.+.118*optic.x+.09*optic.y+.082*optic.x*optic.y;',
-   'outgoingLight+=diffuse*(.085+.26*skylight)*(.46+.52*core+.28*sky+.097*optic.x);',
-   'outgoingLight+=vec3(.124,.163,.22)*(.46*mirror+.39*sky+.59*cap+.32*pow(1.-nV,2.))*(.36+.64*skylight);',
-   'outgoingLight*=.58+.42*smoothstep(.005,.052,border);',
-   '#include <opaque_fragment>'
-  ].join('\n'))
- }
- return m
+ const m=std(color,.191,.19,{emissive:color,emissiveIntensity:lum})
+ return R.isWebGLRenderer?pressedGlass(m,()=>around,climate.day):m
 }
-const clearPrism=R.isWebGLRenderer?canvas(256,144,(c,w,h)=>{
- c.translate(128,72);c.scale(1.43,1)
- let g=c.createRadialGradient(0,0,1,0,0,92)
- for(let [v,k] of [[0,'#fff'],[.14,'#fffce7'],[.37,'#e3dbcd'],[.63,'#877e6b'],[1,'#23202a']])g.addColorStop(v,k)
- c.fillStyle=g;c.fillRect(-94,-72,188,144)
- for(let z=6;z<80;z+=7){c.beginPath();c.arc(0,0,z,0,pi*2);c.strokeStyle='#fffb';c.stroke()}
- for(let j=-88;j<90;j+=6){c.fillStyle='#25232980';c.fillRect(j,-72,2,144)}
- for(let j=-72;j<72;j+=8){c.fillStyle='#fff7';c.fillRect(-90,j,180,1.4)}
-}):null
-let unlitRed=lensMat(0xc50b12,.202)
+const unlitRed=lensMat(0xc50b12,.03)
+unlitRed.userData.shared=true
 // Salt drops left by the tyres, from small pinheads to thicker aggregates.
 const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  let state=17293,random=()=>((state=(1664525*state+1013904223)>>>0)/4294967296)
@@ -349,7 +319,7 @@ const drops=R.isWebGLRenderer?canvas(1024,512,(c,w,h)=>{
  }
 }):null
 if(drops){drops.wrapS=drops.wrapT=T.RepeatWrapping;drops.colorSpace=T.NoColorSpace;drops.anisotropy=4}
-const shade=carShade({R,climate,coarse:isTouch})
+const around=surroundView({R,coarse:isTouch}),shade=carShade({R,climate,coarse:isTouch,around})
 // The windows are drawn once more into the depth of the picture. Otherwise the
 // snow smoke on the far side would lie on top of the panes, cut out around the
 // seats and the wires of the heated rear window.
@@ -366,26 +336,27 @@ function weather(m,glass=false,body=null,old=false,wagon=false){
 const steeringFace=R.isWebGLRenderer?new T.MeshBasicMaterial({map:loader.load('./art/r-sport.webp'),alphaTest:.5,color:0xbbbbc0}):null
 if(steeringFace)steeringFace.map.colorSpace=T.SRGBColorSpace
 const rearIndicators=[lensMat(0xff7108,.15),lensMat(0xff7108,.15)]
-for(let m of rearIndicators){m.userData.shared=true;m.emissive.set(0xff9215)}
+for(let m of rearIndicators){m.userData.shared=true;m.userData.road=false;m.emissive.set(0xff9215)}
 const shield=canvas(384,384,makeMedallion)
 const shield90=canvas(384,384,(c,w,h)=>makeMedallion(c,w,h,true))
 shield90.anisotropy=4
 shield.anisotropy=4
-const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day})
-const optics90=createNinetiesOptics({gpu:!!R.isWebGLRenderer,day:climate.day,powerBeam:frontUnit.powerBeam})
+const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day,around})
+const optics90=createNinetiesOptics({gpu:!!R.isWebGLRenderer,day:climate.day,powerBeam:frontUnit.powerBeam,around})
 function build(model,color){
  const vintage=classicSpecs[model],modern=nineties[model],direct=vintage||modern,spec=direct||variants[model]
  const wagon=model%10===5,old=model<500||model===544,ax=spec.base*.5
  let car=group(scene),body=group(car),wheels=[],tails=[],red=lensMat(0xdd0a05,1.96)
- if(R.isWebGLRenderer){red.emissiveMap=litLens;red.emissive.set(0xffdfd1)}
- const brakeChamber=lensMat(0x9f0011,.08),backChamber=lensMat(0xe1e6e5,.054)
- if(R.isWebGLRenderer){
-  brakeChamber.emissiveMap=litLens;brakeChamber.emissive.set(0xffcec1)
-  backChamber.emissiveMap=clearPrism;backChamber.emissive.set(0xfff8e6)
- }
+ const brakeChamber=lensMat(0xac0b05,.08),backChamber=lensMat(0xe1e6e5,.054)
  for(const m of [backChamber,brakeChamber,red])m.userData.shared=true
  const stops=[],backs=[]
  if(direct)body.userData.classic=direct
+ // The probe around the car holds the real surroundings, so the wing mirrors
+ // show the shop, the lamps and the forest without a shader of their own.
+ if(R.isWebGLRenderer){
+  const wing=body.userData.wingGlass=around.attach(std(0x8198a8,.078,.907,{envMapIntensity:1.98,side:T.DoubleSide}))
+  wing.userData.shared=true
+ }
  body.userData.model=model
  body.userData.rear={red,brakeChamber,backChamber,stops,backs,turns:[]}
  body.userData.residue={value:new T.Vector4(.043,.043,0,0)}
@@ -400,7 +371,8 @@ function build(model,color){
  const screens=modern&&!R.isWebGLRenderer?ninetiesScreens(canvas,model):null
  const sedan240=model===244
  const width=old?.884:.895,top=old?1.423:1.408
- const gap=std(0x090a0d,.38,.12,{side:T.DoubleSide})
+ const gap=std(0x090a0d,.38,.12,{side:T.DoubleSide}),joints=[]
+ if(R.isWebGLRenderer)gap.userData.joints=joints
  let highStop
  if(direct){
   const fittings=classicTrim({T,model,body,box,rounded,gpu:R.isWebGLRenderer,mesh,canvas,std,gap,bright,mould})
@@ -408,7 +380,7 @@ function build(model,color){
   const lamps=modern?optics90.get(modern.fwd):{headlamp:frontUnit.round,driving:frontUnit.driving}
   make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,screens,
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
-   unlitRed,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
+   unlitRed,lens:lensMat,wing:body.userData.wingGlass,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
   body.userData.rear.bus={stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0}}
   const {front,rear,brake,reverse}=body.userData.classicLights
   const stop=brake||rearLens(body,brakeChamber)||rear
@@ -932,7 +904,7 @@ function build(model,color){
  }else{
  label(body,-.49,hy,hz,.336,.087,'VOLVO','#f6f5f0')
  label(body,.485,hy,hz,.295,.084,old?'240 GL':'740 GLE','#eee5d9')}
- tailAssembly({body,loft,mesh,deckEdge,indicators:rearIndicators,old,wagon,day:climate.day,gpu:!!R.isWebGLRenderer,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs})
+ tailAssembly({body,loft,mesh,deckEdge,indicators:rearIndicators,old,wagon,day:climate.day,gpu:!!R.isWebGLRenderer,around,paint,gap,rubber,mould,alloy,bright,red,brakeChamber,backChamber,unlitRed,glow,tails,stops,backs})
  const flapAngle=wagon?(old?-.347:-.246):-.113
  const flapY=wagon?(old?.274:.253):.221,flapZ=ax+(wagon?.399:.387)
  for(let s of [-1,1]){
@@ -1028,7 +1000,7 @@ function build(model,color){
     c.fillStyle='#45464a';c.fillText(word[i],0,-r);c.restore()
    }
   }
-  stamp('VINTER  •  NORD',0,.116,23,213)
+  stamp('NOKIAN TYRES',0,.128,25,211)
   stamp(modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
   for(let k of [-1,1])for(let i=-5;i<=5;i++){
    c.save();c.rotate(k*pi*.5+.068*i);c.fillStyle=i%2?'#333741':'#1c1c21';c.fillRect(-2,-236,4,19);c.restore()
@@ -1184,8 +1156,10 @@ function build(model,color){
  // Keep the solid shell for shadow and occlusion passes. It follows the same
  // calibration as the visible panels and is then stored away from the scene.
  // The shadow maps are redrawn while driving and leave out the seats.
+ if(R.isWebGLRenderer)for(const surface of [paint,glass])finishSkin({body,paint:surface})
  const hidden=R.isWebGLRenderer?{caster:casterMesh(body),silhouette:casterMesh(body,body.children.filter(o=>o.userData.cabin))}:{}
  for(const m of Object.values(hidden))body.add(m)
+ if(R.isWebGLRenderer){gap.userData.joints=null;pressSeams({body,paint,joints,mesh,cord:pts=>tube(body,pts,.003,gap)})}
  fuse(body);batchSolids(body,null,{body,old,wagon})
  if(!direct)calibrate(body,spec,T,cube)
  for(const [name,m] of Object.entries(hidden)){body.remove(m);body.userData[name]=m.geometry}
@@ -1202,14 +1176,6 @@ function build(model,color){
 // Keep the initial garage footprint unchanged on phones. Each added car is
 // built on its first selection and then reused on subsequent visits.
 const cars=models.map((m,i)=>variants[m]?build(m,factoryPaint[i]):null)
-// Describe the base car without replacing the driver's choice of trim.
-const manners={
- 544:'Kvick · stark motorbroms',144:'Mjuk · livlig vid gaslyft',145:'Mjuk · lugn i kurvor',
- 244:'Direkt · lätt att ställa ut',245:'Stadig · bra bakgrepp',
- 744:'Fast · rapp på gasen',745:'Stabil · lång sladd',
- 940:'Sedan · bakhjulsdrift',945:'Kombi · bakhjulsdrift',
- 850:'Sedan · framhjulsdrift',855:'Kombi · framhjulsdrift'
-}
 function select(n){
  choice=(n+models.length)%models.length
  if(!cars[choice]){
@@ -1219,7 +1185,6 @@ function select(n){
  cars.forEach((v,i)=>{if(v)v.car.visible=i===choice})
  ;({car,body,wheels,tails}=cars[choice])
  $('model').textContent=modelName(models[choice])
- $('manners').textContent=manners[models[choice]]
  tune();reset();garage?.sync();if(garage)decorate()
 }
 const poles=masts.map(([x,z])=>new T.Vector2(x,z))
@@ -1228,8 +1193,9 @@ function noise(n,a){let v=Array.from({length:n*n},rnd);for(let i=0;i<size*size;i
 noise(8,132);noise(20,65);noise(60,25);noise(160,16);noise(512,17)
 let map=new T.DataTexture(data,size,size,T.RedFormat);map.magFilter=map.minFilter=T.LinearFilter;map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
 const plan=survey(),pack=makeSnowpack(data,plan),obstacles=siteObstacles(),trees=woods(plan)
-for(const t of trials)for(const [x,z] of t.signs)obstacles.push([x,z,.08,.08])
-for(const [x,z,,,solid] of trees)if(solid)obstacles.push([x,z,.16,.16])
+// Where the kit builds the world the signs can be knocked down, see breakables.js.
+if(!daylight)for(const t of trials)for(const [x,z] of t.signs)obstacles.push([x,z,.08,.08,'post'])
+for(const [x,z,,,solid] of trees)if(solid)obstacles.push([x,z,.16,.16,'tree'])
 function snow(x,z){
  let u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v)
  let cell=(a,b)=>data[(a&511)+((b&511)<<9)]
@@ -1260,7 +1226,7 @@ worn.wrapS=worn.wrapT=T.RepeatWrapping;worn.anisotropy=4;worn.colorSpace=T.NoCol
 
 // Everything about the car that lights or shades its surroundings.
 const lampRig=makeLampRig()
-const uni={...lampRig.uniforms,pos:{value:new T.Vector2},dir:{value:new T.Vector2},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4}}
+const uni={...lampRig.uniforms,pos:{value:new T.Vector2},dir:{value:new T.Vector2},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4},alive:{value:new T.Vector4(1,1,1,1)}}
 const axlePoints={value:new V(.735,.73,1.385)}
 const maps=daylight?planTextures(plan):null,terrain=daylight?makeTerrain(R,isTouch,maps.map):null,surfaces=daylight?snowTextures(R,isTouch):null
 const wheelMarks=daylight?wheelTracks(R,isTouch):null,seconds={value:0}
@@ -1334,9 +1300,10 @@ function bake(){
  if(!ground.material.uniforms.mixed.value){
   for(const [name,texture] of Object.entries(mixSurfaces(R,photos,worn,map,isTouch)))ground.material.uniforms[name].value=texture
  }
- if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight();snowmen.aim(daylight.uniforms.keyDir.value)}
+ if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight();snowmen.aim(daylight.uniforms.keyDir.value);blots.aim(daylight.uniforms.keyDir.value)}
  probe.position.set(x,1.25,z);sky.position.copy(probe.position);car.visible=false
  probe.update(R,scene);car.visible=true;scene.environment=env.texture;scene.environmentIntensity=.58
+ around.whole(outside(),x,z)
 }
 scene.userData.bake=bake;scene.userData.refresh=()=>{captured=false;relight=true}}
 // Everything solid that stands still throws a shadow on the snow.
@@ -1360,7 +1327,9 @@ const air=film&&createAir({R,coarse:isTouch,film,rig,light:lightField,ground:sno
 if(film)windSheets(air,lightField,firn,pack.texture,isTouch)
 if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
 const swayPoles=world?springPoles(world.course):null
-const snowmen=createSnowmen({kit:world?.kit,at:world?above:(x,z)=>pack.sample(x,z),scene,uniforms:shared,burst:burstSnow,simple(m,balls){
+// Shadows under what moves on the snow: lumps, trolleys and the like.
+const blots=world?createBlots({scene,uniforms:shared,at:above,fixed:blotsFor(isTouch),shared:isTouch?36:96}):null
+const snowmen=createSnowmen({kit:world?.kit,at:world?above:(x,z)=>pack.sample(x,z),scene,uniforms:shared,burst:burstSnow,blots,coarse:isTouch,simple(m,balls){
  const g=group(scene);g.position.set(m.x,m.y,m.z);for(const [y,r] of balls)mesh(g,new T.SphereGeometry(r,12,9),std(0xe9eef4,.9),0,y,0);return g
 }})
 if(world)rig.ground=above
@@ -1401,8 +1370,11 @@ function skyChange(hour,weather){
  lastReflection=-1;scene.userData.refresh?.()
 }
 skyChange(16.5,2)
+// The flakes are kept where the camera looks. On the road that is ahead.
+const gaze=new V
 function blizzard(dt){
- snowfall?.(dt,{amount:mode<2?0:mode===2?.5:1,storm:climate.storm.value,time,view:playing?view:atan2(cam.position.x-x,cam.position.z-z),vx:playing?vx:0,vz:playing?vz:0,rush:playing&&!overlay?rig.stretch:0})
+ if(!playing||stage.leads)cam.getWorldDirection(gaze);else gaze.set(-sin(view),0,-cos(view))
+ snowfall?.(dt,{amount:mode<2?0:mode===2?.5:1,storm:climate.storm.value,time,view:atan2(-gaze.x,-gaze.z),vx:playing?vx:0,vz:playing?vz:0,rush:playing&&!overlay?rig.stretch:0})
  if(!numSnow)return
  let squall=climate.storm.value,wind=.31+squall*(4.1+1.6*sin(time*1.3)),lift=min(1,speed*.08)
  for(let j=0;j<numSnow;j++){
@@ -1474,24 +1446,34 @@ R.domElement.onwheel=e=>{
 R.domElement.ondblclick=()=>{if(!playing&&!overlay)homeView()}
 let playing=false,keys={},axis=0,muted=false,motor=null,impact=0
 const tunes=models.map(()=>0)
+// The car and the tunes are the same as last time.
+const parked=(()=>{try{return testing?{}:JSON.parse(localStorage.getItem('brestall-car-1'))??{}}catch{return {}}})()
+models.forEach((id,i)=>{const t=parked.trims?.[id];if(t===1||t===2)tunes[i]=t})
 function tune(){
  trim=tunes[choice]
- $('trimName').textContent=['Original','Turbo','Busbygge'][trim]
- $('powertrain').textContent=engineLabel(models[choice],trim)
+ $('trimName').textContent=trims[trim]
+ menu.car(models[choice],trim)
+ if(!testing)try{localStorage.setItem('brestall-car-1',JSON.stringify({model:models[choice],trims:Object.fromEntries(models.map((id,i)=>[id,tunes[i]]).filter(([,t])=>t))}))}catch{}
 }
-$('tune').onclick=()=>{tunes[choice]=(trim+1)%3;tune();garage?.sync()}
-$('prev').onclick=()=>select(choice-1)
-$('next').onclick=()=>select(choice+1)
-let blocked=false,overlay=false,garage
+const menu=createMenu({get:$,best:()=>referee.saved})
+$('tune').onclick=e=>{const pick=e.target.closest?.('[data-trim]');tunes[choice]=pick?+pick.dataset.trim:(trim+1)%3;tune();garage?.sync()}
+// The camera loses its focus, and finds the next car. Quick taps add up.
+let ahead=0
+const browse=d=>{ahead+=d;stage.refocus(()=>{const n=choice+ahead;ahead=0;select(n)})}
+$('prev').onclick=()=>browse(-1)
+$('next').onclick=()=>browse(1)
+let blocked=false,overlay=false,garage,stage
 const feedback=new DriveFeedback({mobile:isTouch||globalThis.navigator?.maxTouchPoints>0})
 const controller=createGamepadInput()
 let controls=null,unfocused=false,preferPhone=false
+let leafed=0
 function readControls(){
  if(testing||unfocused||document.hidden)return
  controls=controller.poll()
  if(controls.active)preferPhone=false
  feedback.device(controls.pad,preferPhone)
  if(overlay)garage?.syncFeedback()
+ if(stage?.leads){if(controls.start||controls.hand)stage.begin();return}
  if(controls.start){
   if(album.shown)album.close()
   else if(overlay)garage?.close()
@@ -1501,7 +1483,12 @@ function readControls(){
  }
  if(overlay)return
  if(controls.lights)toggleLights()
- if(playing&&controls.reset)restart()
+ if(playing){if(controls.reset)restart();return}
+ // In the menu the stick leafs through the cars, one for each push, and A drives.
+ const way=abs(controls.steer)>.6?Math.sign(controls.steer):0
+ if(way&&way!==leafed)browse(way)
+ leafed=way
+ if(controls.hand)show(true)
 }
 const handbrake=()=>!!(keys.Space||controls?.hand||sticks.hand)
 function audioState(state){
@@ -1525,6 +1512,7 @@ let trip=0,footBrake=false
 const indicatorPhase=()=>signal&&(time-signalStart)%.733<.37?signal:0
 if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor()
 function updateMotor(ignition=false,now){
+ if(stage?.leads)return
  const pop=driveUnit.takePop()
  if(pop){exhaustFlash.fire(pop);bang=pop}
  if(now!==undefined&&!testing&&!unfocused&&!document.hidden)
@@ -1534,20 +1522,24 @@ function updateMotor(ignition=false,now){
   session:trip,model:models[choice],ignition,trim,boost:trim?driveUnit.spool:0,
   rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
-  storm:climate.storm.value,camera:rig.view,chime
+  storm:climate.storm.value,camera:rig.view,chime,crash:noises.length?noises:null,alarm:wailing
  })
- impact=chime=pat=0
+ impact=chime=pat=wailing=0;noises=[]
 }
 function clear(){
  controller.reset();feedback.stop();keys={};axis=0
  sticks.clear();driveUnit.cancel();exhaustFlash.clear()
 }
+// The driver sits in the car when it moves.
+const aboard=on=>{for(const c of cars)if(c?.body.userData.driver)c.body.userData.driver.visible=on}
 function show(on){
+ stage?.settle()
  homeView();playing=on
- for(const c of cars)if(c?.body.userData.driver)c.body.userData.driver.visible=on
+ aboard(on)
  if(!R.isWebGLRenderer)resize()
  $('menu').hidden=on;$('hud').hidden=!on
- clear();reset();sound(on)
+ clear();reset();sound(on);stage?.turn(on)
+ menu.results();if(!on)menu.sweep()
 }
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
@@ -1567,6 +1559,7 @@ if(k==='KeyC'&&playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.cy
 if(k==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.toggleDials();return}
 if(k==='KeyP'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){meter.toggle();return}
 if(!e.repeat&&(k==='KeyV'||k==='KeyF'&&!playing)){garage?.open(k==='KeyF');return}
+if(!playing&&!e.repeat&&k==='KeyU'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.openTrials();return}
 if(!e.repeat&&(k==='KeyQ'||k==='KeyE'))indicate(k==='KeyQ'?-1:1)
 if(k=='Space'||k.startsWith('Arrow')||k=='Enter')e.preventDefault()
 if(!playing){if(e.repeat)return;if(k==='KeyR'||k==='Escape')homeView();if(k==='KeyH')toggleLights();if(k=='Enter'||k=='Space'||k=='KeyW'||k=='ArrowUp')show(true);if(k=='ArrowLeft')$('prev').click();if(k=='ArrowRight')$('next').click();if(k=='KeyT')$('tune').click()}
@@ -1687,7 +1680,7 @@ const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
 let chime=0,bang=0,pat=0
 const before=[0,0]
 // Badges to win at any time while driving about, and their page.
-const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>nearby(a,b),parked:obstacles.slice(standing),men:snowmen.men,
+const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>closeTo(a,b),parked:obstacles.slice(standing),men:snowmen.men.filter(m=>!m.pin),
  saved:(()=>{try{return JSON.parse(localStorage.getItem(BADGES))}catch{return null}})(),keep:saved=>{try{localStorage.setItem(BADGES,JSON.stringify(saved))}catch{}}})
 // They also sit as stickers on the rear window of the car.
 const vinyl=film?rearStickers({scene,coarse:isTouch,material:map=>{const m=std(0xffffff,.42,0,{map,alphaTest:.4,alphaToCoverage:true});shade.attach(m);return m}}):null
@@ -1695,16 +1688,158 @@ const decorate=()=>vinyl?.apply(body,badges.saved.won)
 const spruce=world?lastTree({woods:world.woods,scene,std,shade,at:above,spot:[199.3,52]}):null
 if(badges.got('granen'))spruce?.stand()
 const album=openAlbum({get:$,game:badges,onOpen(b){if($('glass').hidden)rest(b)}})
+// Dents, see damage.js. The paint is cut most finely, the inside not at all.
+const damage=world?createDamage({fits(mesh){
+ const m=mesh.material,k=Array.isArray(m)?'':m.customProgramCacheKey?.()??''
+ if(/fleet/.test(k))return {cell:9}
+ if(mesh.parent?.userData.turned)return null
+ if(m.isShaderMaterial||/pressed-glass/.test(k))return {cell:.09,lens:true}
+ return {cell:mesh.userData.cabin?9:/lacquer/.test(k)?.13:/trim/.test(k)?.26:/glazing/.test(k)?.24:mesh.geometry.attributes.position.count<400?.12:9}
+}}):null
+const measures={}
+// Lamps that are broken don't shine, and neither does what they lit.
+function darken(){
+ const gone=s=>!!damage?.lampAt(body,s.position)?.broken,r=body.userData.rear
+ frontUnit.darken(body,gone);for(const s of [...tails,...r.stops,...r.backs,...r.turns])s.userData.dead=gone(s)
+ const works=(side,front)=>+!damage?.lamps(body).some(l=>l.broken&&l.side===side&&(l.z<0)===front&&l.main)
+ uni.alive.value.set(works(1,true),works(-1,true),works(1,false),works(-1,false))
+}
+// The bumpers and the mirrors first hang by one end and then fall off. Which
+// pieces they are is told by where they sit on the body.
+const fallen={front:0,rear:0},steam={left:0,due:0},dented=new Set
+const bumperAt=front=>{
+ const f=forms[choice],wide=q=>q.x1-q.x0>1.5,there=q=>q.y1<.668&&(front?q.z1<.8-f.nose&&q.z0<.3-f.nose:q.z0>f.tail-.85&&q.z1>f.tail-.35),near=q=>q.y0>.16&&q.y1>.36&&there(q)
+ // The beam goes all the way across. What starts above it is grille or badge.
+ let top=0,low=1;for(const p of damage.survey(body).parts)if(!p.lens)for(const q of p.pieces??[])if(wide(q)&&near(q)){top=max(top,q.y1);low=min(low,q.y0)}
+ // Its lower lip and the opening in it go along. The tow bar stays.
+ return q=>there(q)&&(wide(q)?near(q)||q.y0>low-.07:q.y0<top-.012&&(near(q)||front&&q.y0>low-.02&&q.z0<.1-f.nose))
+}
+const mirrorAt=side=>q=>q.x0*side>.70&&q.x1*side>.70&&q.y0>.80&&q.y1<1.2&&q.z0>-1.1&&q.z1<-.35
+function drop(inside,kind,mass,push){
+ const off=damage.tear(body,inside);if(!off)return false
+ const g=new T.Group,wide=body.scale.x,m=off.box.min,n=off.box.max,mid=[(m.x+n.x)/2*wide,(m.y+n.y)/2,(m.z+n.z)/2],half=[(n.x-m.x)/2*wide,(n.y-m.y)/2,(n.z-m.z)/2]
+ // It still wears the finish of the car, which mirrors the small pictures of
+ // the surroundings. On this layer it is left out of them, see nearby.js.
+ for(const o of off.meshes){o.matrixAutoUpdate=false;o.frustumCulled=false;o.layers.set(1);g.add(o)}
+ g.matrixAutoUpdate=false;scene.add(g)
+ // A bumper has a bar across and an arm along each side.
+ const end=mid[2]<0?-1:1,boxes=kind==='bumper'?[[mid[0],mid[1],mid[2]+end*(half[2]-.09),half[0],half[1],.09],[mid[0]-half[0]+.04,mid[1],mid[2],.04,half[1]*.7,half[2]],[mid[0]+half[0]-.04,mid[1],mid[2],.04,half[1]*.7,half[2]]]:[[...mid,...half.map(v=>max(.02,v))]]
+ const spec={kind,mass,boxes,grip:.34,bounce:.2,hold:0},M=new T.Matrix4,q=new T.Quaternion,p=new V,one=new V(1,1,1)
+ car.updateMatrixWorld(true);const at=new V,turn=new T.Quaternion;body.matrixWorld.decompose(at,turn,new V)
+ const form=boxes.reduce((a,b)=>{const w=b[3]*b[4]*b[5];return [a[0]+b[0]*w,a[1]+b[1]*w,a[2]+b[2]*w,a[3]+w]},[0,0,0,0]),com=new V(form[0]/form[3],form[1]/form[3],form[2]/form[3])
+ spec.draw=b=>{q.set(...b.q);M.compose(p.set(b.x,b.y,b.z),q,one).multiply(new T.Matrix4().makeTranslation(-com.x,-com.y,-com.z)).scale(new V(wide,1,1));g.matrix.copy(M);g.updateMatrixWorld(true)}
+ spec.drop=()=>{scene.remove(g);for(const o of off.meshes)o.geometry.dispose()}
+ const w=com.clone().applyQuaternion(turn).add(at),c=cos(yaw),s=sin(yaw),fly=.5+.06*push.force,u=-push.nu*fly,v=-push.nv*fly
+ spec.draw(loose.adopt(spec,{x:w.x,y:w.y,z:w.z,q:turn.toArray(),vx:vx*.7+u*c+v*s,vy:.7+.05*push.force,vz:vz*.7-u*s+v*c,wx:(rnd()-.5)*2.4,wy:(rnd()-.5)*2.4,wz:(rnd()-.5)*3}));return true
+}
+function comeLoose(h,d){
+ const front=h.v<0,name=front?'front':'rear',before=fallen[name],side=Math.sign(h.u)||1
+ if(d.part==='side'||d.part==='corner'){if(abs(h.v+.7)<.75&&h.top>.9&&h.force>4)drop(mirrorAt(side),'mirror',1.4,h)}
+ if(d.part==='side')return
+ const now=fallen[name]=before+d.deep*(front?1:1.5)
+ if(now>.44&&before<9){if(drop(bumperAt(front),'bumper',9,h))fallen[name]=99}
+ else if(now>.17&&before<=.17){const a=.10+.35*d.deep;damage.hang(body,bumperAt(front),(X,Y,Z)=>{const far=max(0,X*side+.72);return [0,-far*a,(front?-1:1)*far*far*.022]})}
+ if(front&&d.deep>.13)steam.left=max(steam.left,min(1,d.deep*3)*26)
+}
+function strike(h){
+ if(!damage)return
+ // The body is a little narrower than it was drawn.
+ const wide=body.scale.x,f=forms[choice];Object.assign(measures,{w:f.w/wide,nose:f.nose,tail:f.tail})
+ const d=damage.dent(body,{...h,u:h.u/wide},measures)
+ // What was in the way flies in pieces: glass, lamps, plastic and paint.
+ const c=cos(yaw),s=sin(yaw),out=(tone,x0,y0,z0,n,fast)=>{
+  for(let i=0;i<n;i++){
+   const u=(x0+(rnd()-.5)*.3)*wide,v=z0+(rnd()-.5)*.12,a=(rnd()-.5)*fast*1.1-h.nu*fast*(.2+.6*rnd()),b=(rnd()-.5)*fast*1.1-h.nv*fast*(.2+.6*rnd())
+   shards.fling(tone,x+u*c+v*s,y0+(rnd()-.5)*.14,z-u*s+v*c,vx*.5+a*c+b*s,.6+fast*.45*rnd(),vz*.5-a*s+b*c)
+  }
+ }
+ const some=isTouch?.6:1
+ if(d.broken.length)hear('lamp',5+h.force*.4)
+ for(const l of d.broken){const n=Math.round(some*(l.main?16:7));l.z<0?out(l.main?'lens':'amber',l.x,l.y,l.z,n,1.4+h.force*.16):(out('red',l.x,l.y,l.z,n,1.4+h.force*.14),out('amber',l.x,l.y,l.z,n>>1,1.4+h.force*.14))}
+ if(d.deep>.03){const flakes=Math.round(some*min(14,4+d.deep*40));out(cars[choice].paint.color.toArray(),h.u/wide,min(.9,(h.low+min(h.top,1))/2+.1),h.v,flakes,1.2+h.force*.14);out('black',h.u/wide,.45,h.v,flakes>>1,1.2+h.force*.14)}
+ if(d.broken.length)darken()
+ if(d.deep>.02)comeLoose(h,d)
+ if(h.wide>.9&&(d.part==='nose'||d.part==='rear')){crush[d.part]=max(crush[d.part],d.deep*.85);hull=crumpled(f,crush.nose,crush.rear)}
+ if(d.deep>.03)dented.add(d.part==='nose'||d.part==='rear'?d.part:abs(h.nu)>.5?h.u<0?'left':'right':h.v<0?'nose':'rear')
+ return d
+}
+// The camera stands behind the car and never sees a broken nose. When the car
+// has come to rest after a crash it goes round to show it, until the driver
+// wants to go on.
+const peek={angle:0,want:0,still:9,seen(h){if(h.v<.9&&h.force>4)this.still=0},reset(){this.angle=this.want=0;this.still=9},
+ step(dt){
+  const busy=speed>.7||pedalDisplay!==0||abs(steer)>.3||handbrake()
+  if(busy){if(this.want)this.still=9;this.want=0;if(this.still<9)this.still=0}
+  else if(this.still<9&&(this.still+=dt)>1.1){
+   this.still=9;let best=.93
+   for(const w of [2.25,-2.25,1.6,-1.6]){const b=view+w,f=free(x,z,x+sin(b)*7.6,z+cos(b)*7.6);if(f>best){best=f;this.want=w;break}}
+  }
+  this.angle=approach(this.angle,this.want,this.want?1.5:6,dt);return this.angle
+ }}
+// The parked cars get their share: dents, bare metal where the snow was, and
+// some of them have an alarm.
+function wreck(p){
+ const h=p.hit,c=p.car,s=-sin(p.yaw),k=-cos(p.yaw),dx=h.x-c.x,dz=h.z-c.z
+ if(p.struck>1.6)hear('metal',p.struck,h.x,h.z)
+ if(p.struck>3.2)p.shed(true,(a,b,e,r)=>burstSnow(a,b,e,r,{vx:p.vx,vz:p.vz,speed:p.struck*.5}))
+ if(p.alarmed&&p.struck>1.2&&!(p.alarm>0))p.alarm=24
+ if(p.struck<1.6)return
+ const d=damage.dent(c.group,{u:dx*k-dz*s,v:dx*s+dz*k,nu:h.nx*k-h.nz*s,nv:h.nx*s+h.nz*k,wide:h.wide,low:.28,top:1.05,force:p.struck*.72},p.size)
+ if(d.deep>.03)for(let i=0;i<(isTouch?8:16);i++)shards.fling(i%3?'red':'lens',h.x+(rnd()-.5)*.8,.55+.3*rnd(),h.z+(rnd()-.5)*.8,(rnd()-.5)*4,1+2*rnd(),(rnd()-.5)*4)
+}
+// A tree that is hit lets go of the snow on its branches, a load at a time.
+const loads=[]
+function shower(h){
+ const tree=trees.reduce((a,b)=>hypot(b[0]-h.x,b[1]-h.z)<hypot(a[0]-h.x,a[1]-h.z)?b:a),tall=min(9,tree[2]),n=Math.round(min(isTouch?6:11,2+h.force))
+ for(let i=0;i<n;i++){const t=rnd(),a=rnd()*2*pi,r=(.35+.9*rnd())*(1.3-t)*tall*.17;loads.push({at:.04+.95*rnd()*t+.12*t,x:tree[0]+sin(a)*r,y:above(tree[0],tree[1])+tall*(.24+.58*t),z:tree[1]+cos(a)*r,r:.16+.3*rnd()})}
+}
+function unload(dt){for(let i=loads.length-1;i>=0;i--){const l=loads[i];if((l.at-=dt)>0)continue;loads.splice(i,1);burstSnow(l.x,l.y,l.z,l.r,{vx:0,vz:0,speed:0});hear('snow',2.5,l.x,l.z)}}
+let wailing=0,noises=[],shoved=false
+// What can be heard of something at this place: how loud and from which side.
+function hear(kind,force,px=x,pz=z){
+ const dx=px-x,dz=pz-z,d=hypot(dx,dz),f=force/(1+d*.10);if(f<.35)return
+ const same=noises.find(q=>q[0]===kind);if(same){same[1]=min(16,hypot(same[1],f));return}
+ if(noises.length<6)noises.push([kind,f,d>2?(cos(view)*dx-sin(view)*dz)/d:0])
+}
+function wail(p,dt){
+ p.alarm-=dt;const on=p.alarm>0&&p.alarm%.74>.37;p.car.own.awake.value=on?1.3:p.car.awake
+ if(p.alarm>0)wailing=max(wailing,1/(1+hypot(p.x-x,p.z-z)*.09))
+}
+// Once a picture: what has come loose moves on, and what the car hit shows.
+function crashed(dt){
+ Object.assign(mover,{x,z,yaw,vx,vz,omega})
+ const flew=crash.settle(dt,mover,hull,cam.position);({vx,vz,omega}=mover);chassis.omega=omega
+ // Light things don't end a slide.
+ for(const k of flew)impact=max(impact,min(k.mass<60?1.1:3,k.force*heft(k.mass)))
+ for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw();p.traced=false;shoved=true}if(p.struck>.8)wreck(p);p.struck=0;if(p.alarm>0)wail(p,dt)}
+ shards?.update(dt)
+ // Once everything lies still the shadows on the snow are drawn anew.
+ if(loose?.news()||shoved&&!sleds.some(p=>p.moving)){
+  const list=loose.scars();for(const p of sleds)if(p.moved&&!p.traced){p.traced=true;for(const [a,b] of [p.home,[p.x,p.z]])list.push({x0:a-6,z0:b-6,x1:a+6,z1:b+6})}
+  shoved=false;yard?.retrace(list,loose.dark)
+ }
+ for(const h of met)if(h.speed>.35)hear(h.made,h.speed*(h.made==='snow'?.8:1),h.x,h.z)
+ for(const e of loose?.listen()??[])hear(e.kind,e.force,e.x,e.z)
+ met.sort((a,b)=>b.force-a.force)
+ if(met[0]?.force>1){rig.jolt(met[0].force,cl(-met[0].nu+(rnd()-.5)*.4,-1,1));peek.seen(met[0])}
+ for(const h of met.slice(0,2))if(h.force>1.5)strike(h)
+ if(film){const h=met.find(h=>h.kind==='tree'&&h.force>1.2);if(h&&loads.length<4)shower(h);if(loads.length)unload(dt)}
+ met.length=0
+}
 function judge(dt){
+ crashed(dt)
  const me={x,z,yaw,vx,vz,speed,slip,hand:handbrake(),impact}
  for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  board.draw(referee.view())
- const man=snowmen.update(dt,me)
- if(man!==null){impact=max(impact,1.6);vx*=.93;vz*=.93}
+ const {man,felled,score}=snowmen.update(dt,me)
+ if(man!==null){impact=max(impact,1.6);vx*=.93;vz*=.93;hear('snow',7)}
+ // The skittles are small. A slide goes on right through them.
+ if(felled){impact=max(impact,.9);vx*=.985**felled;vz*=.985**felled;hear('snow',4+felled)}
+ if(score===snowmen.pins.length&&badges.got('strike'))chime=6
  // Untouched snow in front of the car, off the roads and the yards.
  const ahead=reverse?-3:3,ax=x-sin(yaw)*ahead,az=z-cos(yaw)*ahead
- Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
+ Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man,score,carts:loose?.tally.carts,torn:loose?.tally.shelters,sides:dented.size,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
   night:climate.night.value>.9,storm:mode===3,clear:mode===0,golds:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
  for(const e of badges.update(dt,me)){
   if(e.kind==='won'){album.won(e.id);chime=7;pat=.8;decorate();if(e.id==='granen'){spruce?.clear();spruce?.stand()}}
@@ -1727,7 +1862,7 @@ function jumpTo(at){
  ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){met.length=0;crash?.reset();crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
@@ -1737,6 +1872,20 @@ for(const o of obstacles){
  for(let i=Math.floor((cx-w-3)/8);i<=(cx+w+3)/8;i++)for(let j=Math.floor((cz-h-3)/8);j<=(cz+h+3)/8;j++){const k=i*4096+j;squares.has(k)?squares.get(k).push(o):squares.set(k,[o])}
 }
 const nearby=(x,z)=>squares.get(Math.floor(x/8)*4096+Math.floor(z/8))??none
+// Everything that the car can run into: what stands firm, what comes loose and
+// the parked cars, which are pushed along. See crash.js.
+const shards=world?createShards({kit:world.kit,at:above,coarse:isTouch}):null
+const loose=world?createBreakables({kit:world.kit,cart:world.cart,far:world.far,at:above,scene,blots,coarse:isTouch,burst:burstSnow,chips:(...a)=>shards.fling(...a),
+ shelters:obstacles.filter(o=>o[4]==='shelter'),walls:(a,b)=>nearby(a,b).filter(o=>!o.off)}):null
+const sleds=fleet?.sleds?.(obstacles.slice(standing))??[]
+// The camera looks out for the shelters as long as they stand, and for what is
+// left of them afterwards.
+if(loose){watch(obstacles.filter(o=>o[4]==='shelter'));rig.ground=(x,z)=>max(above(x,z),loose.lid(x,z))}
+const crash=createCrash({nearby,loose,parked:sleds,ground:above}),forms=models.map((m,i)=>formOf(m,classicSpecs[m]||nineties[m]||variants[m],chassisSet[i])),mover={},met=[]
+// How much shorter the car is after its crashes, and the size that is left.
+const crush={nose:0,rear:0};let hull=forms[0]
+// What the badges see: everything that still stands, where it stands now.
+const closeTo=(x,z)=>{const list=nearby(x,z).filter(o=>!o.off);for(const p of sleds)if(p.moved&&!list.includes(p.box)&&hypot(p.x-x,p.z-z)<12)list.push(p.box);return list}
 let approach=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k)),angle=a=>atan2(sin(a),cos(a))
 function drive(dt){
 const pedal=keys.KeyW||keys.ArrowUp?1:max(sticks.pedal,controls?.gas||0)
@@ -1764,7 +1913,7 @@ else if(!reverse){
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
 footBrake=!!brake
 const open=(gas||reverse)&&!brake
-throttle=approach(throttle,open?(reverse?pressure:pedal):0,pedalRate(open),dt)
+throttle=approach(throttle,open?(reverse?pressure:opening(pedal,chassis.cruise)):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
 const spool=driveUnit.step(dt,gas,reverse||stop||(hand&&!chassis.fwd)||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
@@ -1799,8 +1948,11 @@ if(out>0){
  const dx=plan.inside(px+.5,pz)-plan.inside(px-.5,pz),dz=plan.inside(px,pz+.5)-plan.inside(px,pz-.5),n=out/max(.001,hypot(dx,dz))
  hit(dx*n,dz*n)
 }
-for(const [cx,cz,w,h] of nearby(px,pz)){let a=px-cl(px,cx-w,cx+w),b=pz-cl(pz,cz-h,cz+h),d=hypot(a,b);if(d<.93&&d>.001)hit(a*(.93/d-1),b*(.93/d-1))}
 }
+Object.assign(mover,{x,z,yaw,vx,vz,omega})
+const turning=omega,struck=crash.touch(mover,hull);({x,z,vx,vz,omega}=mover)
+if(struck.length&&abs(omega-turning)>.5)chassis.tossed=1
+for(const h of struck){impact=max(impact,h.kind==='shelter'?h.force:h.speed);met.push(h)}
 rpm=chassis.rpm;gear=chassis.gear;roll=chassis.roll;pitch=chassis.pitch
 chassis.omega=omega
 followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);car.position.set(x,0,z);car.rotation.y=yaw
@@ -1817,6 +1969,21 @@ const path=yaw-cl(slip,-1.24,1.24)*(.78+.09*sliding)*forward
 const lead=cl(omega*.075,-.079,.079)*(1-sliding)*forward
 const swing=angle(path+lead-view)*(1-Math.exp(-dt*(7.6-2.2*sliding)))
 view+=cl(swing,-2.58*dt,2.58*dt)
+}
+// While the title shows nobody drives. The car is put where the stage wants it
+// and everything that follows from its motion works as on the road.
+function lead(dt,p){
+ ({x,z,yaw,vx,vz,omega}=p);view=yaw
+ const fx=-sin(yaw),fz=-cos(yaw),u=vx*fx+vz*fz,l=vx*-fz+vz*fx
+ speed=hypot(u,l);slip=atan2(l,max(1.6,abs(u)));throttle=.86;rpm=4400;reverse=false;roll=p.roll;pitch=p.pitch
+ Object.assign(chassis,{spin:p.spin,powerSlip:min(.75,p.spin*.1),slide:abs(slip),slip,omega})
+ followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);car.position.set(x,0,z);car.rotation.y=yaw
+ for(const w of wheels){
+  const front=w.z<0;w.pivot.rotation.y=front?p.lock:0
+  w.turning=(speed*(front?1:cos(slip))+(front===chassis.fwd?p.spin:0))/chassis.rolling;w.wheel.rotation.x-=dt*w.turning
+ }
+ if(body.userData.rs)body.userData.rs.rotation.z=p.lock/chassis.lock*chassis.travel
+ trail()
 }
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
 const spinLamp=$('spinLamp')
@@ -1926,15 +2093,16 @@ function fling(px,py,pz,ax,ay,az){
 }
 // A ball of rolled snow is hit: a cloud, a shower of grains and a few jets the
 // way the car is going.
-function burstSnow(px,py,pz,r,car){
- const n=film?isTouch?34:70:60,k=min(1,.35+car.speed*.09)
+// much: how much snow there is in it.
+function burstSnow(px,py,pz,r,car,much=1){
+ const n=(film?isTouch?34:70:60)*much,k=min(1,.35+car.speed*.09)
  for(let i=0;i<n;i++){
   const a=rnd()*2*pi,h=rnd()*2-1,l=Math.sqrt(1-h*h),out=(1.4+4.2*rnd())*k,push=.35+.85*rnd()
   fling(px+cos(a)*l*r,py+h*r,pz+sin(a)*l*r,car.vx*push+cos(a)*l*out,(.8+3.9*rnd())*k+h*.9,car.vz*push+sin(a)*l*out)
  }
- for(let i=0;i<(film?isTouch?5:7:3);i++){
+ for(let i=0;i<(film?isTouch?5:7:3)*much;i++){
   const a=rnd()*2*pi,push=.45+.75*rnd(),out=1.6+2.2*rnd()
-  mist.spawn(false,px+cos(a)*r*.6,py+(rnd()-.5)*r,pz+sin(a)*r*.6,car.vx*push+cos(a)*out,.9+2.6*rnd()*k,car.vz*push+sin(a)*out,.9+1.2*rnd(),.78+.22*rnd(),(1.6+1.7*rnd())*(.62+r))
+  mist.spawn(false,px+cos(a)*r*.6,py+(rnd()-.5)*r,pz+sin(a)*r*.6,car.vx*push+cos(a)*out,.9+2.6*rnd()*k,car.vz*push+sin(a)*out,.9+1.2*rnd(),.78+.22*rnd(),(1.6+1.7*rnd())*(.62+r)*(.4+.6*much))
  }
 }
 function powder(dt,sn,cs){
@@ -2060,9 +2228,18 @@ function plume(dt){
    sn*jet+cs*across+vx*.66+climate.storm.value*1.86,.086+rnd()*.37+load*.16,cs*jet-sn*across+vz*.66,
    1.89+rnd()*.87+load*.19,(film?(playing?.52:.24)+.22*load:.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),(1.51+.73*rnd()+load*.61)*(film?1.12:1))
  }
+ // A radiator that has been hit boils for a while.
+ if(steam.left>0){
+  steam.left-=dt;const rate=min(1,steam.left/9)*(isTouch?9:16),f=forms[choice]
+  for(steam.due+=dt*rate;steam.due>=1;steam.due--){
+   const u=(rnd()-.5)*.9,v=-f.nose+.34+.25*rnd();mist.spawn(true,x+u*cs+v*sn,.74+.1*rnd(),z-u*sn+v*cs,vx*.55+(rnd()-.5)*.5+climate.storm.value*1.4,.75+.7*rnd(),vz*.55+(rnd()-.5)*.5,1.5+.9*rnd(),.34+.2*rnd(),.9+.7*rnd())
+  }
+ }
  fleet?.breathe?.(dt,x,z,rnd,(...a)=>mist.spawn(true,...a))
  film?mist.update(time):mist.update(dt,x,z,sn,cs,uni.br.value)
 }
+// What the small pictures around the car are taken of, and what is left out.
+const outside=()=>({scene,sky,land,car,layer:MIRROR})
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
 let slow=0,headroom=0
 if(R.isWebGLRenderer){
@@ -2088,7 +2265,8 @@ function drawFrame(dt){
  if(!film)return R.render(scene,cam)
  // Keep full scale at a stable 30 Hz. Recover one step at a time after a
  // sustained period of headroom, with a long dead band to avoid oscillation.
- if(dt>.034)slow+=dt;else slow=max(0,slow-dt*1.6)
+ // The frames behind the curtain say nothing about how fast the device is.
+ if(stage.loading)slow=0;else if(dt>.034)slow+=dt;else slow=max(0,slow-dt*1.6)
  if(!fixedScale&&slow>2.6&&quality>.64){quality=max(.64,quality*.85);headroom=slow=0;resize()}
  if(quality<1&&playing&&!overlay){
   if(dt>0&&dt<.021)headroom+=dt
@@ -2103,11 +2281,12 @@ function drawFrame(dt){
  shade.update(cars[choice],playing?[]:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
- yard.step()
+ stage.loading?yard.step(8):yard.step()
  scene.userData.bake()
+ around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
  reflect()
  frontUnit.aim(cam,body)
- world.update(cam);fleet?.update(cam)
+ world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
  land.prepare(cam)
  film.resize()
  // Build every shader while the menu shows. The first push on the throttle
@@ -2119,9 +2298,9 @@ function drawFrame(dt){
  air.render(cam);film.develop();foreground.render(dt)
 }
 
-select(0)
-garage=openGarage({cars,feedback,pick:select,setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky:skyChange,onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause:rest})
-$('albumLink').onclick=album.open;decorate()
+select(max(0,models.indexOf(parked.model)))
+garage=openGarage({cars,feedback,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,onPause:rest})
+$('albumLink').onclick=album.open;$('contests').onclick=garage.openTrials;menu.results();decorate()
 // Optional local readout. Use unmodified frame timestamps, not the clamped
 // physics delta. The gauge is inactive by default and sends no measurements.
 function frameMeter(){
@@ -2165,6 +2344,13 @@ const demo=testing?testDrive({
  stop(){show(false);meter.reset()}
 }):null
 if(testing){skyChange(18,3);high=true;beam=1}
+// The way into the game: the curtain, the title and the camera of the menu.
+stage=createStage({
+ cam,film,scene,coarse:isTouch,get:$,uniforms:shared,textures:surfaces,halo,quick:testing,show,
+ still:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
+ panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},ready:()=>film?yard.ready&&!cold:true
+})
+if(stage.leads){playing=true;aboard(true);$('menu').hidden=true}
 let last=performance.now(),time=0
 function frame(now){
 if(demo){
@@ -2179,17 +2365,21 @@ if(demo){
 meter.update(now)
 readControls()
 let dt=cl((now-last)/1000,0,R.isWebGLRenderer?.08:.148);last=now;time+=dt
+if(stage.leads){const steps=stage.steps(dt);for(const p of steps)lead(dt/steps.length,p)}else
 if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)drive(dt/n);judge(dt)}trail();
-updateMotor(false,now)}
+updateMotor(false,now)
+// A little every picture, so that the first crash doesn't have to wait.
+damage?.prepare(body,dt<.02?4:2)}
 if(!playing&&showFront)orbit+=angle(2.23-orbit)*(1-Math.exp(-7*dt))
-let a=playing?view:yaw+orbit+.59+(inspect.active?0:.064*sin(time*.27))
-rig.pose(cam,dt,playing,x,z,a,speed,omega,slip,heave,roll,plough,time,isTouch||innerWidth<=950||innerHeight<=550,yaw-a)
+let a=playing?view+peek.step(dt):yaw+orbit+.59+(inspect.active?0:.064*sin(time*.27))
+rig.pose(cam,dt,playing,x,z,a,speed,omega,slip,heave,roll,plough,time,isTouch||innerWidth<=950||innerHeight<=550,yaw-a,playing?chassis.jab:0)
 if(!playing&&(inspect.lift!==0||inspect.zoom!==1)){
  cam.position.y+=inspect.lift
  cam.lookAt(x,.786+inspect.lift*.078,z)
  cam.fov=2*Math.atan(Math.tan(cam.fov*pi/360)/inspect.zoom)*180/pi
  cam.updateProjectionMatrix()
 }
+stage.camera(dt,{x,z,yaw,angle:a,lift:inspect.lift,zoom:inspect.zoom})
 sky.position.copy(cam.position)
 if(!playing)beam=approach(beam,high?1:0,26,dt)
 pack.flush(R)
@@ -2213,13 +2403,13 @@ if(daylight){
 }else{lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)}
 if(under>0){fillLamp.position.set(168,4.3,z<63.6?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
 glare.lampNear.value=cl(best*1.5-.12,0,1)
-if(playing)gauge()
+if(playing&&!stage.leads)gauge()
 const pattern=body.userData.spec
  axlePoints.value.set(.5*pattern.frontTrack,.5*pattern.rearTrack,.5*pattern.base)
  const lightHeight=uni.lampFront.value.y,reach=-uni.lampFront.value.z+.16
 headlight.position.set(x-sin(yaw)*reach,lightHeight,z-cos(yaw)*reach)
 headlight.target.position.set(x-sin(yaw)*18,lightHeight-1.6+beam*1.44+cl(pitch+snowPitch,-.037,.037)*8.,z-cos(yaw)*18)
-headlight.intensity=18+beam*(models[choice]===745?329:258)
+headlight.intensity=(18+beam*(models[choice]===745?329:258))*(uni.alive.value.x+uni.alive.value.y)/2
 headlight.distance=29+beam*64
 headlight.angle=.472-beam*.203
 blizzard(dt)

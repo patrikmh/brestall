@@ -27,7 +27,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
  }
  function bind(side,vertical){
   const area=get(side+'Zone'),base=get(side+'Base'),cap=get(side+'Cap')
-  let owner=null,origin=0,reach=1,amount=0,last=0,hx=0,hy=0,hr=0
+  let owner=null,origin=0,rest=0,reach=1,amount=0,last=0,hx=0,hy=0,hr=0
   function display(v){
    const percent=Math.round(v*100)
    if(last===percent)return
@@ -50,8 +50,19 @@ export function thumbsticks({get,enabled,begin,cancel}){
      pressed(overHand||handId!==null)
     }
    }
-   amount=vertical&&overHand?0:axis(origin-(vertical?e.clientY:e.clientX),reach)
+   amount=vertical?overHand?0:pedal(e.clientY):axis(origin-e.clientX,reach)
    display(amount)
+  }
+  // The throttle follows the thumb. Above full throttle the zero point comes
+  // along, so the gas starts to fall the moment the thumb turns back, however
+  // far it had slid. Below zero it waits for the thumb, so the gas is there at
+  // once on the way up again. The brake keeps its place under the centre.
+  function pedal(y){
+   if(y>=origin){rest=origin;return axis(origin-y,reach)}
+   const slack=Math.max(4,reach*.13)
+   if(rest-y>reach+slack)rest=y+reach+slack
+   else if(y>rest)rest=Math.min(origin,y)
+   return axis(rest-y,reach)
   }
   area.onpointerdown=e=>{
    if(owner!==null||!capture(area,e))return
@@ -63,6 +74,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
    const offset=vertical?e.clientY-y:e.clientX-x
    const edge=Math.abs(offset)>.405*r&&Math.hypot(e.clientX-x,e.clientY-y)<=1.11*r
    origin=edge?(vertical?y:x):(vertical?e.clientY:e.clientX)
+   rest=origin
    reach=Math.max(30,Math.min(68,r*.61))
    if(vertical){
     const b=hand.getBoundingClientRect()

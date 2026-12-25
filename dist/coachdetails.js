@@ -75,7 +75,7 @@ export function doorFurniture(ctx){
  if(gpu)loft(body,[ring(.991,-.004),ring(.993,-.003),ring(.997,-.001)],shade)
  loft(body,[ring(.997,-.002),ring(.995,.003),ring(.978,.006),ring(.887,.005),ring(.867,.002),ring(.861,-.012)],black)
  loft(body,[ring(.861,-.012),ring(.859,-.004),ring(.82,-.006),ring(.806,-.012)],gap)
- const mirror=body.userData.wingGlass??=std(0x8198a8,.078,.907,{envMapIntensity:1.98,side:T.DoubleSide})
+ const mirror=body.userData.wingGlass??std(0x8198a8,.078,.907,{side:T.DoubleSide})
  mirror.userData.shared=true
  // The probe around the car holds the real surroundings, so the glass shows
  // the shop, the lamps and the forest without a shader of its own.

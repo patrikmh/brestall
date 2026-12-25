@@ -27,9 +27,15 @@ const clip=(v,l=0,h=1)=>max(l,min(h,v))
 // push from snow thrown backwards, side the hold of the snow that piles up
 // against the tyres of a sliding car, and hold what keeps a slide from growing on
 // its own past from (radians). Swap helps a flick from one side to the other.
-const rear={studs:.56,kick:4.6,scrub:.45,dig:.23,side:1.6,from:.47,hold:1.75,swap:3,calm:2.2,settle:5,line:4,aim:8}
+const rear={studs:.56,kick:4.6,scrub:.45,dig:.23,side:1.6,from:.47,hold:1.75,swap:3.4,calm:2.2,settle:5,line:4,aim:8}
+// How the engine and the gearbox answer the pedal. Spin is how fast the driven
+// wheels break loose and rev how fast the needle climbs, both per second. Jab is
+// the shove from the flywheel when the pedal goes down in one go, and it is over
+// in the time given by fade. Floored tells from which pedal position the box
+// drops a gear, and eager for how many seconds it then holds on to a low one.
+export const answer={spin:52,rev:24,jab:.17,fade:6.5,floored:[.6,.8],eager:1.5}
 // How fast the throttle follows the thumb, down and up.
-export const pedalRate=gas=>gas?42:33
+export const pedalRate=gas=>gas?90:48
 function approach(v,target,k,dt){return v+(target-v)*(1-exp(-k*dt))}
 export class Chassis{
  constructor(model,spec){
@@ -64,7 +70,7 @@ export class Chassis{
  reset(trim=0){
   this.configure(trim)
   this.wasOpen=false;this.kickTime=0;this.lastSpeed=null;this.roadAccel=0
-  this.powerSlip=this.driveUtil=this.settled=this.straight=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
+  this.powerSlip=this.driveUtil=this.settled=this.straight=this.jab=this.eager=this.pressed=this.cruise=this.tossed=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
   this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
@@ -139,7 +145,10 @@ export class Chassis{
   // Spinning rear wheels with the steering turned count as movement. Otherwise
   // the rolling constraint below holds the car still in the middle of a doughnut.
   const churn=this.fwd||hand||reverse||brake?0:this.spin*abs(this.steer)
-  const live=clip((speed+.45*churn-.65)/2.5),dynamic=live*live*(3-2*live)
+  // A knock on a corner turns the car round even when it stops dead. Then the
+  // tyres have to scrub the turn away, and nothing helps to keep it straight.
+  this.tossed=abs(this.omega)<.4?0:max(0,this.tossed-dt*.45)
+  const live=clip((speed+.45*churn+1.7*this.tossed*abs(this.omega)-.65)/2.5),dynamic=live*live*(3-2*live)
   let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0,driveSnow=0
   for(const t of this.contacts){
    const zOff=t.front?-fwd:fwd
@@ -166,6 +175,15 @@ export class Chassis{
   }
   this.grip=snow*.25;this.mu=(frontCap+rearCap)/9.81
   this.shift=max(0,this.shift-dt);this.lockout=max(0,this.lockout-dt)
+  // A pedal that goes down in one go empties the flywheel into the axle. The
+  // shove is over in a sixth of a second and a slow squeeze never gives one.
+  const push=cut||reverse?0:gas
+  this.pressed=min(push,approach(this.pressed,push,answer.fade,dt))
+  this.jab=push-this.pressed
+  // Somebody who has just had the pedal down wants the low gear to be there
+  // when it goes down again. The box remembers for a second or two.
+  const floored=clip((push-answer.floored[0])/(answer.floored[1]-answer.floored[0]))
+  this.eager=max(floored,this.eager-dt/answer.eager)
   const {engine,gears,final,spec}=this
   const ratio=gears[reverse?0:this.gear]*final
   const crank=ratio*30/(PI*this.rolling)
@@ -185,19 +203,24 @@ export class Chassis{
   this.roadAccel=approach(this.roadAccel,clip(roadAccel,-8,8),13,dt)
   const coupling=clip(V*crank/spec.stall)*clip(1-this.spin/6)*clip(this.roadAccel/1.6)
   const rotatingKg=(3.1+spec.inertia*ratio*ratio*coupling)/(this.rolling*this.rolling)
-  const demand=cut?0:opening*torque*ratio*spec.efficiency*conversion/(this.rolling*(this.mass+rotatingKg))*
-   (reverse?.61*clip(1-V/8):1)*(1-.63*clip(this.shift/.13))*clip((engine.limit-this.rpm)/240)
+  const pull=torque*ratio*spec.efficiency*conversion/(this.rolling*(this.mass+rotatingKg))
+  const demand=cut?0:opening*pull*
+   (reverse?.61*clip(1-V/8):1)*(1-.5*clip(this.shift/.13))*clip((engine.limit-this.rpm)/240)
   // Excess wheel torque feeds tyre slip, engine speed and snow spray.
   // A tyre already working sideways breaks away earlier under power.
   // This is particularly important for the lower-powered B18 and B20.
   const cornering=clip(abs(this.sway)/4+abs(this.steer)*.8)
   const overload=max(0,demand/(hold*(1-.205*cornering))-.88)
+  // With one side on ice the shove would only turn the car round, and glassy
+  // ice cannot take much of it. A front-drive car on the handbrake gets none.
+  const [left,right]=this.contacts.filter(t=>t.driven)
+  const shove=hand?0:answer.jab*this.jab*(.5+.5*driveSnow)*(1-clip(1.4*abs(left.grip-right.grip)))
   // Wheel overspeed in m/s. Unloading the driven axle onto ice lets
   // it run away faster. The gearing and rev limiter bound that flare.
   const freeSpin=reverse?1.8:(10.1+trim*2.67)*(1+.17*(1-driveSnow))*(.50+.50*gas)
   const converterSlip=spec.manual?0:gas*max(0,410-16*V)
   const targetSpin=min(max(0,(engine.limit-230-converterSlip)/crank-V),freeSpin*(1-exp(-1.35*overload)))
-  this.spin=approach(this.spin,targetSpin,cut?47:targetSpin>this.spin?26:14,dt)
+  this.spin=approach(this.spin,targetSpin,cut?47:targetSpin>this.spin?answer.spin:14,dt)
   // Use only driven wheel overspeed for the telltale and rooster tails.
   // Neither sideways speed nor a locked axle can switch them on.
   this.powerSlip=cut?0:clip((this.spin-.72)/(5.3+.095*V))
@@ -232,7 +255,7 @@ export class Chassis{
   const dragPedal=clip(1-gas*(1+3.2*ice))
   // Closed-throttle pumping loss follows the engaged ratio and crank speed.
   const rpmDrag=clip((this.rpm-engine.idle)/3000)
-  const engineDrag=(.09+.39*rpmDrag)*dragPedal*tune.coast*(ratio/9)*(1400/this.mass)
+  const coasting=(.09+.39*rpmDrag)*tune.coast*(ratio/9)*(1400/this.mass),engineDrag=coasting*dragPedal
   const yaw=this.omega
   let ax=0,ay=0,moment=0,skid=0
   for(const t of this.contacts){
@@ -256,7 +279,7 @@ export class Chassis{
     // Let a spinning front tyre scrub off some forward pull at high
     // slip angles. Keep enough side force to steer out of a skid.
     const scrub=t.front?.15*norm*breakaway:0
-    const limit=(.865+.061*breakaway+.015*trim-scrub)*longitudinal
+    const limit=(.865+.061*breakaway+.015*trim-scrub+shove)*longitudinal
     // An open axle shares torque. Added preload on the tuned cars allows
     // the tyre with better grip to take more on a split ice/snow surface.
     const split=.5+(.21+.29*trim)*(t.driveCap/driveCap-.5)
@@ -280,8 +303,8 @@ export class Chassis{
    const loose=clip(this.driveUtil-breakaway)
    const fy=-sign(t.alpha)*brush*budget*(locked?.138:t.driven?1-.47*loose:1)
    const F=fx*c+fy*s,B=fy*c-fx*s
-   const shove=t.bank*min(1.34,.085*speed)
-   ax+=F;ay+=B;moment+=F*t.x-B*t.arm-shove*t.x*sign(u)
+   const bank=t.bank*min(1.34,.085*speed)
+   ax+=F;ay+=B;moment+=F*t.x-B*t.arm-bank*t.x*sign(u)
    t.velocity=locked?0:along+(t.driven?(reverse?-1:1)*this.spin:0)
    skid=max(skid,a*(t.front?.53:1))
   }
@@ -290,6 +313,10 @@ export class Chassis{
   // Estimated drag area (m²) and increasing snow resistance. Scale air
   // drag by mass instead of pulling every car towards the same top speed.
   const drag=.123+(.64*this.dragArea/this.mass+.00029*this.grip)*speed*speed+.088*this.grip+plough*(.4+.6*plough)*min(speed*.31,1.8)
+  // The throttle that carries the car at the speed it has right now. A slide has
+  // no such thing: there the pedal sets the angle, and all of it is needed.
+  const needed=(drag+coasting)/(pull*(1+.68*clip(1-V/7))+coasting*(1+3.2*ice))
+  this.cruise=approach(this.cruise,reverse?0:clip(needed,0,.55)*clip((V-.4)/2.2)*clip(1.25-3.5*abs(this.slip)),9,dt)
   ax-=clip(u/dt,-drag,drag)
   ay-=clip(v,-5,5)*plough*.25
   // Snow piles up along the tyres of a car that slides sideways. It holds both
@@ -313,22 +340,26 @@ export class Chassis{
   // yaw rate. It gives the driver time to place the car. Lifting lets go.
   const swing=yaw+(ay*u-ax*v)/max(speed*speed,9)
   const calm=hand?0:rear.calm*clip((abs(slip)-.32)*3.4)*gas*(1-flick)*(1-ring)*(1-greedy)*dynamic*swing
-  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
+  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(1-this.tossed)*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature
   const correction=(1-dynamic)*(1-exp(-dt*29))
   omega+=correction*(rolling-omega)
   ay+=correction*((-rolling*this.base*this.share-v)/dt-ay)
-  this.omega=clip(omega,-2.36,2.36)
+  const most=2.36+1.2*this.tossed;this.omega=clip(omega,-most,most)
   this.ax=ax;this.ay=ay
   this.slide=clip((skid-.042)*2.91+breakaway*.23)
-  this.surge=approach(this.surge,ax,13,dt)
+  this.surge=approach(this.surge,ax,ax>this.surge?19:13,dt)
   this.sway=approach(this.sway,clip(ay,-6,6),10,dt)
   // Body movement follows actual tyre forces. Tuned cars settle
   // sooner, even when accelerating harder than their stock counterpart.
   const compliance=tune.spring*(1-.073*trim)
-  this.dRoll+=dt*((this.sway*.0138*compliance-this.roll)*105-12.4*this.dRoll)/compliance
-  this.dPitch+=dt*((this.surge*.0137*compliance-this.pitch)*124-14*this.dPitch)/compliance
+  // An engine that lies lengthways twists the body on its springs, so the car
+  // rocks to one side when the pedal goes down, before it has begun to move.
+  // One that lies across lifts the nose instead.
+  const twist=this.jab*(.0062+.0021*trim)
+  this.dRoll+=dt*((this.sway*.0138*compliance+(this.fwd?0:twist)-this.roll)*105-12.4*this.dRoll)/compliance
+  this.dPitch+=dt*((this.surge*.0137*compliance+(this.fwd?.6*twist:0)-this.pitch)*124-14*this.dPitch)/compliance
   this.roll+=dt*this.dRoll;this.pitch+=dt*this.dPitch
   // Both the tachometer and the audio use the same crank speed. At low
   // speed the usual converter stall floor used to swallow the first part
@@ -336,7 +367,7 @@ export class Chassis{
   // spin up. Do not count spin twice or rev from lateral sliding alone.
   const coupled=(V+this.spin)*crank
   const stall=engine.idle+gas*(spec.stall-engine.idle+130*trim)
-  const rollingRPM=coupled+converterSlip
+  const rollingRPM=coupled+converterSlip+(spec.manual?260:780)*this.jab
   const flare=cut||reverse?0:clip(this.spin/5)*gas
   const window=flare*1580
   const transition=window>0?clip(1-abs(stall-rollingRPM)/window):0
@@ -352,24 +383,29 @@ export class Chassis{
    let g=this.gear
    // The short M40 first gear would otherwise upshift on wheelspin at
    // suburban speeds. Wait for the road speed to catch up with the crank.
-   const minRoadRPM=spec.manual?2940+940*gas:2550+880*gas-439*breakaway*clip(1-abs(this.steer)*4)
+   const wish=max(gas,this.eager),road=V*crank
+   const minRoadRPM=spec.manual?2940+940*wish:2550+880*wish+760*this.eager-439*breakaway*clip(1-abs(this.steer)*4)*(1-this.eager)
    // Workshop kickdown speeds describe output shaft speed under load.
    // Use actual gearing to turn them into rpm, including the 1–2 and
    // 2–3 changes on the three-speed BW35. Retain the ice anti-flare guard.
    const up=spec.up?.[g-1]
-   const shiftRPM=3000+gas*((up?up/3.6*crank:engine.shift)-3000)
+   const shiftRPM=3000+wish*((up?up/3.6*crank:engine.shift)-3000)
    const outputRPM=(V+.28*this.spin)*crank
-   if(g<gears.length-1&&outputRPM>shiftRPM&&V*crank>minRoadRPM&&abs(slip)<.48)g++
+   if(g<gears.length-1&&outputRPM>shiftRPM&&road>minRoadRPM&&abs(slip)<.48)g++
    else if(g>1){
-    const lower=gears[g-1]*final*30/(PI*this.rolling)
-    const kick=open&&this.kickTime>0&&!spec.manual&&V*lower<.84*engine.shift
-    if((V*crank<1090+gas*617||kick)&&V*lower<engine.limit-400)g--
+    // Kickdown: with the pedal down the lower gear comes at once, as long as
+    // the road speed leaves some room for it below the next change up. A fresh
+    // stab at the pedal gets it a little higher up than a foot that stays down.
+    const lower=road*gears[g-1]/gears[g]
+    const kick=floored>.5&&lower<.9*minRoadRPM||open&&this.kickTime>0&&!spec.manual&&lower<.84*engine.shift
+    if((road<1090+gas*617||kick)&&lower<engine.limit-400)g--
    }
-   if(g!==this.gear){this.kickTime=0;this.gear=g;this.shift=spec.manual?.194:.152;this.lockout=.58}
+   // A change down under power is rev-matched and hardly interrupts the pull.
+   if(g!==this.gear){this.kickTime=0;this.shift=g<this.gear?.05:spec.manual?.15:.11;this.gear=g;this.lockout=.58}
   }
   // Unloaded revs rise quickly. Catching grip couples the driveline
   // again faster than an ordinary lift, independent of display FPS.
-  const response=(gas>.48?12:7.8)+(converter>this.rpm?15*flare:9*this.driveUtil)
+  const response=converter>this.rpm?answer.rev*(.4+.6*gas)+15*flare:9.5+9*this.driveUtil
   this.rpm=approach(this.rpm,clip(driveLocked?stall:converter,engine.idle,engine.limit),response,dt)
  }
 }

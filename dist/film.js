@@ -37,6 +37,12 @@ vec3 grade(vec3 c,vec2 at){
 // planes are those of the camera in game.js.
 export const metresGLSL='float metres(float s){return .16*900./(900.-s*899.84);}'
 
+// How far out of focus something at a depth is, from nothing to one. Between
+// the first two numbers of the lens everything is sharp. The third says how
+// open the aperture is and the last blurs the whole picture alike.
+const focusGLSL=`uniform vec4 lens;
+float unsharp(float z){return clamp(max(max(1.-lens.y/z,lens.x/z-1.)*lens.z,lens.w),0.,1.);}`
+
 // A full-screen pass. One quad and one scene are shared by all of them.
 const stage=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
 const quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;stage.add(quad)
@@ -82,11 +88,32 @@ export function createFilm({R,coarse,rig,climate}){
    vec3 s=at(0.,0.)*4.+(at(-1.,0.)+at(1.,0.)+at(0.,-1.)+at(0.,1.))*2.+at(-1.,-1.)+at(1.,-1.)+at(-1.,1.)+at(1.,1.);
    gl_FragColor=vec4(s*share*.0625,0.);
   }`})
+ // Lamps and signs behind the car melt into round discs. The samples lie on a
+ // spiral that is turned a little for every pixel. What is in focus keeps its
+ // light to itself, or the car would get a halo in its own colour.
+ const lens={value:new T.Vector4(0,0,0,0)},soft=new T.WebGLRenderTarget(2,2,{...deep,depthBuffer:false})
+ const melt=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,uniforms:{lens,source:{value:stack[0].texture},distZ:{value:movie.depthTexture}},
+  fragmentShader:`varying vec2 vUV;uniform sampler2D source;uniform highp sampler2D distZ;${metresGLSL}${focusGLSL}
+  float away(vec2 at){return metres(textureLod(distZ,at,0.).x);}
+  void main(){
+   float z=away(vUV),k=unsharp(z);vec4 sum=vec4(textureLod(source,vUV,0.).rgb,1.);
+   if(k>.02){
+    vec2 size=vec2(textureSize(source,0)),reach=k*(.013+.017*lens.w)*size.y/size;
+    float turn=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    const float n=${coarse?'16.':'28.'};
+    for(float i=.5;i<n;i++){
+     float a=i*2.399963+turn;vec2 at=vUV+vec2(cos(a),sin(a))*sqrt(i/n)*reach;
+     float there=unsharp(away(at)),w=smoothstep(0.,.8,there/k);
+     sum+=vec4(textureLod(source,clamp(at,.0005,.9995),0.).rgb*w,w);
+    }
+   }
+   gl_FragColor=vec4(sum.rgb/sum.a,1.);
+  }`})
  const share=.86,sum=Array.from({length:levels},(_,i)=>share**i).reduce((a,b)=>a+b)
  const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,defines:coarse?{}:{DEPTH_DETAIL:1},
-  uniforms:{...rig.U,...climate,picture:{value:movie.texture},distZ:{value:movie.depthTexture},bloom:{value:stack[0].texture},bloomSum:{value:1/sum},air},
-  fragmentShader:`varying vec2 vUV;uniform sampler2D picture,bloom,air;uniform float bloomSum;
-  ${metresGLSL}
+  uniforms:{...rig.U,...climate,lens,soft:{value:soft.texture},picture:{value:movie.texture},distZ:{value:movie.depthTexture},bloom:{value:stack[0].texture},bloomSum:{value:1/sum},air},
+  fragmentShader:`varying vec2 vUV;uniform sampler2D picture,bloom,air,soft;uniform float bloomSum;
+  ${metresGLSL}${focusGLSL}
   ${opticsGLSL}${gradeGLSL}
   #ifdef DEPTH_DETAIL
   float Z(vec2 co){return metres(texture2D(distZ,co).x);}
@@ -149,6 +176,11 @@ export function createFilm({R,coarse,rig,climate}){
    vec4 dust=airAt();c=c*(1.-dust.a)+dust.rgb;
    // Light spreads in the lens, and further out in air full of ice crystals.
    vec3 spill=texture2D(bloom,vUV).rgb*bloomSum;
+   if(lens.z+lens.w>0.){
+    float k=unsharp(metres(zBuffer));
+    if(k>.02)c=mix(c,texture2D(soft,vUV).rgb,smoothstep(.02,.3,k));
+    c=mix(c,spill,lens.w*.6);
+   }
    c=mix(c,spill,.068+.046*min(1.4,airborne)+.02*(1.-day));
    vec3 display=grade(c,vUV);
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
@@ -159,7 +191,7 @@ export function createFilm({R,coarse,rig,climate}){
   R.getDrawingBufferSize(size)
   if(movie.width===size.x&&movie.height===size.y)return
   movie.setSize(size.x,size.y)
-  stack.forEach((t,i)=>t.setSize(Math.max(2,size.x>>i+1),Math.max(2,size.y>>i+1)))
+  stack.forEach((t,i)=>t.setSize(Math.max(2,size.x>>i+1),Math.max(2,size.y>>i+1)));soft.setSize(stack[0].width,stack[0].height)
  }
  // Develop the picture that has just been drawn into the movie target.
  function develop(){
@@ -169,6 +201,7 @@ export function createFilm({R,coarse,rig,climate}){
    shrink.uniforms.texel.value.set(1/from.width,1/from.height)
    pass(R,shrink,to);from=to
   })
+  if(lens.value.z+lens.value.w>0)pass(R,melt,soft)
   for(let i=levels-1;i>0;i--){
    spread.uniforms.source.value=stack[i].texture;spread.uniforms.share.value=share
    spread.uniforms.texel.value.set(1/stack[i].width,1/stack[i].height)
@@ -176,5 +209,5 @@ export function createFilm({R,coarse,rig,climate}){
   }
   pass(R,film,null)
  }
- return {movie,resize,develop,uniforms:film.uniforms}
+ return {movie,resize,develop,lens:lens.value,uniforms:film.uniforms}
 }

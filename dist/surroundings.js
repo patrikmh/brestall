@@ -1,4 +1,5 @@
-import {paint,paints as P,lettering} from './yardkit.js'
+import {paint,paints as P} from './yardkit.js'
+import {furnitureFront,travFront,showroomFront,showroomMetal} from './neighbours.js'
 import {halls,limit,lines,heaps,polygon,follow} from './site.js'
 
 // The roads and what lies along them: marker sticks, signs, rails, the bank
@@ -21,25 +22,44 @@ export function surroundings({kit,rooms,coarse,at,plan}){
    gone-=l
   }
  }
- kit.repeat(stick,sticks)
+ kit.scatter(stick,sticks,{kind:'stick',mass:1.1,boxes:[[0,.75,0,.017,.85,.017]],hold:.3,drag:.35,wood:1})
  // ── Signs. Heading 0 faces south. ──
  const metal=shape=>(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#8f979c';c.beginPath();shape(c,W,H);c.fill()}
  const backs={plain:metal((c,W,H)=>c.rect(0,0,W,H)),round:metal((c,W,H)=>c.arc(W/2,H/2,W/2-1,0,7)),yield:metal((c,W,H)=>{c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W/2,H)})}
  function sign(x,z,ry,plates){
-  const g=kit.at(x,at(x,z)*.35,z,ry),f=g.at(0,0,0).fine();g.cyl(0,1.55,0,.032,3.2,P.zinc,{n:8});f.cap(0,3.15,0,.08,.08,.05,{nx:2,nz:2,over:.01})
+  kit.at(x,at(x,z)*.35,z,ry).loose({kind:'sign',mass:16,hold:2.4,metal:1,boxes:[[0,1.5,0,.032,1.62,.032],...plates.map(({y,w,h})=>[0,y,.045,w/2,h/2,.012])]},g=>{
+  const f=g.at(0,0,0).fine();g.cyl(0,1.55,0,.032,3.2,P.zinc,{n:8});f.cap(0,3.15,0,.08,.08,.05,{nx:2,nz:2,over:.01})
   for(const {y,w,h,px=256,draw,shape,glow=.1} of plates){
    if(!shape){g.box(0,y,.045,w+.02,h+.02,.02,P.dull,{r:.004});f.cap(0,y+h/2+.01,.045,w,.06,.07,{nz:2,nx:max(3,Math.round(w*5)),over:.015})}
    g.print(0,y,.058,w,h,px,draw,{glow,rough:.3});g.print(0,y,.03,w,h,64,backs[shape??'plain'],{ry:PI})
    for(const s of [-.3,.3])f.box(0,y+h*s,.022,w*.5,.03,.03,P.zinc)
   }
+  })
  }
  const street=name=>({y:2.75,w:.32+name.length*.115,h:.24,px:Math.round(130+name.length*46),draw:(c,W,H)=>text(name,'#ffffff','#1c5fae')(c,W,H)})
  const limit30=v=>({y:2.35,w:.62,h:.62,shape:'round',draw:(c,W,H)=>{c.clearRect(0,0,W,H);c.beginPath();c.arc(W/2,H/2,W/2-2,0,7);c.fillStyle='#c4211c';c.fill();c.beginPath();c.arc(W/2,H/2,W*.385,0,7);c.fillStyle='#ffd21f';c.fill();c.fillStyle='#14161a';c.font='900 '+H*.46+'px Arial';c.textAlign='center';c.fillText(v,W/2,H*.665)}})
  const yieldTo={y:2.3,w:.86,h:.76,shape:'yield',draw:(c,W,H)=>{c.clearRect(0,0,W,H);const t=(q,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(q*1.73,q);c.lineTo(W-q*1.73,q);c.lineTo(W/2,H-q*2);c.closePath();c.fill()};t(2,'#c4211c');t(W*.085,'#ffd21f')}}
- const wayTo=(word,arrow)=>({y:2.55,w:2.5,h:.42,px:640,draw:(c,W,H)=>{text('','#ffffff','#1c5fae')(c,W,H);c.fillStyle='#fff';c.font='bold '+H*.6+'px Arial';c.textAlign=arrow<0?'right':'left';c.fillText(word,arrow<0?W-24:24,H*.71,W-H*1.5);c.save();c.translate(arrow<0?H*.62:W-H*.62,H/2);c.rotate(arrow<0?-PI/2:PI/2);c.beginPath();c.moveTo(0,-H*.33);c.lineTo(H*.25,-.02*H);c.lineTo(H*.085,-.02*H);c.lineTo(H*.085,H*.32);c.lineTo(-H*.085,H*.32);c.lineTo(-H*.085,-.02*H);c.lineTo(-H*.25,-.02*H);c.fill();c.restore()}})
+ const wayTo=(word,arrow)=>({y:2.55,w:2.5,h:.42,px:512,draw:(c,W,H)=>{
+  text('','#fff','#175196')(c,W,H)
+  c.scale(W/600,H/100);c.fillStyle='#fff'
+  const right=arrow>0
+  c.textAlign='center';c.font='bold 59px Arial';c.fillText(word,300,71,390)
+  c.save();c.translate(right?545:55,50);c.scale(arrow,1)
+  c.fill(new Path2D('M-34 -8H-4V-29L30 0L-4 29V8H-34Z'));c.restore()
+  c.translate(right?55:545,50)
+  if(right){
+   c.fill(new Path2D('M-19 25V-25H10V25ZM-13 -19V-3H4V-19ZM-23 25H14V30H-23Z'),'evenodd')
+   c.lineWidth=5;c.strokeStyle='#fff'
+   c.stroke(new Path2D('M6 -3H16V15Q16 25 24 20V-9L14 -19'))
+  }else{
+   c.font='bold 68px Arial';c.fillText('P',0,24)
+  }
+ }})
+ const depot=wayTo('Depot Mantorp',-1),preem=wayTo('Preem 24 h',1)
  sign(-91.4,133.6,0,[street('Runvägen')]);sign(-80.4,-70,PI/2,[street('Runvägen'),{...limit30('30'),y:2.2}]);sign(90,131.4,0,[street('Hedvägen')]);sign(110.8,108.4,-PI/2,[street('Hedvägen'),{...limit30('50'),y:2.2}]);sign(-40.6,-216.4,-.55,[street('Bygdevägen')]);sign(261.6,31.8,PI,[street('Hedvägen')])
  sign(-81.4,135.4,PI,[yieldTo]);sign(94.4,126,PI,[yieldTo]);sign(-28.8,150.2,0,[yieldTo]);sign(108.2,99.2,PI/2,[yieldTo]);sign(251,44.6,-PI/2,[yieldTo])
- sign(63.6,30.6,-PI/2,[wayTo('Macken 24 h',1)]);sign(88.6,56.8,-2.2,[wayTo('Depot',-1),{...wayTo('Macken',1),y:2.05}]);sign(112.2,129.6,-.2,[wayTo('Depot  P',-1),{...wayTo('Macken',1),y:2.05}]);sign(-70.6,68.8,0,[{y:2.45,w:1.1,h:.8,px:320,draw:(c,W,H)=>{c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#1c5fae';c.fillRect(8,8,W-16,H-16);c.fillStyle='#fff';c.font='900 '+H*.52+'px Arial';c.textAlign='center';c.fillText('P',W*.24,H*.68);c.font='bold '+H*.24+'px Arial';c.fillText('LASTBIL',W*.66,H*.6,W*.56)}}])
+ sign(63.6,30.6,-PI/2,[preem]);sign(88.6,56.8,-2.2,[depot,{...preem,y:2.05}]);sign(112.2,129.6,-.2,[depot,{...preem,y:2.05}])
+ sign(-70.6,68.8,0,[{y:2.45,w:1.1,h:.8,px:320,draw:(c,W,H)=>{c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#1c5fae';c.fillRect(8,8,W-16,H-16);c.fillStyle='#fff';c.font='900 '+H*.52+'px Arial';c.textAlign='center';c.fillText('P',W*.24,H*.68);c.font='bold '+H*.24+'px Arial';c.fillText('LASTBIL',W*.66,H*.6,W*.56)}}])
  // ── Steel rails where the bend is tight and along the big road ──
  function rail(pts,s){
   const line=follow(pts.map(p=>[...p,0]),2)
@@ -61,8 +81,8 @@ export function surroundings({kit,rooms,coarse,at,plan}){
    let lo=0,hi=1;for(let n=0;n<18;n++){const m=(lo+hi)/2;polygon(limit,ax+(bx-ax)*m,az+(bz-az)*m)>0===a>0?lo=m:hi=m}
    const l=hypot(bx-ax,bz-az),s=a>0?1:-1,x=ax+(bx-ax)*lo+(bx-ax)/l*s*.9,z=az+(bz-az)*lo+(bz-az)/l*s*.9,ry=atan2((bx-ax)*s,(bz-az)*s)
    // Two or three trestles across the road, in front of the snow.
-   const g=kit.at(x,0,z,ry),n=Math.round(w/3.6);for(let j=0;j<n;j++)band(g.at((j-(n-1)/2)*w/n,0,.25*(j%2)),w/n-.35)
-   g.box(0,1.95,-.1,.08,2,.08,P.zinc);g.print(0,2.35,-.04,1.7,.52,512,(c,W,H)=>{c.fillStyle='#ffd21f';c.fillRect(0,0,W,H);c.strokeStyle='#c4211c';c.lineWidth=12;c.strokeRect(8,8,W-16,H-16);c.fillStyle='#14161a';c.font='900 78px Arial';c.textAlign='center';c.fillText('AVSTÄNGT',W/2,106,W-60)},{glow:.35})
+   const g=kit.at(x,0,z,ry),n=Math.round(w/3.6);for(let j=0;j<n;j++){const q=w/n-.35;g.at((j-(n-1)/2)*w/n,0,.25*(j%2)).loose({kind:'barrier',mass:24,hold:.6,metal:.5,boxes:[[0,1.02,0,q/2,.15,.02],...[-1,1].flatMap(s=>[[s*(q/2-.5),.5,0,.03,.52,.03],[s*(q/2-.5),.05,0,.05,.05,.45]])]},g=>band(g,q))}
+   g.loose({kind:'sign',mass:14,hold:1.6,metal:1,boxes:[[0,1.2,-.1,.04,1.75,.04],[0,2.35,-.04,.85,.26,.012]]},g=>{g.box(0,1.2,-.1,.08,3.5,.08,P.zinc);g.print(0,2.35,-.04,1.7,.52,512,(c,W,H)=>{c.fillStyle='#ffd21f';c.fillRect(0,0,W,H);c.strokeStyle='#c4211c';c.lineWidth=12;c.strokeRect(8,8,W-16,H-16);c.fillStyle='#14161a';c.font='900 78px Arial';c.textAlign='center';c.fillText('AVSTÄNGT',W/2,106,W-60)},{glow:.35})})
   }
  }
  // ── Clods along everything the plough has touched ──
@@ -106,23 +126,33 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   const [x,z,w,d,h]=b,g=gabled(b,render,tile,4.6)
   // Show windows towards Runvägen.
   for(const u of [-6.6,-2.2,2.2,6.6])if(abs(u)<d-1.6){rooms.pane(x+w+.03,1.75,z+u,3.6,2.7,PI/2,4,{seed:u+n*9,deep:9,level:1.3});const q=g.at(w+.04,1.75,u,PI/2);for(const s of [-1.8,0,1.8])q.box(s,0,.03,.1,2.8,.1,dark);for(const s of [-1,1])q.box(0,s*1.38,.03,3.7,.1,.1,dark)}
-  g.box(w+.8,3.34,0,1.6,.14,d*1.7,dark);g.cap(w+.8,3.41,0,1.6,d*1.7,.22,{cell:.7});g.box(w+.05,4.9,0,.1,1.5,n?9.4:7,dark);g.print(w+.115,4.9,0,n?8.8:6.2,1.24,768,lettering(n?'SOFFOR & BORD':'MÖBLER','#f6efdd',null,{size:.86}),{ry:PI/2,night:2.6})
+  furnitureFront(g,w,d,n===1)
   for(const u of [-5,5]){g.box(w+1.4,3.24,u*.7,.3,.04,.5,P.lamp);kit.light(x+w+1.5,3.2,z+u*.7,.5,1)}
   for(const s of [-1,1])for(let u=-24;u<26;u+=6)window_(g,u,3.4,s*d,1.5,1.3,s>0?0:PI,x+u,z+s*(d+.03),3,{seed:u+n,level:(u+n*3)%4?.1:.9})
  }
  {
   // Trotting supplies in red-painted wood, with a stable behind.
-  const a=gabled(halls.travel,falu,tile,3.2),[x,z,w,d]=halls.travel;for(const u of [-20,-12,-4,4,12,20])window_(a,w,1.9,u,2.2,1.5,PI/2,x+w+.03,z+u,3,{seed:u,level:u>0?1.2:.5});a.box(w+.06,1.15,-24,.1,2.3,1.2,trim)
-  a.print(w+.08,4.1,-6,8,1.05,768,(c,W,H)=>{c.fillStyle='#f3ead2';c.fillRect(0,0,W,H);c.fillStyle='#5c1712';c.font='900 '+H*.78+'px Georgia';c.textAlign='center';c.fillText('HÄST & HOVSPORT',W/2,H*.78,W-40)},{ry:PI/2,glow:.4})
+  const a=gabled(halls.travel,falu,tile,3.2),[x,z,w,d]=halls.travel;for(const u of [-20,-12,-4,4,12,20])window_(a,w,1.9,u,2.2,1.5,PI/2,x+w+.03,z+u,3,{seed:u,level:u>0?1.2:.5})
+  travFront(a,w,d);kit.light(x+w+1,2.4,z-24,.42,1)
   gabled(halls.stable,falu,tile,2.4)
  }
  {
+  // The showroom looks west onto the access lane and north to the main road.
   const [x,z,w,d,h]=halls.cars,g=kit.at(x,0,z)
-  for(const s of [-1,1]){g.sheet([0,h/2,h].map(y=>Array.from({length:19},(_,i)=>[-w+2*w*i/18,y,s*d])),grey,{flip:s<0});g.sheet([0,h/2,h].map(y=>Array.from({length:11},(_,i)=>[s*w,y,-d+2*d*i/10])),grey,{flip:s>0})}
+  for(const side of [-1,1]){
+   g.sheet([0,h/2,h].map(y=>Array.from({length:19},(_,i)=>[-w+2*w*i/18,y,side*d])),showroomMetal,{flip:side<0})
+   g.sheet([0,h/2,h].map(y=>Array.from({length:11},(_,i)=>[side*w,y,-d+2*d*i/10])),showroomMetal,{flip:side>0})
+  }
   g.box(0,h+.1,0,w*2+.5,.8,d*2+.5,dark);g.cap(0,h+.5,0,w*2+.3,d*2+.3,.36,{cell:2.4})
-  for(let u=-d+3;u<d-2;u+=5.6)rooms.pane(x-w-.04,2.1,z+u+1.4,5.4,3.6,-PI/2,2,{seed:u,deep:9,level:1.5});for(let u=-w+3;u<w-30;u+=5.6)rooms.pane(x+u+1.4,2.1,z-d-.04,5.4,3.6,PI,2,{seed:u,deep:9,level:1.5})
-  for(let u=-d+1.6;u<d-1;u+=2.8)g.box(-w-.06,2.1,u,.12,3.8,.08,dark);for(const y of [.25,3.95])g.box(-w-.06,y,-.8,.14,.14,d*2-2.6,dark);for(let u=-w+1.6;u<w-27;u+=2.8)g.box(u,2.1,-d-.06,.08,3.8,.12,dark)
-  g.box(-w-.12,5.5,-6,.3,1.9,13,P.white);g.print(-w-.28,5.5,-6,12.6,1.6,1024,(c,W,H)=>{c.fillStyle='#f2f4f5';c.fillRect(0,0,W,H);c.fillStyle='#b31d1d';c.font='italic 900 '+H*.84+'px Arial';c.textAlign='center';c.fillText('BEGAGNADE BILAR',W/2,H*.8,W-40)},{ry:-PI/2,glow:1.6});g.print(-8,5.5,-d-.1,12.6,1.6,1024,(c,W,H)=>{c.fillStyle='#f2f4f5';c.fillRect(0,0,W,H);c.fillStyle='#b31d1d';c.font='italic 900 '+H*.84+'px Arial';c.textAlign='center';c.fillText('BILHALL',W/2,H*.8,W-40)},{ry:PI,glow:1.6})
+  const north=-w+d
+  for(let i=-3;i<=3;i++){
+   const u=i*5.6
+   rooms.pane(x-w-.045,2.1,z+u,5.58,3.7,-PI/2,2,{seed:u,deep:9,level:1.5})
+   rooms.pane(x+north-u,2.1,z-d-.045,5.58,3.7,PI,2,{seed:u+21,deep:9,level:1.5})
+  }
+  showroomFront(g.at(-w,0,0,-PI/2),1)
+  showroomFront(g.at(north,0,-d,PI),-1)
+  kit.light(x-w-.65,2.56,z,.28,2);kit.light(x+north,2.56,z-d-.65,.28,2)
  }
  {const [x,z,w,d,h]=halls.shed,g=kit.at(x,0,z);g.box(0,h/2,0,w*2,h,d*2,grey);g.box(0,h+.06,0,w*2+.3,.16,d*2+.3,dark);g.cap(0,h+.14,0,w*2+.2,d*2+.2,.34,{cell:.7});g.box(-1,1.1,d+.03,2.6,2.2,.06,dark)}
 }

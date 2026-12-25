@@ -4,13 +4,68 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 34 är spelklar i `dist/`. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 39 är spelklar i `dist/`. Den samlar krockarna, de nya butikerna, gasresponsen och menyn från version 36 till 38. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Titel, logga och huvudmeny i version 38
+
+[Se menyn i version 35 och 38, titelsekvensen, garaget och utmaningarna](docs/meny-v38.webp). Bilderna är tagna i mobilformat, med spelets egen grafik.
+
+Medan spelet laddas växer två hjulspår fram under loggan och blir till fyra när bilen ställer ut. Sedan står loggan i snöiga bokstäver över parkeringen. Prickarna i Ä:t är två extraljus. Bilen sladdar runt under bokstäverna och kameran klipper mellan fem platser. Tryck någonstans, på en tangent eller på A så tänds extraljusen rakt in i bilden och du kommer till menyn.
+
+- **Bilen** – står skarp mot en suddig bakgrund. Dra med fingret för att gå runt den och nyp för att zooma. Den bil och den trim du hade senast är kvar nästa gång.
+- **Siffrorna** – effekt, vridmoment och vikt visas på skalor som är lika för alla bilar, så att nålarna går att jämföra. Värdena för hemmabyggena räknas fram ur samma motorkurva som driver bilen.
+- **Välj bil** – tryck på bilnamnet eller G. Varje bil visas i den lack den har just nu.
+- **Utmaningar** – tryck på knappen ovanför KÖR eller U. Prickarna visar dina medaljer. Välj en utmaning så flyttas bilen dit.
+- **Vädret** – knappen högst upp visar vad som är inställt och öppnar inställningarna.
+- **Handkontroll** – bläddra bland bilarna med vänsterspaken och kör med A.
+- **Hemskärmen** – lägg till spelet på hemskärmen så öppnas det i helskärm med egen ikon. På iPhone har en sådan app ett eget minne, så märken och medaljer från Safari följer inte med.
+
+Med minskad rörelse i systemet står bilden stilla i titeln och kameran byter plats direkt. Utan WebGL 2 öppnas menyn utan titelbild.
+
+Loggan är ritad i `native/logo.mjs`. Ändra kurvorna där, kör `node native/logo.mjs` och sedan `node tests/menu.mjs`.
+
+## Gas, lyktor och speglingar i version 37
+
+[Se bilarna i version 34 och 37](docs/bilar-v37.webp). Bilderna i varje par är tagna från samma plats.
+
+Gasen svarar direkt på alla elva bilarna:
+
+- **Kickdown** – ge full gas i fart, så växlar lådan ner i samma ögonblick. Med 745 Original i 45 km/h har varvet gjort två tredjedelar av språnget från 2 300 till 5 000 efter 0,06 sekunder, mot 0,2 i version 34. Bilen drar nästan 40 procent bättre den första kvartssekunden.
+- **Lite gas räcker** – bilen drar framåt så snart du nuddar gasen, även i fart. Tidigare behövdes ungefär en femtedels gas för att hålla 45 km/h.
+- **Efter ett gassläpp** – lättar du en kort stund ligger växeln kvar och turbon snurrar vidare. Gasar du igen drar 745 Original 80 procent bättre i första ögonblicket.
+- **Från stillastående** – nästan all dragkraft finns där efter 0,04 sekunder, mot 0,08 tidigare.
+- **Ljud och kamera** – motorn hugger till och kameran släpper efter i samma stund som du gasar.
+- **Gasspaken på mobilen** – har du dragit tummen förbi full gas räcker det att vända den för att gasen ska börja släppa.
+
+Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
+
+- **Speglingar** – lack, glas, krom och navkapslar speglar platsen där bilen står. Bilden följer med när du kör.
+- **Lyktor** – bakom det räfflade glaset finns en spegelskål och en glödlampa. Du ser in i dem, och glöden flyttar sig med kameran.
+- **Plåt** – springorna runt dörrar, luckor och skärmar är skarvar där kanten viker in. Ytorna är jämna, så att speglingarna löper mjukt.
+- **Tak** – lågt solljus lägger inte längre en orange slöja över lacken.
+
+Speglingarna och lyktorna kräver WebGL 2. Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
+
+## Krockar, snögubbar och kägelbana i version 36
+
+[Se krockarna, kägelbanan och bucklorna](docs/krockar-v36.webp). Bilderna är tagna i spelets mobilläge.
+
+Nästan allt löst på banan går nu att köra sönder, och bilen får märken av det. Den går alltid att köra vidare med. En omstart lagar bilen och ställer tillbaka allt.
+
+- **Bilen** – plåten bucklas där den träffas. En stolpe lämnar en djup grop och en vägg trycker in hela fronten. Lyktor går sönder och slocknar, stötfångare och backspeglar kan lossna och kylaren kan börja koka. Står du still efter en krock går kameran runt och visar skadan.
+- **Studs och snurr** – en smäll på hörnet snurrar bilen, och tar den bara i en stolpe med kanten glider den förbi med sladd. Väggar tar emot hårt, snöhögar och häckar mjukt.
+- **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Kameran går då över taket, så att du ser bilen. Hus, lastbilar, lyktstolpar och träd står kvar, men träden tappar snön.
+- **Parkerade bilar** – knuffas undan, får bucklor och tappar sin snö. Några har larm.
+- **Snögubbar** – 26 stycken står utspridda, även bakom affären och ute på fälten.
+- **Kägelbanan** – tio snögubbar står uppställda som käglor vid startplatsen Lastbilarna. Kör eller sladda in i dem och försök ta alla i ett svep. De reser sig igen när du har kört därifrån.
+
+Fysiken räknar bara med siffror och går att testa utan grafik. Kör `node tests/crash.mjs` när du har ändrat något i den. Hur hårt saker sitter fast anger du som `hold` där de byggs, i meter per sekund. Hur mycket bilen tål finns i `caps` och `depthOf` i `damage.js`. Utan WebGL 2 studsar bilen och snögubbarna går sönder, men bucklor och lösa saker saknas.
 
 ## Vinterljus och snö i version 34
 
@@ -57,16 +112,16 @@ På 850 och 855 drar framhjulen även när handbromsen låser bakhjulen. Hjulspi
 
 [Se märkena, snögubbarna och julgranen](docs/marken-v31.webp). Bilderna är tagna i spelet på mobil.
 
-Det finns 26 märken att låsa upp medan du kör fritt. Ingenting behöver startas, spelet ser vad du gör. Högst upp i bild ser du hur långt du har kommit, till exempel ”3 av 5 varv”.
+Det finns 30 märken att låsa upp medan du kör fritt. Ingenting behöver startas, spelet ser vad du gör. Högst upp i bild ser du hur långt du har kommit, till exempel ”3 av 5 varv”.
 
 - **Se alla** – tryck på märket i startmenyn, på B eller på **Märken** under V. Där står hur du klarar vart och ett. Två är hemliga.
 - **Bakrutan** – varje märke du har klarat sitter som klistermärke på bilens bakruta, i den ordning du tog dem.
-- **Snögubbar** – fem stycken står utspridda på banan. De går sönder när du kör på dem och står där igen efter en omstart.
+- **Krockar** – fem märken handlar om att köra på saker, till exempel strike på kägelbanan och femtio kundvagnar på en runda.
 - **Julgranen** – stanna vid granarna framför affären, så lastas en på taket. Krockar du ramlar den av. Kommer den fram till macken får den stå kvar där med belysning.
 
-| Sladdar | Konster | Utflykter | För samlare |
-| --- | --- | --- | --- |
-| Första sladden, Cirkeln, Åttan, Karusellen, Stora ringen, Pendeln, Bre’ställ, Långdans, Is i magen | Agenten, Fel håll, Snyggt parkerat, Rundpingis, Smällkaramell | Runt knuten, Blixthalka, Snöplogen, Full tank, Sista granen, Töväder, Busväder, Norrsken | Hela familjen, Fyra guld |
+| Sladdar | Konster | Utflykter | Krockar | För samlare |
+| --- | --- | --- | --- | --- |
+| Första sladden, Cirkeln, Åttan, Karusellen, Stora ringen, Pendeln, Bre’ställ, Långdans, Is i magen | Agenten, Fel håll, Snyggt parkerat, Rundpingis, Smällkaramell | Runt knuten, Blixthalka, Snöplogen, Full tank, Sista granen, Busväder, Norrsken | Strike, Töväder, Vagnsamlaren, Rivningskontoret, Skrotbilen | Hela familjen, Fyra guld |
 
 Webbläsaren sparar märkena. Reglerna finns i `feats.js` och bilderna i `stickers.js`. Kör `node tests/feats.mjs` när du har ändrat något där.
 
@@ -151,15 +206,15 @@ Spinnet hörs som ett rasp på is och ett dovare knaster i snö. Snön skjuter u
 
 | Modell | Körkänsla | 0–40 km/h med Original |
 | --- | --- | ---: |
-| PV544 | Snabb styrning och kraftig motorbroms | 3,37 s |
-| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 3,82 s |
-| 145 | Lugn styrning, kränger mer i kurvor | 3,83 s |
-| 244 | Direkt styrning, lätt att ställa ut | 3,32 s |
-| 245 | Stadigare bakvagn än 244 | 3,65 s |
-| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,14 s |
-| 745 | Lätt motorbroms, håller långa sladdar | 3,41 s |
+| PV544 | Snabb styrning och kraftig motorbroms | 3,62 s |
+| 144 | Mjuk fjädring, bakänden går ut vid gaslyft | 4,34 s |
+| 145 | Lugn styrning, kränger mer i kurvor | 4,44 s |
+| 244 | Direkt styrning, lätt att ställa ut | 3,96 s |
+| 245 | Stadigare bakvagn än 244 | 4,25 s |
+| 744 | Fast fjädring, snabbast iväg och kortast bromssträcka | 3,73 s |
+| 745 | Lätt motorbroms, håller långa sladdar | 3,97 s |
 
-Tiderna är mätta i version 28 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
+Tiderna är mätta i version 37 från startplatsen Parkeringen rakt mot affären, med fullgas och 120 fysiksteg per sekund. Körprofilerna är anpassade för spelet. Snödjup och isfläckar påverkar resultatet.
 
 ## Dubbla spakar
 
@@ -173,7 +228,7 @@ Styrningen blir lugnare nära mitten när farten ökar. När bakänden släpper 
 
 Öppna väderknappen eller tryck V. Under **Vibrationer** kan du välja Av, Svag, Normal eller Stark. Valet sparas i webbläsaren. Tryck **Prova** för att känna en kort puls på enheten som visas. Vid första besöket är Normal förvalt, eller Av om du har valt minskad rörelse i systemet.
 
-- **Handkontroll** – anslut den till enheten, öppna spelet och tryck på en knapp. Spelet använder webbläsarens standardlayout. På en Xbox-kontroll styr du med vänsterspaken eller styrkorset. För högerspaken uppåt för gas och nedåt för broms och back. RT och LT fungerar fortfarande och har företräde framför högerspaken. A drar handbromsen, Y växlar helljus och B återställer bilen. Meny startar, pausar och återupptar körningen.
+- **Handkontroll** – anslut den till enheten, öppna spelet och tryck på en knapp. Spelet använder webbläsarens standardlayout. På en Xbox-kontroll styr du med vänsterspaken eller styrkorset. För högerspaken uppåt för gas och nedåt för broms och back. RT och LT fungerar fortfarande och har företräde framför högerspaken. A drar handbromsen, Y växlar helljus och B återställer bilen. Meny startar, pausar och återupptar körningen. I huvudmenyn byter du bil med vänsterspaken och kör med A.
 - **Telefon** – styr på skärmen för att välja telefonen om den stöder [Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate). Chrome på Android stöder funktionen. Safari på iPhone kan använda en [kompatibel handkontroll](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/) men saknar stöd för telefonens egen vibrationsmotor.
 - **Under körning** – hjulspinn, förlorat och återvunnet grepp, snödrivor, handbroms, växling, avgassmällar och kollisioner ger olika pulser. Telefonen varierar längden. Handkontroller med två motorer använder den snabba för däck och den tyngre för snö och stötar. Ljudet kan stängas av separat.
 
@@ -261,7 +316,7 @@ Kör `npm test` för hela testsviten eller `node tests/audio.mjs` för ljud och 
 
 ## Utveckling
 
-`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen, simuleringen bakom snöröken och verktyget som formar de parkerade bilarna.
+`dist/` innehåller spelets JavaScript-moduler, grafik, ljud, teckensnitt och färdigbyggda WebAssembly-filer. I `native/` finns C-koden för reservrenderaren, skriptet som skapar snötexturen, simuleringen bakom snöröken, verktyget som formar de parkerade bilarna och skripten för loggan, ikonen och garagets bilder.
 
 Bilarna är uppdelade i flera moduler.
 
@@ -272,7 +327,11 @@ Bilarna är uppdelade i flera moduler.
 | `estate.js` | Kombimodellernas bakluckor, bakrutor och torkare |
 | `coachdetails.js` | Dörrhandtag, speglar, lister och tankluckor |
 | `bumpers.js` | Stötfångare och nedre karossplåtar |
-| `tail.js`, `lamps.js` | Lyktor, blinkers och glödtrådar |
+| `front.js`, `tail.js`, `optics90.js` | Grill och strålkastare, bakljus och blinkers |
+| `lampglass.js` | Lyktglas med räfflor, spegelskålar och glödlampor |
+| `lamps.js` | Var lyktorna sitter, glödtrådarna och ljuset på marken |
+| `skin.js`, `seams.js` | Jämna ytor, och skarvarna runt dörrar, luckor och skärmar |
+| `nearby.js` | Bilden av omgivningen som lack, glas och krom speglar |
 | `registration.js` | Registreringsskyltar, skyltlyktor och snö på stötfångaren |
 | `lacquer.js` | Lack, klarlack, vägsmuts, frost, plast och rutor |
 | `occlusion.js` | Skuggor från sol och stolpar samt bilens egen skymning av himlen |
@@ -302,6 +361,11 @@ Omgivningen byggs av de här modulerna.
 | `trials.js`, `courses.js`, `scoreboard.js` | Utmaningarna: regler, skyltar och pinnar, och resultatet högst upp i bild |
 | `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
 | `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
+| `crash.js`, `collide.js`, `damage.js` | Krockarna: vad bilen kör in i, hur den studsar och hur plåten böjs |
+| `breakables.js`, `bodies.js` | Allt som går att köra loss och hur det flyger, välter och lägger sig |
+| `shards.js`, `blots.js`, `crash-audio.js` | Skärvor, mjuka skuggor under det som rör sig och ljudet av krockar |
+| `boot.js`, `stage.js`, `marquee.js`, `logotype.js` | Laddningsbilden, titeln, kameran i menyn och vägen därifrån, bokstäverna över parkeringen och loggans kurvor |
+| `menu.js`, `garage.js`, `cards.js`, `menu.css` | Texterna och skalorna i menyn, garaget och inställningarna, bilderna på korten och hela utseendet |
 | `yardkit.js`, `scenery.js` | Gemensamma byggdelar, material och skyltar, och det som sätter ihop allt |
 | `reserve.js`, `software.js` | Förenklad omgivning för CPU-renderaren |
 
@@ -325,6 +389,22 @@ python3 pack.py ../../dist/art/powder.webp
 ```
 
 De parkerade bilarna beskrivs med kurvor och mått i `native/fleet/models.mjs`. Kör `node native/fleet/build.mjs` när du har ändrat något där. Skriptet räknar fram karosser, hjul, kupéer, snö och tre detaljnivåer och skriver `dist/art/fleet.bin`. Det tar ungefär tre minuter på två processorkärnor. Vilka bilar som står var, med lack, skylt, frost och snö, ställer du in i `game.js`.
+
+Bilderna på korten i garaget och ikonen tas av spelet självt. Kör om dem när en bil eller loggan har fått ett nytt utseende. Du behöver Playwright med Chromium, och Python med NumPy och OpenCV för korten.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist &
+node native/cards.mjs http://127.0.0.1:8000/
+node native/icon.mjs http://127.0.0.1:8000/
+```
+
+## Butikerna runt Depot Mantorp
+
+Kör mot de orange entréerna för att se City Gross, Kronans Apotek och Team Sportia. På vägen mot Preem syns prisstolpen från Hedvägen. Följ Runvägen förbi möbelbutikerna eller ta vägen söderut mot bilhallen och travbutiken.
+
+Skyltarna bygger på [Depot Mantorps butikslista](https://www.depotmantorp.se/butiker-restauranger/), [Preem på Hedvägen](https://www.preem.se/stationer/mantorp-mantorp-trafikplats-e4/), [Möbelmästarna](https://www.mobelmastarna.se/mantorp), [Möbel Trend](https://mobeltrend.se/), [Mantorps Travshop](https://mantorpstravshop.se/butiken/om-oss) och [Fikratsson Bil](https://www.fikratssonbil.se/). Logotyperna är nyritade för spelet. Placeringarna är anpassade till banan. Kiosken och lastbilarna är fria miljöval och priserna är påhittade.
+
+Spelet ritar skyltarna lokalt när banan laddas. De delar en textur på 2048 × 2048 eller 4096 × 4096 pixlar. Kör `node tests/shopfronts.mjs` efter ändringar i fasaderna för att testa båda storlekarna.
 
 ## Material
 

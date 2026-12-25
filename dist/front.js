@@ -1,165 +1,83 @@
 import {softwarePane,flankWidth} from './corners.js'
 import {lensesAtWing} from './nose.js'
 import * as T from './three.module.js'
+import {lampGLSL,lampVertex as vertexShader,lensPlaces} from './lampglass.js'
 
-// Optical inserts. Molded ribs distort the parabolic reflector behind the glass.
-// At a distance each group of prisms fades into its average to avoid shimmer.
-const vertexShader=`
-varying vec2 coord;
-varying vec3 eye,faceNormal;
-void main(){
- coord=uv;
- vec4 v=modelViewMatrix*vec4(position,1.);
- eye=-v.xyz;
- faceNormal=normalMatrix*normal;
- gl_Position=projectionMatrix*v;
-}`
-const fragmentShader=`
+// The glass of the front lamps. The bowl behind it is in lamps.js. Here are the
+// ribs, which change from field to field, the moulded border and the dirt.
+const fragmentShader=lampGLSL+`
 uniform float day,powerBeam,kind,early,turnSignal;
 varying vec2 coord;
-varying vec3 eye,faceNormal;
-float ribs(float u){
- float f=1.-smoothstep(.24,.81,fwidth(u));
- return (.78*sin(6.283185*u)+.22*sin(12.56637*u))*f;
-}
+varying vec3 eye,faceNormal,axis;
 float line(float u,float w){
  float f=fwidth(u)*.6+.0004;
  return 1.-smoothstep(w-f,w+f,abs(u));
 }
 void main(){
- vec2 uv=coord, p=uv*2.-1.;
- vec3 V=normalize(eye),N=normalize(faceNormal);
+ vec2 uv=coord,p=uv*2.-1.;
+ vec3 V=normalize(eye),N=normalize(faceNormal),col;
  if(dot(V,N)<0.)N=-N;
- vec3 R=reflect(-V,N);
- float incidence=max(0.,dot(N,V));
+ // Domed round glasses sit on a lamp that faces straight ahead.
+ vec3 ahead=normalize(axis);
+ Lamp l=lampAt(eye,kind>.5&&kind<1.5?(dot(ahead,N)<0.?-ahead:ahead):N,uv);
  float edge=min(min(uv.y,uv.x),min(1.-uv.y,1.-uv.x));
- float dip=uv.y-.5;
- float bound=step(.24,uv.y)+step(.48,uv.y)+step(.75,uv.y);
- float rx=ribs(uv.x*(54.+5.*early)+bound*.15);
- float ry=ribs(uv.y*67.);
- float patina=fract(sin(dot(floor(uv*543.),vec2(38.26,13.07)))*625.72);
- vec3 col;
+ float grain=fract(sin(dot(floor(uv*543.),vec2(38.26,13.07)))*625.72);
+ float low=uv.y;
  if(kind<1.5){
-  bool fog=kind>.5;
-  float azi=length(p);
-  float reg=1.-smoothstep(.64,.74,abs(p.x));
-  float flute=rx*(.07+.04*reg)+.025*ry;
-  vec2 q=p+vec2(R.x,R.y)*vec2(.17,.18)+vec2(flute,.018*ry);
-  if(!fog)q.x*=1.24;
-  float bowl=length(q);
-  float bands=.18+.16*cos(q.y*13.+q.x*q.x*3.)+.135*sin(q.x*14.+q.y*.5)+.07*ry;
-  float mirror=.54*abs(sin(bowl*4.85+.22))+.16;
-  float cove=smoothstep(.52,.96,bowl);
-  vec3 steel=mix(vec3(.096,.126,.159),vec3(.39,.455,.54),mirror);
-  steel*=.4+bands+.24*rx;
-  steel+=vec3(.107,.128,.16)*(.5+.5*cos(q.x*29.+q.y*.5))*(.63+.37*rx);
-  steel+=vec3(.092,.099,.12)*sin(q.y*13.+R.y*.62)*smoothstep(.14,.81,abs(p.x));
-  steel+=.42*exp(-abs(q.y-.29+.122*q.x*q.x)*26.)+.14*line(abs(q.x)-.85,.012);
-  float filament=exp(-5.3*dot(q,q));
-  float rim=fog?1.-azi:edge*2.;
-  float bulb=1.-smoothstep(.179,.23,bowl);
-  steel=mix(steel,vec3(.082,.083,.086),.66*bulb);
-  float reflector=(.17+.8*filament+.27*abs(sin(bowl*6.4)))*(1.-.53*cove);
-  float watts=fog?powerBeam*2.88:(.79-.52*day)+powerBeam*1.78;
-  if(kind>1.1)watts=.66-.42*day+powerBeam*1.83;
-  float segment=line(abs(p.y)-.445,.012)+line(abs(p.x)-.605,.009);
-  float caustic=(1.-smoothstep(.24,.76,abs(p.x)))*exp(-abs(q.y-.056)*13.);
-  steel+=vec3(.69,.78,.85)*(.14*segment+.36*caustic+.064*rx+.15*line(rim-.128,.018));
-  steel+=vec3(.16,.18,.21)*smoothstep(.0,.8,p.y)*(.74+rx*.21);
-  steel*=1.-.41*line(abs(p.x)-.918,.031);
-  col=steel*(.803+.42*day)+mix(vec3(1.,.693,.323),vec3(1.,.792,.504),powerBeam)*watts*
-    (reflector*(.9+.43*flute+.085*rx)+(.73+.14*ry)*filament+1.77*exp(-13.*length(q*vec2(.41,1.41)))+.26*caustic);
-  col+=vec3(.35,.38,.42)*(.55+.35*rx+.15*ry)*smoothstep(.70,.98,abs(p.x));
-  col*=.917+.124*rx;
-  col+=vec3(.173,.202,.24)*line(uv.y-.263,.013);
-  col*=1.-.13*line(uv.y-.264,.004);
-  col*=1.-.24*(line(uv.y-.24,.005)+line(uv.y-.48,.003)+line(uv.y-.75,.004));
-  col*=1.-.23*line(abs(p.x)-.73,.005);
-  col*=.6+.4*smoothstep(.02,.153,rim);
-  col+=.27*line(rim-.05,.009);
-  if(kind>1.1){
-   // Fluted E-code round glass, with shallow corrugations above the
-   // cutoff, a smooth peripheral lip and an iodide bulb shield.
-   float radius=length(p);
-   float inner=1.-smoothstep(.79,.88,radius);
-   float glassCut=abs(p.y+.17+.115*max(0.,-p.x));
-   float flute=ribs(uv.x*33.+.5*step(.16,p.y));
-   float diff=step(.16,p.y)+step(-.49,p.y);
-   float rings=line(radius-.884,.018)+.57*line(radius-.937,.012);
-   float lens=smoothstep(.76,.97,radius);
-   float coreShade=1.-smoothstep(.112,.131,length(q+vec2(.0,.053)));
-   col*=1.-inner*(.075*(2.-diff)+.09*flute+.16*line(glassCut,.016)+.36*day*coreShade*(1.-powerBeam));
-   col+=vec3(.12,.15,.19)*inner*max(0.,flute)+vec3(.49,.53,.58)*rings;
-   col*=1.-.39*lens;
+  bool circle=kind>.5,main_=kind>1.1||kind<.5;
+  float radius=length(p),field,rim;
+  vec2 rib,bend;
+  if(circle){
+   // Two halves with their ribs half a step apart, and a plain outer ring.
+   field=step(.16,p.y)+step(-.49,p.y);rim=1.-radius;
+   rib=vec2(uv.x*33.+.5*step(.16,p.y),uv.y*11.);
+   bend=vec2(mix(.34,.2,step(.5,mod(field,2.))),.05)*(1.-.75*smoothstep(.8,.9,radius));
+  }else{
+   field=step(.24,uv.y)+step(.48,uv.y)+step(.75,uv.y);rim=edge*2.;
+   rib=vec2(uv.x*(54.+5.*early)+field*.15,uv.y*24.);
+   bend=vec2(field<.5?.36:field<1.5?.2:field<2.5?.26:.38,.08);
   }
-  if(!fog){
-   float bottom=1.-smoothstep(.0,.076,uv.y);
-   col+=vec3(.27,.29,.26)*bottom;
-  }
+  float power=main_?(.79-.52*day)+powerBeam*1.9:powerBeam*2.9;
+  if(broken>.5)power=0.;
+  col=reflectorLamp(l,V,uv,vec4(0.,0.,1.,1.),circle,rib,bend,power,mix(vec3(1.,.70,.37),vec3(1.,.80,.53),powerBeam));
+  // Borders between the fields, and the lip where the glass is ground flat.
+  float cut=circle?line(p.y-.16,.014)+line(p.y+.49,.012):line(uv.y-.24,.005)+line(uv.y-.48,.004)+line(uv.y-.75,.005);
+  col*=1.-.3*min(1.,cut)*(circle?1.-smoothstep(.8,.86,radius):1.);
+  col*=.42+.58*smoothstep(.0,circle?.13:.1,rim);
+  col+=nearbyLight((vec4(N,0.)*viewMatrix).xyz)*(.16*line(rim-(circle?.075:.05),circle?.02:.011)+.1*line(rim-.02,.012));
  }else{
-  float clear=step(2.5,kind);
-  float u=ribs(uv.x*48.);
-  float v=ribs(uv.y*17.);
-  float cell=.64+.18*u+.13*v+.113*u*v;
-  p.x+=.43;
-  float lens=exp(-1.6*length(p*.83));
-  float reflector=.52+.13*cos(18.*uv.x)+.21*lens+.14*cos(uv.y*9.+R.x);
-  float lamp=exp(-4.2*dot(p+vec2(.054,.0),p+vec2(.054,.0)));
-  float returnGlass=smoothstep(.43,.64,uv.x);
-  float reflection=.125*sin(13.*uv.x+.31*R.x)+.119*sin(8.*uv.y+.72*R.y);
-  reflector+=reflection+.121*cos(28.*uv.x)*returnGlass;
-  vec3 tint=mix(vec3(1.,.165,.002),vec3(.61,.71,.79),clear);
-  col=tint*cell*(reflector*.61+.31*lens+.16*lamp);
-  col+=vec3(1.,.218,.007)*turnSignal*(1.-clear)*(.24+cell*1.52+lamp*1.16);
-  col+=vec3(1.,.31,.048)*turnSignal*clear*exp(-uv.y*8.)*.61;
-  col+=vec3(.94,.48,.122)*lamp*mix(.32,.08,clear);
-  col*=.49+.58*day;
-  col+=vec3(.13,.135,.148)*max(0.,u*v)*.53;
-  col+=vec3(.11,.12,.143)*exp(-abs(R.y-.24)*28.);
-  col*=1.-.153*line(uv.x-.48,.009);
-  col*=1.-.17*line(uv.y-.18,.023);
-  col*=.92+.135*u+.09*v;
-  col+=vec3(.288,.261,.187)*line(uv.y-.91,.019);
-  col+=vec3(.134,.118,.089)*line(uv.y-.11,.023);
-  // The return is in the shadow of the painted wing. Keep the amber
-  // bulb behind the optical flutes even at glancing camera angles.
-  col*=.46+.54*smoothstep(.002,.092,edge);
-  col*=1.-.33*smoothstep(.76,1.,uv.x)-.19*smoothstep(.89,1.,uv.y);
-  col+=vec3(.086,.073,.046)*line(uv.x-.045,.005);
-  col+=.13*line(edge-.027,.006);
+  float clear=step(2.5,kind),blink=broken>.5?0.:turnSignal;
+  vec3 tint=mix(vec3(.95,.215,.004),vec3(.72,.79,.83),clear);
+  col=pressedLens(l,V,uv,vec2(.285,.5),uv*vec2(48.,17.),tint,tint,blink*(1.-clear)*4.6+(broken>.5?0.:clear*.06*(1.-day)));
+  col+=tint*blink*clear*exp(-uv.y*8.)*vec3(.61,.2,.03);
+  col*=.38+.62*smoothstep(.0,.075,edge);
+  col+=nearbyLight((vec4(N,0.)*viewMatrix).xyz)*tint*.22*line(edge-.027,.007);
  }
- // Winter grime at the bottom of the glass, salt specks and a dry seam.
- float salt=(1.-smoothstep(.0,.136,uv.y))*(.21+.53*patina);
- col=mix(col,vec3(.39,.38,.34),salt*.43);
- col+=vec3(.17,.178,.192)*line(edge-.037,.004)*patina;
- float gloss=exp(-abs(R.y-.24-.13*R.x)*13.);
- col+=vec3(.17,.208,.27)*gloss+vec3(.13,.16,.2)*pow(1.-incidence,2.);
- col+=vec3(1.,.74,.44)*pow(max(0.,dot(R,normalize(vec3(.18,.43,.915)))),124.)*.64;
- col*=.971+.058*patina;
+ // Winter: grey at the bottom of the glass, salt specks and a dry seam.
+ float salt=(1.-smoothstep(.0,.15,low))*(.2+.5*grain);
+ col=lampSkin(col,V,N,salt);
+ col=mix(col,nearbyLight((vec4(N,0.)*viewMatrix).xyz)*vec3(.5,.5,.48),salt*.6);
+ if(broken>.5)col=shatter(col,coord*vec2(5.7,4.1)+kind);
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
-export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day}){
+export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day,around}){
  const gpu=R.isWebGLRenderer, powerBeam={value:0},pi=Math.PI
  // A round sealed-beam unit. Project each curved lens onto its own
  // reflector plane before batching, so both lens shapes use the same ribs.
- const round=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{day,powerBeam,
+ const round=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...around?.uniforms,day,powerBeam,
   kind:{value:1.25},early:{value:1},turnSignal:{value:0}},side:T.DoubleSide}):flat(0xffdcab)
- const driving=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{day,powerBeam,
+ const driving=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...around?.uniforms,day,powerBeam,
   kind:{value:1},early:{value:1},turnSignal:{value:0}},side:T.DoubleSide}):flat(0x92979c)
  round.userData.shared=driving.userData.shared=true
  function addRound(body,[x,y,z],aux){
   if(gpu)for(const lens of body.children){
    if(lens.material!==round&&lens.material!==driving&&lens.material!==rectangular)continue
-   const g=lens.geometry,p=new T.Vector3(),{position,uv}=g.attributes
-   lens.updateMatrix()
-   const bounds=new T.Box3()
-   for(let i=0;i<position.count;i++)bounds.expandByPoint(p.fromBufferAttribute(position,i).applyMatrix4(lens.matrix))
-   for(let i=0;i<position.count;i++){
-    p.fromBufferAttribute(position,i).applyMatrix4(lens.matrix)
-    bounds.getParameter(p,p);uv.setXY(i,1-p.x,p.y)
-   }
+   // From here on its own directions are those of the car.
+   lens.updateMatrix();lens.geometry.applyMatrix4(lens.matrix)
+   lens.position.set(0,0,0);lens.rotation.set(0,0,0);lens.scale.set(1,1,1)
+   lensPlaces(lens)
   }
   for(const s of [-1,1]){
    hot.push([lensFlare(body,s*x,y,z-.063,.7,.42,0xffe1ad,0),false])
@@ -171,7 +89,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  for(let m of side)m.userData.shared=true
  const silver=std(0xe4e6ed,.21,.6,{emissive:0xaebad0,emissiveIntensity:.31})
  silver.userData.shared=true
- const insert=(kind,old,id=0)=>gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{day,kind:{value:kind},early:{value:old?1:0},powerBeam,turnSignal:turns[id]},side:T.DoubleSide}):flat([0xffe6be,0x939493,0xef7918,0xcacdd3][kind])
+ const insert=(kind,old,id=0)=>gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...around?.uniforms,day,kind:{value:kind},early:{value:old?1:0},powerBeam,turnSignal:turns[id]},side:T.DoubleSide}):flat([0xffe6be,0x939493,0xef7918,0xcacdd3][kind])
  const lenses=[false,true].map(old=>[0,1,2,3,2,3].map((n,i)=>insert(n,old,i>3?1:0)))
  const rectangular=lenses[0][0]
  rectangular.userData.shared=true
@@ -187,7 +105,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    eye.setFromMatrixPosition(sprite.matrixWorld)
    eye.subVectors(camera.position,eye).normalize()
    dir.set(dx,0,dz).transformDirection(body.matrixWorld)
-   let weight=T.MathUtils.smoothstep(dir.dot(eye),.06,.82)
+   let weight=sprite.userData.dead?0:T.MathUtils.smoothstep(dir.dot(eye),.06,.82)
    sprite.material.opacity=(sprite.userData.level||0)*weight
   }
   return sprite
@@ -331,5 +249,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
    }
   }
  }
- return {fit,update,powerBeam,aim,round,rectangular,driving,addRound}
+ // gone(sprite) tells whether the lamp that a flare belongs to is broken.
+ function darken(body,gone){for(const {sprite} of flares.get(body)||[])sprite.userData.dead=gone(sprite)}
+ return {fit,update,powerBeam,aim,round,rectangular,driving,addRound,darken}
 }

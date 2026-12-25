@@ -121,22 +121,26 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
    if(front>.5&&p.z<-10.&&p.z>-75.)c.g+=frontage(p);
    gl_FragColor=vec4(c,0.);
   }`})
- function shine(some){
+ function shine(some,into=sum){
   for(let i=0;i<some.length||!i;i+=batch){
    for(let k=0;k<batch;k++){
     const s=some[i+k];plainLight.uniforms.list.value[k].set(...s?[...s.at,s.power]:[0,0,0,0]);if(s)plainLight.uniforms.info.value[k].set(s.kind,s.channel)
    }
    plainLight.uniforms.front.value=i?0:1
-   pass(R,plainLight,sum,false)
+   pass(R,plainLight,into,false)
   }
  }
- const store=new T.ShaderMaterial({...common,uniforms:{source:{value:null},scale:{value:new T.Vector4}},
-  fragmentShader:`varying vec2 vUV;uniform sampler2D source;uniform vec4 scale;
+ // part: where on the map the source lies, when it is only a patch. A patch
+ // melts into the old map along its rim, and fades in.
+ const store=new T.ShaderMaterial({...common,uniforms:{source:{value:null},scale:{value:new T.Vector4},part:{value:new T.Vector4(0,0,1,1)},old:{value:null},rim:{value:new T.Vector3}},
+  fragmentShader:`varying vec2 vUV;uniform sampler2D source,old;uniform vec4 scale,part;uniform vec3 rim;
   void main(){
-   vec4 c=texture2D(source,vUV);
+   vec2 q=(vUV-part.xy)*part.zw;vec4 c=texture2D(source,q);
    float grain=(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5)/255.;
    gl_FragColor=vec4(sqrt(clamp(c.rgb*scale.rgb*.5,0.,1.)),scale.a<0.?1.:clamp(c.a*scale.a,0.,1.))+grain;
+   if(rim.x>0.){vec2 e=min(q,1.-q)/rim.xy;gl_FragColor=mix(texture2D(old,q),gl_FragColor,smoothstep(0.,1.,min(e.x,e.y))*rim.z);}
   }`})
+ const plate=new T.ShaderMaterial({...common,uniforms:{source:{value:null}},fragmentShader:'varying vec2 vUV;uniform sampler2D source;void main(){gl_FragColor=texture2D(source,vUV);}'})
  const half=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
  const spot=new T.PerspectiveCamera(152,1,.05,60),ortho=new T.OrthographicCamera(-1,1,1,-1,1,400)
  for(const c of [spot,ortho]){c.layers.set(CAST);c.matrixAutoUpdate=false}
@@ -144,13 +148,13 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
  // lookAt starts from the matrix, not from the position, so that comes first.
  const aim=(c,at)=>{c.updateMatrix();c.updateMatrixWorld(true);c.lookAt(at);c.updateMatrix();c.updateMatrixWorld(true)}
  // Fit an orthographic view tightly around everything that can cast.
- function face(dir){
+ function face(dir,box={x0:site.x0,z0:site.z0,x1:site.x0+site.w,z1:site.z0+site.h}){
   ortho.position.copy(dir).multiplyScalar(420).add(middle)
   ortho.up.set(0,1,0);if(dir.y>.97)ortho.up.set(0,0,-1)
   aim(ortho,middle)
   const inv=ortho.matrixWorldInverse,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
   for(let i=0;i<8;i++){
-   p.set(i&1?site.x0+site.w:site.x0,i&2?18:-.2,i&4?site.z0+site.h:site.z0).applyMatrix4(inv)
+   p.set(i&1?box.x1:box.x0,i&2?18:-.2,i&4?box.z1:box.z0).applyMatrix4(inv)
    p.toArray().forEach((v,k)=>{lo[k]=min(lo[k],v);hi[k]=max(hi[k],v)})
   }
   Object.assign(ortho,{left:lo[0],right:hi[0],bottom:lo[1],top:hi[1],near:-hi[2]-1,far:-lo[2]+1})
@@ -171,28 +175,28 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   Object.assign(scene,{overrideMaterial:old,matrixWorldAutoUpdate:auto,background:bg,fog})
  }
  const dir=new T.Vector3,side=new T.Vector3,over=new T.Vector3
- function lampTask(s){
+ function lampTask(s,into=sum){
   spot.position.set(...s.at);spot.up.set(0,0,-1);spot.near=s.near;spot.far=s.far
   aim(spot,p.set(s.at[0],0,s.at[2]));spot.updateProjectionMatrix()
   depth(spot,work,false)
   view.value.copy(half).multiply(spot.projectionMatrix).multiply(spot.matrixWorldInverse)
   spotAt.value.set(...s.at,s.power);kind.value=s.kind;bias.value=.00035
   channel.value.set(+(s.channel===0),+(s.channel===1),+(s.channel===2),0)
-  pass(R,trace,sum,false)
+  pass(R,trace,into,false)
  }
  const skyCount=coarse?40:72
- function skyTask(i){
+ function skyTask(i,into=sum,count=skyCount,box){
   // Cosine-weighted directions, evenly spread over the hemisphere.
-  const u=(i+.5)/skyCount,a=i*2.399963,r=sqrt(u)
+  const u=(i+.5)/count,a=i*2.399963,r=sqrt(u)
   dir.set(r*cos(a),sqrt(1-u),r*sin(a)).normalize()
-  const [,,deep]=face(dir)
+  const [,,deep]=face(dir,box)
   depth(ortho,work,false)
   view.value.copy(half).multiply(ortho.projectionMatrix).multiply(ortho.matrixWorldInverse)
   spotAt.value.set(0,0,0,1);kind.value=2;bias.value=.16/deep;channel.value.set(0,0,0,1)
-  pass(R,trace,sum,false)
+  pass(R,trace,into,false)
  }
  const sunCount=coarse?6:12
- let sunDone=0,lampsDone=false
+ let sunDone=0,lampsDone=false,quiet=false
  function sunTask(i){
   const a=i*2.399963,r=i?sqrt(i/sunCount)*.0125:0
   side.set(-uniforms.keyDir.value.z,0,uniforms.keyDir.value.x).normalize()
@@ -212,8 +216,7 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   trace.uniforms.shadow.value=work.depthTexture
   sunDone=i+1
   // The stored value is squared again when it is read.
-  store.uniforms.source.value=sunSum.texture;store.uniforms.scale.value.set(2/sunDone,0,0,-1)
-  pass(R,store,sunMap)
+  if(!quiet||sunDone===sunCount){store.uniforms.source.value=sunSum.texture;store.uniforms.scale.value.set(2/sunDone,0,0,-1);pass(R,store,sunMap)}
   if(sunDone===sunCount){sunSum.dispose();sunSum=null}
  }
  // Until the tracing has finished the lamps shine through everything.
@@ -232,22 +235,64 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   }]
  let sunQueue=[]
  uniforms.yardSun.value=noon.depthTexture
- function relight(){
-  sunQueue=uniforms.keyTint.value.length()>.002?Array.from({length:sunCount},(_,i)=>()=>sunTask(i)):[]
+ // calm: the old shadows stay until all of the new ones are ready.
+ function relight(calm=false){
+  quiet=calm;sunQueue=uniforms.keyTint.value.length()>.002?Array.from({length:sunCount},(_,i)=>()=>sunTask(i)):[]
   if(!sunQueue.length){
    uniforms.yardSunInfo.value.w=0
    wipe(sunMap)
   }
  }
+ // Something has been knocked down or pushed away. The ground around it is
+ // traced again, a little in every picture, and laid over the old map. dark(x,z)
+ // tells whether a lamp there has been broken.
+ let saved=null,patches=[],queue=[],dark=()=>false
+ function patchTasks(box){
+  const at=(v,a,n,N)=>max(0,min(N,Math.round((v-a)/n*N))),i0=at(box.x0,site.x0,site.w,W),i1=at(box.x1,site.x0,site.w,W),j0=at(box.z0,site.z0,site.h,H),j1=at(box.z1,site.z0,site.h,H),w=i1-i0,h=j1-j0
+  if(w<6||h<6)return []
+  const reach=s=>sqrt(max(0,box.x0-s.at[0],s.at[0]-box.x1)**2+max(0,box.z0-s.at[2],s.at[2]-box.z1)**2),works=s=>!dark(s.at[0],s.at[2]),count=coarse?20:36,fades=14;let part,before
+  return [()=>{
+    part=new T.WebGLRenderTarget(w,h,plain);part.viewport.set(-i0,-j0,W,H);part.scissorTest=true;wipe(part)
+    shine(sites.filter(s=>!s.cast&&works(s)&&reach(s)<60),part)
+   },...sites.filter(s=>s.cast&&works(s)&&reach(s)<s.far*.8).map(s=>()=>lampTask(s,part)),...Array.from({length:count},(_,i)=>()=>skyTask(i,part,count,box)),()=>{
+    before=new T.WebGLRenderTarget(w,h,{depthBuffer:false});before.viewport.set(-i0,-j0,W,H);plate.uniforms.source.value=map.texture;pass(R,plate,before)
+   },...Array.from({length:fades},(_,k)=>()=>{
+    const u=store.uniforms;u.source.value=part.texture;u.scale.value.set(1,1,1,1/count);u.part.value.set(i0/W,j0/H,W/w,H/h);u.old.value=before.texture;u.rim.value.set(9/w,9/h,(k+1)/fades)
+    map.scissor.set(i0,j0,w,h);map.scissorTest=true;pass(R,store,map,false);map.scissorTest=false;map.scissor.set(0,0,W,H)
+    u.part.value.set(0,0,1,1);u.rim.value.set(0,0,0);u.old.value=null;if(k===fades-1){part.dispose();before.dispose()}
+   })]
+ }
+ function retrace(boxes,broken=()=>false){
+  if(!lampsDone||!boxes.length)return false
+  if(!saved){saved=new T.WebGLRenderTarget(W,H,{depthBuffer:false});plate.uniforms.source.value=map.texture;pass(R,plate,saved)}
+  dark=broken
+  // Patches that touch each other become one, or the seams would show.
+  for(let box of boxes){
+   for(let again=true;again;){again=false;patches=patches.filter(q=>{if(q.x0>box.x1||q.x1<box.x0||q.z0>box.z1||q.z1<box.z0)return true;again=true;box={x0:min(q.x0,box.x0),z0:min(q.z0,box.z0),x1:max(q.x1,box.x1),z1:max(q.z1,box.z1)};return false})}
+   patches.push(box);queue=queue.filter(q=>!q.started&&patches.includes(q.box)||q.started);queue.push({box,tasks:null,started:false})
+  }
+  if(uniforms.keyTint.value.length()>.002)relight(true)
+  return true
+ }
+ // Everything stands where it did.
+ function restore(){
+  if(!saved||!patches.length)return
+  patches=[];queue=[];plate.uniforms.source.value=saved.texture;pass(R,plate,map);relight(true)
+ }
  // Trace a little every frame, the sun before the lamps.
  function step(count=coarse?1:3){
-  if(!sunQueue.length&&!lampTasks.length)return true
+  if(!sunQueue.length&&!lampTasks.length&&!queue.length)return true
   // Details that are hidden at a distance still throw shadows.
   show(true)
-  while(count-->0)(sunQueue.shift()??lampTasks.shift())?.()
+  while(count-->0){
+   const task=sunQueue.shift()??lampTasks.shift();if(task){task();continue}
+   const q=queue[0];if(!q)break
+   if(!q.started){q.started=true;q.tasks=patchTasks(q.box)}
+   q.tasks.shift()?.();if(!q.tasks.length)queue.shift()
+  }
   show(false)
-  return !sunQueue.length&&!lampTasks.length
+  return !sunQueue.length&&!lampTasks.length&&!queue.length
  }
  rough()
- return {map,sunMap,step,relight,get ready(){return lampsDone&&!sunQueue.length}}
+ return {map,sunMap,step,relight,retrace,restore,get ready(){return lampsDone&&!sunQueue.length}}
 }

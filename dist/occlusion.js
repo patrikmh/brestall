@@ -35,8 +35,31 @@ export function casterMesh(body,skip=null,smallest=.16,thinnest=.034){
  return caster
 }
 
+// How far a dent has moved a corner of the bodywork, see damage.js. A car that
+// is whole has no such list, and then the numbers are zero, zero, zero and one.
+export const dentShift=`
+#ifndef DENT_SHIFT
+#define DENT_SHIFT
+attribute vec4 shift;
+#endif
+`
+// A lens that has been smashed: splinters with bright edges, half of them gone,
+// and the dark inside of the lamp behind.
+export const shatterGLSL=`
+vec3 shatter(vec3 lit,vec2 p){
+ vec2 cell=floor(p),f=fract(p);float a=9.,b=9.,who=0.;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+  vec2 c=vec2(float(x),float(y)),h=fract(sin(vec2(dot(cell+c,vec2(127.1,311.7)),dot(cell+c,vec2(269.5,183.3))))*43758.5453);
+  float d=length(f-c-h);
+  if(d<a){b=a;a=d;who=fract(h.x*7.3+h.y*3.7);}else if(d<b)b=d;
+ }
+ float seam=b-a,rim=1.-smoothstep(.015,.05+fwidth(p.x),seam),gone=step(.44,who);
+ return mix(lit*(.42+.5*who)+vec3(.34,.38,.42)*rim*(.3+who),lit*.10+vec3(.010,.011,.013)+vec3(.10,.11,.12)*rim*.5,gone);
+}
+`
 // Declarations and the shared lookup. Injected in every material on the cars.
 const declare=`
+varying vec3 dented;
 uniform highp sampler3D skyField;
 uniform mat4 intoField;
 uniform vec3 fieldLow,fieldSpan;
@@ -60,8 +83,26 @@ float castShade(highp sampler2DShadow map,mat4 view,vec3 w,float soft){
  return lit/float(SHADE_TAPS);
 }
 `
+// The same question on the car itself. Where the light only grazes a panel the
+// samples follow the slope of the metal, so that it does not shade itself.
+const onPanel=`
+float panelShade(highp sampler2DShadow map,mat4 view,vec3 w,float soft){
+ vec4 h=view*vec4(w,1.);vec3 s=h.xyz/h.w,a=dFdx(s),b=dFdy(s);
+ float area=a.x*b.y-a.y*b.x;
+ vec2 slope=abs(area)<1e-12?vec2(0.):vec2(b.y*a.z-a.y*b.z,a.x*b.z-b.x*a.z)/area;
+ slope*=min(1.,2.6/max(.001,length(slope)));
+ if(max(abs(s.x-.5),abs(s.y-.5))>=.5||s.z<=0.)return 1.;
+ float turn=6.283185*fract(52.982919*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),lit=0.;
+ for(int i=0;i<SHADE_TAPS;i++){
+  float r=sqrt((float(i)+.5)/float(SHADE_TAPS))*soft,a=turn+float(i)*2.399963;vec2 o=r*vec2(cos(a),sin(a));
+  lit+=texture(map,vec3(s.xy+o,min(s.z+dot(slope,o),.9999)-shadowInfo.z));
+ }
+ return lit/float(SHADE_TAPS);
+}
+`
 const measure=`
- vec3 shadeWorld=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
+ // A dent lies inside the car as it was measured, so look where it used to be.
+ vec3 shadeWorld=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition-dented;
  vec3 shadeNormal=inverseTransformDirection(normal,viewMatrix);
  vec3 fieldNormal=normalize(mat3(intoField)*shadeNormal);
  vec4 skyView=texture(skyField,((intoField*vec4(shadeWorld,1.)).xyz+fieldNormal*.055-fieldLow)/fieldSpan);
@@ -69,8 +110,12 @@ const measure=`
  vec3 fieldRay=normalize(mat3(intoField)*inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix));
  float openSky=clamp(skyView.x+2.*dot(opening,fieldNormal),0.,1.);
  float openRay=clamp(skyView.x+3.*dot(opening,fieldRay),0.,1.);
- float sunLit=mix(1.,castShade(sunMap,sunView,shadeWorld+shadeNormal*.014,shadowInfo.x),shadowInfo.w);
- float lampLit=mix(1.,castShade(lampMap,lampView,shadeWorld+shadeNormal*.014,shadowInfo.y),shadowInfo.w);
+ vec2 castLight=mix(vec2(1.),vec2(panelShade(sunMap,sunView,shadeWorld+shadeNormal*.014,shadowInfo.x),panelShade(lampMap,lampView,shadeWorld+shadeNormal*.014,shadowInfo.y)),shadowInfo.w);
+ // Four neighbouring pixels have each taken different samples. Share them, or
+ // the soft edge of a shadow shows as a pattern of dots on a smooth panel.
+ vec2 sideways=1.-4.*fract(floor(gl_FragCoord.xy)*.5);
+ castLight+=.5*sideways.x*dFdx(castLight);castLight+=.5*sideways.y*dFdy(castLight);
+ float sunLit=clamp(castLight.x,0.,1.),lampLit=clamp(castLight.y,0.,1.);
 `
 // Light that bounces between pale panels fills a corner more than light
 // between dark ones. Fit from Jimenez et al., Practical Realtime Strategies
@@ -84,7 +129,7 @@ const apply=`
  #endif
 `
 
-export function carShade({R,climate,coarse}){
+export function carShade({R,climate,coarse,around}){
  if(!R.isWebGLRenderer)return null
  const gl=R.getContext()
  const canAccumulate=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))
@@ -118,7 +163,9 @@ export function carShade({R,climate,coarse}){
   material.onBeforeCompile=(shader,renderer)=>{
    compile.call(material,shader,renderer)
    Object.assign(shader.uniforms,uniforms)
-   shader.fragmentShader='#define CAR_SHADE\n#define SHADE_TAPS '+taps+'\n'+declare+casting+shader.fragmentShader
+   shader.vertexShader=dentShift+'varying vec3 dented;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ndented=mat3(modelMatrix)*shift.xyz;')
+   around?.patch(shader)
+   shader.fragmentShader='#define CAR_SHADE\n#define SHADE_TAPS '+taps+'\n'+declare+casting+onPanel+shader.fragmentShader
     .replace('#include <lights_fragment_begin>',measure+'\n#include <lights_fragment_begin>')
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+apply)
   }
