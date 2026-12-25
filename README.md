@@ -20,7 +20,7 @@ Gasen svarar direkt på alla elva bilarna:
 
 - **Kickdown** – ge full gas i fart, så växlar lådan ner i samma ögonblick. Med 745 Original i 45 km/h har varvet gjort två tredjedelar av språnget från 2 300 till 5 000 efter 0,06 sekunder, mot 0,2 i version 34. Bilen drar nästan 40 procent bättre den första kvartssekunden.
 - **Lite gas räcker** – bilen drar framåt så snart du nuddar gasen, även i fart. Tidigare behövdes ungefär en femtedels gas för att hålla 45 km/h.
-- **Efter ett gassläpp** – lättar du en kort stund ligger växeln kvar och turbon snurrar vidare. Gasar du igen drar 745 Original drygt 80 procent bättre i första ögonblicket.
+- **Efter ett gassläpp** – lättar du en kort stund ligger växeln kvar och turbon snurrar vidare. Gasar du igen drar 745 Original 80 procent bättre i första ögonblicket.
 - **Från stillastående** – nästan all dragkraft finns där efter 0,04 sekunder, mot 0,08 tidigare.
 - **Ljud och kamera** – motorn hugger till och kameran släpper efter i samma stund som du gasar.
 - **Gasspaken på mobilen** – har du dragit tummen förbi full gas räcker det att vända den för att gasen ska börja släppa.
