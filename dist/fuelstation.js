@@ -2,16 +2,63 @@ import {paint,paints as P,lettering} from './yardkit.js'
 import {station,halls} from './site.js'
 import {stationPanels,truckPanels} from './yardlight.js'
 
-// The filling station at Hedvägen: a canopy over two islands, a second one for
-// artics, the shop, the price sign and the pillar with air and water.
+// Preem, Hedvägen. Draw the lettering once for all canopy and shop lightboxes.
+// Both sizes of the bear also use this outline, independent of installed fonts.
 const {sin,cos,PI}=Math
-export function fuelstation({kit,rooms,coarse,at}){
- const navy=paint(0x0b2f42,.38,.3),mint=paint(0x2fd0bd,.4,0,'light',{glow:1.9}),mintLit=paint(0x2fd0bd,.42,0),panel=paint(0xe8ecee,.5,.05),grey=paint(0x9aa4aa,.4,.45),amber=paint(0xf39a2a,.45)
- const logo=(c,W,H)=>{
-  const k=H/220;c.fillStyle='#06283a';c.fillRect(0,0,W,H);c.save();c.scale(k,k);const w=W/k;c.translate(w/2-256,0);c.transform(1,0,-.093,1,7,0);c.fillStyle='#ffae35';for(let n=0;n<3;n++)c.fillRect(38+n*24,47,18,123)
-  c.fillStyle='#fcfffa';c.font='900 134px Arial';c.fillText('NORD',121,158,270);c.fillStyle='#56efd6';c.fillText('24',398,158,108);c.restore()
+// Face the bend on Hedvägen, so the prices are visible on approach.
+export const priceSignYaw=-2.2
+const green='#005d3e',orange='#ffa51b'
+function wordmark(c){
+ c.fillStyle=green
+ c.fill(new Path2D('M0 1H6V5C13 -4 32 -1 32 16C32 33 14 37 7 28V44H0Z M7 16C7 30 25 30 25 16C25 2 7 2 7 16Z M36 1H42V6Q46 -1 55 0L54 7C46 6 43 11 43 17V31H36Z M122 1H128V5C132 -2 144 -2 148 5C155 -4 171 -1 171 12V31H164V14C164 2 150 4 150 14V31H143V14C143 2 129 4 129 14V31H122Z'),'evenodd')
+ const e=new Path2D('M85 18H62C64 28 75 28 80 22L84 26C76 37 55 33 55 16C55 -5 87 -7 85 18Z M62 13H78C77 3 64 3 62 13Z')
+ c.fill(e,'evenodd');c.translate(33,0);c.fill(e,'evenodd')
+}
+export function preem(c,W,H){
+ c.fillStyle='#fffcf3';c.fillRect(0,0,W,H)
+ c.translate(W*.085,H*.207);c.scale(W*.83/171,H*.68/44);wordmark(c)
+}
+export function bear(c,W,H){
+ c.scale(W/256,H/256)
+ c.fillStyle=orange;c.fillRect(0,0,256,256);c.fillStyle=green
+ c.fill(new Path2D('M32 153L55 80C29 66 59 26 81 44Q119 25 169 41C187 25 216 46 195 69L229 158Q231 168 219 163L181 66Q180 61 188 60C199 49 181 40 175 51Q172 54 166 51Q116 34 80 56Q75 59 72 52C64 46 52 65 61 70Q71 70 67 79L45 151Q40 165 32 157Z M126 123C106 119 98 115 102 101C107 72 161 66 164 99C165 110 155 121 139 122L136 136Q149 138 169 129Q178 126 178 134C153 155 86 154 87 126Q88 115 93 122Q101 133 122 136Z M134 96C132 104 150 103 144 96Q139 90 134 96Z'),'evenodd')
+ c.beginPath();c.ellipse(110,66,7,10,-.45,0,2*PI);c.fill()
+ c.beginPath();c.ellipse(143,63,7,9,-.21,0,2*PI);c.fill()
+ c.translate(42,181);wordmark(c)
+}
+
+// Shared across the two sides of the pylon. The prices are game scenery.
+function price(label,value){
+ return (c,W,H)=>{
+  c.scale(W/480,H/120);c.fillStyle='#221e1a';c.fillRect(0,0,480,120)
+  c.fillStyle='#ffe2a6';c.font='bold 62px Arial';c.textAlign='center';c.fillText(label,69,82,106)
+  c.fillStyle='#765c40';c.fillRect(136,8,2,104)
+  // Seven-segment displays with dim, unlit segments behind the digits.
+  const bits=[63,6,91,79,102,109,125,7,127,111]
+  const bar=new Path2D('M0 0L6 -6H34L40 0L34 6H6Z')
+  for(let i=0;i<4;i++){
+   const x=168+i*74+(i>1?17:0)
+   ;[[0,15],[41,17,1],[41,62,1],[0,105],[-1,62,1],[-1,17,1],[0,60]].forEach(([u,v,r],j)=>{
+    c.save();c.translate(x+u,v);if(r)c.rotate(PI/2)
+    c.fillStyle=bits[value[i]]&(1<<j)?'#ffb632':'#463325';c.fill(bar);c.restore()
+   })
+  }
+  c.fillStyle='#ffb632';c.fillRect(305,97,12,12)
  }
+}
+export const prices=[price('95','1749'),price('D','1829'),price('E85','1479'),price('98','1879')]
+export function fuelstation({kit,rooms,coarse,at}){
+ const fascia=paint(0xff9f14,.4,.04,'light',{glow:.78}),stripe=paint(0x00623e,.4,0,'light',{glow:.56})
+ const enamel=paint(0xffa219,.35,.08),panel=paint(0xe8ecee,.5,.05),grey=paint(0x9aa4aa,.4,.45),amber=paint(0xf39a2a,.45)
  const text=(word,ink,back,size=.8)=>lettering(word,ink,back,{size})
+ // White projecting sign cabinets, with an aluminium return and a snow lip.
+ function cabinet(g,width){
+  const h=width/3.2
+  g.box(0,0,.075,width+.08,h+.08,.19,grey,{r:.034})
+  g.box(0,0,.16,width+.025,h+.025,.07,panel,{r:.012})
+  g.print(0,0,.204,width,h,512,preem,{glow:1.35,rough:.36})
+  g.cap(0,h/2+.04,.07,width,.19,.095,{cell:.26,over:.02})
+ }
  const display=(c,W,H)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0c1f1b');g.addColorStop(1,'#123a30');c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle='#9cf0c8';c.font='bold 74px monospace';c.textAlign='right';c.fillText('0,00',W-86,96);c.fillText('0,00',W-86,190);c.font='bold 30px Arial';c.textAlign='left';c.fillText('kr',W-74,96);c.fillText('liter',W-74,190);c.fillStyle='#5fae93';c.fillRect(18,216,W-36,3);c.font='24px Arial';c.fillText('Sätt in kort',22,252)}
  // ── Canopy. Local x is the long side, which runs along z on the map. ──
  const s=kit.at(station.x,0,station.z,PI/2),f=s.at(0,0,0).fine()
@@ -19,45 +66,50 @@ export function fuelstation({kit,rooms,coarse,at}){
  s.box(0,y0+.03,0,L-.1,.06,W-.1,panel);s.box(0,y0+H-.05,0,L-.3,.08,W-.3,grey)
  for(let j=0;j<22;j++)f.box(j-10.5,y0-.004,0,.022,.012,W-.3,grey,{r:0})
  for(const k of [-1,1]){
-  s.box(0,y0+H/2,k*(W/2-.05),L,H,.1,navy);s.box(k*(L/2-.05),y0+H/2,0,.1,H,W,navy)
-  s.box(0,y0+.035,k*(W/2+.012),L+.06,.075,.03,mint);s.box(k*(L/2+.012),y0+.035,0,.03,.075,W+.06,mint)
+  s.box(0,y0+H/2,k*(W/2-.05),L,H,.1,fascia);s.box(k*(L/2-.05),y0+H/2,0,.1,H,W,fascia)
+  s.box(0,y0+.19,k*(W/2+.012),L+.06,.15,.03,stripe);s.box(k*(L/2+.012),y0+.19,0,.03,.15,W+.06,stripe)
   s.box(0,y0+H+.03,k*(W/2-.02),L+.06,.06,.2,grey);s.box(k*(L/2-.02),y0+H+.03,0,.2,.06,W+.06,grey)
   for(let i=-6;i<=6;i++)f.box(i*1.67,y0+H/2,k*(W/2+.004),.012,H-.02,.006,P.black,{r:0})
-  s.print(5.8*k,y0+H/2+.03,k*(W/2+.012),4.4,.68,768,logo,{ry:k>0?0:PI,glow:1.5});s.print(-6*k,y0+H/2+.03,k*(W/2+.012),4.3,.32,512,text('AUTOMATSTATION','#a9ecf2',null,.92),{ry:k>0?0:PI,glow:1.4})
-  s.print(k*(L/2+.012),y0+H/2+.03,0,4.3,.68,768,logo,{ry:k*PI/2,glow:1.5})
+  cabinet(s.at(k*8.46,y0+.95,k*W/2,k>0?0:PI),4.6)
+  cabinet(s.at(k*L/2,y0+.95,-k*3.06,k*PI/2),4.6)
+  s.print(-7.3*k,y0+.54,k*(W/2+.025),4.2,.39,512,text('Automat 24 h',green,null,1.04),{ry:k>0?0:PI,glow:.55})
  }
  s.cap(0,y0+H+.04,0,L-.1,W-.1,.42,{cell:.62,over:.1});for(const k of [-1,1]){f.icicles([-L/2,y0-.02,k*(W/2+.03)],[L/2,y0-.02,k*(W/2+.03)],coarse?22:64,.45,k+5);f.icicles([k*(L/2+.03),y0-.02,-W/2],[k*(L/2+.03),y0-.02,W/2],coarse?10:30,.45,k+9)}
  for(const [x,y,z] of [...stationPanels,...truckPanels]){
   kit.box(x,y+.15,z,.56,.07,1.62,grey);kit.box(x,y+.105,z,.46,.025,1.5,P.tube,{r:0});for(let i=-1;i<2;i++)kit.box(x,y+.09,z+i*.5,.46,.012,.02,grey,{r:0});kit.light(x,y,z,.4,2)
  }
  // ── Islands ──
- function hose(g,x,z,s1){f0(g).tube([[x*.52,1.62,z*.2],[x*.6,1.5,z*.34],[x*.66,.9,z*.44],[x*.62,.36,z*.5],[x*.5,.2,z*.52],[x*.38,.34,z*.5],[x*.34,.86,z*.44]],.017,P.rubber,{n:7,step:3})}
+ function hose(g,x,z){f0(g).tube([[x*.52,1.62,z*.2],[x*.6,1.5,z*.34],[x*.66,.9,z*.44],[x*.62,.36,z*.5],[x*.5,.2,z*.52],[x*.38,.34,z*.5],[x*.34,.86,z*.44]],.017,P.rubber,{n:7,step:3})}
  const f0=g=>g.at(0,0,0).fine()
  function pump(g,no,fuels){
   const q=f0(g)
-  // A slim cabinet, a dark screen that leans back and holsters on both faces.
-  g.box(0,.86,0,.98,1.72,.52,navy,{r:.05});g.box(0,.42,0,1.0,.72,.54,grey,{r:.04});g.box(0,1.86,0,1.12,.3,.62,navy,{r:.06});g.box(0,1.735,0,1.14,.035,.64,mint);g.cap(0,2.01,0,1.08,.58,.14,{cell:.2,over:.02})
+  // A slim cabinet with card reader and holsters on both faces.
+  g.box(0,.86,0,.98,1.72,.52,enamel,{r:.05});g.box(0,.42,0,1.0,.72,.54,enamel,{r:.04});g.box(0,1.86,0,1.12,.3,.62,fascia,{r:.06});g.box(0,1.735,0,1.14,.035,.64,stripe);g.cap(0,2.01,0,1.08,.58,.14,{cell:.2,over:.02})
   for(const k of [-1,1]){
    const a=g.at(0,0,0,k>0?0:PI),b=a.at(0,0,0).fine()
    a.box(0,1.27,.262,.84,.6,.03,P.black,{r:.012});a.print(-.1,1.32,.284,.56,.4,384,display,{glow:1.5})
-   a.box(.31,1.4,.282,.15,.11,.02,amber);b.box(.31,1.4,.295,.11,.012,.004,P.black,{r:0});for(let i=0;i<12;i++)b.box(.262+i%3*.048,1.29-Math.floor(i/3)*.042,.286,.036,.03,.012,i===11?mintLit:grey,{r:.004})
-   a.print(0,1.87,.313,.24,.22,96,text(String(no+(k>0?0:2)),'#ffffff',null,1.05),{glow:1.2})
+   a.box(.31,1.4,.282,.15,.11,.02,amber);b.box(.31,1.4,.295,.11,.012,.004,P.black,{r:0});for(let i=0;i<12;i++)b.box(.262+i%3*.048,1.29-Math.floor(i/3)*.042,.286,.036,.03,.012,i===11?stripe:grey,{r:.004})
+   a.print(-.13,1.87,.32,.72,.225,512,preem,{glow:.84})
+   a.print(.36,1.87,.32,.23,.23,96,text(String(no+(k>0?0:2)),'#fff',green,1.02),{glow:.86})
+   b.box(0,.15,.273,.85,.042,.016,stripe,{r:0})
    fuels.forEach(([label,hex],i)=>{
     const X=(i-(fuels.length-1)/2)*.29,m=paint(hex,.5,0,'plastic')
-    a.box(X,.62,.275,.2,.5,.05,P.iron,{r:.02});b.print(X,.95,.272,.2,.1,128,text(label,'#ffffff','#0a2c3b',.8),{glow:.4})
+    a.box(X,.62,.275,.2,.5,.05,P.iron,{r:.02});b.print(X,.91,.314,.2,.16,128,text(label,'#ffffff','#'+hex.toString(16).padStart(6,'0'),.86),{glow:.46})
     // The nozzle: grip, trigger guard, spout and a coloured sleeve.
     b.box(X,.72,.33,.045,.23,.055,m,{r:.018,rx:.2});b.box(X,.84,.35,.05,.05,.13,m,{r:.015});b.cyl(X,.55,.345,.013,.2,P.steel,{n:8,rx:.35});b.tube([[X,.8,.4],[X,.74,.43],[X,.65,.41],[X,.62,.36]],.006,P.black,{n:5})
-    b.tube([[X,.88,.36],[X+.05,1.1,.42],[X+.075,1.3,.42],[X+.06,1.62,.36]],.012,P.rubber,{n:6,step:3})
+    // Route the retracting hose round the holster, below the card reader.
+    b.tube([[X,.49,.33],[X,.34,.4],[X+.065,.26,.4],[X+.114,.38,.36],[X+.114,.78,.28]],.014,P.rubber,{n:6,step:2})
    })
   }
-  for(const k of [-1,1])hose(g,k,k,1)
+  for(const k of [-1,1])hose(g,k,k)
  }
  for(const k of [-1,1]){
   const g=s.at(6.6*k,0,0),q=f0(g)
   g.box(0,.09,0,4.64,.22,1.28,P.kerb,{r:.06});g.box(0,.1,0,4.68,.09,1.32,amber,{r:.04});for(let i=0;i<9;i++)q.box(-2.08+i*.52,.1,.665,.26,.092,.004,P.black,{r:0}).box(-2.08+i*.52,.1,-.665,.26,.092,.004,P.black,{r:0})
-  g.box(0,2.35,0,.56,4.4,.56,navy,{r:.05});g.box(0,3.7,0,.6,.1,.6,mint);g.box(0,.42,0,.6,.42,.6,P.concrete)
+  g.box(0,2.35,0,.56,4.4,.56,enamel,{r:.05});g.box(0,3.7,0,.6,.1,.6,stripe);g.box(0,.42,0,.6,.42,.6,P.concrete)
   for(const a of [-1,1]){
-   pump(g.at(a*1.08,.2,0),(k>0?1:5)+(a>0?1:0),[['95','0x06874a'],['98','0xc9a41c'],['D','0x16181c']].map(([t,h])=>[t,+h]))
+   g.print(0,2.95,a*.29,.52,.52,224,bear,{ry:a>0?0:PI,glow:.55})
+   pump(g.at(a*1.08,.2,0),(k>0?1:5)+(a>0?1:0),[['D',0x181818],a>0?['E85',0x252599]:['98',0x007763],['95',0x06874a]])
    g.cyl(a*2.12,.62,0,.085,1.1,P.yellow,{n:12});for(const y of [.55,.85])g.cyl(a*2.12,y,0,.088,.13,P.black,{n:12,caps:0});g.cap(a*2.12,1.17,0,.17,.17,.07,{nx:3,nz:3,over:.01})
   }
   // Fire extinguisher, paper towels and a bucket for the windscreen.
@@ -67,16 +119,32 @@ export function fuelstation({kit,rooms,coarse,at}){
  }
  // ── Diesel for artics ──
  const t=kit.at(station.truck[0],0,station.truck[1],PI/2)
- t.box(0,5.2,0,15,.6,5.4,navy,{r:.03});t.box(0,4.94,0,15.05,.07,5.45,mint);t.box(0,4.88,0,14.8,.05,5.2,panel);t.cap(0,5.5,0,14.8,5.2,.36,{cell:.62,over:.08});for(const k of [-1,1])t.at(0,0,0).fine().icicles([-7.4,4.9,k*2.74],[7.4,4.9,k*2.74],coarse?14:40,.4,k)
- for(const k of [-1,1]){t.print(k*3.2,5.2,k*2.712,2.7,.44,512,logo,{ry:k>0?0:PI,glow:1.4});t.print(-k*3.4,5.2,k*2.712,3,.36,512,text('LASTBIL · DIESEL','#a9ecf2',null,.86),{ry:k>0?0:PI,glow:1.4})
-  const g=t.at(k*3.4,0,0);g.box(0,.09,0,2.7,.22,1.1,P.kerb,{r:.06});g.box(0,2.5,0,.4,4.8,.4,navy,{r:.04});pump(g.at(.75,.2,0),k>0?9:10,[['D',0x16181c],['AdB',0x2a62b8]]);for(const a of [-1.28,1.42]){g.cyl(a,.62,0,.085,1.1,P.yellow,{n:12});g.cyl(a,.8,0,.088,.14,P.black,{n:12,caps:0})}}
+ t.box(0,5.2,0,15,.6,5.4,fascia,{r:.03});t.box(0,5.03,0,15.05,.1,5.45,stripe);t.box(0,4.88,0,14.8,.05,5.2,panel);t.cap(0,5.5,0,14.8,5.2,.36,{cell:.62,over:.08});for(const k of [-1,1])t.at(0,0,0).fine().icicles([-7.4,4.9,k*2.74],[7.4,4.9,k*2.74],coarse?14:40,.4,k)
+ for(const k of [-1,1]){
+  cabinet(t.at(k*5.68,5.55,k*2.7,k>0?0:PI),3.4)
+  t.print(-k*3.4,5.28,k*2.723,4.4,.32,512,text('Diesel · AdBlue',green,null,1.03),{ry:k>0?0:PI,glow:.55})
+  const g=t.at(k*3.4,0,0);g.box(0,.09,0,2.7,.22,1.1,P.kerb,{r:.06});g.box(0,2.5,0,.4,4.8,.4,enamel,{r:.04});pump(g.at(.75,.2,0),k>0?9:10,[['D',0x16181c],['AdBlue',0x2a62b8]]);for(const a of [-1.28,1.42]){g.cyl(a,.62,0,.085,1.1,P.yellow,{n:12});g.cyl(a,.8,0,.088,.14,P.black,{n:12,caps:0})}}
  // ── Shop ──
  {
   const [x,z,w,d,h]=halls.service,g=kit.at(x,0,z),q=f0(g)
-  g.box(0,h/2,0,w*2,h,d*2,panel,{r:.03});g.box(0,.2,0,w*2+.06,.4,d*2+.06,P.concrete);g.box(0,h-.12,0,w*2+.7,.62,d*2+.7,navy,{r:.03});g.box(0,h-.4,0,w*2+.74,.06,d*2+.74,mint);g.cap(0,h+.19,0,w*2+.6,d*2+.6,.36,{cell:.6})
+  g.box(0,h/2,0,w*2,h,d*2,panel,{r:.03});g.box(0,.2,0,w*2+.06,.4,d*2+.06,P.concrete);g.box(0,h-.12,0,w*2+.7,.62,d*2+.7,fascia,{r:.03});g.box(0,h-.4,0,w*2+.74,.06,d*2+.74,stripe);g.cap(0,h+.19,0,w*2+.6,d*2+.6,.36,{cell:.6})
   rooms.pane(x-w-.02,1.75,z+1.6,8.6,2.5,-PI/2,0,{seed:21,deep:8,level:1.5});rooms.pane(x,1.75,z-d-.02,6.6,2.5,PI,0,{seed:33,deep:14,level:1.4})
   for(let i=0;i<=6;i++)g.box(-w-.05,1.75,1.6-4.3+i*8.6/6,.1,2.6,.07,P.iron);for(const y of [.47,3.02])g.box(-w-.05,y,1.6,.1,.08,8.7,P.iron);for(let i=0;i<=4;i++)g.box(-3.3+i*1.65,1.75,-d-.05,.07,2.6,.1,P.iron);for(const y of [.47,3.02])g.box(0,y,-d-.05,6.7,.08,.1,P.iron)
-  g.print(-w-.37,h-.1,1.6,3.6,.46,768,logo,{ry:-PI/2,glow:1.5});g.print(0,h-.1,-d-.37,3.6,.46,768,logo,{ry:PI,glow:1.5});q.icicles([-w-.36,h-.44,-d],[-w-.36,h-.44,d],coarse?12:36,.36,3)
+  cabinet(g.at(-w-.35,h+.15,1.6,-PI/2),3.85)
+  cabinet(g.at(0,h+.15,-d-.35,PI),3.85)
+  q.icicles([-w-.36,h-.44,-d],[-w-.36,h-.44,d],coarse?12:36,.36,3)
+  // Door and visibility bands on the glass. Keep the two panes behind intact.
+  for(const [front,len] of [[g.at(-w-.11,0,1.6,-PI/2),8.6],[g.at(0,0,-d-.11,PI),6.6]]){
+   front.box(0,1.1,0,len,.12,.014,enamel,{r:0})
+   front.box(0,1.04,.002,len,.036,.016,stripe,{r:0})
+  }
+  const door=g.at(-w-.13,0,5.18,-PI/2)
+  door.box(0,.24,.01,1.39,.48,.055,P.zinc)
+  for(const a of [-1,1])door.box(.67*a,1.21,.015,.07,2.42,.09,grey)
+  door.box(0,2.4,.015,1.4,.1,.09,grey)
+  door.print(0,1.7,.044,.46,.46,224,bear,{glow:.55})
+  door.box(.53,1.12,.1,.036,.45,.05,P.steel)
+  for(const y of [.91,1.33])door.box(.53,y,.034,.036,.036,.1,P.steel)
   g.box(-w-1,h-.52,4.9,.2,.06,.9,P.tube);kit.light(x-w-1,2.9,z+4.6,.5,2);kit.light(x,2.9,z-d-1,.5,2)
   for(const [u,v] of [[-w-.5,-5.4],[-w-.5,7]])g.at(u,0,v).loose({kind:'bin',mass:14,hold:.8,metal:1,round:.32,boxes:[[0,.42,0,.22,.4,.22]]},g=>{g.cyl(0,.42,0,.22,.8,P.iron,{n:14});g.cap(0,.82,0,.4,.4,.1,{nx:4,nz:4})})
   // Firewood sacks, gas bottles in a cage and washer fluid in a pyramid.
@@ -85,15 +153,23 @@ export function fuelstation({kit,rooms,coarse,at}){
  }
  // ── Price sign and service pillar ──
  {
-  const [x,z]=station.totem,g=kit.at(x,0,z,-.62);g.box(0,.15,0,2.6,.3,1,P.kerb,{r:.05});g.box(0,3.1,0,2.1,5.9,.5,navy,{r:.05});g.cap(0,6.05,0,2.06,.48,.18,{cell:.3})
+  const [x,z]=station.totem,g=kit.at(x,0,z,priceSignYaw);g.box(0,.15,0,2.6,.3,1,P.kerb,{r:.05});g.box(0,3.1,0,2.1,5.9,.5,fascia,{r:.05});g.cap(0,6.05,0,2.06,.48,.18,{cell:.3})
   for(const k of [-1,1]){
-   for(const e of [-1,1])g.box(k*1.055,3.4,e*.225,.03,5.1,.045,mint);g.box(k*1.056,3.4,0,.02,5.1,.3,grey);const a=g.at(0,0,0,k>0?0:PI)
-   a.print(0,5.48,.262,1.94,.8,768,logo,{glow:1.6})
-   for(const [i,name,price] of [[0,'95','17,49'],[1,'D','18,29'],[2,'E85','14,79'],[3,'EL','4,95']])a.print(0,4.6-i*.72,.262,1.84,.62,512,(c,W,H)=>{c.fillStyle='#0a161d';c.fillRect(0,0,W,H);c.fillStyle=i?'#eef4f4':'#a2f0a4';c.font='bold 62px Arial';c.fillText(name,16,112,104);c.fillStyle='#ffb642';c.font='bold 124px monospace';c.textAlign='right';c.fillText(price,W-14,130,340)},{glow:2.2})
-   a.print(0,1.55,.262,1.6,.3,384,text('ÖPPET 24 h','#f4f6da',null,.95),{glow:1.3})
+   g.box(k*1.055,3.2,0,.03,5.56,.36,grey,{r:.012})
+   const a=g.at(0,0,0,k>0?0:PI)
+   a.print(0,5.02,.263,1.96,1.96,448,bear,{glow:.78})
+   a.print(0,3.89,.267,1.76,.25,320,text('Automat 24 h',green,null,.99),{glow:.53})
+   for(const [i,draw] of prices.entries()){
+    const y=3.36-i*.596
+    a.box(0,y,.263,1.85,.49,.044,P.iron,{r:.014})
+    a.print(0,y,.296,1.8,.45,416,draw,{glow:1.9,rough:.36})
+   }
+   a.box(0,1.1,.252,2,.07,.022,stripe)
+   a.print(0,.74,.27,1.6,.3,320,text('preem.se',green,null,.95),{glow:.42})
   }
   kit.light(x,2.4,z,.12,2)
-  kit.at(212,at(212,73)*.3,73,-PI/2).loose({kind:'pillar',mass:90,hold:3,metal:1,boxes:[[0,1,0,.47,1,.27]]},p=>{const q=f0(p);p.box(0,.95,0,.9,1.9,.5,panel,{r:.05});p.box(0,1.86,0,.98,.2,.58,navy,{r:.04});p.cap(0,1.96,0,.9,.5,.16,{cell:.2});p.print(0,1.52,.256,.8,.3,384,text('LUFT & VATTEN','#ffffff','#0b3a52',.62),{glow:.9});p.print(0,1.13,.256,.36,.2,192,text('2,4 bar','#9cf0c8','#0a1f1a',.62),{glow:1.3})
+  kit.at(212,at(212,73)*.3,73,-PI/2).loose({kind:'pillar',mass:90,hold:3,metal:1,boxes:[[0,1,0,.47,1,.27]]},p=>{const q=f0(p);p.box(0,.95,0,.9,1.9,.5,panel,{r:.05});p.box(0,1.86,0,.98,.2,.58,fascia,{r:.04});p.cap(0,1.96,0,.9,.5,.16,{cell:.2});p.print(0,1.52,.256,.8,.3,384,text('Luft & vatten','#ffffff',green,.68),{glow:.9});p.print(0,1.13,.256,.36,.2,192,text('2,4 bar','#9cf0c8','#0a1f1a',.62),{glow:1.3})
+   p.print(0,.45,.27,.39,.39,224,bear,{glow:.4})
   for(const k of [-1,1])q.tube(Array.from({length:19},(_,i)=>[k*.3+.13*sin(i*.7),.78+.13*cos(i*.7),.29+i*.006]),.014,k>0?paint(0x1c5fb4,.6,0,'plastic'):P.rubber,{n:6,step:1})
   })
   kit.light(211,2,73,.3,2)
