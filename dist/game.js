@@ -1872,7 +1872,7 @@ let edge=0,rested=0,puffed=0,rushed=0
 function ploughed({gone,deep,v,dx,dz}){
  const c=cos(yaw),s=sin(yaw),nose=(dx*-s+dz*-c)>=0?-1:1,big=min(1,gone*.22),me={vx:vx*.75,vz:vz*.75,speed:max(3,v)}
  // A deep bank goes over the bonnet in one long rush.
- if(deep>.55&&v>6&&(rushed-=1)<0){rushed=5;hear('plough',min(14,4+v*.5+deep*2))}else hear('snow',min(12,3+v*.45+deep*2)*(rushed>0?.6:1))
+ if(--rushed<0&&deep>.55&&v>6){rushed=5;hear('plough',min(14,4+v*.5+deep*2))}else hear('snow',min(12,3+v*.45+deep*2)*(rushed>0?.6:1))
  ruin.scatterClods(x+s*nose*1.4,z+c*nose*1.4,1.7,vx*.6,vz*.6)
  if((puffed+=big)>.35){puffed=0;for(const u of [-.6,.6]){const a=x+u*c+s*nose*2.1+dx*.4,b=z-u*s+c*nose*2.1+dz*.4;burstSnow(a,min(1.3,.3+deep*.45),b,.35+.3*big,me,(isTouch?.4:.6)*min(1.3,.4+deep*.5))}}
  for(let i=0,n=Math.round((isTouch?4:9)*min(1.4,deep*.8));i<n;i++){const u=(rnd()-.5)*1.9,side=(u<0?-1:1)*(1+2.6*rnd());shards.fling('lump',x+u*c+s*nose*2.2,.3+min(1.1,deep*.6)*rnd(),z-u*s+c*nose*2.2,vx*(.3+.6*rnd())+side*c,1.4+.16*v*rnd()+2*rnd(),vz*(.3+.6*rnd())-side*s)}
