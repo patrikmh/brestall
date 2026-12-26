@@ -1202,9 +1202,10 @@ export function createCockpit({shade,around,climate,coarse=false}){
   for(const l of on.lamps)l.mesh.visible=!!flags[l.on]
   for(const d of on.odo.list)d.write(d.read==='km'?floor(s.km):floor(s.trip*10))
   const dark=1-clamp(climate.day.value)
-  on.glass.material.opacity=mix(.086,.033,dark)
+  // The sky is far brighter than the dials. More than this turns them grey.
+  on.glass.material.opacity=mix(.026,.016,dark)
   on.spill.value.copy(on.filter).multiplyScalar(.34*dark)
-  for(const m of on.glow)m.emissiveIntensity=m.userData.hand?.13+.61*dark:m.userData.drum?.025+.51*dark:.015+.7*dark
+  for(const m of on.glow)m.emissiveIntensity=m.userData.hand?.13+.61*dark:m.userData.drum?.025+.51*dark:.085+.63*dark
   on.screen.snow.material.opacity=s.snowing?1:.72
   // The wipers go for as long as it snows, and always finish the stroke.
   const screen=on.screen

@@ -25,7 +25,7 @@ for(const coarse of [false,true]){
   const name=model+(boost?' turbo':diesel?' diesel':'');words.length=0
   cockpit.enter(body,{color:0x803020,boost,diesel})
   const {root,needles,slides,lamps,rs,odo,screen,selector,lcd,stalks,glass,spill,glow}=cockpit.current
-  assert.ok(glass.material.transparent&&!glass.material.depthWrite&&glass.material.opacity<.1)
+  assert.ok(glass.material.transparent&&!glass.material.depthWrite&&glass.material.opacity<=.08)
   assert.equal(glass.parent,root)
   assert.equal(nose.layers.mask,0);assert.equal(tail.layers.mask,0)
   assert.equal(body.children.filter(o=>o.userData.source).length,1,name+': only the bonnet is seen through the glass')
@@ -95,6 +95,7 @@ for(const coarse of [false,true]){
   }
   cockpit.update(0,state)
   const daylight=glow.map(m=>m.emissiveIntensity),reflection=glass.material.opacity
+  assert.ok(reflection<.04,name+' dials stay black under a bright sky')
   assert.equal(spill.value.getHex(),0)
   day.value=0;cockpit.update(0,state)
   assert.ok(glow.every((m,i)=>m.emissiveIntensity>daylight[i]))
