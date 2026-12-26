@@ -2,7 +2,7 @@
 // stroke, compression and valves are published figures. Lengths of pipe and
 // everything about silencers and iron are estimates, held against recordings.
 // Sources and measurements: docs/motorljud.md.
-import {specification,charged} from './specifications.js?v=57'
+import {specification,charged} from './specifications.js?v=58'
 
 const {PI,abs,cos,max,min}=Math
 const four=[1,3,4,2],five=[1,2,4,5,3],six=[1,5,3,6,2,4]
@@ -105,9 +105,25 @@ export function breath(n,open=190){
  const part=k=>{const x=k*open/720;return n*4*open/720/PI*abs(cos(PI*x)/(1-4*x*x))}
  return [part(n),part(2*n)]
 }
+// Audible estimates for the winter garage, see docs/motorljud-v58.md.
+// A second inlet resonance opens under load. A separate path for the two
+// banks of the Cologne V6 alternates with the firing order. Booth gain and
+// cutoff are for the microphone inside the cabin, not the exhaust outdoors.
+const winterSound={
+ 1036:{low:312,high:824,knee:3520,draw:1.04,edge:.86,overrun:.17,cutoff:1270,cabin:.88},
+ 1089:{low:223,high:609,knee:2840,draw:.78,edge:1.19,overrun:.24,cutoff:1520,cabin:1.03},
+ 360: {low:175,high:528,knee:3160,draw:.98,edge:1.03,overrun:.26,cutoff:1660,cabin:1.09},
+ 1201:{low:212,high:684,knee:3600,draw:.62,edge:.77,overrun:.13,cutoff:980,cabin:.81},
+ 1300:{low:248,high:731,knee:4000,draw:1.21,edge:.94,overrun:.21,cutoff:1190,cabin:.93},
+ 1079:{low:265,high:920,knee:2630,draw:1.06,edge:1.42,overrun:.37,cutoff:1930,cabin:1.15},
+ 1083:{low:143,high:518,knee:2420,draw:1.18,edge:1.07,overrun:.34,cutoff:1420,cabin:1.02,banks:.34},
+ 960: {low:194,high:644,knee:3700,draw:.72,edge:.63,overrun:.09,cutoff:860,cabin:.75},
+ 2026:{cutoff:775,cabin:.70}
+}
 export function voice(model,trim=0){
  const spec=specification(model,trim).engine,E=engines[spec.code],K=kinds[E.kind],S=systems[model]
- if(spec.electric)return {code:spec.code,electric:true,idle:0,limit:spec.limit,cylinders:0,litre:0,order:[],turbo:null}
+ const soundProfile=winterSound[model]
+ if(spec.electric)return {code:spec.code,soundProfile,electric:true,idle:0,limit:spec.limit,cylinders:0,litre:0,order:[],turbo:null}
  const n=E.order.length,litre=litres(E),diesel=E.air==='pump',wild=trim===2,turbo=charged(trim),kit=trim===1&&!spec.boosted
  // Hot petrol exhaust carries sound faster than the cool one of a diesel.
  const sound=diesel?[480,430,395]:[590,500,440]
@@ -118,7 +134,7 @@ export function voice(model,trim=0){
  const speed=litre/1000*spec.powerAt/120*(diesel?1.25:1.36)*(turbo?1.45:1)/(PI/4*((wild?63:S.bore)/1000)**2)
  const damp=turbo?wild?.88:.70:1,size=Math.sqrt(litre/n/.487)*(10.5/E.ratio)**.3
  return {
-  code:spec.code,cylinders:n,order:E.order,diesel,idle:spec.idle,limit:spec.limit,litre,
+  code:spec.code,soundProfile,cylinders:n,order:E.order,diesel,idle:spec.idle,limit:spec.limit,litre,
   late:E.order.map(c=>2.2*(E.branch[c-1]-mean)/sound[0]),share:E.order.map(c=>K.share[c-1]),
   breath:breath(n),pedal:diesel?1:.86,idling:diesel?.16:.22,
   scatter:K.scatter*(wild?1.5:1),shake:K.scatter*.28,rough:K.rough+(wild?15:0),gurgle:K.gurgle+(wild?.5:0),

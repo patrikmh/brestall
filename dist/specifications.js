@@ -45,15 +45,15 @@ const m50={
 }
 const sierra={
  code:'N9A',hk:120,kw:88,powerAt:5600,peak:171,at:2500,idle:850,limit:6200,shift:5750,
- curve:[[850,109],[1500,150],[2500,171],[3800,168],[4700,160],atPower(88,5600),[6200,116]]
+ curve:[[850,109],[1500,150],[2500,171],[3800,169],[4700,165],atPower(88,5600),[6200,126]]
 }
 const b200={
  code:'B200E',hk:112,kw:82,powerAt:5700,peak:157,at:4200,idle:850,limit:6200,shift:5820,
- curve:[[850,92],[1500,119],[2500,143],[3400,151],[4200,157],[4900,150],atPower(82,5700),[6200,112]]
+ curve:[[850,98],[1500,131],[2050,142],[2500,148],[3400,151],[4200,157],[4900,153],atPower(82,5700),[6200,112]]
 }
 const m102={
  code:'M102.962',hk:118,kw:87,powerAt:5100,peak:172,at:3500,idle:750,limit:6100,shift:5400,
- curve:[[750,96],[1500,141],[2500,161],[3500,172],[4300,169],atPower(87,5100),[6100,109]]
+ curve:[[750,96],[1500,149],[2500,167],[3500,172],[4300,170],atPower(87,5100),[5700,137],[6100,117]]
 }
 const c30={
  code:'C30SE',hk:204,kw:150,powerAt:6000,peak:270,at:3600,idle:750,limit:6600,shift:6210,
@@ -61,7 +61,7 @@ const c30={
 }
 const cih={
  code:'20E',hk:110,kw:81,powerAt:5400,peak:159,at:3400,idle:900,limit:6100,shift:5570,
- curve:[[900,103],[1600,132],[2600,149],[3400,159],[4300,155],atPower(81,5400),[6100,102]]
+ curve:[[900,103],[1600,139],[2600,154],[3400,159],[4300,156],atPower(81,5400),[5750,127],[6100,106]]
 }
 const cologne={
  code:'PRC',hk:150,kw:110,powerAt:5700,peak:216,at:4000,idle:800,limit:6200,shift:5800,
@@ -102,16 +102,30 @@ export function torqueAt(engine,rpm){
 // up lists full-pedal shift speeds in km/h where workshop data is available.
 // Efficiency and input inertia (kg m²) are modelling estimates.
 // Multiplication is the converter torque ratio at stall.
-const auto={efficiency:.89,inertia:.09,multiplication:2}
-const m40={efficiency:.93,inertia:.20,multiplication:1,box:'M40',gears:[3.25,3.13,1.99,1.36,1],final:4.10,stall:1840,manual:true}
-const m46={efficiency:.93,inertia:.23,multiplication:1,box:'M46',gears:[3.68,4.03,2.16,1.37,1,.80],final:3.54,stall:1700,manual:true}
-const bw={efficiency:.84,inertia:.245,multiplication:2,box:'BW35',gears:[2.09,2.39,1.45,1],final:4.10,stall:2200,up:[60,95]}
+// shiftTime (s), rpmResponse (relative to AW70), input inertia and
+// slipRPM are estimates. lockup maps a forward gear to a light-load
+// coupling speed in km/h. See docs/motorer-v58.md for the chosen variants.
+const auto={efficiency:.89,inertia:.09,multiplication:2,slipRPM:410,rpmResponse:1,shiftTime:.11}
+const stick={efficiency:.93,inertia:.19,multiplication:1,manual:true,slipRPM:0,rpmResponse:1,shiftTime:.165}
+const m40={...stick,inertia:.20,rpmResponse:.98,shiftTime:.20,box:'M40',gears:[3.25,3.13,1.99,1.36,1],final:4.10,stall:1840}
+const m46={...stick,inertia:.23,rpmResponse:.88,shiftTime:.19,box:'M46',gears:[3.68,4.03,2.16,1.37,1,.80],final:3.54,stall:1700}
+const bw={...auto,efficiency:.84,inertia:.245,rpmResponse:.94,shiftTime:.18,slipRPM:425,box:'BW35',gears:[2.09,2.39,1.45,1],final:4.10,stall:2200,up:[60,95]}
 const aw70={...auto,box:'AW70',gears:[2.22,2.45,1.45,1,.69],final:3.73,stall:2000}
-const aw70l={...aw70,box:'AW70L',gears:[2.21,2.45,1.45,1,.69],final:3.91}
-const zf={...auto,multiplication:2.3,box:'ZF 4HP22',gears:[2.09,2.48,1.48,1,.73],final:3.91,stall:2100,up:[59,102]}
-const aw71={...aw70l,box:'AW71',final:3.73,stall:2700,up:[63,105]}
-const aw71l={...aw70l,box:'AW71L',final:4.10}
-const aw50={...auto,box:'AW50-42',gears:[3.95,3.61,2.06,1.37,.98],final:2.74,stall:2410}
+const aw70l={...aw70,box:'AW70L',lockup:{4:80},gears:[2.21,2.45,1.45,1,.69],final:3.91}
+const zf={...auto,multiplication:2.3,slipRPM:375,rpmResponse:1.04,shiftTime:.10,box:'ZF 4HP22',lockup:{4:86},gears:[2.09,2.48,1.48,1,.73],final:3.91,stall:2100,up:[59,102]}
+const aw71={...aw70,gears:aw70l.gears,box:'AW71',lockup:null,slipRPM:410,stall:2700,up:[63,105]}
+const aw71l={...aw70l,box:'AW71L',lockup:{4:80},slipRPM:390,shiftTime:.12,final:4.10}
+const aw50={...auto,box:'AW50-42',lockup:{3:78,4:108},slipRPM:370,rpmResponse:1.08,shiftTime:.095,gears:[3.95,3.61,2.06,1.37,.98],final:2.74,stall:2410}
+
+// Pump/turbine speed difference in rpm for the tachometer and engine sound.
+// Coupling ramps across 6 km/h. Opening the throttle releases the clutch
+// progressively before a kickdown. Floor for fluid loss only on unlocked autos.
+export function converterSlipRPM(spec,gear,speed,gas){
+ if(!spec.slipRPM)return 0
+ const at=spec.lockup?.[gear]
+ const clutch=at?Math.max(0,Math.min(1,(speed*3.6-at+3)/6,(.72-gas)/.22)):0
+ return gas*spec.slipRPM*Math.max(.2,1-speed/25.625)*(1-clutch)
+}
 
 // Mass in kg with driver. Wheels use an effective rolling radius (metres)
 // independent of the slightly oversized visual snow tyres. Half-width is
@@ -122,25 +136,24 @@ const two={...aw70,year:1987,engine:B230F,rolling:.301,width:.185,turns:3.5,stee
 const seven={...two,steeringRatio:16.9,circle:9.9}
 const nine={...seven,...aw71l,year:1994,engine:B230FB,rolling:.311,width:.195}
 const eight={...aw50,year:1994,engine:B5254F,rolling:.302,width:.195,turns:3.2,steeringRatio:16.8,circle:10.2}
-const stick={efficiency:.93,inertia:.19,multiplication:1,manual:true}
 const stock={
- 1036:{...stick,year:1993,engine:m50,box:'Getrag 250',gears:[4.04,4.23,2.52,1.66,1.22,1],final:3.15,stall:2160,
+ 1036:{...stick,year:1993,engine:m50,inertia:.214,shiftTime:.15,rpmResponse:1.16,box:'Getrag 250',gears:[4.04,4.23,2.52,1.66,1.22,1],final:3.15,stall:2160,
   mass:1405,share:.51,rolling:.305,width:.205,turns:3.4,steeringRatio:15.4,circle:10.4},
- 1089:{...stick,year:1989,engine:sierra,box:'MT75',gears:[3.51,3.89,2.08,1.34,1,.82],final:3.92,stall:1800,
+ 1089:{...stick,year:1989,engine:sierra,inertia:.148,efficiency:.952,shiftTime:.15,rpmResponse:1.05,box:'MT75',gears:[3.51,3.89,2.08,1.34,1,.82],final:3.92,stall:1800,
   mass:1245,share:.534,rolling:.290,width:.185,turns:3.6,steeringRatio:17.1,circle:10},
- 360:{...stick,year:1986,engine:b200,box:'M47R',gears:[3.683,3.705,2.159,1.369,1,.826],final:3.64,stall:1920,
+ 360:{...stick,year:1986,engine:b200,efficiency:.946,inertia:.168,shiftTime:.185,rpmResponse:.95,box:'M47R',gears:[3.683,3.705,2.159,1.369,1,.826],final:3.64,stall:1920,
   mass:1135,share:.502,rolling:.284,width:.175,turns:4.4,steeringRatio:20.1,circle:9.35},
- 1201:{...stick,year:1990,engine:m102,box:'4-växlad',gears:[3.78,3.91,2.17,1.37,1],final:3.23,stall:1710,
+ 1201:{...stick,year:1990,engine:m102,efficiency:.95,inertia:.16,shiftTime:.18,rpmResponse:.96,box:'4-växlad',gears:[3.78,3.91,2.17,1.37,1],final:3.23,stall:1710,
   mass:1245,share:.538,rolling:.302,width:.185,turns:3.32,steeringRatio:16.66,circle:10.56},
- 1300:{...stick,year:1991,engine:c30,box:'R28',gears:[3.403,3.808,2.106,1.337,1,.814],final:3.70,stall:1970,
+ 1300:{...stick,year:1991,engine:c30,efficiency:.945,inertia:.19,shiftTime:.15,rpmResponse:1.08,box:'R28',gears:[3.403,3.808,2.106,1.337,1,.814],final:3.70,stall:1970,
   mass:1540,share:.551,rolling:.315,width:.205,turns:3.3,steeringRatio:16.1,circle:11},
- 1079:{...stick,year:1979,engine:cih,box:'4-växlad',gears:[3.317,3.428,2.156,1.366,1],final:3.44,stall:2010,
+ 1079:{...stick,year:1979,engine:cih,efficiency:.95,inertia:.145,shiftTime:.18,rpmResponse:1.04,box:'4-växlad',gears:[3.317,3.428,2.156,1.366,1],final:3.44,stall:2010,
   mass:1055,share:.54,rolling:.286,width:.185,turns:3.9,steeringRatio:18.9,circle:10.1},
- 2026:{year:2026,engine:pmsm,box:'Reduktionsväxel',gears:[1,1],final:9.1,efficiency:.96,inertia:.035,
-  mass:1981,share:.47,rolling:.349,width:.235,turns:2.1,steeringRatio:10.3,circle:12.1},
- 1083:{...stick,year:1983,engine:cologne,box:'Typ 9',gears:[3.665,3.36,1.81,1.26,1,.825],final:3.64,stall:1700,
+ 2026:{year:2026,engine:pmsm,box:'Reduktionsväxel',gears:[1,1],final:9,efficiency:.96,inertia:.035,
+  mass:1981,share:.47,rolling:.349,width:.235,turns:2.4,steeringRatio:11.8,circle:12.13},
+ 1083:{...stick,year:1983,engine:cologne,inertia:.22,shiftTime:.195,rpmResponse:.91,box:'Typ 9',gears:[3.665,3.36,1.81,1.26,1,.825],final:3.64,stall:1700,
   mass:1417,share:.55,rolling:.306,width:.195,turns:3.55,steeringRatio:17.54,circle:11.2},
- 960:{...auto,year:1996,engine:b6304,box:'AW30-40',gears:[2.393,2.804,1.532,1,.754],final:3.73,stall:2230,
+ 960:{...auto,year:1996,engine:b6304,efficiency:.905,lockup:{3:58,4:80},slipRPM:345,shiftTime:.13,rpmResponse:.95,box:'AW30-40',gears:[2.393,2.804,1.532,1,.754],final:3.73,stall:2230,
   mass:1675,share:.55,rolling:.310,width:.195,turns:3.5,steeringRatio:16.9,circle:9.7},
  544:{...pv,mass:1085,share:.54},
  144:{...early,mass:1295,share:.51},
@@ -156,7 +169,7 @@ const stock={
 }
 const sevenTurbo={...seven,...aw71,engine:FT87,rolling:.302,width:.195}
 const nineTurbo={...nine,...aw71,engine:FT94,up:null}
-const t5={...eight,engine:T5,rolling:.300,width:.205,circle:10.6,final:2.54}
+const t5={...eight,engine:T5,rolling:.300,width:.205,circle:10.6,lockup:{4:112},final:2.54}
 const turbo={
  744:{...sevenTurbo,mass:1452,share:.57},
  745:{...sevenTurbo,mass:1504,share:.54},

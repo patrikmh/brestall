@@ -1,20 +1,37 @@
 import {Band,clip} from './redblock.js?v=42'
 import {Texture} from './sampler.js?v=42'
-import {halls,station} from './site.js?v=57'
+import {skogen,atLake} from './bana.js?v=56'
+import {halls,station,shore} from './site.js?v=57'
 
 // Evaluate the four tyre contacts on the game thread, in wheel order
 // LF, LR, RF, RR. Transmit numbers only. The walls of the shop answer and
 // the canopies at the filling station close in the sound, both from the plan.
-const [shopX,shopZ,shopW,shopH]=halls.depot??halls.church
+const walls=skogen||atLake?Object.values(halls):[halls.depot]
 const under=(x,z,a,b,w,h)=>clip((w-Math.abs(x-a))*.56)*clip((h-Math.abs(z-b))*.56)
 // How much of the ground under two tyres is asphalt: 0 on snow and ice, 1 where
 // it lies bare. See footing.js.
 const bare=(a,b)=>clip(((a.foot??0)+(b.foot??0)-1.9)/1.1)
-export function surroundings(chassis,wheels,x,z,view){
+export function surroundings(chassis,wheels,x,z,view,footing){
  const [lf,lr,rf,rr]=chassis.contacts
- const wallX=Math.max(shopX-shopW,Math.min(shopX+shopW,x))-x,wallZ=Math.max(shopZ-shopH,Math.min(shopZ+shopH,z))-z
- const wallDist=Math.hypot(wallX,wallZ)
+ // The nearest real building, including the barns and boathouses. A
+ // reflection crossing from one facade to another fades in Motor.
+ let wallX=0,wallZ=0,wallDist=Infinity
+ for(const [u,v,w,h] of walls){
+  const dx=Math.max(u-w,Math.min(u+w,x))-x,dz=Math.max(v-h,Math.min(v+h,z))-z
+  const d=Math.hypot(dx,dz)
+  if(d<wallDist){wallX=dx;wallZ=dz;wallDist=d}
+ }
+ // AudioWorklet knows nothing of the selected course. Read the actual
+ // wheel patches here and send only scalars, including for split grip.
+ const patch=w=>{
+  const u=w.px??x,v=w.pz??z
+  if(skogen)return clip((footing?.at(u,v)??0)/.62)
+  return clip(-shore(u,v)/2)
+ }
+ const left=skogen||atLake?(patch(wheels[0])+patch(wheels[1]))*.5:0
+ const right=skogen||atLake?(patch(wheels[2])+patch(wheels[3]))*.5:0
  return {
+  gravelL:skogen?left:0,gravelR:skogen?right:0,lakeL:atLake?left:0,lakeR:atLake?right:0,
   spin:chassis.spin,slide:chassis.slide,spinRate:chassis.omega,shifting:chassis.shift>0,
   gripL:(lf.grip+lr.grip)*.5,gripR:(rf.grip+rr.grip)*.5,
   fwd:chassis.fwd,driveGripL:(chassis.fwd?lf:lr).grip,driveGripR:(chassis.fwd?rf:rr).grip,
@@ -41,6 +58,7 @@ class Track{
   this.road=new Band(side?136:114,1.08,rate)
   this.crust=new Band(side?688:603,.81,rate)
   this.chip=new Band(side?3144:3680,2.1,rate)
+  this.plate=new Band(side?271:249,5.3,rate)
   this.skate=new Band(side?1337:1094,3.8,rate)
   this.attack=1-Math.exp(-34/rate)
   this.letGo=Math.exp(-18/rate)
@@ -61,6 +79,7 @@ class Track{
  more(bank){this.asphalt=bank?['wet','squeal'].map((k,i)=>new Texture(bank,k,this.rate,this.side?.51+.07*i:.03*i)):null}
  resetSpin(){
   this.drive=this.pack=this.pulse=this.travel=0
+  this.gravel=this.lake=this.gravelTarget=this.lakeTarget=0
   this.spacing=this.side?.039:.044
  }
  update(s){
@@ -83,6 +102,9 @@ class Track{
   const slip=clip(turning+(s.hand?.8:0)+.18*Number(s.brake))*movement
   this.iceTarget=clip(1-grip)
   this.dryTarget=((right?s.bareR:s.bareL)??0)*(1-clip(powder*1.4))
+  const exposed=1-clip(1.7*powder)
+  this.gravelTarget=exposed*((right?s.gravelR:s.gravelL)??0)
+  this.lakeTarget=exposed*((right?s.lakeR:s.lakeL)??0)
   this.rollTarget=clip(speed/18+spin*.036)**.72
   this.scrapeTarget=slip
   this.snowTarget=clip(.43*grip*this.rollTarget+
@@ -100,6 +122,8 @@ class Track{
   this.scrape+=a*(this.scrapeTarget-this.scrape)
   this.snow+=a*(this.snowTarget-this.snow)
   this.ice+=a*(this.iceTarget-this.ice)
+  this.gravel+=a*(this.gravelTarget-this.gravel)
+  this.lake+=a*(this.lakeTarget-this.lake)
   const {roll,scrape,ice,snow}=this
   // Uneven tread spacing breaks the scraping sound into little bursts.
   // Their rate follows distance scrubbed across the surface, even when
@@ -138,6 +162,10 @@ class Track{
    // The noise that is worked out only keeps the edge, which a phone needs.
    sound=sound*(1-.60*this.heard)+1.28*real*this.heard
   }
+  // A low ring under the studs on the lake. On gravel the individual
+  // impacts in the arches stand out even before the recordings arrive.
+  if(this.lake>.001)sound+=this.lake*this.plate.step(n*(.11*roll+.24*scrape+.48*this.hard))
+  if(this.gravel>.001)sound+=this.gravel*pattern*(.16*roll+.37*scrape+.24*churn)
   this.hit*=this.letGo
   return sound
  }
@@ -154,6 +182,23 @@ class Track{
   gain[6]=drive*(1-pack)*.40
   pace[0]=(.74+.46*quick)*side;pace[1]=(.70+.055*Math.min(ground,9))*side;pace[2]=(.72+.62*quick)*side
   pace[3]=(.80+.38*quick)*side;pace[4]=(.82+.40*quick)*side
+  const turning=clip(spun/12);pace[5]=(.74+.58*turning+.05*this.pulse)*side;pace[6]=(.80+.66*turning)*side
+  // Exposed gravel in the woods. The roll and dig textures contain
+  // grus-spinn and grus-sladd. Crossfade away from the packed-snow slide.
+  if(this.gravel>.002){
+   const g=this.gravel
+   gain[0]+=g*rolls*(.22+.26*quick)
+   gain[2]*=1-.60*g;gain[3]*=1-.68*g;gain[4]*=1-.64*g
+   gain[5]+=g*(scrape*(.29+.54*quick)+drive*.31)
+   pace[5]+=g*scrape*.26*quick
+  }
+  if(this.lake>.002){
+   const k=this.lake
+   gain[0]*=1-.72*k;gain[3]*=1-.68*k
+   gain[2]+=k*rolls*(.11+.23*quick)
+   gain[4]+=k*scrape*(.12+.33*quick)
+   gain[6]+=k*drive*.15
+  }
   // On asphalt the studs rattle, the water hisses, and a slide makes the rubber
   // sing. There is no snow left there to crunch.
   this.dry+=.0022*(this.dryTarget-this.dry);const dry=this.asphalt?this.dry:0
@@ -163,7 +208,6 @@ class Track{
    this.wet=dry*roll*(.10+.62*quick);this.squeal=dry*Math.max(.62*push,.48*burn)
    this.paceWet=(.78+.42*quick)*side;this.paceSqueal=(.80+.16*quick+.10*scrape+.03*this.pulse)*side
   }else this.wet=this.squeal=0
-  const turning=clip(spun/12);pace[5]=(.74+.58*turning+.05*this.pulse)*side;pace[6]=(.80+.66*turning)*side
  }
 }
 

@@ -3,7 +3,7 @@
 export const compounds={
  friction:{name:'Friktion',hint:'Som förut. Minst grepp på is.',bite:0},
  studded:{name:'Dubbdäck',hint:'Lättare att fånga sladden på snö och is.',bite:.116},
- ice:{name:'Isdäck',hint:'Mest fäste på is. Inled sladden med handbromsen.',bite:.186}
+ ice:{name:'Isdäck',hint:'Mest fäste på is. Lättare att hålla spåret i kurvorna.',bite:.186}
 }
 export const standardTyre=track=>track==='ammern'||track==='skogen'?'ice':'studded'
 export function fitTyres({track,cars,get,buttons,testing=false}){

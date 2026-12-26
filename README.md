@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
-## Däckval i version 58
+## Däckval i version 59
 
 Tryck på däcknamnet vid banväljaren eller öppna **Körmiljö** med **V**. Du kan byta däck även under en körning. Valet gäller alla bilar på den aktuella banan och sparas separat för varje bana i webbläsaren.
 
@@ -12,11 +12,19 @@ Tryck på däcknamnet vid banväljaren eller öppna **Körmiljö** med **V**. Du
 |---|---|---|
 | Friktion | Samma hala grepp som i version 57. Bakänden kan slå tillbaka rejält. | Väljs manuellt |
 | Dubbdäck | Mer sidgrepp och mindre pendling när du lättar på gasen. | Parkeringen |
-| Isdäck | Mest fäste på blankis. Ett kort ryck i handbromsen hjälper dig att få ut bakänden. | Trollskogen och Ämmern |
+| Isdäck | Mest fäste på blankis. På bilar med vanlig handbroms kan ett kort ryck få ut bakänden. | Trollskogen och Ämmern |
 
 Skillnaden är störst på blankis och tonar bort på bar asfalt. När du lättar på gasen och styr emot dämpas bilens kvarvarande rotation. Du styr fortfarande själv. Dämpningen kopplas bort med handbromsen dragen och vid full gas.
 
-[Sladdprovet](tests/tyreChoice.mjs) börjar vid 43 km/h med 23 graders sladdvinkel. Samma simulerade förare lättar på gasen och börjar motstyra efter 175 ms i samtliga 20 originalbilar. På blankis blev den största vinkeln åt motsatt håll i genomsnitt 27,8° med friktionsdäck, 3,6° med dubbdäck och 1,5° med isdäck. Det är mätningar i spelets fysikmodell. Kör provet med `node tests/tyreChoice.mjs`.
+[Sladdprovet](tests/tyreChoice.mjs) börjar vid 43 km/h med 23 graders sladdvinkel. Samma simulerade förare lättar på gasen och börjar motstyra efter 175 ms i samtliga 20 originalbilar. På blankis blev den största vinkeln åt motsatt håll i genomsnitt 27,5° med friktionsdäck, 3,6° med dubbdäck och 1,5° med isdäck. Det är mätningar i spelets fysikmodell. Kör provet med `node tests/tyreChoice.mjs`.
+
+## Körkänsla och ljud i version 58
+
+Prova samma sväng med en 745, en 850 och en Model Y. På 745 kan bakhjulen låsa sig när du drar handbromsen. På 850 kan TRACS bromsa ett spinnande framhjul. I Model Y begränsar antispinn gaspådraget och antisladd hjälper dig när bakvagnen går ut. Släpp pedalen för att återvinna energi. Blått visar drivning och grönt visar återvinning. Kilowattvärdet är beräknad effekt vid hjulen.
+
+De nio nya bilarnas motorljud följer belastning och varvtal. I Trollskogen och på Ämmern blandas befintliga ElevenLabs-inspelningar efter underlag och omgivning. Versionen innehåller inga nya tagningar.
+
+[Utrustning och förarstöd](docs/forarstod.md) · [Drivlinor och accelerationsprov](docs/motorer-v58.md) · [Motorljud](docs/motorljud-v58.md) · [Banljud](docs/banljud.md)
 
 ## Nio nya vinterbilar
 
@@ -366,7 +374,7 @@ Kör fram till en gul skylt. Högst upp i bild står vad du ska göra, och förs
 
 | Utmaning | Så gör du | Brons | Silver | Guld |
 | --- | --- | ---: | ---: | ---: |
-| Rutan | Kör över linjen, dra handbromsen och stanna baklänges mellan de fyra pinnarna. Den ligger rakt fram från startplatsen. | 50 poäng | 70 poäng | 88 poäng |
+| Rutan | Kör över linjen, bromsa med HAND och stanna baklänges mellan de fyra pinnarna. Den ligger rakt fram från startplatsen. | 50 poäng | 70 poäng | 88 poäng |
 | Runt stolpen | Sladda runt lyktstolpen, innanför ringen på snön. Rätar bilen upp sig är försöket slut. | 1 varv | 2 varv | 3 varv |
 | Portarna | Sladda genom fem portar, från valfritt håll. Nuddar du en pinne räknas inte porten. Tiden skiljer lika resultat åt. | 3 av 5 | 4 av 5 | 5 av 5 |
 | Plogvallen | Håll bakvagnen intill vallen genom kurvan på Hedvägen. | 12 m | 22 m | 34 m |
@@ -434,9 +442,9 @@ Tiderna är mätta i version 37 från startplatsen Parkeringen rakt mot affären
 
 - **Vänster spak** styr i sidled. Dra från mitten för små korrigeringar eller tryck direkt på en pil för stort utslag. När du släpper återgår spaken till mitten.
 - **Höger spak** ger gas uppåt och bromsar nedåt. Börja i mitten för att dosera med tummen. Mätaren ovanför spaken visar utslaget i procent. Tryck direkt på en pil för fullt utslag.
-- **Backa på mobilen** genom att hålla minst 50 % broms i 0,4 sekunder när bilen står still. Lätta sedan för att backa långsamt. Med lätt broms från början ligger backen kvar urkopplad.
+- **Backa på mobilen** genom att hålla minst 50 % broms i 0,4 sekunder när bilen står still. Lätta sedan för att backa långsamt. Med lätt broms kan du stå still utan att börja backa.
 - **På dator** syns inga reglage på skärmen. De kommer fram när du rör en pekskärm och försvinner igen när du använder tangentbord eller mus.
-- **HAND** drar handbromsen. Du kan också glida från gasspaken till HAND med höger tumme och tillbaka igen. Då kan du styra med vänster tumme hela tiden.
+- **HAND** drar handbromsen. På Model Y nödbromsar du med alla fyra hjulen. Du kan också glida från gasspaken till HAND med höger tumme och tillbaka igen. Då kan du styra med vänster tumme hela tiden.
 
 Öppna väderknappen och välj **Gas och broms på pekskärm** under **Körmiljö**. **Mjuk** är förvalt och ger extra precision nära mitten. **Normal** har kortare slag och **Direkt** är kortast med jämn respons hela vägen. Valet sparas i webbläsaren och påverkar bara pekskärmen.
 

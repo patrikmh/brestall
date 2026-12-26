@@ -89,7 +89,7 @@ const turn=(length,angle)=>(t,s,way)=>way+angle*min(1,max(0,(s-17)/(length-17)))
  const [perfect]=run(34,0,PI),[okay]=run(34.8,.3,PI-.2),[left]=run(33.6,.2,-PI+.05)
  assert.equal(perfect.medal,3);assert(perfect.score>=92,perfect.score);assert(okay.score<perfect.score&&okay.score>55,okay.score);assert(left.score>72,left.score)
  assert.equal(run(28.5,0,PI)[0].note,'Utanför rutan');assert.match(run(28.5,0,PI)[0].text,/^\d,\d m$/)
- assert.equal(run(34,0,PI,false)[0].note,'Dra handbromsen på vägen in');assert.equal(run(34,0,1.2)[0].note,'Vänd bilen helt om')
+ assert.equal(run(34,0,PI,false)[0].note,'Tryck på HAND eller mellanslag på vägen in');assert.equal(run(34,0,1.2)[0].note,'Vänd bilen helt om')
  assert(run(34,1.7,PI)[0].score<70,'a pole that is hit costs points')
 }
 // Along the bank: the centre line of the bend, moved out towards the bank.
