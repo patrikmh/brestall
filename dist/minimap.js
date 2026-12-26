@@ -8,11 +8,13 @@ const view={x:-478,z:-398,w:956,h:812}
 export function lakeMap({get}){
  const el=get('lakeMap'),c=el?.getContext?.('2d')
  if(!c||!el.style||!globalThis.document?.createElement)return null
- let sheet=null,W=0,H=0,scale=1,last=-1
+ let sheet=null,W=0,H=0,scale=1,last=-1,measured=0
  const at=(x,z)=>[(x-view.x)*scale,(z-view.z)*scale]
  const path=(p,pts,close)=>{pts.forEach(([x,z],i)=>{const [u,v]=at(x,z);i?p.lineTo(u,v):p.moveTo(u,v)});if(close)p.closePath()}
- function lay(){
-  const box=el.getBoundingClientRect(),dots=Math.min(3,globalThis.devicePixelRatio||1);if(!box.width)return false
+ function lay(now){
+  // Asking for the size is slow, and it hardly ever changes.
+  if(W&&now-measured<900&&now>=measured)return true
+  measured=now;const box=el.getBoundingClientRect(),dots=Math.min(3,globalThis.devicePixelRatio||1);if(!box.width)return false
   const w=Math.round(box.width*dots),h=Math.round(box.width*view.h/view.w*dots)
   if(w===W&&h===H)return true
   W=el.width=w;H=el.height=h;el.style.height='auto';scale=W/view.w
@@ -31,7 +33,7 @@ export function lakeMap({get}){
  function draw(now,x,z,yaw){
   if(el.hidden){el.hidden=false;W=0}
   if(now-last<66&&now>=last)return
-  if(!lay())return
+  if(!lay(now))return
   last=now
   c.clearRect(0,0,W,H);c.drawImage(sheet,0,0)
   const [u,v]=at(x,z),k=W/200

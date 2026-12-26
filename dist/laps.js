@@ -4,7 +4,7 @@ import {track,mileage,lapLength,spot,startAt,grid,detours} from './ammern.js'
 // Opphem, and which way it takes after that decides which lap it is. The
 // check points stand where every way round has to pass, so the roads on land
 // count as well. Only numbers in and numbers out, like the challenges.
-const {abs,floor,hypot,max,min,round}=Math
+const {abs,floor,hypot}=Math
 const near=(x,z)=>{let best=1e9,s=0;track.forEach(([a,b],i)=>{const d=hypot(a-x,b-z);if(d<best){best=d;s=mileage[i]}});return s}
 const line=(x,z)=>{const p=spot(near(x,z));return {x:p.x,z:p.z,u:p.u,v:p.v,half:p.wide/2+5}}
 const middle=detours.link.line[Math.floor(detours.link.line.length/2)],after=detours.link.line[Math.floor(detours.link.line.length/2)+1]

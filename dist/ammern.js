@@ -1,8 +1,8 @@
 // The lake Ämmern in Kinda, between Opphem and road 134, about one to nine.
 // The shoreline is traced from a map, so x still grows to the east and z to
 // the south. Metres. The ice lies at height nought, like the car park does.
-import {follow,polygon,chart,railings} from './outline.js'
-const {min,max,hypot,abs,floor,sqrt,sign,round}=Math
+import {follow,chart,railings} from './outline.js'
+const {min,max,hypot,abs,floor,sign}=Math
 const sat=x=>max(0,min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x)}
 export const site={x0:-512,z0:-400,w:1024,h:800}
 

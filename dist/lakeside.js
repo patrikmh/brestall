@@ -10,7 +10,7 @@ import {trials} from './laps.js'
 // put up by props.js and fleet.js, and the boulders, jetties, fences and bales
 // by outskirts.js. Here is the course itself, with sticks, spruces, gate and
 // boards, and then the villages, the church and the big road.
-const {sin,cos,PI,min,max,abs,hypot,floor,atan2}=Math
+const {sin,cos,PI,min,abs,hypot,floor,atan2}=Math
 
 // Spectators and people who fish have parked out on the ice.
 export const lakeFleet=[

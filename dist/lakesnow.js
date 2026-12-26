@@ -3,7 +3,7 @@ import {halls,trucks,zones,jetties,tip,site,stage} from './ammern.js'
 // How the snow lies on Ämmern, on the lattice that winter.js keeps. The wind
 // has the whole lake to itself: it packs the snow in long drifts and sweeps
 // the ice bare between them. On land it has stayed where it fell.
-const {min,max,abs,hypot,floor,round}=Math
+const {min,max,abs,hypot,floor}=Math
 const sat=x=>max(0,min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x)}
 export function lakeSnow({depth,plan,noise,seedNoise,roundDepth,W,H,X0,Z0}){
  const {ground,shore,lane,across,packed}=plan,w=plan.W,h=plan.H,wild=new Float32Array(w*h)
