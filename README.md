@@ -4,13 +4,24 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 42 är spelklar i `dist/`. Den har nya ljud för motorer, däck, krockar och omgivning, tillsammans med dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 43 är spelklar i `dist/`. Du kan nu köra från förarplatsen. Spelet har också nya ljud för motorer, däck, krockar och omgivning, tillsammans med dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 42. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Förarplatsen i version 43
+
+[Se alla elva förarplatser](docs/forarplats-v43.webp) och [vilka bilder de bygger på](docs/forarplats.md). Tryck på C eller kameraknappen för att byta vinkel.
+
+- **Förarplats** – hela instrumentbrädan, ratten, dörren och backspegeln.
+- **Vid rutan** – nära vindrutan, med mer av vägen. Spelets egna instrument visas också.
+- **Instrumenten** – hastighet, varv, klocka, vägmätare, laddtryck och lampor följer bilen. De lyser i mörker.
+- **Ratten och torkarna** – ratten följer styrningen. Torkarna går när det snöar.
+
+Förarplatsen kräver WebGL 2.
 
 ## Ljud i version 42
 
@@ -356,7 +367,7 @@ Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-place
 | G | Öppna listan över bilar i startvyn |
 | W A S D eller piltangenter | Gas, styrning, broms och back |
 | Mellanslag | Handbroms |
-| C | Byt mellan Nära, Följ och Överblick |
+| C | Byt mellan Nära, Följ, Överblick, Förarplats och Vid rutan |
 | H | Helljus |
 | Q och E | Blinkers |
 | V | Väder, tid, kamera, instrument, utmaningar och startplats |
@@ -425,6 +436,7 @@ Omgivningen byggs av de här modulerna.
 | `tracks.js` | Hjulspår |
 | `air.js` | Allt som hänger i luften, ritat i halv storlek: ljuskäglor, snörök, avgaser och snödrev |
 | `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, avgaser och klumpar i snön, snö som vinden lyfter, och ljuset på den |
+| `cockpit.js`, `dashboards.js`, `fittings.js` | Förarplatsen: kameror och kupé, instrumentbräda för varje serie och delarna de byggs av |
 | `snowfall.js`, `grains.js` | Snöfall och snökorn från däcken, ritade sist och närmast kameran |
 | `daylight.js`, `yardlight.js` | Himmel och dis, lampor och skuggor |
 | `film.js`, `optics.js` | Exponering och glöd, kamera, rörelseoskärpa och ljuskäglor |

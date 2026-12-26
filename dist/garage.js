@@ -17,7 +17,7 @@ const defaults=models.map((id,i)=>nineties[id]?.paint??[0,1,2,3,8,5,4][i])
 export const factoryPaint=defaults.map(index=>palette[index][1])
 // Group the two body styles together without moving a saved garage slot.
 const displayOrder=[940,945,850,855,744,745,244,245,144,145,544]
-export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),finds=null,onPause,onResults=()=>{}}){
+export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),finds=null,onPause,onResults=()=>{},seats=true}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -29,7 +29,7 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  let vibration=[0,1,2,3].includes(config.vibration)?config.vibration:reduce?0:2
  const colors=cars.map((v,i)=>palette[config.colors?.[i]]?config.colors[i]:defaults[i])
  let tach=config.tach===true
- let camera=[0,1,2].includes(config.camera)?config.camera:1
+ let camera=[0,1,2,3,4].includes(config.camera)&&(seats||config.camera<3)?config.camera:1
  const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,camera,vibration}))}catch{}}
  function buttons(id,list,act){
   return list.map((name,i)=>{
@@ -61,7 +61,7 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  function changeCamera(i){
   camera=i;onCamera(camera);select('chaseModes',camera);save()
  }
- buttons('chaseModes',['Nära','Följ','Överblick'],changeCamera)
+ buttons('chaseModes',['Nära','Följ','Överblick',...seats?['Förarplats','Vid rutan']:[]],changeCamera)
  onCamera(camera);select('chaseModes',camera)
  buttons('motion',['Av','Normal','Stark'],i=>{motion=i;onMotion(i);select('motion',i);save()})
  const test=$('tryVibration'),target=$('vibrationTarget')
@@ -180,5 +180,5 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  $('timeOfDay').oninput=e=>{hour=+e.target.value;change()}
  $('glass').onclick=e=>{if(e.target===$('glass'))close()}
  $('accept').onclick=close
- onMotion(motion);select('motion',motion);sync();change();return {sync,open,openCars,openTrials,results,close,syncFeedback,cycleCamera:()=>changeCamera((camera+1)%3),toggleDials:()=>dialView(!tach)}
+ onMotion(motion);select('motion',motion);sync();change();return {sync,open,openCars,openTrials,results,close,syncFeedback,cycleCamera:()=>changeCamera((camera+1)%(seats?5:3)),toggleDials:()=>dialView(!tach)}
 }

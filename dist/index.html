@@ -159,12 +159,12 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 #lights svg{width:21px;height:21px}
 #lights[aria-pressed=true]{color:#a7e4ff;border-color:#94deff;background:#13497cdb;box-shadow:0 0 12px #42adff7a}
 #lights[aria-pressed=false] .upper,#lights[aria-pressed=true] .lower{display:none}
-#menu[hidden]+#lights{right:calc(var(--right) + 144px)}
-#menu[hidden]~#weather{right:calc(var(--right) + 192px)}
+#menu[hidden]+#lights{right:calc(var(--right) + 192px)}
+#menu[hidden]~#weather{right:calc(var(--right) + 240px)}
 @media(max-height:500px){
  #tools button,#lights,#weather{height:38px;width:38px}
- #menu[hidden]+#lights{right:calc(var(--right) + 132px)}
- #menu[hidden]~#weather{right:calc(var(--right) + 176px)}
+ #menu[hidden]+#lights{right:calc(var(--right) + 176px)}
+ #menu[hidden]~#weather{right:calc(var(--right) + 220px)}
 }
 #retrySound{position:fixed;z-index:4;pointer-events:auto;left:max(12px,env(safe-area-inset-left));top:var(--top);padding:9px 16px;border-radius:4px;background:var(--accent);color:#0b1424}
 @media(max-width:360px){#retrySound{top:68px}}
@@ -259,7 +259,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <p id="rwdTip">Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
 <p>Gula skyltar på parkeringen visar fyra utmaningar. Kör fram till en så står det högst upp vad du ska göra. Omstart börjar om samma utmaning.</p>
 <p>Du kan också låsa upp märken medan du kör fritt, till exempel genom att sladda en åtta. Tryck på B för att se alla.</p>
-<p>Tryck på C för att byta kamera.</p>
+<p>Tryck på C eller på kameraknappen för att byta kamera. Förarplats visar hela instrumentbrädan, Vid rutan ligger närmare vägen.</p>
 <p>Håll fullgas över 3 800 varv/min i minst 0,35 s. Släpp helt och ge fullgas igen efter 0,12–0,32 s för en avgassmäll. Det lilla gula strecket på varvräknaren visar gränsen.</p>
 <p>Tryck mitt på instrumentet eller använd M för att byta mätarvy. Ytterkanterna styr blinkers.</p>
 </details>
@@ -271,6 +271,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <div id="hud" hidden>
 <div id="testStatus" hidden></div><div id="frameStats" hidden aria-hidden="true"></div>
 <button id="retrySound" hidden>Aktivera ljud</button><div id="tools">
+<button id="view" title="Byt kamera (C)" aria-label="Byt kamera"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-3.5v9L15 13"/></svg></button>
 <button id="mute" title="Ljud av/på" aria-label="Stäng av ljudet"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="loud" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="silent" d="M16 9l6 6m0-6l-6 6"/></svg></button>
 <button id="reset" title="Omstart" aria-label="Omstart"><svg viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 2 8M4 4v6h6"/></svg></button>
 <button id="back" title="Bilval" aria-label="Bilval"><svg viewBox="0 0 24 24"><path d="M3 10l3-6h12l3 6v8H3zM4 10h16M6 14h2m8 0h2M6 18v2m12-2v2"/></svg></button>

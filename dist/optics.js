@@ -19,11 +19,11 @@ export function chase(){
   eye:{value:new T.Vector3()},subject:{value:new T.Vector4()},shutter:{value:0},
   mastLights:{value:Array.from({length:4},()=>new T.Vector4())},
   airborne:{value:0},elapsed:{value:0},power:{value:0},nose:{value:new T.Vector4()},
-  softness:{value:0},
+  softness:{value:0},cabin:{value:0},
   // Where the wheels are and how far they turn while the shutter is open.
   viewAll:{value:vp},wheelAt:{value:Array.from({length:4},()=>new T.Vector4())},wheelTurn:{value:Array.from({length:4},()=>new T.Vector4())},turning:{value:0}
  }
- let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null,room=1,climb=0,ground=null,hit=0,since=0,lean=0
+ let inside=false,mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null,room=1,climb=0,ground=null,hit=0,since=0,lean=0
  const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
  const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=climb=hit=0;room=1;previousSpeed=null;U.shutter.value=U.softness.value=0}
  function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip,jab=0){
@@ -114,6 +114,7 @@ export function chase(){
  // A crash shakes the camera once. side: which way it was turned, -1 to 1.
  function jolt(force,side=0){const f=Math.min(1,force/13);if(f<hit*Math.exp(-since*6.4))return;hit=f;since=0;lean=side}
  function update(cam,dt,live,x,z,yaw,speed,time,beam,snow){
+  U.cabin.value=inside?1:0
   cam.updateMatrixWorld()
   vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
   U.worldFromScreen.value.copy(vp).invert()
@@ -135,7 +136,7 @@ export function chase(){
    const u=corner.x*.5+.5,v=corner.y*.5+.5
    x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)
   }
-  U.subject.value.set((x0+x1)/2,(y0+y1)/2,(x1-x0)/2,(y1-y0)/2)
+  if(inside)U.subject.value.set(-9,-9,0,0);else U.subject.value.set((x0+x1)/2,(y0+y1)/2,(x1-x0)/2,(y1-y0)/2)
   for(const light of shafts){
    corner.copy(light.pos);corner.y*=.54;corner.applyMatrix4(vp)
    light.score=(light.pos.distanceToSquared(cam.position)+25)*(1+Math.max(0,Math.abs(corner.x)-1)*3)*(corner.z>1?25:1)
@@ -154,15 +155,17 @@ export function chase(){
   })
   U.turning.value=most
  }
- return {pose,update,turn,jolt,U,reset,set view(i){mode=i},get view(){return mode},set ground(f){ground=f},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
+ return {pose,update,turn,jolt,U,reset,set view(i){mode=i},get view(){return mode},set ground(f){ground=f},set inside(v){if(v!==inside)valid=false;inside=v},get inside(){return inside},get shake(){return hit>0?level*hit*Math.exp(-since*6.4)*Math.cos(since*31):0},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
 }
 export const opticsGLSL=`
 uniform highp sampler2D distZ;
 uniform mat4 transport;
 uniform vec4 subject;
-uniform float shutter,airborne,softness,day,night,storm;
+uniform float shutter,airborne,softness,day,night,storm,cabin;
 vec3 movingExposure(vec3 original,float z){
  if(shutter<.001)return original;
+ // The driver moves along with the inside of the car, so it stays sharp.
+ if(cabin>.5&&metres(z)<2.4)return original;
  vec2 p=vUV-.5;
  float inFocus=smoothstep(.15,.55,length(p*vec2(1.19,1.04)));
  float around=smoothstep(.003,.084,max(abs(vUV.x-subject.x)-subject.z,abs(vUV.y-subject.y)-subject.w));
@@ -179,9 +182,13 @@ vec3 movingExposure(vec3 original,float z){
   const int samples=7;
  #endif
  float start=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- vec3 sum=vec3(0.);
- for(int i=0;i<samples;i++)sum+=textureLod(picture,clamp(vUV+shift*((float(i)+start)/float(samples)-.5),.0001,.9999),0.).rgb;
- return sum/float(samples);
+ vec3 sum=vec3(0.);float n=0.;
+ for(int i=0;i<samples;i++){
+  vec2 at=clamp(vUV+shift*((float(i)+start)/float(samples)-.5),.0001,.9999);
+  if(cabin>.5&&metres(textureLod(distZ,at,0.).r)<2.4)continue;
+  sum+=textureLod(picture,at,0.).rgb;n+=1.;
+ }
+ return n>.5?sum/n:original;
 }
 // Rims, brakes and tread run together when the wheels turn fast. For every
 // point of a wheel the picture is read along the arc that it has travelled.

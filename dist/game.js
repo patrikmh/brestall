@@ -37,6 +37,7 @@ import {tailAssembly} from './tail.js'
 import {createAir} from './air.js'
 import {createAbove,makeGrains,landing} from './grains.js'
 import {makeSnowfall} from './snowfall.js'
+import {createCockpit} from './cockpit.js'
 import {testDrive} from './testdrive.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
@@ -59,7 +60,7 @@ import {buildWorld} from './scenery.js'
 import {reserveScenery} from './reserve.js'
 import {createFront} from './front.js'
 import {createNinetiesOptics} from './optics90.js'
-import {cluster} from './dials.js'
+import {cluster,odometers} from './dials.js'
 import {classicSpecs,models,modelName} from './classics.js'
 import {pv544} from './pv544.js'
 import {series140} from './series140.js'
@@ -1577,6 +1578,7 @@ function show(on){
  menu.results();if(!on)menu.sweep()
 }
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
+$('view').onclick=()=>{garage?.cycleCamera();document.activeElement?.blur?.()}
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
 onkeydown=e=>{let k=e.code
 if(testing){
@@ -2026,6 +2028,19 @@ function lead(dt,p){
  if(body.userData.rs)body.userData.rs.rotation.z=p.lock/chassis.lock*chassis.travel
  trail()
 }
+// The driver's seat: 0 outside, 1 in the seat and 2 close to the glass.
+const cockpit=film?createCockpit({shade,around,climate,coarse:isTouch}):null
+let seat=0,shownSeat=0
+function sit(dt,a){
+ const inside=!!cockpit&&seat>0&&playing&&!stage.leads
+ const place=inside?seat:0;rig.inside=inside
+ if(place!==shownSeat){shownSeat=place;if($('hud').dataset)$('hud').dataset.seat=place}
+ if(!inside){cockpit?.leave();return}
+ film.lens.set(0,0,0,0)
+ cockpit.enter(body,{color:cars[choice].paint.color.getHex(),boost:charged(trim),diesel:chassis.engine.diesel})
+ cockpit.aim(cam,dt,{mode:seat,slide:a-yaw,side:-speed*omega,push:chassis.ax,shake:rig.shake,motion:rig.intensity})
+ cockpit.update(dt,{kmh:speed*3.6,rpm,bar:charged(trim)?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
+}
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
 const spinLamp=$('spinLamp')
 let spinLevel=0
@@ -2039,7 +2054,7 @@ function gauge(){
   spinLamp.setAttribute?.('data-level',String(level))
  }
  if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake())
- if($('hud').dataset?.size==='2')return
+ if($('hud').dataset?.size==='2'||shownSeat===1)return
  instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim)?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0)
 }
 const tread=canvas(128,192,(c,w,h)=>{
@@ -2371,7 +2386,7 @@ function drawFrame(dt){
 }
 
 select(max(0,models.indexOf(parked.model)))
-garage=openGarage({cars,feedback,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>rig.view=i,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
+garage=openGarage({cars,feedback,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>{rig.view=i>2?0:i;seat=max(0,i-2)},seats:!!cockpit,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
 $('albumLink').onclick=album.open;$('contests').onclick=garage.openTrials;menu.results();decorate()
 // Optional local readout. Use unmodified frame timestamps, not the clamped
 // physics delta. The gauge is inactive by default and sends no measurements.
@@ -2452,6 +2467,7 @@ if(!playing&&(inspect.lift!==0||inspect.zoom!==1)){
  cam.updateProjectionMatrix()
 }
 stage.camera(dt,{x,z,yaw,angle:a,lift:inspect.lift,zoom:inspect.zoom})
+sit(dt,a)
 sky.position.copy(cam.position)
 if(!playing)beam=approach(beam,high?1:0,26,dt)
 pack.flush(R)
