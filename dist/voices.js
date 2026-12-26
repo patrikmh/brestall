@@ -2,7 +2,7 @@
 // stroke, compression and valves are published figures. Lengths of pipe and
 // everything about silencers and iron are estimates, held against recordings.
 // Sources and measurements: docs/motorljud.md.
-import {specification,charged} from './specifications.js?v=53'
+import {specification,charged} from './specifications.js?v=56'
 
 const {PI,abs,cos,max,min}=Math
 const four=[1,3,4,2],five=[1,2,4,5,3],six=[1,5,3,6,2,4]

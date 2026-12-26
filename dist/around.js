@@ -1,3 +1,4 @@
+import {skogen} from './bana.js'
 import {doorways,flagpoles,goat,halls,lake,limit,polygon,shore,station} from './site.js'
 import {Texture} from './sampler.js'
 
@@ -13,7 +14,7 @@ export const places=['town','shop','pump','forest','lake','storm','flags','fire'
 const box=([x,z,w,h],px,pz)=>hypot(max(0,abs(px-x)-w),max(0,abs(pz-z)-h))
 const near=(d,r)=>1/(1+(d/r)**2)
 const [parkX,parkZ]=[-2,28]
-const poleZ=flagpoles.map(p=>p[1]),farm=halls.cottage,stable=halls.stable
+const poleZ=flagpoles.map(p=>p[1]),farm=halls.cottage,stable=halls.stable??halls.barn
 export function createAround(random=Math.random){
  const air=new Array(2*places.length).fill(0);let calls=[],me={x:0,z:0,view:0},clock=0,old=0
  const due={}
@@ -33,7 +34,7 @@ export function createAround(random=Math.random){
    calls.splice(0,old);me=now;clock+=dt
    const {x,z,view=0,night=0,storm=0,fire=0,speed=0}=me,calm=1-.75*storm
    const put=(i,gain,px=x,pz=z)=>{const dx=px-x,dz=pz-z,d=hypot(dx,dz);air[2*i]=gain;air[2*i+1]=d>1?(cos(view)*dx-sin(view)*dz)/d*min(1,d/10):0}
-   const park=clip(1-box([parkX,parkZ,76,98],x,z)/45),out=polygon(limit,x,z)
+   const park=skogen?0:clip(1-box([parkX,parkZ,76,98],x,z)/45),out=skogen?40:polygon(limit,x,z)
    // The woods begin where the track ends, and there are trees round the back.
    const trees=max(.35,clip(1+(out+4)/42)*(.55+.45*clip((90-x)/60)+.2*clip((-150-z)/60)))*(1-park),ice=shore(x,z),onIce=clip(1-ice/16)
    const door=doorways.reduce((a,b)=>abs(b-x)<abs(a-x)?b:a),gap=hypot(door-x,-72-z),pumps=hypot(max(0,abs(x-station.x)-4),max(0,abs(z-station.z)-9)),pole=poleZ.reduce((a,b)=>abs(b-z)<abs(a-z)?b:a),mast=hypot(74-x,pole-z)

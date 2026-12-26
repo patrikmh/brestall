@@ -81,11 +81,13 @@ export function fitRear(ctx,shell){
  })),xs.map(u=>cap(r,u))])
  // One continuous bumper profile, including the corners and side returns.
  // Fit the ends to the wings instead of terminating a box across the body.
- const corner=old?.125:volvo||sierra?.196:.172,edge=w-.003,flat=edge-corner
- const overhang=rear-(granada?.041:old?.015:.006)
+ const corner=old?.125:volvo||sierra?.196:.172,edge=w-.006,flat=edge-corner
+ // The rubber rub strip projects 6 mm beyond its support. On the
+ // Granada the two vertical guards project another 44 mm.
+ const overhang=rear-(granada?.050:.006)
  const bumper=(s,q,y,out=0)=>{
   // q covers the flat, the quarter-circle and the return to the wheel.
-  const run=glt?.094:.155,drop=old?0:unit((base+run-y)/run)
+  const run=min(glt?.094:.155,rub-rubH*.5-base),drop=old?0:unit((base+run-y)/run)
   const roll=(omega?.025:glt?.032:.046)*drop**1.65
   const d=out-roll
   if(q<=1){

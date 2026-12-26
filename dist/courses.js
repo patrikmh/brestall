@@ -1,12 +1,13 @@
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {snowRadiance} from './snowlight.js'
+import {skogen} from './bana.js'
 import {trials,poles} from './trials.js'
 import {alley,skittles} from './snowmen.js'
 
 // What can be seen of the four challenges: signs, poles that give way when the
 // car hits them, and lines sprayed on the snow.
-const {PI,abs,sin,cos,min,max,hypot,ceil}=Math
+const {PI,abs,sin,cos,min,max,hypot,ceil,atan2}=Math
 const red=0xd8261c,blue=0x1f57c4,orange=0xf0681a,yellow=0xffb21e
 
 const slab=(c,...a)=>{c.beginPath();if(c.roundRect)c.roundRect(...a);else c.rect(...a.slice(0,4));c.fill()}
@@ -28,6 +29,8 @@ function arrow(c,pts,head=9){
 }
 const arc=(x,y,r,a,b,n=26)=>Array.from({length:n+1},(_,i)=>{const t=(a+(b-a)*i/n)*PI/180;return [x+r*cos(t),y+r*sin(t)]})
 const pictures={
+ // All the way round, and the flag that it ends at.
+ rundan:icon(c=>{arrow(c,arc(50,54,31,-62,235),9);c.lineWidth=4;c.beginPath();c.moveTo(44,70);c.lineTo(44,34);c.stroke();for(let i=0;i<4;i++)for(let j=0;j<3;j++)if((i+j)%2===0)c.fillRect(45+i*6,34+j*6,6,6);c.strokeStyle='#15181c';c.lineWidth=1.6;c.strokeRect(45,34,24,18)}),
  stolpen:icon(c=>{c.beginPath();c.arc(50,50,7,0,7);c.fill();arrow(c,arc(50,50,32,40,-218));body(c,77,64,-.28,.92)}),
  portar:icon(c=>{for(const [x,y] of [[30,76],[58,50],[30,24]])for(const s of [0,1]){c.beginPath();c.arc(x+s*22-4,y,4.4,0,7);c.fill()}arrow(c,[[52,92],[44,84],[38,76],[42,66],[58,56],[65,48],[60,39],[44,31],[37,24],[39,13],[43,6.5]],8)}),
  rutan:icon(c=>{c.lineWidth=5;c.setLineDash([9,8]);c.strokeRect(32,12,30,46);c.setLineDash([]);body(c,47,35,PI,1.05);arrow(c,[...arc(66,66,22,98,20,10),...arc(66,66,22,10,-42,10)],8)}),
@@ -43,7 +46,7 @@ const word=(text)=>(c,W,H)=>{
 // in the same meshes and on the same printed sheet as all others.
 export function courses({kit,at}){
  const names={}
- const signs=[...trials.flatMap(t=>t.signs.map(s=>({at:s,id:t.id,name:t.name}))),{at:[alley.x+alley.start+5,alley.z+6.6,PI/2-.25],id:'kaglor',name:'Kägelbanan'}]
+ const signs=[...trials.flatMap(t=>t.signs.map(s=>({at:s,id:t.id,name:t.name}))),...skogen?[]:[{at:[alley.x+alley.start+5,alley.z+6.6,PI/2-.25],id:'kaglor',name:'Kägelbanan'}]]
  for(const {at:[x,z,turn],id,name} of signs){
   const place=kit.at(x,at(x,z)*.3,z,turn),black=paint(0x15181c,.5),size=1.12
   place.at(0,0,0).fine().cap(0,.02,0,.4,.36,.11,{nx:4,nz:4})
@@ -63,7 +66,7 @@ export function courses({kit,at}){
   p.cyl(0,.86,0,.034,1.92,paint(0xffffff,.45,0,'plastic'),{n:8});p.cyl(0,1.3,0,.037,.13,P.reflex,{n:8}).cyl(0,.9,0,.037,.13,P.reflex,{n:8})
   p.box(.2,1.66,0,.37,.26,.006,paint(0xffffff,.8,0,'cloth'),{r:0})
  })
- const rows=poles.map(p=>[p.x,at(p.x,p.z)*.4,p.z,p.trial==='rutan'?trials[0].box.way:0]),tones=poles.map(p=>({rutan:orange,vallen:yellow})[p.trial]??(p.gate%2?blue:red))
+ const rows=poles.map(p=>[p.x,at(p.x,p.z)*.4,p.z,p.trial==='rutan'?trials[0].box.way:p.trial==='rundan'?atan2(trials[0].laps[p.gate].u,trials[0].laps[p.gate].v):0]),tones=poles.map(p=>({rutan:orange,vallen:yellow,rundan:p.gate?yellow:orange})[p.trial]??(p.gate%2?blue:red))
  const mesh=kit.repeat(pole,rows,{tones,cast:false})
  return {mesh,rows}
 }
@@ -118,6 +121,8 @@ export function sprayedLines({scene,light,field,relief,coarse}){
  }
  const between=(a,b)=>{const n=max(1,ceil(hypot(b[0]-a[0],b[1]-a[1])/step));return Array.from({length:n+1},(_,i)=>[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n])}
  for(const t of trials){
+  // The line where the lap begins and ends.
+  if(t.laps){const g=t.laps[0],on=(a,b)=>[g.x-g.v*a+g.u*b,g.z+g.u*a+g.v*b],w=g.wide/2-.2;for(const b of [-.3,.3])line(between(on(-w,b),on(w,b)),.24,'red')}
   if(t.post)for(let i=0;i<24;i++){const r=t.post.reach,a=i/24*2*PI,b=a+2*PI/24*.62;line(Array.from({length:9},(_,k)=>{const q=a+(b-a)*k/8;return [t.post.x+r*sin(q),t.post.z+r*cos(q)]}),.17,'orange')}
   if(t.gates)t.gates.forEach((g,i)=>line(between([g.x-g.wide/2+.2,g.z],[g.x+g.wide/2-.2,g.z]),.15,i%2?'blue':'red'))
   if(t.box){
@@ -128,7 +133,7 @@ export function sprayedLines({scene,light,field,relief,coarse}){
  }
  // The skittle alley: a lane, a line where the throw begins and a ring for
  // every skittle.
- {
+ if(!skogen){
   const {x,z,start,side}=alley,end=x-9.4
   for(const s of [-1,1])line(between([x+start,z+s*side],[end,z+s*side]),.17,'blue')
   line(between([x+start,z-side],[x+start,z+side]),.24,'red')

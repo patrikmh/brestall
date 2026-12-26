@@ -1,5 +1,6 @@
 // Driver's views. Dimensions are in metres, except artwork on the printing
 // sheets (mm). See docs/nya-interiorer.md for the photographs and assumptions.
+import {winterColumns,steeringRim,spokes} from './winterSteering.js'
 import {winterModels} from './winterModels.js'
 import {winterShapes} from './winterBody.js'
 import {modelYFrame} from './modelY.js'
@@ -19,41 +20,33 @@ function cabin(id,seat,roof,cloth,lower,upper,carpet,needle){
   const {pillars:[foot,head,,,rail],bFrame}=winterShapes[id],wall=width/2-.046
   ap={low:[wall-.022,belt+.024,foot+.012,foot-.007],high:[rail-.016,header+.002,head+.02,head-.005],side:[wall,rail+.015],bFrame}
  }
- return {ap:{...ap,bPost,belt,top:header,crown:id===2026?.044:.025},seat,roof,cloth,lower,upper,carpet,needle}
+ return {ap:{...ap,bPost,belt,top:header,crown:id===2026?.044:.025},seat:[winterColumns[id].x,...seat],roof,cloth,lower,upper,carpet,needle}
 }
 export const winterTrim={
- 1036:cabin(1036,[-.35,1.138,.184],0xb8b6af,0x4e545b,0x313237,0x222327,0x212225,0xf5f0e8),
- 1089:cabin(1089,[-.348,1.145,.19],0xb2b4b6,0x7d868d,0x646972,0x363a42,0x43454a,0xf76a28),
- 360:cabin(360,[-.339,1.17,.201],0xbfb7ab,0x55575e,0x393c42,0x282a2f,0x282a30,0xf16534),
- 1201:cabin(1201,[-.352,1.157,.197],0xc9c3b6,0x6c6358,0x3b3531,0x272528,0x473832,0xffab37),
- 1300:cabin(1300,[-.367,1.16,.203],0xbfbeba,0x706e69,0x414141,0x252627,0x383637,0xf4f3ee),
- 1079:cabin(1079,[-.335,1.132,.189],0xd4c4a6,0x9c6f47,0x62452d,0x252426,0x754f31,0xffd043),
- 2026:cabin(2026,[-.39,1.337,.092],0xacadaf,0x66696d,0x343638,0x232529,0x232326,0x5ec2ff),
- 1083:cabin(1083,[-.378,1.18,.218],0xc4b7a4,0x807365,0x4b423d,0x302c2a,0x402f29,0xffbe46),
- 960:cabin(960,[-.365,1.172,.2],0xc2bcae,0x8a8986,0x6b6a65,0x414142,0x53514d,0xff4325)
+ 1036:cabin(1036,[1.138,.184],0xb8b6af,0x4e545b,0x313237,0x222327,0x212225,0xf5f0e8),
+ 1089:cabin(1089,[1.145,.19],0xb2b4b6,0x7d868d,0x646972,0x363a42,0x43454a,0xf76a28),
+ 360:cabin(360,[1.17,.201],0xbfb7ab,0x55575e,0x393c42,0x282a2f,0x282a30,0xf16534),
+ 1201:cabin(1201,[1.157,.197],0xc9c3b6,0x6c6358,0x3b3531,0x272528,0x473832,0xffab37),
+ 1300:cabin(1300,[1.16,.203],0xbfbeba,0x706e69,0x414141,0x252627,0x383637,0xf4f3ee),
+ 1079:cabin(1079,[1.132,.189],0xd4c4a6,0x9c6f47,0x62452d,0x252426,0x754f31,0xffd043),
+ 2026:cabin(2026,[1.337,.092],0xacadaf,0x66696d,0x343638,0x232529,0x232326,0x5ec2ff),
+ 1083:cabin(1083,[1.18,.218],0xc4b7a4,0x807365,0x4b423d,0x302c2a,0x402f29,0xffbe46),
+ 960:cabin(960,[1.172,.2],0xc2bcae,0x8a8986,0x6b6a65,0x414142,0x53514d,0xff4325)
 }
 
 // The crest, horn push and switch pads turn with the spokes.
-function steering(k,sheet,id,r){
+function steering(k,sheet,id){
  const classic=id===1079,ev=id===2026,ford=id===1089||id===1083,mercedes=id===1201
- const tone=id===1083?0x48423f:id===960?0x74736f:id===1089?0x41444b:id===360?0x35363a:leather
- const grip=classic?.012:ev?.0195:id===1036?.017:.015
- if(ev){
-  const loop=Array.from({length:80},(_,i)=>{const a=i*PI/40;return [sin(a)*r,Math.max(-.158,cos(a)*r),0]})
-  k.tube('soft',tone,loop,grip,true,14)
- }else k.ring('soft',id===960?dark:tone,0,0,0,r,grip,k.coarse?48:84)
+ const {r,grip,tone}=winterColumns[id]
+ k.add('soft',id===960?dark:tone,steeringRim(id,k.coarse?48:84))
  // Embossed seam on the inside, strengthened at the spoke roots.
  if(!classic&&!ev)k.ring('soft',0x101113,0,0,.004,r-grip*.92,.00105,72)
  k.cyl('hard',dark,0,0,-.036,.054,.075)
  for(const sign of [-1,1]){
-  const side=outline=>outline.map(([u,v])=>[u*sign,v])
-  const arm=side([[.022,.044],[.11,.023],[r-.012,.034],[r,-.011],[.107,-.016],[.04,-.055]])
+  const [arm,lower]=spokes(id,sign)
   k.slab(classic?'dull':'soft',classic?0xaca9a2:tone,arm,-.01,.017,classic?.001:.004)
   if(classic)for(let i=0;i<3;i++)k.box('hard',dark,sign*(.071+i*.031),.006,.009,.012,.031,.002,.001)
-  if([360,1201,1083,1089,1300,960].includes(id)){
-   const end=id===1300?.124:id===1089?.09:.104
-   k.slab('soft',tone,side([[.029,-.024],[.079,-.025],[end+.019,-.128],[end-.013,-.155],[.037,-.08]]),-.014,.019,.004)
-  }
+  if(lower&&!ev)k.slab('soft',tone,lower,-.014,.019,.004)
   if([1089,1083,360].includes(id)){
    const x=id===1089?.116:.085
    k.box('hard',dark,sign*x,.005,.014,.031,.031,.005,.002)
@@ -61,7 +54,7 @@ function steering(k,sheet,id,r){
    for(let j=-1;j<=1;j++)k.box('hard',0x999995,sign*x,.004+j*.003,.0215,.007,.0007,.0008)
   }
   if(ev){
-   k.slab('dull',0x98999b,side([[.025,-.034],[.055,-.029],[.027,-.154],[.005,-.157]]),-.009,.015)
+   k.slab('dull',0x98999b,lower,-.009,.015)
    k.box('gloss',dark,sign*.119,.009,.007,.066,.05,.014,.006)
    k.cyl('dull',0x707379,sign*.11,.005,.017,.009,.016,'x')
    for(let j=-3;j<=3;j++)k.box('hard',dark,sign*.11+j*.002,.005,.026,.0007,.008,.001)
@@ -322,8 +315,8 @@ function transmission(c,Z,x){
 
 function analog(c){
  const {model:id,k,sheet,ap,upper,lower,cloth}=c
- const x=winterTrim[id].seat[0],Y=id===960?.893:Math.max(.865,ap.low[1]-.02),Z=id===1036?-.477:id===1079?-.435:-.461
- const end=ap.low[0]+.022,r=id===1201?.194:id===1036?.179:id===1079?.186:.188
+ const hub=winterColumns[id],{x,y,panelY:Y,panelZ:Z}=hub
+ const end=ap.low[0]+.022
  c.pad({top:Y+.045,face:Z-.018,drop:.009,colour:upper,round:id===1079?.007:.016,pod:[x-.204,x+.204]})
  // Dash frame through the full width. Its face is behind the instrument sheet.
  k.box('soft',upper,0,Y-.04,Z-.128,end*2,.188,.12,.019)
@@ -360,14 +353,13 @@ function analog(c){
  for(const [j,name] of ['park','fog'].entries())rocker(k,sheet,-end+.134+j*.034,Y-.135,Z+.019,.025,.039,name)
  c.under({y:Y-.213,face:Z,colour:lower})
  transmission(c,Z,x)
- const y=Y-(id===1089?.048:.036)
  k.at(x,y-.058,Z+.025,-.4,0,0,()=>k.box('hard',leather,0,0,.03,.11,.083,.171,.018))
  if(id===1089){
   k.box('hard',dark,x,y+.012,Z+.117,.039,.043,.027,.005)
   rocker(k,sheet,x,y+.026,Z+.132,.026,.02,'hazard',{tint:'#bf2920'})
  }
- c.column({x,y,z:Z+.243,tilt:-.24,r,stalk:dark,signs:['beam','wiper'],single:id===1201})
- c.wheel=(k,s)=>steering(k,s,id,r)
+ c.column({...hub,stalk:dark,signs:['beam','wiper'],single:id===1201})
+ c.wheel=(k,s)=>steering(k,s,id)
  c.doors({colour:lower,inlay:cloth,style:id===1079?140:id===360?240:id===960?940:id===1036?850:740,belt:ap.belt,upper})
 }
 
@@ -414,7 +406,7 @@ function touchscreen(c){
  }}
 }
 function electric(c){
- const {k,lower,upper,cloth,carpet,ap}=c,Y=ap.low[1],Z=-.667,x=-.39
+ const {k,lower,upper,cloth,carpet,ap}=c,hub=winterColumns[2026],{x,panelY:Y,panelZ:Z}=hub
  c.pad({top:Y+.013,face:Z-.031,drop:.026,colour:upper,round:.023})
  k.box('soft',upper,0,Y-.079,Z-.09,1.68,.193,.19,.027)
  k.box('cloth',cloth,0,Y-.03,Z+.008,1.66,.045,.045,.012)
@@ -438,8 +430,8 @@ function electric(c){
  k.box('cloth',cloth,0,.636,.134,.222,.076,.298,.029)
  c.under({y:Y-.193,face:Z,colour:lower});pedals(k,{x,z:Z-.141})
  k.at(x,.903,Z+.113,-.38,0,0,()=>k.box('hard',upper,0,0,.03,.125,.098,.228,.019))
- c.column({x,y:.943,z:-.412,tilt:-.393,r:.171,stalk:dark,signs:['turn'],single:true})
- c.wheel=(q,s)=>steering(q,s,2026,.171)
+ c.column({...hub,stalk:dark,signs:['turn'],single:true})
+ c.wheel=(q,s)=>steering(q,s,2026)
  c.doors({colour:lower,inlay:cloth,style:850,belt:ap.belt,upper})
 }
 

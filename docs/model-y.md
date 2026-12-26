@@ -66,3 +66,9 @@ Ljusledarens sidoväggar går in i det mörka lykthuset så att ljuset sitter ih
 I Caradisiacs bakvy är glaset omkring 220 pixlar brett. Bakrutan sitter längre från kameran än stötfångaren, så bredden är uppskattad. I modellen är det synliga glaset 1 134 mm brett upptill och smalnar av till 1 034 mm mellan de rundade nederhörnen. Tätningen följer samma kontur som glaset och bakluckans lackerade sidor.
 
 Det höga bromsljuset följer bakrutans välvning nära överkanten. Under det löper 14 värmetrådar mellan två lodräta ledare. Antal och tjocklek är visuella modellval. WebGL visar trådarna och bromsljuset genom glaset. CPU-versionen har också transparent glas. Där ritas trådarna och bromsljuset på glasets utsida för att synas vid låg upplösning.
+
+## Bromsljus vid gasuppsläpp
+
+[Teslas handbok](https://www.tesla.com/ownersmanual/modely/en_eu/GUID-3DFFB071-C0F6-474D-8A45-17BE1A006365.html) beskriver hur bromsljusen tänds vid kraftig regenerativ inbromsning. Spelet använder den bromskraft som drivhjulen kan överföra till vägen. Vid gasuppsläpp på blankis kan bromsverkan bli för liten för att tända lamporna.
+
+Gränserna i [chassimodellen](../dist/chassis.js) är valda för spelet. Ljusen tänds över 1,2 m/s² och släcks vid 0,75 m/s² eller lägre. Två olika gränser motverkar flimmer när greppet växlar. Fotbroms och handbroms kan fortfarande tända lamporna oberoende av återvinningen.

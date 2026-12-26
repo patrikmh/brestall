@@ -2,6 +2,7 @@
 // and normal pass as game.js, without a WebGL context or a browser canvas.
 import assert from 'node:assert/strict'
 import {makeLampRig} from '../dist/lamps.js'
+import {checkSteering} from './steering.mjs'
 import {sectionAt,sidePanes} from './pillarProfile.mjs'
 import * as T from '../dist/three.module.js'
 import {RoundedBoxGeometry} from '../dist/rounded.js'
@@ -135,10 +136,20 @@ function checkPillars({body,model},material,side,tag){
  }
 }
 
+// Independent, millimetre reference stations from docs/karossmatt.md.
+// Front overhang, wheelbase, rear overhang, width and height. The 360
+// and Granada use the documented estimated split between the ends.
+const stations={
+ 1036:[747,2700,986,1698,1393],1089:[801,2608,1016,1694,1407],
+ 360:[944,2400,976,1660,1392],1201:[768,2665,1015,1690,1375],
+ 1300:[908,2730,1104,1772,1425],1079:[738,2518,1065,1670,1380],
+ 2026:[893,2890,1011,1920,1621],1083:[880,2769,1118,1800,1416],
+ 960:[992,2770,1109,1750,1420]
+}
 function checkBody(ctx,tag){
  const {body,spec,gpu,model}=ctx,ax=spec.base/2
  const near=(a,b,tol,name)=>assert.ok(Math.abs(a-b)<tol,tag+' '+name+' '+a+' expected '+b+' ± '+tol)
- const p=new T.Vector3(),bumper=new T.Box3(),wing=new T.Box3(),plates=[]
+ const p=new T.Vector3(),bumper=new T.Box3(),wing=new T.Box3(),skin=new T.Box3(),plates=[]
  let roof=0
  const arches=sides.flatMap(s=>sides.map(d=>({s,z:d*ax,track:halfTrack(spec,d),radius:Infinity})))
  validate(body,tag,(o,position)=>{
@@ -147,10 +158,11 @@ function checkBody(ctx,tag){
    p.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld)
    assert.ok(p.y>.015,tag+' bodywork touches road')
    roof=Math.max(roof,p.y)
-   // Measure below the mirrors and above the tailpipe. Allow some width
-   // for the pressed lip, and depth for bumper rubbers and plate mounts.
+   // The reference excludes mirrors, handles, plate and mounting block.
+   // Keep the entire lofted bumper and both Granada guards in the sample.
+   if(p.y>.31&&p.y<(model===2026?.82:.735))skin.expandByPoint(p)
    if(p.y<.78&&o.material===ctx.paint)wing.expandByPoint(p)
-   if(p.y>.31&&p.y<.64&&!o.material.emissiveMap)bumper.expandByPoint(p)
+   if(p.y>.31&&p.y<.64&&(o.geometry.userData.grid||Math.abs(p.x)>.26))bumper.expandByPoint(p)
    for(const a of arches){
     if(Math.abs(a.z-p.z)>.55||p.y>.82)continue
     if(o.geometry.userData.grid&&a.s*p.x>=a.track&&Math.abs(a.z-p.z)<.01)
@@ -164,8 +176,13 @@ function checkBody(ctx,tag){
  })
  near(roof,spec.height,.002,'roof')
  for(const x of [wing.min.x,wing.max.x])near(Math.abs(x),spec.width/2,.015,'half-width')
- near(bumper.min.z,-spec.nose,.018,'front bumper')
- near(bumper.max.z,spec.length-spec.nose,.018,'rear bumper')
+ const [front,wheelbase,rear,width,height]=stations[model]
+ near(spec.base*1000,wheelbase,.01,'wheelbase (mm)')
+ near(1000*spec.length,front+wheelbase+rear,.01,'length (mm)')
+ near(1000*(-bumper.min.z-ax),front,1,'front overhang (mm)')
+ near(1000*(bumper.max.z-ax),rear,1,'rear overhang (mm)')
+ near(1000*(skin.max.x-skin.min.x),width,1.5,'width over trim (mm)')
+ near(1000*roof,height,1,'roof height (mm)')
  // A single floor panel can cross a wheel even when every corner sits
  // clear. Sample across the full tyre width before the wheels are mounted.
  for(const {s,z,track,radius} of arches){
@@ -379,7 +396,9 @@ function checkWheels(ctx,tag){
   winterWheel({...ctx,s,wheel,rim,tor})
   wheel.updateMatrixWorld(true)
   validate(wheel,tag)
-  const flange=new T.Box3().setFromObject(wheel,true).max.y-spec.rolling
+  const casting=new T.Box3().setFromObject(wheel,true)
+  const flange=casting.max.y-spec.rolling
+  assert.ok(Math.max(casting.max.x,-casting.min.x)<=spec.width/2,tag+' hub outside body')
   const bead=flange-.018*wheel.scale.y
   assert.ok(Math.abs(bead-spec.inches*.0127)<.001,tag+' rim size')
   const tyre=mesh(wheel,tread,ctx.rubber)
@@ -395,9 +414,10 @@ assert.deepEqual(new Set(winterOrder),new Set(Object.keys(winterModels).map(Numb
 for(const model of winterOrder)for(const gpu of [false,true]){
  const ctx=build(model,gpu),tag=ctx.spec.name+(gpu?' GPU':' CPU')
  checkBody(ctx,tag)
+ checkSteering(ctx,tag)
  checkFront(ctx,tag)
  checkRear(ctx,tag)
  checkHighStop(ctx,tag)
  if(gpu)checkWheels(ctx,tag)
 }
-console.log('PASS nine winter cars · CPU/GPU geometry, pillar sections, belt anchors, lamp fit and circuits, plates, wheel clearance and dimensions')
+console.log('PASS nine winter cars · CPU/GPU geometry, pillar sections, belt anchors, lamp fit and circuits, plates, wheel clearance through both locks and dimensions')

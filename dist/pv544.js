@@ -1,4 +1,5 @@
 import {wingMirror} from './wingMirror.js'
+import {frontWellHalfWidth} from './chassis.js'
 import {lensPlaces} from './lampglass.js'
 
 // PV544, B18. All dimensions in metres. The arch centres are the axle datums.
@@ -105,7 +106,9 @@ export function pv544(ctx){
   return [s*(w+.025*sin(PI*t)-.026*t**7),h,z]
  }
  const zs=[...new Set([...widths,...nose,...tail.slice(0,-1)].map(p=>p[0]).concat([-.925,-.924,.924,.925,-1.675,1.675,-1.676,1.676]))].sort((a,b)=>a-b)
- block(0,.256,.1,1.015,.091,3.548,black,.038)
+ const well=frontWellHalfWidth(544,{...ctx.spec,tyre:.2234*.785})
+ block(0,.256,-1.3,2*(well+.002),.091,.748,black,.038)
+ block(0,.256,.474,1.015,.091,2.8,black,.038)
  block(0,.349,2.135,1.05,.144,.233,paint,.041)
  block(0,.281,1.911,1.044,.088,.558,black,.043)
  for(const s of sides)draw([[1.691,.293,.534,.752],[1.79,.279,.528,.746],[1.91,.275,.51,.725],[2.104,.273,.501,.682],[2.19,.281,.466,.611],[2.231,.291,.441,.556]].map(([z,y,i,w])=>
@@ -301,7 +304,8 @@ export function pv544(ctx){
    line(arc.map(z=>profile(z)[11]),.005,paint)
    draw(arc.map(z=>{
     const h=profile(z)[11][1]
-    return [[s*.506,.244,z],[s*.505,h,z],[s*.744,h,z]]
+    const inner=rear?.505:well
+    return [[s*inner,.244,z],[s*inner,h,z],[s*.744,h,z]]
    }),black)
    const p=rear?[.919,.937,1.037,1.243,1.431,1.623,1.779,1.904,1.94]:[-1.746,-1.729,-1.628,-1.452,-1.26,-1.071,-.837,-.639,-.61]
    spear(p.map(z=>[sample(rows,z)[4]-.001,rear?.683-.012*(z-1.1)**2:.691-.012*(z+1.6)**2,z]),s)

@@ -5,6 +5,26 @@ import {variants,calibrate,stripRise,archLift} from '../dist/coachwork.js'
 import {rearLayouts} from '../dist/tail.js'
 import {estatePressing} from '../dist/estate.js'
 import {gateLine,softwarePane} from '../dist/corners.js'
+import {softwareTyre} from '../dist/tyres.js'
+
+// Shared CPU wheel, before scaling to the model's track and rolling radius.
+{
+ const tyre=softwareTyre(),{position,uv}=tyre.attributes
+ assert.equal(uv.count,position.count,'compatible with indexed rubber fittings')
+ assert.equal(new Set(tyre.index.array).size,position.count,'unused tyre vertices')
+ assert.ok(tyre.index.count/3<=960,'mobile CPU triangle budget')
+ const radii=[],centre=[]
+ for(let i=0;i<position.count;i++){
+  const r=Math.hypot(position.getY(i),position.getZ(i))
+  radii.push(r)
+  if(position.getX(i)===0)centre.push(r)
+ }
+ tyre.computeBoundingBox()
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b)
+ near(tyre.boundingBox.min.x,-.1117);near(tyre.boundingBox.max.x,.1117)
+ near(Math.min(...radii),.2);near(Math.max(...radii),.3275)
+ near(Math.max(...centre)-Math.min(...centre),.0088)
+}
 
 for(const [id,spec] of Object.entries(variants)){
  const old=id[0]==='2',wagon=id.endsWith('5')

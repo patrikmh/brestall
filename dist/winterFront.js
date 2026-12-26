@@ -78,10 +78,14 @@ export function fitFront(ctx,{side,cap,half,top,f,archStart,cladding,charcoal,si
  // Each bumper has its own depth profile. The actual face at the centre
  // is also the datum used to seat the plate and the moulded lower openings.
  const beltMat=old||sierra?charcoal:benz?cladding:paint
+ // The 2.8i is 4679 mm over the bumper blades, 4767 mm over
+ // the rubber guards. Allocate 44 mm at each end. The chrome rim
+ // projects another 2 mm in front of the centre of the blade.
+ const blade=granada?.046:volvo?-.006:old||benz||sierra?.002:0
  const corner=(x,y,inset,bulge=0)=>{
   const a=abs(x),s=x<0?-1:1,t=bend(x),u=1-t
   const hw=w-.014+bulge,round=1-u*u
-  const z=front+inset+(old?.011:omega?.044:.026)*(min(turn,a)/turn)**2
+  const z=front+blade+inset+(old?.011:omega?.044:.026)*(min(turn,a)/turn)**2
   return [s*(t?mix(turn,hw,round):a),y,mix(z,f,t*t)+.024*u*t]
  }
  const apron=old?.109:glt?.073:omega?.016:volvo?.027:.042
@@ -113,7 +117,7 @@ export function fitFront(ctx,{side,cap,half,top,f,archStart,cladding,charcoal,si
  // An edge rolled back into the apron, rather than a second wide bumper.
  if(!old)bumperPart([[base+.004,apron+.027,-.053],[base+.009,apron+.017,-.047],
   [base+.018,apron+.011,-.040],[base+.022,apron+.014,-.04]],omega?paint:charcoal)
- if(granada)for(const s of sides)block(s*.595,rub,front+.027,.068,.146,.083,charcoal,.014)
+ if(granada)for(const s of sides)block(s*.595,rub,front+.0415,.068,.146,.083,charcoal,.014)
 
  // Sample the installed bumper at the edges of each opening. This keeps
  // the insert flush even where the outer end climbs the bumper shoulder.
@@ -160,7 +164,7 @@ export function fitFront(ctx,{side,cap,half,top,f,archStart,cladding,charcoal,si
   inset(s*x,y,a+.015,h+.011,.007,steel,.007)
   inset(s*x,y,a,h,.0095,ctx.fog||silver,.006)
  }
- const backing=glt?.064:0
+ const backing=glt?.064:blade
  block(0,p.plate,front+backing+.048,.508,.128,.11,charcoal,.009)
  plate(0,p.plate,front+backing-.011,0,true)
 
