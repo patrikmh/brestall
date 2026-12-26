@@ -1,25 +1,12 @@
 import {specification,crankTorque,charged} from './specifications.js'
+import {behaviour} from './suspension.js'
 
 // Estimated yaw radii of gyration (m). All forces below are per kg.
 const yawRadius={144:1.203,145:1.267,544:1.106,244:1.235,245:1.308,
  744:1.285,745:1.366,940:1.311,945:1.391,850:1.233,855:1.298}
-// Gameplay tuning, separate from the dimensional data above. Bite is the
-// extra longitudinal capacity of the driven tyres on packed snow. Turn
-// controls the initial steering response, tail scales the rear slip angle
-// at peak cornering force. Larger values let the tail move out earlier.
-const setup={
- 544:{bite:.139,turn:1.10,tail:1.015,spring:1.29,coast:1.54,brake:.91},
- 144:{bite:.039,turn:1.02,tail:1.13,spring:1.15,coast:1.31,brake:.96},
- 145:{bite:.01,turn:.86,tail:.91,spring:1.33,coast:1.07,brake:.935},
- 244:{bite:.156,turn:1.10,tail:1.19,spring:1.03,coast:1.12,brake:1.03},
- 245:{bite:.058,turn:.94,tail:.90,spring:1.11,coast:.92,brake:.995},
- 744:{bite:.268,turn:1.14,tail:.98,spring:.81,coast:.98,brake:1.13},
- 745:{bite:.131,turn:.89,tail:1.05,spring:.94,coast:.77,brake:1.065},
- 940:{bite:.211,turn:1.05,tail:1.10,spring:.87,coast:1.04,brake:1.15},
- 945:{bite:.146,turn:.96,tail:.99,spring:1.03,coast:.86,brake:1.09},
- 850:{bite:.095,turn:1.14,tail:1.06,spring:.78,coast:1.11,brake:1.19},
- 855:{bite:.073,turn:1.01,tail:.98,spring:.92,coast:.97,brake:1.14}
-}
+// How hard the engine holds back on a closed throttle. All that has to do with
+// springs, tyres, brakes and axles is worked out in suspension.js.
+const coast={544:1.54,144:1.31,145:1.07,244:1.12,245:.92,744:.98,745:.77,940:1.04,945:.86,850:1.11,855:.97}
 // What the ground gives. A footing of 0 is ice and 1 is packed snow at its best.
 // Bare, sanded asphalt goes up to 2 and wet, polished ice down to -.5. On the
 // former a slide has to be provoked, on the latter it starts by itself.
@@ -51,9 +38,8 @@ export class Chassis{
   this.inertia=yawRadius[model]**2
   this.dragArea=(model===544?.87:model<500?.89:this.fwd?.65:.77)+(model%10===5?.04:0)
   this.base=base;this.frontTrack=frontTrack
-  this.cgHeight=model===544?.55:model===144||model===145?.526:model<500?.518:.506
+   this.rearTrack=rearTrack
   this.track=(frontTrack+rearTrack)/2
-  this.tune=setup[model]
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
    this.contacts.push({front,driven:front===this.fwd,s,x:s*(front?frontTrack:rearTrack)*.5,
@@ -63,13 +49,15 @@ export class Chassis{
  }
  configure(trim){
   this.trim=trim
-  // A tuned car also has better tyres, a tighter axle and stiffer springs.
+  // A tuned car also has more to spin its wheels with.
   this.tuned=charged(trim)?trim:0
   const spec=this.spec=specification(this.model,trim)
   const {mass,share,rolling,engine,gears,final,steeringRatio,turns,circle,width}=spec
   this.mass=mass;this.share=share;this.rolling=rolling
   this.engine=engine;this.gears=gears;this.final=final
   this.offset=(share-.5)*this.base
+  const tune=this.tune=behaviour(this.model,trim,{mass,share,base:this.base,frontTrack:this.frontTrack,rearTrack:this.rearTrack,yaw:yawRadius[this.model],fwd:this.fwd})
+  this.cgHeight=tune.cg
   for(const t of this.contacts)t.arm=(t.front?1:-1)*this.base*.5-this.offset
   this.steeringRatio=steeringRatio
   this.travel=PI*turns
@@ -78,7 +66,7 @@ export class Chassis{
  reset(trim=0){
   this.configure(trim)
   this.wasOpen=false;this.kickTime=0;this.lastSpeed=null;this.roadAccel=0
-  this.powerSlip=this.driveUtil=this.settled=this.straight=this.jab=this.eager=this.pressed=this.cruise=this.tossed=this.swung=this.leaned=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
+  this.powerSlip=this.driveUtil=this.settled=this.straight=this.jab=this.eager=this.pressed=this.cruise=this.tossed=this.swung=this.leaned=this.squeeze=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
   this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
@@ -148,6 +136,8 @@ export class Chassis{
   const bite=reverse?0:(tune.bite+.033*tuned)*(1-.68*clip((V-12)/10))
   const studs=reverse?0:rear.studs*clip(1.25-V/8)*(1-.36*clip((this.spin-1.6)/5))
   this.slip=atan2(v,max(1.6,V))
+  // Drums take their time. The pedal lets go at once on all of them.
+  this.squeeze=brake?approach(this.squeeze,+brake,tune.pads.rate,dt):0
   const fwd=this.base*.5,latTransfer=clip(this.sway*this.cgHeight/(9.81*this.track),-.19,.19)
   const frontShare=clip(this.share-this.surge*this.cgHeight/(9.81*this.base),.34,.69)
   // Spinning rear wheels with the steering turned count as movement. Otherwise
@@ -162,7 +152,7 @@ export class Chassis{
    const zOff=t.front?-fwd:fwd
    let patch=surface(x+cs*t.x+sn*zOff,z-sn*t.x+cs*zOff)
    t.foot=approach(t.foot,patch,17+1.6*speed,dt);t.grip=clip(t.foot);foot+=t.foot*.25
-   const weight=(t.front?frontShare:1-frontShare)*.5-t.s*latTransfer*(t.front?.56:.44)
+   const weight=(t.front?frontShare:1-frontShare)*.5-t.s*latTransfer*(t.front?tune.carried:1-tune.carried)
    t.weight=weight
    // Distinct peak, breakaway and recovery on each patch, with a small
    // reduction in effective coefficient at high vertical tyre load.
@@ -279,7 +269,7 @@ export class Chassis{
   const dragPedal=clip(1-gas*(1+3.2*ice))
   // Closed-throttle pumping loss follows the engaged ratio and crank speed.
   const rpmDrag=clip((this.rpm-engine.idle)/3000)
-  const coasting=(.09+.39*rpmDrag)*tune.coast*(ratio/9)*(1400/this.mass),engineDrag=coasting*dragPedal
+  const coasting=(.09+.39*rpmDrag)*coast[this.model]*(ratio/9)*(1400/this.mass),engineDrag=coasting*dragPedal
   const yaw=this.omega
   let ax=0,ay=0,moment=0,skid=0
   for(const t of this.contacts){
@@ -288,9 +278,9 @@ export class Chassis{
    const c=cos(t.angle),s=sin(t.angle),along=c*du-s*dv,across=s*du+c*dv
    const locked=!t.front&&hand
    const alpha=atan2(across,max(1.4,abs(along)))
-   t.alpha=approach(t.alpha,alpha,17+min(44,5*abs(along)),dt)
+   t.alpha=approach(t.alpha,alpha,(17+min(44,5*abs(along)))*tune.relax,dt)
    const a=abs(t.alpha)
-   const peak=(.126+.109*t.grip)*(t.front?1:tune.tail)
+   const peak=(.126+.109*t.grip)*(t.front?tune.bend:tune.tail)
    const norm=clip(a/peak)
    const brush=(1-(1-norm)**3)*(1-(.24-.13*t.grip)*clip((a-peak)*2.5))
    let fx=0
@@ -298,15 +288,15 @@ export class Chassis{
    // of longitudinal grip in use, even on mixed surfaces.
    const longitudinal=locked?t.cap:brake?t.cap*tune.brake:t.driven?t.driveCap*biteOnIce:t.cap
    if(locked)fx=-.83*t.cap*clip(along*1.8,-1,1)
-   else if(brake)fx=-(t.front?.94:.81)*longitudinal*clip(along*3,-1,1)*brake
+   else if(brake)fx=-(t.front?tune.pads.front:.81)*longitudinal*clip(along*3,-1,1)*this.squeeze
    else if(t.driven){
     // Let a spinning front tyre scrub off some forward pull at high
     // slip angles. Keep enough side force to steer out of a skid.
     const scrub=t.front?.15*norm*breakaway:0
     const limit=(.865+.061*breakaway+.015*tuned-scrub+shove)*longitudinal
-    // An open axle shares torque. Added preload on the tuned cars allows
-    // the tyre with better grip to take more on a split ice/snow surface.
-    const split=.5+(.21+.29*tuned)*(t.driveCap/driveCap-.5)
+    // An open axle shares torque. A limited slip or welded one allows the
+    // tyre with better grip to take more on a split ice/snow surface.
+    const split=.5+(.21+.58*tune.lock)*(t.driveCap/driveCap-.5)
     fx=(reverse?-1:1)*min(demand*split,limit)-engineDrag*clip(along,-1,1)*.5
     fx=clip(fx,-limit,limit)
    }
@@ -331,6 +321,12 @@ export class Chassis{
    ax+=F;ay+=B;moment+=F*t.x-B*t.arm-bank*t.x*sign(u)
    t.velocity=locked?0:along+(t.driven?(reverse?-1:1)*this.spin:0)
    skid=max(skid,a*(t.front?.53:1))
+  }
+  // Two wheels that must turn at the same speed push the car straight on in a
+  // bend. Power that spins them both, or the handbrake, takes that away.
+  if(!hand&&tune.lock){
+   const scuff=yaw*this.track*.5/max(V,2.5)
+   moment-=tune.lock**2*(this.fwd?frontCap:rearCap)*this.track*.5*clip(6*scuff,-.26,.26)*(1-breakaway)*dynamic
   }
   // Oppose translational motion without reversing a nearly stopped car.
   // Shallow snow hardly slows the car. It takes a real drift to do that.
@@ -381,17 +377,17 @@ export class Chassis{
   const most=2.36+1.2*this.tossed+.8*glide;this.omega=clip(omega,-most,most)
   this.ax=ax;this.ay=ay
   this.slide=clip((skid-.042)*2.91+breakaway*.23)
-  this.surge=approach(this.surge,ax,ax>this.surge?19:13,dt)
-  this.sway=approach(this.sway,clip(ay,-6,6),10,dt)
-  // Body movement follows actual tyre forces. Tuned cars settle
-  // sooner, even when accelerating harder than their stock counterpart.
-  const compliance=tune.spring*(1-.073*tuned)
+  this.surge=approach(this.surge,ax,ax>this.surge?1.35*tune.surge:tune.surge,dt)
+  this.sway=approach(this.sway,clip(ay,-6,6),tune.sway,dt)
+  // The body follows the tyre forces on its own springs and dampers: a soft car
+  // leans far and floats, a hard one leans little and is done at once.
   // An engine that lies lengthways twists the body on its springs, so the car
   // rocks to one side when the pedal goes down, before it has begun to move.
   // One that lies across lifts the nose instead.
   const twist=this.jab*(.0062+.0021*tuned)
-  this.dRoll+=dt*((this.sway*.0138*compliance+(this.fwd?0:twist)-this.roll)*105-12.4*this.dRoll)/compliance
-  this.dPitch+=dt*((this.surge*.0137*compliance+(this.fwd?.6*twist:0)-this.pitch)*124-14*this.dPitch)/compliance
+  const critical=2*tune.damp
+  this.dRoll+=dt*((this.sway*tune.lean+(this.fwd?0:twist)-this.roll)*tune.roll**2-critical*tune.roll*this.dRoll)
+  this.dPitch+=dt*((this.surge*tune.dive+(this.fwd?.6*twist:0)-this.pitch)*tune.pitch**2-critical*tune.pitch*this.dPitch)
   this.roll+=dt*this.dRoll;this.pitch+=dt*this.dPitch
   // Both the tachometer and the audio use the same crank speed. At low
   // speed the usual converter stall floor used to swallow the first part

@@ -1,10 +1,12 @@
 import {specification,engineLabel,DIESEL} from './specifications.js'
+import {chassisLine} from './suspension.js'
 import {nineties} from './nineties.js'
 import {zones} from './site.js'
 import {trials,shown} from './trials.js'
 import {icons} from './scoreboard.js'
 import {paintCard} from './cards.js'
 import {models,modelName,classicSpecs} from './classics.js'
+import {variants as coaches} from './coachwork.js'
 import {eggs} from './surprises.js'
 // Name, pigment and the share of aluminium flake in the base coat.
 const palette=[
@@ -136,6 +138,7 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
    'Kombins tyngre bakparti svarar lite senare än sedanens. Börja motstyra medan bilen fortfarande roterar.',
    'PV:n är lätt och smalspårig. Prova små rattutslag och korta gaspådrag för att fånga sladden.'
   ][choice()])
+  $('chassisData').textContent=chassisLine(model,tr,(spec??coaches[model]).base)
   let i=colors[choice()]
   $('swatch').style.setProperty('--col','#'+palette[i][1].toString(16).padStart(6,'0'))
   $('tone').textContent=$('paintName').textContent=palette[i][0];select('paintList',i)
