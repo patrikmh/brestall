@@ -4,7 +4,7 @@ import {corner,insert,flankWidth,softwarePane} from './corners.js'
 import {lampGLSL} from './lampglass.js'
 import {dentShift} from './occlusion.js'
 
-// Volvo 240 Swedish handbook TP 2827/1 pp. 62–63, Volvo 740 1989
+// Volvo 240 Swedish handbook TP 2730 pp. 62–63, Volvo 740 1989
 // pp. 75–76. Row order is bottom to top. Columns run from the plate
 // to the wing. Fog lamps remain unpowered in this lighting mode.
 const combined=0,brake=1,reverse=2,signal=3,dark=4,running=5
@@ -91,16 +91,23 @@ export function tailAssembly(opts){
  const bus={day,stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0},estate:{value:+wagon},early:{value:+old}}
  const glass=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:Object.assign(bus,around?.uniforms)}):null
  body.userData.rear.bus=bus
- const div=wagon?(old?[.517,.628,.7,.767,.867]:[.516,.63,.707,.776,.888]):(old?[.518,.625,.738]:[.53,.639,.747])
+ const div=wagon?(old?[.517,.618,.699,.766,.867]:[.516,.639,.721,.788,.888]):(old?[.518,.625,.738]:[.53,.639,.747])
  const lo=div[0],hi=div.at(-1),x0=old?.342:.304
  for(const s of [-1,1]){
   const panel=corner({...opts,s,x0,lo,hi})
   const {strip,rim,pane,section,flip}=panel
+  const centres=[]
   const materials=[red,brakeChamber,backChamber,indicators[s===-1?0:1],unlitRed,red]
   function glassCell(row,role,col=0,last=0){
    const notch=wagon?.0016:row===0?.0022:.0054
    const bottom=div[row]+(row?notch:.0015),top=div[row+1]-(row===div.length-2?.0015:wagon?.0016:.0054)
    const part=pane(bottom,top,glass||materials[role],col,last)
+   // Place the luminous centre on the front-facing part of the glass,
+   // excluding the wrap down the side and the estate's lower reflector.
+   const y=bottom+(top-bottom)*(wagon&&role===combined?(old?.61:.67):.5)
+   const line=section(y),a=line[col],b=line[col+1]
+   centres[role]??=[]
+   centres[role].push([(a[0]+b[0])*.5,y,(a[2]+b[2])*.5+.036])
    if(!gpu){
     const on=[()=>bus.stopLamp.value,()=>bus.stopLamp.value,()=>bus.reverseLamp.value,()=>bus.signalSide.value===s,null,null]
     softwarePane(part,['tail','stop','back','amber','red','running'][role],wagon||col===2,on[role])
@@ -116,6 +123,13 @@ export function tailAssembly(opts){
    for(let i=1;i<4;i++)rim(div[i]-.0015,div[i]+.0015,-.0017,mould)
   }else{
    const y=div[1]
+   for(const j of [1,2]){
+    const seal=[lo+.002,y-.006,y+.006,hi-.002].map(h=>{
+     const [x,,z]=section(h)[j]
+     return [[x-s*.0025,h,z-.0026],[x,h,z-.0004],[x+s*.0025,h,z-.0026]]
+    })
+    insert(body,loft,seal,rubber,flip)
+   }
    strip([[y-.0054,-.002],[y-.0036,.0011],[y+.0028,.0012],[y+.0054,-.002]],old?bright:rubber)
    if(gpu&&old)strip([[y,.0015],[y+.0016,.0015],[y+.003,.0008]],bright)
   }
@@ -190,13 +204,13 @@ export function tailAssembly(opts){
    insert(body,loft,[[.751,0],[.754,.009],[.768,.01],[.776,.004]].map(bead),mould,flip)
    insert(body,loft,[[.766,.01],[.77,.011],[.775,.007]].map(bead),bright,flip)
   }
-  body.userData.rear.turns.push(glow(body,s*(wagon?.793:.706),(div[1]+div[2])*.5,2.415,.43,.324,0xff7306,0))
-  const pos=s*(wagon?.794:old?.503:.721)
-  const brakeX=model===244?s*.427:pos
-  const stopY=model===244?(div[1]+hi)*.5:wagon?.581:(lo+div[1])/2
-  tails.push(glow(body,pos,wagon?.581:(lo+div[1])/2,2.395,.475,.345,0xff1302,.38))
-  stops.push(glow(body,brakeX,stopY,2.397,wagon?.49:.533,.41,0xff1402,0))
-  backs.push(glow(body,wagon?pos:s*(old?.59:.515),wagon?.741:(div[1]+hi)/2,2.397,.66,.51,0xfff6d4,0))
+  const run=centres[running]||[],both=centres[combined]||[]
+  const lit=[...run,...both]
+  const position=lit[0].map((_,k)=>lit.reduce((total,p)=>total+p[k],0)/lit.length)
+  body.userData.rear.turns.push(glow(body,...centres[signal][0],.43,.324,0xff7306,0))
+  tails.push(glow(body,...position,.475,.345,0xff1302,.38))
+  stops.push(glow(body,...(centres[brake]||both)[0],wagon?.49:.533,.41,0xff1402,0))
+  backs.push(glow(body,...centres[reverse][0],.66,.51,0xfff6d4,0))
  }
  if(gpu)mesh(body,mergeGeometries(sections),glass)
 }

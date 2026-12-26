@@ -1,11 +1,11 @@
-// Volvo 1987 passenger car dimensions, Volvo press kit p.35. Model in metres.
-// Rounding follows workshop units; trim, EU front end and optional equipment
-// follow the image references. Bumper to bumper excludes the ball and lamps.
-const two={width:1.72,base:2.65,frontTrack:1.43,rearTrack:1.36,nose:2.29}
-const seven={width:1.76,base:2.77,frontTrack:1.47,rearTrack:1.46,nose:2.288}
+// European MY87 cars, in metres. Volvo TP 2730 p.92 (GL with power
+// steering) and 740 NL p.37. The 240 overhang split is an estimate.
+// "nose" runs from the axle midpoint to the bumper, excluding spot lamps.
+const two={width:1.71,base:2.65,length:4.79,nose:2.275}
+const seven={width:1.75,base:2.77,frontTrack:1.47,rearTrack:1.46,nose:2.305}
 export const variants={
- 244:{...two,length:4.82,height:1.438,rolling:.311,stockRoof:1.498,bPost:.282,cPost:1.137,screen:-.698,header:-.205,roofEnd:1.166,sillEnd:1.581},
- 245:{...two,length:4.84,height:1.450,rolling:.322,stockRoof:1.501,bLean:.019,cLean:.117,dWidth:.059,bPost:.324,cPost:1.169,screen:-.69,header:-.236,roofEnd:2.155,sillEnd:2.307},
+ 244:{...two,frontTrack:1.42,rearTrack:1.35,height:1.430,rolling:.311,stockRoof:1.498,bPost:.282,cPost:1.137,screen:-.698,header:-.205,roofEnd:1.166,sillEnd:1.581},
+ 245:{...two,frontTrack:1.43,rearTrack:1.36,height:1.460,rolling:.322,stockRoof:1.501,bLean:.019,cLean:.117,dWidth:.059,bPost:.324,cPost:1.169,screen:-.69,header:-.236,roofEnd:2.155,sillEnd:2.307},
  744:{...seven,length:4.785,height:1.410,rolling:.316,stockRoof:1.481,bPost:.270,cPost:1.193,screen:-.79,header:-.174,roofEnd:1.265,sillEnd:1.608},
  745:{...seven,length:4.785,height:1.435,rolling:.316,stockRoof:1.481,bLean:.073,cLean:.086,dWidth:.118,bPost:.257,cPost:1.188,screen:-.79,header:-.204,roofEnd:2.198,sillEnd:2.305}
 }
@@ -21,7 +21,7 @@ export const halfTrack=(spec,z)=>(z<0?spec.frontTrack:spec.rearTrack)*.5
 // a semicircle, especially on the squarer 700. Shared by lip and liner.
 export function archLift(old,u){
  const a=clamp(Math.abs(u)),p=a*a
- return (old?.012:.028)*4*p*(1-p)
+ return (old?.012:.044)*4*p*(1-p)
 }
 // Keep the wheel centres, wheel openings and lower door stampings fixed.
 // Correct the pressed roof, pillars and bonnet together, transforming the

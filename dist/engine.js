@@ -5,7 +5,7 @@
 // from another is in voices.js. Recordings are woven into it as soon as they
 // have arrived, see weave.js.
 import {Band,clip} from './redblock.js'
-import {voice,tapeOf} from './voices.js'
+import {voice,tapeOf} from './voices.js?v=52'
 import {Weave,Start} from './weave.js'
 
 const tau=Math.PI*2,{abs,exp,max,min,sin}=Math
@@ -33,6 +33,13 @@ class Pipe{
  }
 }
 
+export function rotor(phase,rpm,gas){
+ const moving=clip(rpm/500)
+ const regen=clip(1-3*gas)*clip(rpm/1100)
+ return moving*((.011+.045*gas)*sin(4*phase)+(.009+.020*regen+.009*gas)*sin(8*phase)
+   +(.004+.006*gas)*sin(24*phase))
+}
+
 export class Engine{
  constructor(rate){
   this.rate=rate;this.dt=1/rate
@@ -48,6 +55,12 @@ export class Engine{
  configure(model,trim,V=voice(model,trim)){
   const rate=this.rate;this.voice=V
   this.model=model;this.trim=trim
+  if(V.electric){
+   this.start.stop();this.weave.use(null)
+   this.rpm=this.phase=this.gas=this.turbo=this.vent=this.blew=this.lifted=0
+   this.turns=this.cold=this.pop=this.cut=0
+   return
+  }
   const {exhaust:X,block:B,valves:C,intake:I}=V
   this.front.tune(X.pipe[0],X.sound[0],-X.back[0],X.loss[0])
   this.middle.tune(X.pipe[1],X.sound[1],X.back[1],X.loss[1])
@@ -72,6 +85,7 @@ export class Engine{
  use(){this.weave.use(this.banks[tapeOf(this.model,this.trim)]??null)}
  update(s,prev,changed){
   if(changed)this.configure(s.model,s.trim)
+  if(this.voice.electric)return
   if(!changed&&s.gear!==prev.gear&&s.speed>1)this.shift=1
   // Open the bypass once when crossing the pedal threshold under load.
   // Retain the pre-lift boost even when a slow frame spans the whole lift.
@@ -168,6 +182,13 @@ export class Engine{
   const dt=this.dt,V=this.voice,X=V.exhaust
   this.rpm+=this.follow*(s.rpm-this.rpm)
   this.gas+=this.gasLag*(s.throttle-this.gas)
+  if(V.electric){
+   // Audible rotor orders and gear mesh. Quiet at standstill, with a
+   // softer, higher harmonic on regeneration. Never use the ICE samples.
+   this.phase+=tau*this.rpm*dt/60
+   if(this.phase>=tau)this.phase-=tau
+   return rotor(this.phase,this.rpm,this.gas)
+  }
   const boost=V.turbo?clip(s.boost):0
   this.turbo+=(boost>this.turbo?this.spinUp:this.spinDown)*(boost-this.turbo)
   this.shift*=this.shiftDecay;this.lift*=this.liftDecay;this.bite*=this.biteDecay

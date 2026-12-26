@@ -1,4 +1,4 @@
-import {models} from './classics.js'
+import {allModels as models} from './classics.js'
 import {skogen} from './bana.js'
 import {snowmen as woodland} from './ulrika.js'
 import {halls,masts,station,streetLamps} from './site.js'

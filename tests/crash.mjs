@@ -43,7 +43,12 @@ for(let k=0;k<300;k++){
  const v=bump(a,b,h);near(a.mass*a.vx+b.mass*b.vx,px,1e-6);near(a.mass*a.vz+b.mass*b.vz,pz,1e-6);assert(energy(a)+energy(b)<=before+1e-6);assert(v>=0)
 }
 const specs={...variants,...classicSpecs,...nineties},forms=models.map(m=>formOf(m,specs[m],new Chassis(m,specs[m])))
-for(const f of forms){assert(f.w>.75&&f.w<.92&&f.l>2.1&&f.l<2.5,JSON.stringify(f));near(f.nose+f.tail,2*f.l,1e-9)}
+for(const [i,f] of forms.entries()){
+ const spec=specs[models[i]]
+ near(f.nose,spec.nose,1e-9)
+ near(f.tail,spec.length-spec.nose,1e-9)
+ assert(f.w>.75&&f.w<.92&&f.l>2.1&&f.l<2.5,JSON.stringify(f));near(f.nose+f.tail,2*f.l,1e-9)
+}
 // Drives a car at what is given, for a while, and tells how it went.
 function drive(list,{x=0,z=0,yaw=0,vx=0,vz=0,omega=0,secs=1.5,form=forms[0],parked=[]}){
  const crash=createCrash({nearby:()=>list,parked}),car={x,z,yaw,vx,vz,omega},hits=[]
@@ -55,10 +60,21 @@ function drive(list,{x=0,z=0,yaw=0,vx=0,vz=0,omega=0,secs=1.5,form=forms[0],park
  assert(car.vz>0&&car.vz<3,'bounces a little '+car.vz);near(car.omega,0,1e-6);assert(car.z-forms[0].nose>-19.5-.05,'through the wall')
  assert(hits[0].speed>13.9&&hits[0].nv>.99&&hits[0].wide>1.6);near(hits[0].v,-forms[0].nose,.2)
  // A post well inside the left corner turns the nose to the left, and the other way.
- const post=x=>drive([[x,-20,.2,.2,'post']],{vz:-12,z:-10}).car,left=post(-.6),right=post(.6)
+ // Keep the initial gap at 7.46 m so a change in bumper location
+ // doesn't also change which fraction of a physics tick sees impact.
+ const post=x=>drive([[x,-20,.2,.2,'post']],{vz:-12,z:-20+.2+7.46+forms[0].nose}).car
+ const left=post(-.6),right=post(.6)
  assert(left.omega>.6,left.omega);near(left.omega,-right.omega,.05);assert(left.vz>-8&&left.vz<2.5,left.vz)
  // One that only catches the round of the corner lets the car by, pushed aside.
- for(const side of [-1,1]){let last=-12;for(const x of [1.06,1.02,.98,.94]){const o=post(side*x);assert(o.vz<-3&&o.vz>=last-1e-9,x+' '+o.vz);last=o.vz;assert(o.vx*side<-1,'not pushed aside '+o.vx)}}
+ for(const side of [-1,1]){
+  let last=-12
+  for(const overlap of [.02,.06,.10,.14]){
+   const x=forms[0].w+.2-overlap,o=post(side*x)
+   assert(o.vz<-3&&o.vz>=last-1e-9,x+' '+o.vz)
+   last=o.vz
+   assert(o.vx*side<-1,'not pushed aside '+o.vx)
+  }
+ }
  // The round corner by itself: from a scratch along the side to a blow straight on.
  {let last=1.01;for(let e=.02;e<.43;e+=.04){const a={x:0,z:0,w:.88,l:2.4,yaw:0},b={x:.88-e+.2,z:0,w:.2,l:.2};let h=null;for(let z=-2.8;z<-1.5&&!h;z+=.01){b.z=z;const o=overlap(a,b,0,-10);h=o&&slipOff(a,o)}
    assert(h,'never touches '+e);near(hypot(h.nx,h.nz),1,1e-9);assert(h.nx<=0&&h.nz>=0&&-h.nx<=last+1e-9,e+' '+h.nx);last=-h.nx;assert(h.depth<.03)}assert(last<.06,last)}

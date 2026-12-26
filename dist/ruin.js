@@ -312,7 +312,7 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
   g.down=true;for(const m of [g.horns,g.snow]){const p=kit.piece(m,0),M=new T.Matrix4;p.get(M);hidden.push([p,M]);p.put(new T.Matrix4().makeScale(0,0,0))}
   for(let i=0;i<g.body.count;i++)launch(g.body,i,{vx:car.vx*(.25+.6*rnd())+(rnd()-.5)*5,vy:1.5+3.5*rnd(),vz:car.vz*(.25+.6*rnd())+(rnd()-.5)*5,spin:1+4*rnd(),long:[0,1,0],rest:.22})
   layDown(byPlace.filter(t=>t.id==='goatframe'),car,1.25)
-  hear('twigs',14,h.x,h.z);hear('snow',9,h.x,h.z);burst(h.o[0],2,h.o[1],.9,{vx:car.vx*.4,vz:car.vz*.4,speed:6},.8)
+  hear('straw',12,h.x,h.z);hear('snow',9,h.x,h.z);burst(h.o[0],2,h.o[1],.9,{vx:car.vx*.4,vz:car.vz*.4,speed:6},.8)
   for(let i=0;i<(coarse?30:80);i++)chips('straw',h.o[0]+(rnd()-.5)*2.4,.5+2.6*rnd(),h.o[1]+(rnd()-.5)*2.4,car.vx*.5*rnd()+(rnd()-.5)*6,1+4*rnd(),car.vz*.5*rnd()+(rnd()-.5)*6)
  }
  const hidden=[]
@@ -322,7 +322,7 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
   let low=false
   for(const o of world.rooms.smash(h.x,.98,h.z,-h.wx,-h.wz,clamp(.16+h.force*.07,.3,1.35),h.wide*.45)){
    low||=o.low<.6
-   hear('glass',min(16,6+h.force*.8),o.x,o.z)
+   hear('pane',min(16,6+h.force*.8),o.x,o.z)
    for(let i=0,n=round((coarse?14:42)*min(1.3,.4+o.r));i<n;i++){const a=rnd()*2*PI,r=o.r*sqrt(rnd());chips(i%3?'pane':'glass',o.x+o.nz*cos(a)*r+o.nx*.08,max(o.low,o.y+sin(a)*r),o.z-o.nx*cos(a)*r+o.nz*.08,o.nx*(.4+2.6*rnd())+(rnd()-.5)*2.4,.4+1.6*rnd(),o.nz*(.4+2.6*rnd())+(rnd()-.5)*2.4)}
   }
   return low
@@ -331,7 +331,7 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
  const pumps=byPlace.filter(t=>t.id==='pump')
  function breakPump(h,car){
   const t=pumps.reduce((a,b)=>hypot(b.x-h.x,b.z-h.z)<hypot(a.x-h.x,a.z-h.z)?b:a,pumps[0]);if(!t||h.force<6||hypot(t.x-h.x,t.z-h.z)>1.9||t.mover?.fall)return
-  t.mover??=mover('bollard',t.x,t.y,t.z,m=>write(t,m.M));const m=t.mover;m.h=2;m.thing=t;tip(m,atan2(-h.wx,-h.wz)+(rnd()-.5)*.5,1.2+h.force*.07);m.rest=1.38;m.pump=true;glow(t,0);hear('glass',8,t.x,t.z);hear('metal',11,t.x,t.z)
+  t.mover??=mover('bollard',t.x,t.y,t.z,m=>write(t,m.M));const m=t.mover;m.h=2;m.thing=t;tip(m,atan2(-h.wx,-h.wz)+(rnd()-.5)*.5,1.2+h.force*.07);m.rest=1.38;m.pump=true;glow(t,0);hear('glass',6,t.x,t.z);hear('pump',11,t.x,t.z)
   for(let i=0;i<(coarse?12:34);i++)chips(i%3?'zinc':'glass',t.x+(rnd()-.5)*.8,.6+1.1*rnd(),t.z+(rnd()-.5)*.6,-h.wx*3*rnd()+(rnd()-.5)*5,1.5+3*rnd(),-h.wz*3*rnd()+(rnd()-.5)*5)
  }
 
@@ -380,7 +380,7 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
  function fell(h,car){
   const t=woodAt(h.o);if(!t)return
   const m=treeOf(t),a=atan2(car.vx,car.vz)+(h.u<0?1:-1)*1.05,v=hypot(car.vx,car.vz)
-  tip(m,a,.5+.05*v)
+  tip(m,a,.5+.05*v);hear('timber',min(14,7+v*.3),h.x,h.z)
   for(let i=0;i<(coarse?8:20);i++)chips('wood',h.x+(rnd()-.5)*.4,.3+.5*rnd(),h.z+(rnd()-.5)*.4,car.vx*.4*rnd()+(rnd()-.5)*4,1+3*rnd(),car.vz*.4*rnd()+(rnd()-.5)*4)
  }
  function tip(m,a,rate){m.fall=[sin(a),cos(a)];m.angle=max(.05,hypot(m.lx,m.lz));m.rate=rate;m.rest=1.47;m.landed=false;live.add(m);m.still=false}
@@ -389,7 +389,9 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
   const v=hypot(car.vx,car.vz),tall=m.kind==='mast'
   tip(m,atan2(car.vx,car.vz)+(h.u<0?1:-1)*(m.kind==='bollard'?.4:.95),(m.kind==='bollard'?3:.42)+.03*v);m.rest=tall?1.495:1.53
   if(m.lamp&&!m.lamp.dead){m.lamp.dead=true;m.lamp.off=1e-3}
-  hear('pole',min(15,9+v*.25),h.x,h.z)
+  // The wires go with a pole made of wood.
+  if(m.kind==='power'){hear('timber',min(15,10+v*.25),h.x,h.z);hear('wire',9,h.x,h.z)}
+  else hear(m.kind==='bollard'?'pole':'bend',min(15,9+v*.25),h.x,h.z)
   for(let i=0;i<(coarse?8:20);i++)chips(i%3?'zinc':'stone',h.x+(rnd()-.5)*.5,.2+.4*rnd(),h.z+(rnd()-.5)*.5,car.vx*.4*rnd()+(rnd()-.5)*5,1+3*rnd(),car.vz*.4*rnd()+(rnd()-.5)*5)
   burst(h.x,.4,h.z,.35,{vx:car.vx*.5,vz:car.vz*.5,speed:v*.6},.8)
  }
@@ -398,15 +400,15 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
  function land(m){
   const [dx,dz]=m.fall,end=m.h*sin(m.rest),x1=m.x+dx*end,z1=m.z+dz*end,big=m.kind==='mast'
   if(m.h>4)lying.push({x0:m.x+dx*.6,z0:m.z+dz*.6,x1,z1,side:0,tree:m.kind==='tree'})
-  if(m.kind==='tree')return hear('tree',5+m.h*.6,m.x+dx*m.h*.5,m.z+dz*m.h*.5)
+  if(m.kind==='tree')return hear('trunk',5+m.h*.6,m.x+dx*m.h*.5,m.z+dz*m.h*.5)
   if(m.kind==='bollard')return hear('pole',4,m.x,m.z)
   if(m.kind==='power'){
-   hear('tree',14,x1,z1);hear('wood',12,m.x,m.z);for(let i=0;i<(coarse?14:40);i++)chips('amber',x1+(rnd()-.5)*2,.4+.8*rnd(),z1+(rnd()-.5)*2,(rnd()-.5)*8,2+5*rnd(),(rnd()-.5)*8)
+   hear('trunk',14,x1,z1);hear('arc',12,m.x,m.z);for(let i=0;i<(coarse?14:40);i++)chips('amber',x1+(rnd()-.5)*2,.4+.8*rnd(),z1+(rnd()-.5)*2,(rnd()-.5)*8,2+5*rnd(),(rnd()-.5)*8)
    // The street lamps next to it have lost their current.
    for(const o of movers)if(o.lamp&&!o.lamp.tall&&!o.lamp.dead&&hypot(o.x-m.x,o.z-m.z)<46){o.lamp.dead=true;o.lamp.off=1e-3;live.add(o);o.still=false}
    return fallen(m.x,m.z,x1,z1,7)
   }
-  hear('pole',big?15:11,x1,z1);hear('metal',big?14:8,x1,z1)
+  hear('topple',big?15:11,x1,z1)
   if(m.lamp){hear('glass',big?11:8,x1,z1);for(let i=0;i<(coarse?12:big?46:24);i++)chips(i%4?'glass':'lens',x1+(rnd()-.5)*1.6,.3+.3*rnd(),z1+(rnd()-.5)*1.6,dx*2*rnd()+(rnd()-.5)*5,1+2.5*rnd(),dz*2*rnd()+(rnd()-.5)*5)}
   fallen(m.x,m.z,x1,z1,big?9:6)
  }

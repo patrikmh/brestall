@@ -9,7 +9,7 @@ import {snowmen,skittles,alley} from '../dist/snowmen.js'
 import {cleared} from '../dist/trials.js'
 import {Chassis,pedalRate} from '../dist/chassis.js'
 import {variants} from '../dist/coachwork.js'
-import {classicSpecs,models} from '../dist/classics.js'
+import {classicSpecs,models,allModels} from '../dist/classics.js'
 import {Driveline} from '../dist/driveline.js'
 
 const {PI,abs,atan2,cos,exp,hypot,max,min,sin}=Math,plan=S.survey(),things=S.obstacles(),dt=1/60
@@ -24,7 +24,7 @@ for(const f of feats){
  const open=(sticker(f.id).match(/<(?!\/)[^>]*[^/]>/g)??[]).length,closed=(sticker(f.id).match(/<\//g)??[]).length;assert.equal(open,closed,f.id)
 }
 // The snowmen stand in free places and out of the way of the challenges.
-assert.equal(snowmen.length,CROWD);assert(MEN<CROWD);assert.equal(skittles.length,PINS);assert.equal(S.shelters.length,SHELTERS);assert.equal(models.length,CARS)
+assert.equal(snowmen.length,CROWD);assert(MEN<CROWD);assert.equal(skittles.length,PINS);assert.equal(S.shelters.length,SHELTERS);assert.equal(allModels.length,CARS)
 for(const [,,,look,size] of snowmen)assert(look>=0&&look<5&&size>.5&&size<1.2)
 // The whole alley is free, from the line to behind the last skittle.
 for(let x=alley.x-10;x<=alley.x+alley.start;x+=2)for(const s of [-1,0,1])assert(gap(x,alley.z+s*alley.side)>3,'lane '+x)

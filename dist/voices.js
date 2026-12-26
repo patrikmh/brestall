@@ -2,7 +2,7 @@
 // stroke, compression and valves are published figures. Lengths of pipe and
 // everything about silencers and iron are estimates, held against recordings.
 // Sources and measurements: docs/motorljud.md.
-import {specification,charged} from './specifications.js'
+import {specification,charged} from './specifications.js?v=52'
 
 const {PI,abs,cos,max,min}=Math
 const four=[1,3,4,2],five=[1,2,4,5,3],six=[1,5,3,6,2,4]
@@ -10,6 +10,15 @@ const four=[1,3,4,2],five=[1,2,4,5,3],six=[1,5,3,6,2,4]
 // edge that opens. branch: metres from each valve to where the pipes meet.
 // rattle: how much the valve gear is heard next to others of its kind.
 export const engines={
+ M50B25TU:{order:six,bore:84,stroke:75,ratio:10.5,head:54,branch:[.50,.38,.32,.31,.39,.49],kind:'inline',air:'injection'},
+ N9A:{order:four,bore:86,stroke:86,ratio:10.3,head:36,branch:[.45,.28,.23,.38],kind:'red',air:'injection',rattle:.82},
+ B200E:{order:four,bore:88.9,stroke:80,ratio:9.2,head:35,branch:[.40,.24,.25,.38],kind:'red',air:'injection'},
+ 'M102.962':{order:four,bore:89,stroke:80.2,ratio:9.1,head:39,branch:[.37,.28,.25,.37],kind:'red',air:'injection',rattle:.49},
+ C30SE:{order:six,bore:95,stroke:69.8,ratio:10,head:58,branch:[.57,.38,.26,.29,.41,.56],kind:'inline',air:'injection',rattle:1.25},
+ '20E':{order:four,bore:95,stroke:69.8,ratio:9.4,head:37,branch:[.41,.25,.24,.37],kind:'red',air:'injection',rattle:1.48},
+ PRC:{order:[1,4,2,5,3,6],bore:93,stroke:68.5,ratio:9.2,head:36,branch:[.35,.26,.43,.56,.41,.64],kind:'vee',air:'injection'},
+ B6304FS:{order:six,bore:83,stroke:90,ratio:10.7,head:54,branch:[.49,.31,.23,.24,.30,.46],kind:'inline',air:'injection',rattle:.53},
+ PMSM:{kind:'electric',order:[]},
  B18A:{order:four,bore:84.14,stroke:80,ratio:8.5,head:35,branch:[.44,.25,.25,.44],kind:'rods',air:'carburettor',rattle:1.5},
  B20A:{order:four,bore:88.92,stroke:80,ratio:8.7,head:35,branch:[.41,.24,.24,.41],kind:'rods',air:'carburettor',rattle:1.1},
  B230F:{order:four,bore:96,stroke:80,ratio:9.8,head:35,branch:[.37,.27,.27,.37],kind:'red',air:'injection'},
@@ -19,7 +28,7 @@ export const engines={
  B5234T:{order:five,bore:81,stroke:90,ratio:8.5,head:54,branch:[.34,.24,.17,.24,.34],kind:'white',air:'injection'},
  D24:{order:six,bore:76.5,stroke:86.4,ratio:23,head:31,branch:[.36,.27,.20,.24,.31,.40],kind:'oil',air:'pump'}
 }
-export const litres=e=>PI/4*(e.bore/100)**2*e.stroke/100*e.order.length
+export const litres=e=>e.kind==='electric'?0:PI/4*(e.bore/100)**2*e.stroke/100*e.order.length
 
 // Metres of pipe before the first silencer, between the two and after the
 // last, and its width in millimetres. hush: how high the silencers let sound
@@ -29,6 +38,14 @@ export const litres=e=>PI/4*(e.bore/100)**2*e.stroke/100*e.order.length
 // out. fan: a fixed fan roars with the revs. The 940 is taken to
 // have an electric one.
 const systems={
+ 1036:{pipe:[1.16,1.62,1.35],bore:62,hush:[860,620],ring:[[183,2.1,2.7],[384,3.6,2.7],[1050,2.9,2.4]],gain:1.38,air:1.20,wall:.93,fan:.64},
+ 1089:{pipe:[1.22,1.49,1.44],bore:48,hush:[720,640],ring:[[167,1.7,2.4],[472,2.2,2.4],[865,1.7,1.3]],gain:1.05,air:1.16,wall:.9,fan:.16},
+ 360:{pipe:[1.11,1.32,1.27],bore:51,hush:[770,655],ring:[[158,1.6,2.3],[330,1.6,2.8],[1070,1.6,1.6]],gain:1.1,air:.94,wall:1.08,fan:1.2},
+ 1201:{pipe:[1.19,1.78,1.38],bore:51,hush:[536,445],ring:[[129,1.35,2.7],[305,2.1,1.5],[730,1.7,2.6]],gain:1.25,air:.86,wall:.70,fan:.64},
+ 1300:{pipe:[1.30,1.82,1.33],bore:63,hush:[710,510],ring:[[141,1.6,3.0],[298,2.2,2.8],[720,1.7,2.7]],gain:1.48,air:.86,wall:.96,fan:.24},
+ 1079:{pipe:[1.10,1.48,1.21],bore:45,hush:[910,760],ring:[[201,1.7,2.7],[510,2.8,2.5],[1200,1.3,2.1]],gain:.98,air:1.28,wall:1.14,fan:1.1},
+ 1083:{pipe:[1.18,1.71,1.49],bore:61,hush:[755,528],ring:[[112,1.7,3.1],[241,2.6,2.7],[675,1.8,1.6]],gain:1.41,air:.80,wall:.91,fan:1},
+ 960:{pipe:[1.41,1.96,1.51],bore:60,hush:[548,405],ring:[[116,1.7,3],[455,3.4,2.2],[930,1.5,1.7]],gain:1.49,air:.93,wall:.66,fan:.03},
  544:{pipe:[1.10,1.05,.98],bore:42,hush:[1240,1090],ring:[[214,1.6,1.7],[850,2.0,2.7],[1720,1.3,2.8]],gain:.86,air:1.16,wall:1.1,fan:1},
  144:{pipe:[1.22,1.30,1.16],bore:45,hush:[880,760],ring:[[174,1.6,2.5],[620,2.2,2.3],[1230,1.1,2.2]],gain:.92,air:.78,wall:1.05,fan:1},
  145:{pipe:[1.22,1.30,1.36],bore:45,hush:[830,715],ring:[[151,1.8,2.7],[555,2.2,2.3],[1100,1.1,2.1]],gain:.92,air:.78,wall:1.03,fan:1},
@@ -67,6 +84,17 @@ const kinds={
   horn:[[110,3.75,.913],[327,2.15,3]],draw:4,hiss:.0546,scatter:.045,rough:19,gurgle:0,share:[1,.95,.98,.93,.97,.94],
   fan:{hz:407,gain:.0145},whine:{teeth:28,gain:.002}}
 }
+// The petrol sixes are synthesised. An even inline-six induction note and
+// the two unequal branches of a Cologne V6 keep the same firing frequency
+// but have different harmonics, tappets and intake resonances.
+kinds.inline={...kinds.white,loud:.72,level:.87,rough:8,scatter:.034,
+ modes:[[264,3.9,2.1],[695,3.1,.29],[1320,2.5,.14]],
+ horn:[[208,4.4,2.1],[415,4.1,1.4],[728,3.7,1.42]],
+ set:[1,.95,.92,.98,.93,.99],share:[1,.96,1.03,.97,1.01,.95]}
+kinds.vee={...kinds.rods,loud:.59,level:.64,rough:18,tick:.061,scatter:.076,
+ modes:[[174,1.22,3.8],[510,1.8,.52],[1640,2.2,.4]],
+ horn:[[164,3,2.3],[415,2,2.1],[755,1.6,1.2]],
+ set:[1,.66,.88,.62,.85,.78],share:[1.10,.98,1.06,.78,.92,.85]}
 // Each turbo whistles in its own register, from idle and up. A small wheel
 // spins faster. The last one has a valve that opens straight into the air.
 const turbos={kit:{hz:705,rise:1140,gain:.86},T3:{hz:787,rise:1280,gain:.76},TD04:{hz:935,rise:1660,gain:.62},'16T':{hz:1010,rise:1960,gain:.80},wild:{hz:929,rise:1790,gain:1.04,open:true}}
@@ -79,6 +107,7 @@ export function breath(n,open=190){
 }
 export function voice(model,trim=0){
  const spec=specification(model,trim).engine,E=engines[spec.code],K=kinds[E.kind],S=systems[model]
+ if(spec.electric)return {code:spec.code,electric:true,idle:0,limit:spec.limit,cylinders:0,litre:0,order:[],turbo:null}
  const n=E.order.length,litre=litres(E),diesel=E.air==='pump',wild=trim===2,turbo=charged(trim),kit=trim===1&&!spec.boosted
  // Hot petrol exhaust carries sound faster than the cool one of a diesel.
  const sound=diesel?[480,430,395]:[590,500,440]
@@ -109,5 +138,6 @@ export function voice(model,trim=0){
 // Which of the recorded engines each one is woven together with, see weave.js.
 export function tapeOf(model,trim=0){
  const {kind}=engines[specification(model,trim).engine.code]
+ if(kind==='electric'||kind==='inline'||kind==='vee')return null
  return kind==='oil'?'diesel':kind==='white'?'femma':trim===2?'busbygge':kind==='rods'?'b18':'b230'
 }
