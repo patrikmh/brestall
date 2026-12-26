@@ -7,11 +7,12 @@ import {snowGLSL,carLightGLSL} from './snowfield.js'
 // so everything shifts as you drive past although there is only a flat pane.
 // kinds: 0 supermarket, 1 grill kitchen, 2 car showroom, 3 office, 4 furniture, 5 sportswear
 export function createRooms({scene,uniforms,textures,coarse}){
- const p=[],n=[],a=[],f=[]
+ const p=[],n=[],a=[],f=[],list=[]
+ let blows=null
  const material=new T.ShaderMaterial({uniforms:{...uniforms,driftMap:{value:textures.drift},wearMap:{value:textures.wear}},defines:coarse?{COARSE:1}:{},
-  vertexShader:`attribute vec4 room;varying vec3 at,side;varying vec4 look;varying vec3 face;varying vec2 pane;attribute vec2 uv0;
-  void main(){at=position;face=normal;side=normalize(cross(vec3(0.,1.,0.),normal));look=room;pane=uv0;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec3 at,side,face;varying vec4 look;varying vec2 pane;
+  vertexShader:`attribute vec4 room,blow;varying vec4 hit_;varying vec3 at,side;varying vec4 look;varying vec3 face;varying vec2 pane;attribute vec2 uv0;
+  void main(){at=position;face=normal;side=normalize(cross(vec3(0.,1.,0.),normal));look=room;pane=uv0;hit_=blow;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 at,side,face;varying vec4 look,hit_;varying vec2 pane;
   uniform sampler2D driftMap,wearMap;uniform float day,skyGain,eve,fogDensity;uniform vec3 keyTint,shopTint;
   ${hazeGLSL}${skyLightGLSL}${snowGLSL}${carLightGLSL}
   float chance(float a,float b){return dice(ivec2(floor(vec2(a,b))),77u).x;}
@@ -164,22 +165,39 @@ export function createRooms({scene,uniforms,textures,coarse}){
    float fall=1./(1.+.0065*t*t);
    return c*(lamp>.5?vec3(1.,.93,.8)*1.05:vec3(1.))*fall;
   }
+  // Broken glass: x is one where it has fallen out, y how much of a crack or an
+  // edge there is, and z how the pieces that are left lean.
+  vec3 broken(vec2 p,vec4 h,float pix){
+   if(h.z<=0.)return vec3(0.);
+   vec2 b=p-h.xy;float l=length(b),n=17.,a=(atan(b.y,b.x)/6.28318+.5)*n,i=floor(a),f=a-i;
+   float s0=chance(i,h.w),s1=chance(mod(i+1.,n),h.w),far=h.z*mix(.62+.55*s0,.62+.55*s1,f)*(1.-.34*sin(3.14159*f)*chance(i,h.w+3.));
+   float gone=1.-smoothstep(far-pix,far+pix,l),rim=(1.-smoothstep(.010,.034+pix,abs(l-far)))*step(far*.94,l);
+   // Cracks run out from the hole, and rings between them.
+   float bend=.16*sin(l*7.+i*2.3),line=min(abs(f-.5-bend)*6.28318*l/n,1.),reach=h.z*(1.5+1.7*chance(i,h.w+7.));
+   float crack=(1.-smoothstep(.004,.010+pix,line))*step(l,reach);
+   for(int k=0;k<3;k++){float r=h.z*(1.12+.42*float(k))*(.88+.24*chance(i,h.w+float(k)*5.));crack=max(crack,(1.-smoothstep(.003,.006+pix,abs(l-r-(f-.5)*.09)))*step(chance(i,float(k)+h.w),.62)*step(l,reach));}
+   // Next to the hole the glass is crushed white, in small pieces.
+   vec2 g=p*23.;float bit=chance(floor(g.x+.7*sin(g.y)),floor(g.y+.7*sin(g.x*1.3))+h.w),craze=(1.-smoothstep(far*1.02,far*1.02+h.z*.55,l))*(.30+.55*bit);
+   return vec3(gone,max(max(rim*1.25,crack*.9),craze)*(1.-gone),(chance(i,h.w+11.)-.5)*step(l,reach)*(1.-gone));
+  }
   void main(){
    vec3 toEye=cameraPosition-at,v_=normalize(toEye);float d=length(toEye),facing=max(.03,dot(v_,face));
    vec3 q=vec3(-dot(v_,side),-v_.y,facing);
    float kind=floor(look.x+.5),seed=look.y,deep=look.z,level=look.w;
-   vec3 c=inside(vec3(dot(at,side),at.y,0.),q,kind,seed,deep,(kind<.5||kind>4.5)?3.75:kind<2.5?3.1:2.9)*level;
+   vec3 c=inside(vec3(dot(at,side),at.y,0.),q,kind,seed,deep,(kind<.5||kind>4.5)?3.75:kind<2.5?3.1:2.9)*level,bare=c;
    // A film of condensation low down and frost flowers from the frame.
    vec4 f=texture2D(driftMap,vec2(dot(at,side),at.y)*.43);float rim=min(min(pane.x,1.-pane.x)*1.6,min(pane.y,(1.-pane.y)*1.4));
    float rime=clamp((1.-smoothstep(.0,.30,rim+f.b*.18))*smoothstep(.28,.66,f.b+f.a*.4)*.9+.05*f.b,0.,.92);
    vec3 out_=skyLight(face)*skyGain;
    c=mix(c,vec3(.8,.85,.9)*(out_*.55+dot(c,vec3(.33))*.55+headlamps(at,face,.1,day)*.5),rime);
-   vec3 r=reflect(-v_,face);r.xz+=(texture2D(driftMap,at.xy*.09).xy-.5).x*.03;
+   vec3 smashed=broken(vec2(dot(at,side),at.y),hit_,length(fwidth(at))*.6);
+   vec3 r=reflect(-v_,normalize(face+side*smashed.z*.35+vec3(0.,smashed.z*.2,0.)));r.xz+=(texture2D(driftMap,at.xy*.09).xy-.5).x*.03;
    float fres=.045+.95*pow(1.-facing,5.);
    vec3 world=mix(hazeAt(r)*.9,skyLight(normalize(r+vec3(0.,.3,0.)))*skyGain*1.1,smoothstep(0.,.35,r.y));
    if(r.y<0.)world=skyLight(vec3(0.,1.,0.))*skyGain*.72+shopTint*.18;
    world*=1.-.35*step(.45,fract(at.x*.13+r.x*2.))*(1.-smoothstep(.02,.12,abs(r.y)));
    c=c*(1.-fres)*.92+world*fres;
+   c=mix(c,vec3(.72,.80,.82)*(out_*.8+dot(bare,vec3(.33))*.9+headlamps(at,face,.3,day)*.6),min(1.,smashed.y*.85));c=mix(c,bare,smashed.x);
    float fog=d*fogDensity;
    gl_FragColor=vec4(mix(c,hazeAt(-toEye),1.-exp(-fog*fog)),1.);
   }`})
@@ -187,13 +205,30 @@ export function createRooms({scene,uniforms,textures,coarse}){
  function pane(x,y,z,w,h,ry,kind,{seed=x*.37+z*.11,deep=15,level=1}={}){
   const s=Math.sin(ry),c=Math.cos(ry),k=p.length/3
   for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){p.push(x+c*i*w/2,y+j*h/2,z-s*i*w/2);n.push(s,0,c);a.push(kind,Math.abs(seed)%97,deep,level,(i+1)/2,(j+1)/2)}
-  f.push(k,k+1,k+2,k,k+2,k+3)
+  f.push(k,k+1,k+2,k,k+2,k+3);list.push({k,x,y,z,w,h,nx:s,nz:c,r:0})
  }
  function flush(){
   const g=new T.BufferGeometry,data=new T.InterleavedBuffer(new Float32Array(a),6)
   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3))
   g.setAttribute('room',new T.InterleavedBufferAttribute(data,4,0));g.setAttribute('uv0',new T.InterleavedBufferAttribute(data,2,4));g.setIndex(f)
+  blows=new T.BufferAttribute(new Float32Array(p.length/3*4),4);g.setAttribute('blow',blows)
   const m=new T.Mesh(g,material);m.userData.noBatch=true;m.matrixAutoUpdate=false;m.layers.enable(3);scene.add(m);return m
  }
- return {pane,flush}
+ // Something goes through the glass at a place, coming in along dx, dz. Gives
+ // back the windows that broke. big: the radius of the hole.
+ const write=o=>{for(let i=0;i<4;i++)blows.array.set(o.r?[o.u,o.v,o.r,o.seed]:[0,0,0,0],(o.k+i)*4);blows.addUpdateRange(o.k*4,16);blows.needsUpdate=true}
+ function smash(x,y,z,dx,dz,big,wide=.8){
+  const out=[]
+  for(const o of list){
+   const face=-(dx*o.nx+dz*o.nz),ex=x-o.x,ez=z-o.z;if(face<.6||Math.abs(ex*o.nx+ez*o.nz)>1.5)continue
+   // side points the same way as in the shader: up times the normal.
+   const sx=o.nz,sz=-o.nx,along=ex*sx+ez*sz;if(Math.abs(along)>o.w/2+wide||y<o.y-o.h/2-.5||y>o.y+o.h/2+.5)continue
+   const u=Math.max(-o.w/2+.1,Math.min(o.w/2-.1,along)),v=Math.max(o.y-o.h/2+.1,Math.min(o.y+o.h/2-.1,y));if(big<=o.r*1.02)continue
+   if(!o.r){o.u=(o.x+sx*u)*sx+(o.z+sz*u)*sz;o.v=v;o.seed=Math.floor(Math.random()*90)}
+   o.r=Math.max(big,Math.min(2.4,o.r+big*.35));write(o);out.push({x:o.x+sx*u,y:v,z:o.z+sz*u,nx:o.nx,nz:o.nz,r:o.r,low:o.y-o.h/2})
+  }
+  return out
+ }
+ const mend=()=>{for(const o of list)if(o.r){o.r=0;write(o)}}
+ return {pane,flush,smash,mend,list}
 }

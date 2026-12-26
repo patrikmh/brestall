@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 47 är spelklar i `dist/`. Den samlar tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 49 är spelklar i `dist/`. Nyast är [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -155,12 +155,35 @@ Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
 
 Speglingarna och lyktorna kräver WebGL 2. Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
 
+## Skyltfönster och elstolpar i version 49
+
+[Se bilderna](docs/skador-v49.webp).
+
+- **Skyltfönster** – kör in i en butik, kiosken, macken eller bilhallen så går rutan sönder. Sprickorna löper ut från hålet, glaset rasar och du ser rakt in.
+- **Elstolpar** – längs stora vägen knäcks de i ungefär 45 km/h. Ledningarna följer med ner, det gnistrar och gatlyktorna intill slocknar.
+- **Halmbocken** – rasar i sina knippen om du kör på den.
+- **Mjukare krockar** – bilens plåt bucklas under några bilder i stället för på en gång, så att spelet inte hackar till vid en smäll.
+
+## Mer att förstöra i version 48
+
+[Se bilderna](docs/skador-v48.webp).
+
+- **Snöhögarna** – bilen plöjer in och lämnar ett dike med branta kanter. Snö och klumpar yr, och ju högre fart desto längre in kommer du. Genom den största högen krävs runt 90 km/h, eller flera försök i samma spår. Vallarna vid banans slut och drivorna längs väggarna går också att köra sönder.
+- **Lyktstolpar** – knäcks i ungefär 35 km/h och faller åt sidan. De höga masterna kräver runt 55 km/h och tar med sig ljuset på sin del av parkeringen. Flaggstänger faller vid 25 km/h. Varje smäll gör stolpen svagare. Det som står där de landar får sig en törn, även parkerade bilar.
+- **Balar och båten** – går att knuffa och välta.
+- **Stenmurar** – öppnar sig där du kör igenom, och stenarna flyger.
+- **Timret** – stockar rullar ut ur stapeln.
+- **Macken** – pumpar välter och slocknar, och prisskylten lutar.
+- **Räcket vid affären och häcken** – läggs platt.
+
+En stolpe eller ett träd som ligger på marken känns när du kör över det. Startar du om blir allt helt igen.
+
 ## Skador på omgivningen i version 46
 
 [Se skadorna](docs/skador-v46.webp). Bilderna är tagna i spelet efter en krock i runt 50 km/h.
 
 - **Inget att flyta igenom** – vägräcken, pollare vid lastkajen, båten vid sjön, soptunnorna vid macken, kioskens disk, timmerstöden och staketens ändar syntes men saknade hinder. Nu stoppar de bilen. I ett hörn mellan två saker trycks bilen ut från båda.
-- **Lyktstolpar, pollare och flaggstänger** – lutar mer ju hårdare du kör på dem. Gatlyktan blinkar till, och efter en hård smäll slocknar den och marken under blir mörk. De höga masterna rör sig bara lite.
+- **Lyktstolpar, pollare och flaggstänger** – lutar mer ju hårdare du kör på dem. Gatlyktan blinkar till, och efter en hård smäll slocknar den och marken under blir mörk. De höga masterna rör sig bara lite. Från version 48 kan de också falla.
 - **Hus, lastbilar och maskiner** – plåt veckas, sten spricker och flisas och trä splittras. Lacken från din bil sitter kvar, och skrapar du längs en vägg blir det en lång rand.
 - **Räcken** – bågnar där du träffar och står kvar böjda.
 - **Staket** – knäcks mellan två störar i mer än cirka 12 km/h. Slanorna flyger och lägger sig i snön.
@@ -490,7 +513,8 @@ Omgivningen byggs av de här modulerna.
 | `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
 | `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
 | `crash.js`, `collide.js`, `damage.js` | Krockarna: vad bilen kör in i, hur den studsar och hur plåten böjs |
-| `ruin.js` | Skadorna på det som står kvar: bucklor, skrap, lutande stolpar, släckta lampor, staket och träd |
+| `ruin.js` | Skadorna på det som står kvar: bucklor, skrap, stolpar som lutar eller faller, släckta lampor, staket, murar och träd |
+| `drifts.js`, `terrain.js` | Bilen mot djup snö: motståndet, och höjdkartan som grävs ur |
 | `breakables.js`, `bodies.js` | Allt som går att köra loss och hur det flyger, välter och lägger sig |
 | `shards.js`, `blots.js`, `crash-audio.js` | Skärvor, mjuka skuggor under det som rör sig och ljudet av krockar |
 | `boot.js`, `stage.js`, `marquee.js`, `logotype.js` | Laddningsbilden, titeln, kameran i menyn och vägen därifrån, bokstäverna över parkeringen och loggans kurvor |

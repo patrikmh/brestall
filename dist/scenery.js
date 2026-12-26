@@ -37,11 +37,12 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  function power(kit){
   const xs=poles.map(p=>p[0]),z=poles[0][1]
   const wire=paint(0x101216,.7)
-  for(let i=1;i<xs.length;i++)for(const s of [-.72,0,.72]){const a=xs[i-1],b=xs[i];kit.tube([[a,9.95+.35*(s===0),z+s],[(a*3+b)/4,9.38+.35*(s===0),z+s],[(a+b)/2,9.18+.35*(s===0),z+s],[(a+b*3)/4,9.38+.35*(s===0),z+s],[b,9.95+.35*(s===0),z+s]],.014,wire,{n:4,step:coarse?1:2})}
+  for(let i=1;i<xs.length;i++)kit.at((xs[i-1]+xs[i])/2,0,z).pliant({id:'wire',n:i,x0:xs[i-1],x1:xs[i]},g=>{const l=(xs[i]-xs[i-1])/2;for(const s of [-.72,0,.72]){const y=.35*(s===0);g.tube([[-l,9.95+y,s],[-l/2,9.38+y,s],[0,9.18+y,s],[l/2,9.38+y,s],[l,9.95+y,s]],.014,wire,{n:4,step:coarse?1:2})}})
   for(const x of xs){
-   const g=kit.at(x,0,z);g.cyl(0,4.9,0,.15,10.4,P.wood,{r2:.1,n:9});g.box(0,9.6,0,.1,.12,1.9,P.wood);g.cap(0,9.66,0,.1,1.85,.07,{nx:2,nz:9,over:.02})
+   kit.at(x,0,z).pliant({id:'power'},g=>{g.cyl(0,4.9,0,.15,10.4,P.wood,{r2:.1,n:9});g.box(0,9.6,0,.1,.12,1.9,P.wood);g.cap(0,9.66,0,.1,1.85,.07,{nx:2,nz:9,over:.02})
    for(const s of [-.72,0,.72]){g.cyl(0,9.76+.35*(s===0),s,.035,.2,P.white,{n:8});g.cyl(0,9.72+.35*(s===0),s,.055,.03,P.white,{n:10})}
    for(const s of [-1,1])g.bar([0,8.9,0],[0,9.55,s*.6],.02,P.zinc,5)
+   })
   }
  }
  // Fans, ducts and wall lamps are scanned models that share one texture.
@@ -72,7 +73,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  // Cloth in the wind. The free edge travels further than the one at the pole.
  function flags(){
   const m=new T.Mesh(cloth,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...uniforms,printMap:{value:kit.sheetMap}},
-   vertexShader:`attribute vec4 spot,art;uniform float seconds,storm;varying vec3 w,n;varying vec2 cut;varying vec4 page;varying float fold;
+   vertexShader:`attribute vec4 spot,art;attribute vec2 lean;uniform float seconds,storm;varying vec3 w,n;varying vec2 cut;varying vec4 page;varying float fold;
    vec3 ripple(vec2 p,float t){
     float a=(p.x+.73)/1.46,b=(1.85-p.y)/3.7,g=.55+storm*1.5+.25*sin(t*.31);
     float z=a*(.17*sin(3.4*a-t*(2.1+storm*2.)+b*2.6)+.07*sin(7.*a+b*5.-t*3.7)+.03*sin(b*19.-t*5.))*g+.16*a*b*g;
@@ -82,6 +83,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
     float t=seconds+spot.w;vec2 e=vec2(.04,0.);vec3 p=ripple(position.xy,t),u=ripple(position.xy+e,t)-p,v=ripple(position.xy+e.yx,t)-p;
     vec3 q=vec3(p.x+.80,p.y+8.42,p.z),m=normalize(cross(u,v));float c=cos(-.5),s=sin(-.5);
     w=spot.xyz+vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);n=vec3(c*m.x+s*m.z,m.y,-s*m.x+c*m.z);fold=p.z;
+    float a=length(lean);if(a>.0001){vec3 k=vec3(lean.y,0.,-lean.x)/a,r=w-spot.xyz;w=spot.xyz+r*cos(a)+cross(k,r)*sin(a)+k*dot(k,r)*(1.-cos(a));n=n*cos(a)+cross(k,n)*sin(a)+k*dot(k,n)*(1.-cos(a));}
     cut=uv;page=art;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
    }`,
    fragmentShader:`varying vec3 w,n;varying vec2 cut;varying vec4 page;varying float fold;uniform sampler2D printMap;uniform float day,skyGain,fogDensity;uniform vec3 lampTint;
@@ -103,5 +105,5 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  }
  // While shadows are traced nothing may be hidden.
  function show(on){kit.show(on);if(on)for(const s of swap){for(const m of s.near)m.visible=true;s.rough.visible=false}}
- return {kit,update,show,middle,course,woods,cart,far,cloth}
+ return {kit,update,show,middle,course,woods,cart,far,cloth,rooms}
 }
