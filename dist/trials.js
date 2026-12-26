@@ -1,4 +1,4 @@
-import {skogen} from './bana.js'
+import {skogen,atDepot} from './bana.js'
 import {lines,masts,zones} from './site.js'
 
 // Four small challenges out on the site. Each one begins by itself when the
@@ -9,10 +9,11 @@ const {abs,atan2,cos,floor,hypot,max,min,PI,sign,sin}=Math
 const wrap=a=>atan2(sin(a),cos(a))
 export const SLIDE=.19 // About eleven degrees of slip counts as a slide.
 
-const post=skogen?masts[0]:masts.find(([x,z])=>!x&&z===34)
+// Neither the lamp post nor the bend can be found at the other places.
+const post=!atDepot?masts[0]:masts.find(([x,z])=>!x&&z===34)
 const box={x:35.2,z:-24,way:.16,wide:3.7,long:6.9,run:27}
 const gates=[56,33,10,-13,-36].map((z,i)=>({x:-32+(i%2?3.4:-3.4),z,wide:6.4}))
-const bend=skogen?[[0,0,8],[1,0,8]]:lines.find(l=>l.kind==='street'&&l.line[0][0]===59&&l.line[0][1]===60).line
+const bend=!atDepot?[[0,0,8],[1,0,8]]:lines.find(l=>l.kind==='street'&&l.line[0][0]===59&&l.line[0][1]===60).line
 // ── The lap in the woods ──
 // Eight gates, evenly spread, which all have to be passed in order. That leaves
 // it to the driver to cut a corner over a clear-cut, but not to take the track

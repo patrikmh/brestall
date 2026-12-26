@@ -1,4 +1,4 @@
-import {Texture} from './sampler.js'
+import {Texture} from './sampler.js?v=42'
 // The sound of crashes. Recorded ones as soon as they have arrived: a light
 // knock and a heavy smash are different sounds, not the same one turned up.
 // Until then everything that is hit rings in a few places of its own, set going

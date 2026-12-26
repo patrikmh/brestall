@@ -31,7 +31,7 @@ export function crumpled(form,nose,rear){const n=form.nose-nose,t=form.tail-rear
 // nearby(x,z): what stands firm near a place, as centre, half size, kind and how
 // it is turned.
 // loose: see breakables.js. parked: cars that can be pushed, as boxes with a
-// mass. ground: the height of the snow.
+// mass. ground: how high up the car stands.
 export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}){
  const hits=[],me={},still={x:0,z:0,w:0,l:0,yaw:0}
  for(const p of parked)Object.assign(p,{home:[p.x,p.z,p.yaw],vx:0,vz:0,omega:0,turn:p.turn??1.7,moving:false,struck:0})
@@ -136,7 +136,7 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
  function settle(dt,car,form,cam){
   slide(dt)
   if(!loose)return none
-  pose(car,form);me.low=ground(car.x,car.z)*.7;me.jx=me.jz=me.jt=0
+  pose(car,form);me.low=ground(car.x,car.z);me.jx=me.jz=me.jt=0
   const list=loose.update(dt,me,cam)
   if(me.jx||me.jz||me.jt){
    car.vx+=me.jx/me.mass;car.vz+=me.jz/me.mass

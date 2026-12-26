@@ -1,6 +1,6 @@
-import {Band,clip} from './redblock.js'
-import {Texture} from './sampler.js'
-import {halls,station} from './site.js'
+import {Band,clip} from './redblock.js?v=42'
+import {Texture} from './sampler.js?v=42'
+import {halls,station} from './site.js?v=57'
 
 // Evaluate the four tyre contacts on the game thread, in wheel order
 // LF, LR, RF, RR. Transmit numbers only. The walls of the shop answer and

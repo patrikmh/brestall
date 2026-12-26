@@ -1,11 +1,12 @@
 import {packMaps} from './software.js'
-import {track} from './bana.js'
+import {track,atLake} from './bana.js'
 
 // CPU renderer only. At most one frame in flight, no speculative inputs.
 // Each frame uses the same camera and compressed snow as the foreground.
 export function terrainPool(){
  const cores=globalThis.navigator?.hardwareConcurrency??2
- if(typeof Worker==='undefined'||cores<3)return null
+ // The module that the threads run is made for the size of the depot.
+ if(atLake||typeof Worker==='undefined'||cores<3)return null
  const count=cores>=6?3:2
  const crew=[],rows=[]
  let ready=0,waiting=0,finish,timer,failed=false,patch=null,revision=-1
@@ -25,7 +26,7 @@ export function terrainPool(){
   try{
    revision=texture.version
    for(let lane=0;lane<count;lane++){
-    const worker=new Worker(new URL('./terrain-thread.js?bana='+track,import.meta.url),{type:'module'})
+    const worker=new Worker(new URL('./terrain-thread.js?v=57&bana='+track,import.meta.url),{type:'module'})
     crew.push(worker)
     worker.onerror=worker.onmessageerror=fail
     worker.onmessage=({data})=>{
