@@ -345,9 +345,10 @@ export function pv544(ctx){
  oval(0,.617,2.243,.022,.023,.024,bright)
  draw([[.63,.011,2.248],[.622,.017,2.257],[.591,.014,2.27],[.542,.01,2.282],[.483,.005,2.292],[.476,.002,2.29]]
    .map(([y,w,z])=>seq(10,t=>[w*cos(t*PI*2),y,z+w*sin(t*PI*2)])),nickel)
- emblem('Volvo',-.236,.615,2.241,.187,.041,false,-.398,-.102)
- emblem('544',-.236,.574,2.257,.105,.024,false,-.314,-.094)
- emblem('B18',.247,.594,2.251,.102,.04,false,-.373,.1)
+ // Each row of lettering rests on its own tangent of the rolled boot lid.
+ emblem('Volvo',-.236,.615,2.231,.187,.041,false,-.47,-.035)
+ emblem('544',-.236,.574,2.247,.105,.024,false,-.298,-.021)
+ emblem('B18',.247,.594,2.241,.102,.04,false,-.381,.032)
  // The stamped bonnet lip curves back over a recessed radiator core.
  line(nose.filter(r=>r[0]>=prow[5][0]).map(([z,y])=>[0,y+.004,z]),.005,alloy)
  line(seq(32,t=>deck(prow[5],t*2-1,.011)),.011,nickel)
@@ -365,33 +366,70 @@ export function pv544(ctx){
   const base=pane(1.065,.142*s,false,.016)
   oval(...base,.015,.013,.012,mould)
  }
+ // PV544 E: the black core is recessed behind a broad, gently bowed
+ // egg-crate grille. See CVI PV parts drawings pp. 19, 20 and 37.
+ // The two lamp centres and the grille span are estimates from the B18
+ // front photograph. Keep the reflector centres and beam origins together.
+ const beamX=.588,beamY=.615,grilleHalf=.409
  const grille=(a,r=1,z=-1.928)=>{
   const curve=t=>Math.sign(t)*abs(t)**.348
-  return [.361*curve(cos(a))*r,.564+.119*curve(sin(a))*r,z+.016*(r*curve(cos(a)))**2]
+  return [grilleHalf*curve(cos(a))*r,.564+.119*curve(sin(a))*r,z+.016*(r*curve(cos(a)))**2]
  }
  const loop=(r,d)=>seq(gpu?56:28,t=>grille(2*PI*t,r,d))
  draw([loop(1,-1.928),loop(1.027,-1.92),loop(1.062,-1.895),loop(1.124,-1.849),loop(1.13,-1.806)],paint)
- draw([loop(.001,-1.916),loop(1,-1.916)],black)
+ draw([loop(.001,-1.901),loop(.97,-1.901),loop(.968,-1.924)],black)
  draw([loop(.946,-1.924),loop(.955,-1.935),loop(.995,-1.943),loop(1.043,-1.94),loop(1.07,-1.922),loop(1.061,-1.897)],nickel)
  line(loop(.966,-1.928).slice(1),.007,rubber,true)
+ const grilleDepth=x=>-1.924+.016*(x/grilleHalf)**2
  for(let i=-6;i<=6;i++){
-  const h=i*.017,w=.348*(1-(abs(h)/.116)**5.75)**.174
-  line(seq(6,t=>{const x=w*(2*t-1);return [x,.564+h,-1.924+.016*(x/.361)**2]}),.0023,i%2?alloy:nickel)
+  const h=i*.017,w=grilleHalf*.96*(1-(abs(h)/.115)**5.75)**.174
+  draw(seq(8,t=>{
+   const x=w*(2*t-1),y=.564+h,z=grilleDepth(x)
+   return [[x,y-.002,z+.009],[x,y-.002,z],[x,y+.001,z-.001],[x,y+.002,z+.009]]
+  }),nickel)
  }
- for(let i=-8;i<=8;i++)box(body,i*.039,.564,-1.922+.00019*i*i,.005,.226-.037*(i/8)**8,.006,nickel)
- emblem('B18',.238,.613,-1.929,.127,.046,true,0,.052)
- emblem('V O L V O',0,.733,-1.835,.435,.032,true,.788)
+ for(let i=-7;i<=7;i++){
+  const x=i*.05
+  box(body,x,.564,grilleDepth(x)+.004,.005,.226-.025*(i/7)**8,.016,bright)
+ }
+ // Negative X is the driver's left, to the right when viewed head-on.
+ // B18 was moved off the grille after MY64. The 544 scripts also occur
+ // on the two sides of the bonnet, just below the long stainless strip.
+ emblem('B18',-.261,.613,-1.922,.131,.046,true,0,.05)
+ emblem('V O L V O',0,.733,gpu?-1.832:-1.822,.504,.032,true,.753)
+ const clear=gpu&&std(0xe2e3db,.17,.17,{transparent:true,opacity:.56,depthWrite:false})
+ const silver=std(0xd8d6c6,.29,.34)
  for(const s of sides){
-  const turn=indicators[s>0?1:0],x=s*.557
-  oval(x,.612,-1.781,.141,.161,.114,paint)
-  face(x,.61,-1.875,.117,.017,rubber)
-  face(x,.61,-1.884,.115,.023,nickel)
-  face(x,.61,-1.896,.097,.012,mould)
-  oval(x,.61,-1.895,.093,.093,.022,headlamp)
-  if(gpu)line(seq(28,t=>[x+.093*cos(t*PI*2),.61+.093*sin(t*PI*2),-1.904]).slice(1),.004,alloy,true)
-  oval(s*.646,.465,-1.843,.053,.041,.045,rubber)
-  oval(s*.646,.465,-1.86,.049,.038,.049,nickel)
-  lensPlaces(oval(s*.646,.465,-1.892,.041,.033,.026,turn))
+  const turn=indicators[s>0?1:0],x=s*beamX
+  emblem('544',s*(gpu?.5415:.545),.854,-.906,.1,.023,false,-.402,s*(PI/2+.198))
+  // Rolled bezel, rubber gasket, inner retainer and the single bottom
+  // fixing screw. Taper the painted bowl back into the wing.
+  const rimAt=(cx,cy,rows,m,n=gpu?36:20)=>draw(rows.map(([r,z])=>
+   seq(n,t=>[cx+r*cos(2*PI*t),cy+r*sin(2*PI*t),z])),m)
+  rimAt(x,beamY,[[.094,-1.877],[.119,-1.872],[.128,-1.842],[.143,-1.775],[.148,-1.711]],paint)
+  rimAt(x,beamY,[[.089,-1.894],[.108,-1.887],[.119,-1.879],[.12,-1.866]],rubber)
+  rimAt(x,beamY,[[.092,-1.899],[.095,-1.901],[.101,-1.899],[.111,-1.893],[.116,-1.886],[.117,-1.875]],nickel)
+  face(x,beamY,-1.895,.094,.009,mould)
+  oval(x,beamY,-1.898,.09,.09,.022,headlamp)
+  if(gpu){
+   rimAt(x,beamY,[[.089,-1.901],[.091,-1.904],[.093,-1.9]],bright)
+   face(x,beamY-.106,-1.897,.005,.006,alloy)
+   box(body,x,beamY-.106,-1.9005,.006,.001,.001,rubber)
+  }
+  // Clear 658184 glass over the live amber filament. The smaller amber
+  // core and light-coloured annulus are also visible in the CPU renderer.
+  const ix=s*.68,iy=.469
+  oval(ix,iy,-1.812,.051,.051,.074,rubber)
+  rimAt(ix,iy,[[.034,-1.888],[.039,-1.893],[.044,-1.89],[.046,-1.881],[.046,-1.849],[.043,-1.836]],nickel,20)
+  face(ix,iy,-1.884,.038,.013,silver)
+  lensPlaces(oval(ix,iy,-1.89,gpu?.034:.024,gpu?.034:.024,.022,turn))
+  if(gpu){
+   oval(ix,iy,-1.89,.037,.037,.029,clear)
+   for(const r of [.019,.027,.033]){
+    const z=-1.89-.029*sqrt(1-(r/.037)**2)
+    rimAt(ix,iy,[[r-.001,z],[r,z-.0015],[r+.001,z]],silver,20)
+   }
+  }
   const tx=s*.565
   // The lens is a narrow tapered oval with a red upper indicator.
   const profile=[[-.099,.003],[-.096,.018],[-.087,.031],[-.067,.041],[-.043,.044],
@@ -415,19 +453,40 @@ export function pv544(ctx){
   }
   const rim=[...outline.map(([v,w])=>local(w,v,0)),...outline.slice().reverse().map(([v,w])=>local(-w,v,0)),local(.003,-.099,0)]
   const ring=(w,h,d)=>rim.map(([x,y,z])=>[tx+(x-tx)*w,.566+(y-.566)*h,z+d])
-  draw([rim,ring(1.123,1.04,-.003),ring(1.196,1.075,-.011),ring(1.23,1.09,-.017)],nickel)
+  // The housing is a handed part. Mirror the winding too, or one side
+  // loses its polished edge when the front-facing surfaces are batched.
+  draw([rim,ring(1.045,1.014,.002),ring(1.123,1.04,-.003),ring(1.196,1.075,-.011),ring(1.23,1.09,-.017)],nickel,s>0)
   draw([ring(1.19,1.08,-.013),ring(1.31,1.147,-.023),ring(1.436,1.213,-.052),ring(1.61,1.28,-.091),ring(1.66,1.286,-.138)],paint)
-  line(ring(1.46,1.22,-.058).slice(1),.0027,gap,true)
-  line(rim.slice(1),.0037,gap,true)
-  line(seq(8,t=>local((2*t-1)*.045,-.004,.013*(1-(2*t-1)**2))),.0021,gap)
-  if(gpu)for(const y of [-.047,-.034,-.017,.012,.022,.034,.045,.055]){
+  line(ring(1.46,1.22,-.058).slice(1),.0027,rubber,true)
+  line(rim.slice(1),.0025,rubber,true)
+  line(seq(8,t=>local((2*t-1)*.045,-.004,.013*(1-(2*t-1)**2))),.0021,rubber)
+  if(gpu)for(const y of [-.017,.012,.022,.034,.045,.055]){
    const w=sample(profile,y)[1]
-   line(seq(6,t=>local((2*t-1)*w,y,.013*(1-(2*t-1)**2)*w/.045)),.001,y>0?turn:unlitRed)
+   line(seq(6,t=>local((2*t-1)*w,y,.013*(1-(2*t-1)**2)*w/.045)),.001,unlitRed)
   }
-  block(tx,.516,2.287,.061,.063,.009,brakeChamber,.009).rotation.x=-.074
-  for(const y of [-.084,.086])face(tx,.566+y,2.277-y*.074,.004,.006,alloy)
-  face(s*.287,.257,2.298,.036,.047,nickel)
-  face(s*.287,.257,2.324,.03,.013,backChamber)
+  // The lower section of lens 658399 has a recessed grid of prisms.
+  // Mould it onto the curved glass, leaving the two fixing holes clear.
+  const steps=gpu?14:4
+  lensPlaces(draw(seq(steps,(t,i)=>{
+   const y=join(-.077,-.021,t),w=.031-.005*(2*t-1)**6
+   const glassW=sample(profile,y)[1]
+   return seq(steps,(u,j)=>{
+    const x=w*(2*u-1),rib=gpu&&(i&1)&&(j&1)?.0017:0
+    return local(x,y,.002+rib+.013*(1-(x/glassW)**2)*glassW/.045)
+   })
+  }),brakeChamber,s<0))
+  for(const y of [-.086,.086]){
+   const [x,h,z]=local(0,y,.013*sample(profile,y)[1]/.045)
+   face(x,h,z+.001,.006,.003,rubber)
+   face(x,h,z+.003,.0045,.003,bright)
+   if(gpu)box(body,x,h,z+.0047,.005,.001,.0008,mould).rotation.z=s*.72
+  }
+  // The game's reversing pair remains under the bumper on short brackets.
+  const rx=s*.287
+  box(body,rx,.285,2.293,.024,.064,.012,mould)
+  face(rx,.257,2.298,.037,.047,nickel)
+  face(rx,.257,2.322,.033,.005,rubber)
+  lensPlaces(oval(rx,.257,2.323,.03,.03,.011,backChamber))
  }
  // The skirts of the blade return below the brackets. Bright overriders
  // surround the number plate and carry a thin rubber isolator at their base.
@@ -447,7 +506,15 @@ export function pv544(ctx){
    draw([[-.106,.013,.028],[-.096,.024,.044],[-.071,.026,.057],[.012,.025,.066],[.085,.024,.057],[.119,.022,.039],[.129,.012,.01]]
     .map(([h,w,d])=>seq(14,t=>[x+w*cos(2*PI*t),y+h,z+sign*(d*(1+sin(PI*t*2))*.61-.013)])),nickel)
    for(const u of [.442,.634])oval(s*u,y,z+sign*(u<.51?.012:-.014),.012,.012,.007,bright)
-   if(sign>0)block(x-s*.033,y+.019,z+.024,.019,.078,.026,ivory,.009)
+   if(sign>0){
+    // Upright plate lights recessed into the inner faces of the guards.
+    const side=x-s*.033
+    block(side,y+.019,z+.015,.026,.092,.035,rubber,.011)
+    block(side,y+.019,z+.021,.024,.087,.032,nickel,.009)
+    block(side,y+.019,z+.027,.019,.075,.025,silver,.008)
+    if(gpu)for(const h of [-.03,-.018,-.006,.006,.018,.03])
+     box(body,side,y+.019+h,z+.0385,.015,.0014,.002,ivory)
+   }
   }
  }
  plate(0,.366,2.386,-.036)
@@ -492,5 +559,5 @@ export function pv544(ctx){
  line([[-.327,.23,1.321],[-.331,.238,1.878],[-.392,.225,2.108],[-.437,.211,2.272]],.028,alloy)
  face(-.437,.211,2.273,.023,.005,black)
  body.userData.outlet=new T.Vector3(-.437,.211,2.279)
- body.userData.classicLights={front:[.557,.61,-1.917],rear:[.565,.562,2.292],reverse:[.287,.257,2.334]}
+ body.userData.classicLights={front:[beamX,beamY,-1.92],rear:[.565,.551,2.281],reverse:[.287,.257,2.334]}
 }

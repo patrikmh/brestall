@@ -436,7 +436,7 @@ function build(model,color){
  for(let s of [-1,1]){
   loft(body,zlist.map(z=>panel(z,s)),paint)
   for(let a of [-ax,ax]){
-   const lip=wagon?[[.358,-.021],[.36,.009],[.364,.02],[.371,.022],[.395,.015],[.415,.003],[.426,-.006]]:
+   const lip=wagon?[[.358,-.021],[.36,.009],[.364,old?.02:.016],[.371,old?.022:.0175],[.395,.015],[.415,.003],[.426,-.006]]:
       [[.360,-.016],[.362,.012],[.37,.016],[.39,.013],[.418,-.003]]
    let rings=[]
    for(let i=0;i<=36;i++){
@@ -445,12 +445,13 @@ function build(model,color){
      let h=.317+r*sin(q)+(wagon?archLift(old,cos(q)):0);return [s*(sideX(h)+off),h,a+r*cos(q)]}))
    }
    loft(body,rings,paint)
-   cyl(body,s*.542,.347,a,.348,.134,shadowTrim,40).rotation.z=pi/2
    const liner=Array.from({length:39},(_,i)=>{
     const t=i*pi/38,h=.317+.36*sin(t)+(wagon?archLift(old,cos(t)):0),q=a+.36*cos(t)
     return [[s*.548,h-.024,q],[s*.782,h-.012,q],[s*(sideX(h)-.002),h,q]]
    })
    loft(body,liner,gap)
+   // The inner wall ends at the floor, clear of the road and tyre.
+   loft(body,liner.map(([[x,y,z]])=>[[x,y,z],[s*.48,y,z],[s*.48,.245,z]]),gap)
   }
   if(wagon)estateStrips({body,s,old,fw,b,c,ax,loft,bright,alloy,gap,mould})
   else for(let [from,to] of old?[[-2.192,2.281]]:[[-2.176,-ax-.335],[-ax+.335,ax-.335],[ax+.335,2.191]]){
@@ -494,7 +495,7 @@ function build(model,color){
   if(R.isWebGLRenderer)for(let k of [-ax,ax]){
    const arc=Array.from({length:26},(_,j)=>{
     let a=j*pi/25,h=.317+.365*sin(a)+(wagon?archLift(old,cos(a)):0)
-    return [s*(sideX(h)+(wagon?.018:.014)),h,k+.365*cos(a)]})
+    return [s*(sideX(h)+(old?(wagon?.018:.014):.0095)),h,k+.365*cos(a)]})
    tube(body,arc,old?.0058:.008,old?alloy:mould)
   }
 
@@ -2106,7 +2107,7 @@ function sit(dt,a){
  film.lens.set(0,0,0,0)
  cockpit.enter(body,{color:cars[choice].paint.color.getHex(),boost:charged(trim),diesel:chassis.engine.diesel})
  cockpit.aim(cam,dt,{mode:seat,slide:a-yaw,side:-speed*omega,push:chassis.ax,shake:rig.shake,motion:rig.intensity})
- cockpit.update(dt,{kmh:speed*3.6,rpm,bar:charged(trim)?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
+ cockpit.update(dt,{reverse,signal,kmh:speed*3.6,rpm,bar:charged(trim)?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
 }
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
 const spinLamp=$('spinLamp')

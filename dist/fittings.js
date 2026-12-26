@@ -167,6 +167,14 @@ function pen(c,lit){
    if(name==='park'){for(const e of [-1,1]){half(1,e>0?0:180,e>0?180:360);for(const a of [-35,0,35])l([e*1.6*cos(rad(a)),1.6*sin(rad(a)),e*3*cos(rad(a)),3*sin(rad(a))],.4)}}
    if(name==='sun'){half(1.2,0,360);for(let a=0;a<360;a+=45)l([1.9*cos(rad(a)),1.9*sin(rad(a)),2.9*cos(rad(a)),2.9*sin(rad(a))],.45)}
    if(name==='fan'){for(let a=0;a<360;a+=90){c.save();c.rotate(rad(a));c.fillStyle=color;c.beginPath();c.ellipse(0,-1.7,.95,1.4,.5,0,2*PI);c.fill();c.restore()}}
+   if(name==='washer'){
+    p.sign('wiper',0,.8,.86,color)
+    for(const a of [-1,1])l([a*.5,-1,a*.8,-2.5,a*1.6,-2.8,a*2.15,-2.1],.38)
+   }
+   if(name==='tailWiper'){
+    l([-3,-2.4,3,-2.4,3,2.4,-3,2.4],.5,true)
+    l([1.7,1.9,-1.5,-1.6],.55)
+   }
    if(name==='wiper'){l([-3.4,1.8,-2.6,-1.8,2.6,-1.8,3.4,1.8],.42,true);l([1.4,1.6,-1.4,-1.1],.5);half(3,-25,28)}
    if(name==='horn'){l([-2.6,-.8,-1,-.8,2.4,-2.2,2.4,2,-1,.7,-2.6,.7],.45,true);l([-1.4,.8,-1,2.2,.2,2.2],.45)}
    if(name==='turn'){for(const e of [-1,1])l([e*.5,-.7,e*1.8,-.7,e*1.8,-1.7,e*3.6,0,e*1.8,1.7,e*1.8,.7,e*.5,.7],.4,true)}

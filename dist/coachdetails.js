@@ -152,7 +152,7 @@ export function estateStrips({body,s,old,fw,b,c,ax,loft,bright,alloy,gap,mould})
     const d=old?.016:.024
     return profile.map(([a,x])=>{
      const y=h+a*d*(.83+.17*f)
-     const outer=flankWidth(old,z,y)-.002
+     const outer=flankWidth(old,z,y)-(old?.002:.0042)
      return [s*(outer+x*f),y,z]
     })
    })

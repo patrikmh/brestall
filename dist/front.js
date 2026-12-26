@@ -145,9 +145,11 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
   const old=model<500,gw=old?.734:.641,hh=old?.276:.28,cy=.671
   const [main,spot]=lenses[old?1:0],grilleStart=body.children.length
   if(gpu){
-   const gl=mesh(body,badgeGeometry('GL',.067,.029),old?silver:chrome,-gw*.32,.598,-2.4595)
-   gl.rotation.y=pi
-   rounded(body,-gw*.32,.598,-2.457,.077,.037,.006,shadowTrim,.003)
+   if(old){
+    const gl=mesh(body,badgeGeometry('GL',.067,.029),silver,-gw*.32,.598,-2.4595)
+    gl.rotation.y=pi
+    rounded(body,-gw*.32,.598,-2.457,.077,.037,.006,shadowTrim,.003)
+   }
    for(let j=0;j<4;j++)box(body,0,.578+j*.071,-2.445,gw-.011,.004,.006,rubber)
   }
   // Painted leading return, gasket, chrome surround and deep recess.
@@ -161,8 +163,8 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
   for(let i=0;i<count;i++){
    let x=(i-(count-1)*.5)*gw/count
    box(body,x,cy,-2.449,.0083,hh-.002,.013,smoked)
-   box(body,x,cy,-2.456,old?.0031:.0021,hh-.004,.003,old?alloy:graphite)
-   if(gpu)box(body,x-.0027,cy+.001,-2.457,old?.00113:.00083,hh-.008,.002,old?silver:alloy)
+   box(body,x,cy,-2.456,.0031,hh-.004,.003,alloy)
+   if(gpu)box(body,x-.0027,cy+.001,-2.457,.00113,hh-.008,.002,silver)
   }
   for(let s of [-1,1]){
    rounded(body,s*(gw*.5+.011),cy,-2.445,.012,hh+.024,.022,silver,.005)
@@ -171,10 +173,12 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
   rounded(body,0,.51,-2.396,gw+.058,.035,.038,old?alloy:mould,.006)
   let ang=-Math.atan2(hh-.012,gw-.016),span=Math.hypot(gw-.016,hh-.012)
   rounded(body,0,cy,-2.46,span,.028,.008,smoked,.003).rotation.z=ang
-  rounded(body,0,cy,-2.466,span,.022,.009,silver,.003).rotation.z=ang
-  rounded(body,0,cy+.007,-2.471,span-.005,.003,.004,silver,.001).rotation.z=ang
+  rounded(body,0,cy,-2.466,span,.022,.009,old?silver:graphite,.003).rotation.z=ang
+  for(const y of old?[.007]:[-.008,.008]){
+   rounded(body,0,cy+y,-2.471,span-.005,old?.003:.005,.004,silver,.001).rotation.z=ang
+  }
   // Square iron mark. The ring and arrow stand proud of the enamel.
-  let badge=old?.084:.079
+  let badge=old?.084:.071
   rounded(body,0,cy,-2.477,badge+.009,badge+.012,.016,mould,.006,2)
   rounded(body,0,cy,-2.484,badge+.003,badge+.005,.008,bright,.003,2)
   let cap=mesh(body,new T.PlaneGeometry(badge,badge),new T.MeshBasicMaterial({map:shield}),0,cy,-2.489)
@@ -198,16 +202,18 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
   }
   for(const s of [-1,1]){
    const id=s===-1?0:1,amber=lenses[old?1:0][2+2*id],white=lenses[old?1:0][3+2*id]
-   const {lx,mid,bottom,face,section}=lensesAtWing({body,loft,old,fw,s,gw,main,amber,white,gpu,powerBeam,blink:turns[id],
+   const {lx,mid,bottom,face,section,divider,foot,top}=lensesAtWing({body,loft,old,fw,s,gw,main,amber,white,gpu,powerBeam,blink:turns[id],
     paint,gap:shadowTrim,rubber,mould,bright,alloy,chrome,graphite})
    const hotSpot=lensFlare(body,s*lx,mid,-2.511,.93,.42,0xffdeb7,.244)
    if(s>0)body.userData.rear.head=hotSpot.position
    hot.push([hotSpot,false])
    if(gpu){
-    const mount=section(old?.776:.774,.001)[2]
-    const bolt=cyl(body,...mount,.0045,.004,alloy,9)
-    bolt.rotation.x=pi*.5
-    cyl(body,mount[0],mount[1],mount[2]-.002,.0017,.002,mould,6).rotation.x=.5*pi
+    // Three fasteners on the two-colour 240 corner lens.
+    for(const [y,i] of old?[[foot+.023,0],[divider,3],[top-.023,0]]:[[.774,2]]){
+     const [x,,z]=section(y,.0015)[i],cx=x+(i===0?s*.014:0)
+     cyl(body,cx,y,z,.0045,.004,alloy,9).rotation.x=pi*.5
+     cyl(body,cx,y,z-.002,.0017,.002,mould,6).rotation.x=pi*.5
+    }
    }
    // The blade lies against the raked glass on both ends.
    const point=(u,y,depth)=>face(bottom+y,u,depth)
@@ -224,7 +230,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
     for(let d=-3;d<=3;d++)box(body,s*(x+.016),h,z+.008*d,.001,.026,.0011,0x96400b)
     box(body,s*(x+.016),h+.013,z,.001,.0016,.055,0xffcb71)
    }
-   repeaters.push([lensFlare(body,s*.797,old?.59:.583,-2.467,.406,.297,0xff7211,0,s*.47,-1),s])
+   repeaters.push([lensFlare(body,s*.797,(foot+divider)*.5,-2.467,.406,.297,0xff7211,0,s*.47,-1),s])
    repeaters.push([lensFlare(body,s*(x+.043),h,z,.34,.211,0xff7111,0,s,0),s])
    if(!gpu&&model===745){
     const x=s*.278

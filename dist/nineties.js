@@ -1,15 +1,17 @@
 // Nominal dimensions in metres. Ride height and tyre radii are tuned
 // for the snow surface, with both axles centred around the origin.
-const p80={fwd:true,base:2.665,width:1.760,frontTrack:1.52,rearTrack:1.47,rolling:.31,year:1995,engine:'B5254',bPost:.28,tyre:.205}
+// Nose is measured from the axle midpoint. FIA 5534/5512 for the
+// facelift P80 shells and Swiss type sheets 1V5078/1V5079 for the 940.
+const p80={fwd:true,base:2.664,width:1.761,nose:2.314,frontTrack:1.52,rearTrack:1.47,rolling:.31,year:1995,engine:'B5254',bPost:.28,tyre:.205}
 const nine={fwd:false,base:2.77,width:1.75,frontTrack:1.471,rearTrack:1.46,rolling:.317,year:1995,engine:'B230',bPost:.242,tyre:.195}
 export const nineties={
- 940:{...nine,length:4.871,height:1.41,opening:[.889,1.36],paint:14,km:276940,
+ 940:{...nine,nose:2.378,length:4.871,height:1.41,opening:[.889,1.36],paint:14,km:276940,
   tip:'Styr in och ge ett kort gaspådrag. Fånga bakänden med lite motstyrning och håll sedan jämn gas.'},
- 945:{...nine,length:4.844,height:1.435,opening:[.889,1.385],paint:13,km:352945,
+ 945:{...nine,nose:2.377,length:4.844,height:1.435,opening:[.889,1.385],paint:13,km:352945,
   tip:'Den tunga kombin behöver lite fart in i svängen. Styr emot tidigt och låt bakänden pendla tillbaka.'},
- 850:{...p80,length:4.66,height:1.415,opening:[.946,1.365],paint:15,km:189850,
+ 850:{...p80,length:4.672,height:1.415,opening:[.946,1.365],paint:15,km:189850,
   tip:'Lätta på gasen när du styr in. Dra handbromsen kort och ge lite gas när du släpper den så att framhjulen drar bilen ur sladden.'},
- 855:{...p80,length:4.71,height:1.445,opening:[.946,1.395],paint:12,km:246855,
+ 855:{...p80,length:4.720,height:1.445,opening:[.946,1.395],paint:12,km:246855,
   tip:'Sväng in och dra handbromsen kort. Släpp när bakänden börjar rotera. Styr mot utgången och låt framhjulen dra kombin rak.'}
 }
 
