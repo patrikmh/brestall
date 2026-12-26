@@ -20,7 +20,7 @@ const defaults=models.map((id,i)=>winterModels[id]?.paint??nineties[id]?.paint??
 export const factoryPaint=defaults.map(index=>palette[index][1])
 // Group the two body styles together without moving a saved garage slot.
 const displayOrder=[...winterOrder,940,945,850,855,744,745,244,245,144,145,544]
-export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),finds=null,onPause,onResults=()=>{},seats=true}){
+export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onPedalFeel,onCamera,jump,best=()=>({}),finds=null,onPause,onResults=()=>{},seats=true}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -31,9 +31,10 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  let motion=[0,1,2].includes(config.motion)?config.motion:reduce?0:1
  let vibration=[0,1,2,3].includes(config.vibration)?config.vibration:reduce?0:2
  const colors=cars.map((v,i)=>palette[config.colors?.[i]]?config.colors[i]:defaults[i])
+ let pedalFeel=[0,1,2].includes(config.pedalFeel)?config.pedalFeel:0
  let tach=config.tach===true
  let camera=[0,1,2,3,4].includes(config.camera)&&(seats||config.camera<3)?config.camera:1
- const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,camera,vibration}))}catch{}}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,camera,vibration,pedalFeel}))}catch{}}
  function buttons(id,list,act){
   return list.map((name,i)=>{
    let b=document.createElement('button');b.textContent=name;b.onclick=()=>act(i)
@@ -67,6 +68,18 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  buttons('chaseModes',['Nära','Följ','Överblick',...seats?['Förarplats','Vid rutan']:[]],changeCamera)
  onCamera(camera);select('chaseModes',camera)
  buttons('motion',['Av','Normal','Stark'],i=>{motion=i;onMotion(i);select('motion',i);save()})
+ function setPedalFeel(i){
+  pedalFeel=i
+  onPedalFeel?.(i)
+  select('pedalFeel',i)
+  $('pedalHint').textContent=[
+   'Längre rörelse med extra precision vid lätt gas och broms.',
+   'Medellång rörelse och lite mjukare respons nära mitten.',
+   'Kort rörelse med jämn respons hela vägen.'
+  ][i]
+ }
+ buttons('pedalFeel',['Mjuk','Normal','Direkt'],i=>{setPedalFeel(i);save()})
+ setPedalFeel(pedalFeel)
  const test=$('tryVibration'),target=$('vibrationTarget')
  function syncFeedback(){
   if(!feedback)return

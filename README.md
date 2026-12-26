@@ -32,7 +32,7 @@ Skillnaden är störst på blankis och tonar bort på bar asfalt. När du lätta
 
 ## Starta spelet
 
-Version 58 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och tre banor. Instrumenten har mindre reflexer i dagsljus. Spelet laddar nu samma version av modulerna för [Ämmern](#ämmern-i-version-56) och de andra banorna i både huvudsidan, ljudtråden och reservrenderaren. Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 59 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och tre banor. På mobilen kan du nu [ställa in känsligheten för gas och broms](#dubbla-spakar). Instrumenten har mindre reflexer i dagsljus. Spelet laddar nu samma version av modulerna för [Ämmern](#ämmern-i-version-56) och de andra banorna i både huvudsidan, ljudtråden och reservrenderaren. Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -433,9 +433,12 @@ Tiderna är mätta i version 37 från startplatsen Parkeringen rakt mot affären
 ## Dubbla spakar
 
 - **Vänster spak** styr i sidled. Dra från mitten för små korrigeringar eller tryck direkt på en pil för stort utslag. När du släpper återgår spaken till mitten.
-- **Höger spak** ger mer gas ju längre upp du drar och bromsar när du drar nedåt. Håll kvar nedåt i 0,4 sekunder när bilen har stannat för att backa.
+- **Höger spak** ger gas uppåt och bromsar nedåt. Börja i mitten för att dosera med tummen. Mätaren ovanför spaken visar utslaget i procent. Tryck direkt på en pil för fullt utslag.
+- **Backa på mobilen** genom att hålla minst 50 % broms i 0,4 sekunder när bilen står still. Lätta sedan för att backa långsamt. Med lätt broms från början ligger backen kvar urkopplad.
 - **På dator** syns inga reglage på skärmen. De kommer fram när du rör en pekskärm och försvinner igen när du använder tangentbord eller mus.
 - **HAND** drar handbromsen. Du kan också glida från gasspaken till HAND med höger tumme och tillbaka igen. Då kan du styra med vänster tumme hela tiden.
+
+Öppna väderknappen och välj **Gas och broms på pekskärm** under **Körmiljö**. **Mjuk** är förvalt och ger extra precision nära mitten. **Normal** har kortare slag och **Direkt** är kortast med jämn respons hela vägen. Valet sparas i webbläsaren och påverkar bara pekskärmen.
 
 Styrningen blir lugnare nära mitten när farten ökar. När bakänden släpper kan du snabbare styra emot. Kameran följer färdriktningen genom sladden. Öppna inställningarna med V eller väderknappen och välj Av, Normal eller Stark under **Fartkänsla**.
 

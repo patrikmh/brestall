@@ -2022,7 +2022,10 @@ speed=hypot(u,l);kilometres[choice]+=speed*dt*.001;slip=atan2(l,max(1.6,abs(u)))
 if(!stop||gas||hand){delayR=0;reverse=false}
 else if(!reverse){
  // A broadside slide can have next to no forward velocity.
- delayR=u<.22&&abs(l)<.65?delayR+dt:0
+ // A resting thumb can hold the car on the brake. A deliberate pull
+ // engages reverse, then even light pressure can be used to creep back.
+ const request=sticks.pedal>=0||Math.round(pressure*100)>=50||controls?.brake>.01
+ delayR=request&&u<.22&&abs(l)<.65?delayR+dt:0
  reverse=delayR>=.4
 }
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
@@ -2465,7 +2468,7 @@ function drawFrame(dt){
 }
 
 select(max(0,models.indexOf(parked.model)))
-garage=openGarage({cars,feedback,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>{rig.view=i>2?0:i;seat=max(0,i-2)},seats:!!cockpit,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
+garage=openGarage({cars,feedback,onPedalFeel:sticks.setPedalFeel,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>{rig.view=i>2?0:i;seat=max(0,i-2)},seats:!!cockpit,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
 $('albumLink').onclick=album.open;$('contests').onclick=garage.openTrials;menu.results();decorate()
 // The lake from above, in a corner of the picture.
 const overview=atLake?lakeMap({get:$}):null

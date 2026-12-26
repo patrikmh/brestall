@@ -84,6 +84,25 @@
 #driveBase .mark svg{height:.82em;width:1em}
 #driveBase[data-sign="minus"]{--lit:#ff9076}
 .stick-base[data-sign="plus"] .plus,.stick-base[data-sign="minus"] .minus{color:var(--lit)}
+/* Keep the reading above the thumb and entirely to the right of HAND.
+   The dial still owns the centre even on a narrow phone. */
+#pedalMeter{
+ position:absolute;pointer-events:none;right:var(--edgeR);bottom:calc(var(--floor) + 1.22*var(--diam));
+ width:min(8.4em,calc(1.09*var(--diam) - var(--button)*.5 - 5px));
+ display:grid;gap:.32em;padding:.35em .32em .4em;border:1px solid #c5dcf357;border-radius:6px;
+ color:#e4f2ff;background:linear-gradient(#1b2b40ef,#08101def);
+ box-shadow:inset 0 1px 0 #edf8ff1a,0 2px 6px #02091666;
+ font-size:clamp(11px,calc(var(--diam)*.103),18px);font-variant-numeric:tabular-nums;
+ line-height:1.12;text-align:center;white-space:nowrap
+}
+#pedalMeter[data-sign="plus"]{color:#ffc060}
+#pedalMeter[data-sign="minus"]{color:#ff9981}
+.pedal-track{position:relative;height:max(4px,.32em);border-radius:2px;overflow:hidden;background:#445367}
+.pedal-track::after{
+ content:"";position:absolute;inset:0;
+ background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#0b1424 calc(25% - 1px) 25%)
+}
+#pedalLevel{display:block;height:100%;background:currentColor;transform-origin:left;transform:scaleX(0)}
 #hud #hand{
  position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3%;
  bottom:calc(var(--floor) + 1.1*var(--diam) - var(--button)*.5);
@@ -129,3 +148,9 @@ html:not(.fingers) #spinLamp{left:var(--edgeL);bottom:var(--floor);transform:non
 }
 /* The signs then hang below the buttons and not below the instruments. */
 html:not(.fingers) :is(#trial,#feat){--under:calc(max(env(safe-area-inset-top),15px) + 43px)}
+
+/* The response choice applies only to the pedal on a touch screen. */
+html:not(.fingers) :is(#pedalLabel,#pedalFeel,#pedalHint){display:none}
+#pedalFeel button{min-height:44px}
+#pedalFeel button:focus-visible{outline-color:var(--accent);outline-offset:-3px}
+#pedalHint{margin:8px 0 0;color:#c7d7e9;font-size:14px;line-height:1.3}
