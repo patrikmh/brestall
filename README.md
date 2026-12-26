@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 49 är spelklar i `dist/`. Nyast är [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 50 är spelklar i `dist/`. Nyast är [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -360,6 +360,7 @@ Tiderna är mätta i version 37 från startplatsen Parkeringen rakt mot affären
 
 - **Vänster spak** styr i sidled. Dra från mitten för små korrigeringar eller tryck direkt på en pil för stort utslag. När du släpper återgår spaken till mitten.
 - **Höger spak** ger mer gas ju längre upp du drar och bromsar när du drar nedåt. Håll kvar nedåt i 0,4 sekunder när bilen har stannat för att backa.
+- **På dator** syns inga reglage på skärmen. De kommer fram när du rör en pekskärm och försvinner igen när du använder tangentbord eller mus.
 - **HAND** drar handbromsen. Du kan också glida från gasspaken till HAND med höger tumme och tillbaka igen. Då kan du styra med vänster tumme hela tiden.
 
 Styrningen blir lugnare nära mitten när farten ökar. När bakänden släpper kan du snabbare styra emot. Kameran följer färdriktningen genom sladden. Öppna inställningarna med V eller väderknappen och välj Av, Normal eller Stark under **Fartkänsla**.

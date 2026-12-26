@@ -118,3 +118,14 @@
 @media(max-aspect-ratio:5/4){
  #spinLamp{left:50%;bottom:calc(var(--floor) + .42*var(--diam))}
 }
+
+/* With a keyboard, a mouse or a gamepad there are no controls on the screen,
+   and the instruments get their room. See fingers() in thumbsticks.js. */
+html:not(.fingers) :is(.stick-zone,#hud #hand){display:none}
+html:not(.fingers) #hud{--room:calc(100vw - 2*max(var(--edgeL),var(--edgeR)) - 130px)}
+html:not(.fingers) #spinLamp{left:var(--edgeL);bottom:var(--floor);transform:none}
+@media (max-aspect-ratio:5/4){
+ html:not(.fingers) #dial{top:auto;bottom:var(--floor)}
+}
+/* The signs then hang below the buttons and not below the instruments. */
+html:not(.fingers) :is(#trial,#feat){--under:calc(max(env(safe-area-inset-top),15px) + 43px)}
