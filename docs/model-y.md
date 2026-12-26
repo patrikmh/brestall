@@ -60,3 +60,9 @@ Fronten har ett indraget luftintag under skylten. Tre vågräta lameller löper 
 | [Caradisiac, släckta lampor](https://images.caradisiac.com/images/9/7/8/2/219782/S0-la-tesla-model-y-standard-presentee-au-salon-de-bruxelles-2026-868073.jpg) | Infälld EU-skylt, reflexer, lock till bogserögla och nedre stötfångarens välvda kant. |
 
 Spelet tänder bromsljuset i ljusledarens yttre del och i det höga mittfältet. Backljus och blinkers har egna fönster nedanför den vågräta armen. Fördelningen mellan funktionerna är en uppskattning eftersom bilderna inte visar varje ljusfunktion separat. Mittlisten är mörk även när positionsljusen lyser. Det lilla kamerahuset under listen är en detalj i karossen.
+
+Ljusledarens sidoväggar går in i det mörka lykthuset så att ljuset sitter ihop med karossen även snett bakifrån. Skylten sitter mot hållaren i stötfångarens försänkning.
+
+I Caradisiacs bakvy är glaset omkring 220 pixlar brett. Bakrutan sitter längre från kameran än stötfångaren, så bredden är uppskattad. I modellen är det synliga glaset 1 134 mm brett upptill och smalnar av till 1 034 mm mellan de rundade nederhörnen. Tätningen följer samma kontur som glaset och bakluckans lackerade sidor.
+
+Det höga bromsljuset följer bakrutans välvning nära överkanten. Under det löper 14 värmetrådar mellan två lodräta ledare. Antal och tjocklek är visuella modellval. WebGL visar trådarna och bromsljuset genom glaset. CPU-versionen ritar dem på den synliga sidan av den ogenomskinliga rutan.

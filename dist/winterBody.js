@@ -1,5 +1,6 @@
 import {frontProfiles,fitFront} from './winterFront.js'
 import {fitRear,rearProfiles} from './winterRear.js'
+import {heatedScreen} from './winterLenses.js'
 
 // Side elevations fitted to wheelbase-scaled drawings and photographs.
 // +z aft, metres from axle midpoint. See docs/stolpar.md for the landmarks.
@@ -78,7 +79,9 @@ export function winterBody(ctx){
  const flare=z=>unit(1-abs(abs(z)-ax)/(arch+.09))
  const side=(s,z,y,out=0)=>{
   const t=unit((y-.19)/(top(z)-.19))
-  return [s*(w-.014-taper(z)+.012*flare(z)-.043*(1-t)**6-.034*t**10+out),y,z]
+  // Tuck the rear quarter into the rolled apron below the bright bumper.
+  const tuck=(old?.065:.02)*unit((z-r+.32)/.32)**2*unit((tail.bar[0]-y)/.12)**2
+  return [s*(w-.014-taper(z)+.012*flare(z)-.043*(1-t)**6-.034*t**10-tuck+out),y,z]
  }
  const cap=(z,u)=>[half(z)*u,top(z)+.024*(1-u*u),z]
  const q=z=>abs(abs(z)-ax),floor=z=>q(z)<=arch+1e-6?rolling+sqrt(max(0,arch*arch-q(z)**2)):
@@ -123,10 +126,15 @@ export function winterBody(ctx){
    block(x+s*.015,y+.008,z,.023,.023,.148,old?bright:bmw||glt?mould:paint,.009)
    if(gpu)cyl(body,x+s*.024,y-.01,z+.065,.008,.007,alloy,12).rotation.z=PI/2
   }
-  if(s===(ascona||sierra||glt?-1:1)){
-   const z=min((ax+arch+r)*.5,r-tail.lamp[4]-.125),y=.68
-   if(bmw||benz||granada||volvo)pipe([[-1,-1],[-1,1],[1,1],[1,-1]].map(([u,v])=>mark(z+.084*u,y+.063*v)),.0026,gap,true)
-   else pipe(span(0,2*PI,24,t=>mark(z+.082*cos(t),y+.074*sin(t))),.0026)
+  if(s===(volvo||sierra||glt?-1:1)){
+   const z=ascona?1.342:volvo?1.754:min((ax+arch+r)*.5-(bmw?.092:0),r-tail.lamp[4]-.125)
+   const y=ascona||volvo?.788:bmw?.748:.68
+   if(bmw||benz||granada||volvo||ascona){
+    const l=ascona?.075:.083,h=volvo?.071:.063,radius=volvo?.023:ascona?.016:.009
+    const corners=[0,1,2,3].flatMap(i=>span(i*PI/2,(i+1)*PI/2,4,t=>
+     mark(z+(i===0||i===3?1:-1)*(l-radius)+radius*cos(t),y+(i<2?1:-1)*(h-radius)+radius*sin(t))))
+    pipe(corners,.0024,gap,true)
+   }else pipe(span(0,2*PI,24,t=>mark(z+.082*cos(t),y+.074*sin(t))),.0026)
   }
   // Hinge and door mirror. The glass is set into the back of the cowl.
   const mz=p.frontGlass[0]+.067,ym=band(mz)+.065,mw=benz&&s===1?.135:.176
@@ -144,7 +152,8 @@ export function winterBody(ctx){
   for(const s of sides){
    const path=(z,extra=0)=>{
     const x=mix(nose.fold[0],nose.fold[1],unit((z-f)/(A-f)))
-    return cap(z,s*((start===f?x/half(z):.847)+extra))
+    const lid=tail.lid?mix(.847,tail.lid/half(r),unit((z-C)/(r-C))):.847
+    return cap(z,s*((start===f?x/half(z):lid)+extra))
    }
    seal(zz.map(z=>start===f?cap(z,s*.968):path(z)))
    if(start===f)strip(zz.map(z=>(s>0?[-.009,-.031,-.073]:[-.073,-.031,-.009]).map((e,i)=>{
@@ -258,12 +267,21 @@ export function winterBody(ctx){
  }
  for(const d of sides){
   const P=(u,t)=>windshield(d,u,t)
-  strip(rows.map(t=>span(-1,1,24,u=>P(u,t))),glass)
+  const pane=strip(rows.map(t=>span(-1,1,24,u=>P(u,t))),glass)
+  if(d>0&&!gpu)heatedScreen(pane,rows)
   for(const s of sides){
    pipe(rows.map(t=>P(s,t)),.011,mould)
    pipe(span(-1,1,24,u=>P(u,(s+1)/2)),.009,mould)
   }
-  if(d>0&&gpu)for(let j=1;j<12;j++)pipe(span(-.93,.93,14,u=>P(u,j/12)),.00085,steel)
+  if(d>0&&gpu){
+   const heater=std(0x51392e,.58,.13,{side:T.DoubleSide})
+   const inside=(u,t)=>{
+    const [x,y,z]=P(u,t)
+    return [x,y-.001,z-.0014]
+   }
+   for(let j=1;j<12;j++)strip(span(-.93,.93,24,u=>[-.0016,.0016].map(d=>inside(u,j/12+d))),heater)
+   for(const s of sides)strip(rows.map(t=>[.924,.935].map(u=>inside(s*u,t))),heater)
+  }
   if(d<0)for(const offset of benz?[-.58]:[-.84,.013]){
    const sweep=benz?1.04:.769
    pipe([P(offset+sweep*.94,.005),P(offset+sweep*.65,.055),P(offset+sweep*.46,.088)],.008,mould)

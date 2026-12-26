@@ -209,6 +209,52 @@ function checkBody(ctx,tag){
 }
 
 // Confirm actual bulb placement from behind and across the rear corner.
+// A lamp can have the correct material and still shine round the corner.
+// The middle of the reflector must be directly behind its halo on the lid.
+function checkOptics(hit,name,model,gpu,tag){
+ const {object,uv}=hit
+ if(model!==2026){
+  assert.ok(Math.abs(uv.x-.5)<.027&&Math.abs(uv.y-.5)<.035,tag+' bulb off centre '+uv.toArray())
+ }
+ if(gpu)return
+ const {lens}=object.userData,m=object.material
+ assert.equal(typeof lens,'function',tag+' missing lens')
+ const old=m.emissiveIntensity
+ const sample=level=>{
+  m.emissiveIntensity=level
+  const image=lens(),{data,width,height}=image
+  assert.equal(image,lens(),tag+' allocated another lens for the same frame')
+  const mid=4*((height>>1)*width+(width>>1))
+  assert.equal(data[mid+3],255,tag+' missing lamp centre')
+  return data.slice(mid,mid+3)
+ }
+ const off=sample(.04),on=sample(4)
+ m.emissiveIntensity=old
+ const luminance=([r,g,b])=>.213*r+.715*g+.072*b
+ assert.ok(luminance(on)>luminance(off)+30,tag+' no response at filament')
+ if(name==='turn'){
+  assert.ok(on[0]>on[2]+70&&on[1]>on[2]+40,tag+' amber flasher')
+  if(model===960||model===2026)assert.ok(off[2]>off[0],tag+' clear lens when off')
+ }
+ if(name==='reverse')assert.ok(on[2]>195,tag+' white reverse light')
+}
+
+// Sight lines over the parcel shelf, wiper and wing. In WebGL only the
+// transparent glass can be closer to the camera than the high stop light.
+function checkHighStop({body,gpu,glass,model},tag){
+ const stop=body.userData.stop
+ assert.equal(!!stop,![360,1079,1083].includes(model),tag+' high stop fitment')
+ if(!stop)return
+ const target=new T.Box3().setFromObject(stop,true).getCenter(new T.Vector3())
+ for(const x of [-.079,0,.079])for(const [side,v] of [[0,0],[.5,.51],[-.6,.81]]){
+  const dir=new T.Vector3(-side,-v,-1).normalize()
+  const ray=new T.Raycaster(target.clone().setX(x).addScaledVector(dir,-2),dir)
+  const hit=ray.intersectObject(body,true).find(h=>!gpu||h.object.material!==glass)
+  assert.ok(hit?.object===stop,tag+' high brake lamp hidden from '+[x,side,v])
+ }
+ if(!gpu)assert.equal(typeof stop.userData.lens,'function',tag+' high stop diffuser')
+}
+
 // Test the material that faces the camera, not just the lamp's bounds.
 function checkRear(ctx,tag){
  const {body,model,red,brakeChamber,backChamber,indicators,gpu,spec}=ctx
@@ -238,6 +284,7 @@ function checkRear(ctx,tag){
     const what=tag+' '+name+' side '+s+' slope '+slope
     assert.ok(hits[0]?.object.material===material,what+' obscured')
     assert.ok(Math.abs(hits[0].distance-2)<.001,what+' glow off lens')
+    if(!slope)checkOptics(hits[0],name,model,gpu,what)
     const backing=hits.find(h=>h.object!==hits[0].object)
     const depth=backing?.distance-hits[0].distance
     assert.ok(depth>.0003&&depth<.035,what+' missing or intersecting backing '+depth)
@@ -343,6 +390,7 @@ for(const model of winterOrder)for(const gpu of [false,true]){
  checkBody(ctx,tag)
  checkFront(ctx,tag)
  checkRear(ctx,tag)
+ checkHighStop(ctx,tag)
  if(gpu)checkWheels(ctx,tag)
 }
 console.log('PASS nine winter cars · CPU/GPU geometry, pillar sections, belt anchors, lamp fit and circuits, plates, wheel clearance and dimensions')

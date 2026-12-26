@@ -72,6 +72,7 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
   }
   const flap=text==='mudflap'
   const label=flap?'VOLVO':text,oval=text==='Ford'&&(front||winterModels[model])
+  const sierra=model===1089&&text.startsWith('SIERRA')
   const map=canvas(512,flap?248:96,(c,w,h)=>{
    c.clearRect(0,0,w,h)
    if(flap){
@@ -81,7 +82,7 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
     c.moveTo(351,18);c.lineTo(320,18);c.stroke()
     c.fillRect(22,82,w-44,96)
    }
-   c.font=flap?'900 76px Georgia, serif':script||oval?'italic bold 90px Georgia, serif':'bold 92px Arial,sans-serif'
+   c.font=flap?'900 76px Georgia, serif':script||oval||text==='Ghia'?'italic bold 90px Georgia, serif':sierra?'italic bold 92px Arial,sans-serif':'bold 92px Arial,sans-serif'
    c.textBaseline='middle';c.textAlign='center'
    c.translate(w*.5,h*.54);c.scale((w-(flap?83:21))/c.measureText(label).width,1)
    if(script||text==='VOLVO'||text==='850'||hood||(!front&&!flap&&!oval&&winterModels[model])){
@@ -89,6 +90,10 @@ export function classicTrim({body,T,model,box,rounded,gpu,mesh,canvas,std,gap,br
     c.fillStyle=text==='B18'?'#d82d23':'#fff9ea'
    }else c.fillStyle=oval?'#fffef2':'#141618'
    c.fillText(label,0,0)
+   if(model===1300&&text==='24V'){
+    c.fillStyle='#ff4230'
+    c.fillText('V',(c.measureText(label).width-c.measureText('V').width)*.5,0)
+   }
   })
   map.anisotropy=4
   place(new T.PlaneGeometry(width,height),std(0xffffff,.48,.12,{map,alphaTest:.4}),.002)

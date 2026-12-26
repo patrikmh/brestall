@@ -1,3 +1,5 @@
+import {fitGuideLenses} from './winterLenses.js'
+
 // European Model Y RWD (Standard). Axle midpoint at the origin, +z aft.
 // Section heights are photo estimates. See docs/model-y.md for datums.
 // Shared with the cockpit, in the same order as winterShapes.bFrame.
@@ -164,7 +166,7 @@ export function modelY(ctx){
  const tip=(dir,u)=>face(dir,u,upper(dir,u))
  const aftHalf=[...span(0,.676,gpu?20:14),...span(.69,.961,gpu?30:19),.974,.985,.993,.998,1]
  const across=[...aftHalf.slice(1).reverse().map(t=>-t),...aftHalf]
- const hStep=[...new Set([.357,.487,.516,.547,.59,.616,.64,.81,.883,.899,.966,1.028,1.059,
+ const hStep=[...new Set([.357,.487,.516,.547,.59,.616,.64,.688,.74,.781,.81,.85,.883,.899,.93,.966,1.028,1.059,
   1.15,...rearY.filter(h=>h>.357)])].sort((a,b)=>a-b)
  const tail=(u,y,d=0)=>face(1,u,y,d)
  // The painted tailgate and the bumper meet exactly along the same
@@ -230,8 +232,10 @@ export function modelY(ctx){
  // through the bend. Inner edge first. The stop lamp fills the outer rib.
  const guide=(s,t,v,d=.016)=>{
   const k=cl(t-1)*PI/2,l=cl(t-2)
-  const a=.775+(.064+.053*v)*sin(k)+.016*l-.081*(1-cl(t))
-  const y=1.003+(.021+.021*v)*cos(k)-.103*l
+  // The head and foot of the guide have a rolled edge under the cover.
+  const roll=(2*v-1)**4
+  const a=.775+(.064+.053*v)*sin(k)+.016*l-(.081-.003*roll)*(1-cl(t))
+  const y=1.003+(.021+.021*v)*cos(k)-.103*l+.003*roll*l**8
   return tail(s*a,y,d)
  }
  const joint=y=>.623+.068*ease((y-.54)/.406)
@@ -278,16 +282,24 @@ export function modelY(ctx){
   bead(span(0,.877,38,t=>tail(s*t,shoulder(t),.007)),.004,satin)
   bead(span(0,.465,22,t=>tail(s*t,rail(t),.012)),.004,satin)
   for(const u of [.199,.342])bead(span(.219,.304,8,h=>tail(s*u,h,.012)),.002,piano)
-  const centre=t=>.5-.006*t
-  const edgeRadius=t=>.011*sqrt(cl((t-.391)/.041))*sqrt(cl((.733-t)/.03))
+  const centre=t=>.5-.006*t-.004*ease((t-.668)/.07)
+  const edgeRadius=t=>.012*sqrt(cl((t-.391)/.045))*sqrt(cl((.733-t)/.017))
   patch(.38,.738,()=>.478,()=>.516,.009,trim,24)
   patch(.391,.733,t=>centre(t)-edgeRadius(t),t=>centre(t)+edgeRadius(t),.013,unlitRed,26)
+  // Inner returns are visible past the lamp tips on the far quarter.
+  for(const sign of sides)skin(span(.391,.733,26,t=>{
+   const y=centre(t)+sign*edgeRadius(t)
+   return [.007,.013].map(d=>tail(s*t,y,d))
+  }),smoked)
   // Fit the dark trim to the tangent of the metal rather than a flat box.
   patch(0,.997,lampBottom,lampTop,.008,piano,76)
   patch(0,.687,t=>lampBottom(t)+.008,t=>lampTop(t)-.006,.011,lens,30)
   patch(.697,.924,t=>lampBottom(t)+.004,t=>lampTop(t)-.004,.011,smoked,32)
   patch(.926,.983,t=>lampBottom(t)+.003,t=>lampTop(t)-.006,.012,lens,18)
-  patch(.934,.964,t=>.975+.036*ease((t-.944)/.021),t=>1.023+.004*t,.014,smoked,12)
+  const flankLo=t=>.975+.028*ease((t-.938)/.019)
+  const flankHi=t=>1.023+.004*t
+  patch(.933,.958,t=>flankLo(t)-.002,t=>flankHi(t)+.003,.014,piano,12)
+  patch(.934,.957,flankLo,flankHi,.015,smoked,12)
   for(const edge of [lampBottom,lampTop]){
    skin(span(0,.997,78,t=>[tail(s*t,edge(t),-.003),tail(s*t,edge(t),.008)]),piano)
   }
@@ -295,22 +307,29 @@ export function modelY(ctx){
    const rows=span(0,3,36,t=>span(a,b,3,v=>guide(s,t,v,d)))
    skin(s>0?rows.reverse():rows,m)
   }
+  // Close the edges down into the black pocket. The opposite lamp is
+  // otherwise visible as a detached sliver in grazing chase views.
+  for(const v of [0,1])skin(span(0,3,36,t=>[.008,.016].map(d=>guide(s,t,v,d))),smoked)
+  for(const t of [0,3])skin(span(0,1,6,v=>[.008,.016].map(d=>guide(s,t,v,d))),smoked)
   led(0,.716,red,.016)
   led(.716,1,brakeChamber,.016)
-  patch(.695,.797,()=>.987,()=>.997,.016,indicators[s>0?1:0],14)
-  patch(.59,.673,()=>.987,()=>.997,.016,backChamber,14)
+  for(const [a,b,m] of [[.695,.797,indicators[s>0?1:0]],[.59,.673,backChamber]]){
+   patch(a-.004,b+.004,()=>.982,()=>1.002,.013,piano,14)
+   const half=t=>.005*(1-.45*cl(1-min(t-a,b-t)/.006))
+   patch(a,b,t=>.992-half(t),t=>.992+half(t),.016,m,18)
+  }
   // The tailgate ends on either side of the pockets. Its seam resumes
   // above the guide. The bumper joint runs forward to the wheel arch.
-  bead(span(.557,.976,30,y=>tail(s*joint(y),y,.001)))
+  bead(span(.557,.976,42,y=>tail(s*joint(y),y,.002)))
   bead(span(.98,1.058,7,y=>tail(s*.688,y,.014)),.003,trim)
-  bead(span(.899,1.071,16,y=>tail(s*(.924-.014*ease((y-.9)/.17)),y,.015)),.003,trim)
+  bead(span(.899,1.071,22,y=>tail(s*(.924-.014*ease((y-.9)/.17)),y,.014)),.0025,piano)
   bead(span(0,1,13,t=>tail(s*(.91-.029*t),mix(1.071,1.166,t),.0015)))
   bead([...span(0,1,18,t=>tail(s*mix(.903,1,t),.887-.24*ease(t*1.25),.002)),
    ...span(join,1.814,6,z=>flank(s,z,.647,.002))])
  }
  bead(span(0,2*PI,28,t=>tail(.477+.032*cos(t),.359+.029*sin(t),.007)),.0016,trim,true)
  // The EU plate and camera share a supported recess in the bumper.
- block(0,.426,rear-.056,.524,.136,.071,trim,.012,2)
+ block(0,.426,rear-.063,.508,.13,.048,trim,.008,2)
  block(0,.977,rear-.076,.044,.024,.021,piano,.006,2)
  mesh(body,new T.CylinderGeometry(.008,.009,.006,16),lens,0,.977,rear-.064).rotation.x=PI/2
  // Lid lettering follows the curvature of the garnish. Constructed from
@@ -327,7 +346,7 @@ export function modelY(ctx){
  // Back the plate right out to the corners where the bumper curves away.
  block(0,.496,front+.016,.482,.116,.024,mould,.004)
  plate(0,.496,front+.004,0,true)
- plate(0,.426,rear-.017)
+ plate(0,.426,rear-.034)
  body.userData.classicLights={
   front:light(1,.186,.59,.006),high:light(1,.618,.5,.006),
   rear:guide(1,2.38,.36),brake:guide(1,2.36,.86),
@@ -355,9 +374,30 @@ export function modelY(ctx){
  stripe(base+.043,header-.047,15,pane)
  frit(header-.047,header,3)
  stripe(header,hinge,18,lens)
- frit(hinge,hinge+.046,3)
- stripe(hinge+.046,deck-.084,18,pane)
- frit(deck-.084,deck,3)
+ // The backlight is narrower than the roof. Interpolate the side
+ // returns into the deck on the same perimeter used for the tailgate.
+ const rearTop=hinge+.046,rearBase=deck-.084
+ const edges=[...span(hinge,rearTop,3),...span(rearTop,end,10).slice(1),
+  ...span(end,rearBase,9).slice(1),...span(rearBase,deck,6).slice(1)]
+ const edgeU=z=>(.567-.05*cl((z-1.742)/(rearBase-1.742))**2.5)/railWidth(z)
+ const rearPane=(z,k)=>{
+  const a=abs(k),r=edgeU(z),frame=r+.016
+  const u=a<=.676?r*a/.676:a<=.69?mix(r,frame,(a-.676)/.014):
+   mix(frame,1,(a-.69)/.31)
+  return canopy(z,mix(k,Math.sign(k)*u,1-ease((z-rearBase)/(deck-rearBase))))
+ }
+ const field=(z1,z2,l,r,m)=>skin(edges.filter(z=>z>=z1&&z<=z2).map(z=>
+  across.filter(u=>u>=l&&u<=r).map(u=>rearPane(z,u))),m)
+ field(hinge,rearTop,-.676,.676,piano)
+ field(rearTop,rearBase,-.676,.676,pane)
+ field(rearBase,deck,-.676,.676,paint)
+ for(const s of sides){
+  const pair=(a,b)=>s>0?[a,b]:[-b,-a]
+  field(hinge,rearBase,...pair(.676,.69),piano)
+  field(rearBase,deck,...pair(.676,.69),paint)
+  field(hinge,deck,...pair(.69,1),paint)
+ }
+ bead(span(-.69,.69,28,u=>rearPane(rearBase,u)),.005,piano)
  // The roof liner is opaque. Rear-view mirror, camera pod, screen heater
  // and high-mounted brake light sit under glass.
  skin(span(header,hinge,12,z=>span(-1,1,12,t=>{
@@ -367,18 +407,29 @@ export function modelY(ctx){
  block(0,1.424,-.48,.226,.092,.211,piano,.041,2).rotation.x=-.304
  block(0,1.363,-.391,.227,.064,.032,trim,.014)
  block(0,1.364,-.372,.219,.053,.01,mirror,.005)
- if(gpu)for(let j=0;j<14;j++){
-  const z=mix(hinge+.1,deck-.117,j/13)
-  skin(span(-.89,.89,15,t=>[z,z+.002].map(a=>{
-   const [x,y,v]=canopy(a,t)
-   return [x,y-.0015,v]
-  })),slate)
+ // Place the heater ribbons and centre brake lamp under the WebGL
+ // glass. On the fallback the glass is opaque, so trace its exposed face.
+ const print=(z,u,d=0)=>{
+  const [x,y,v]=rearPane(z,u)
+  return [x,y+(gpu?-.0025:.0016)+d,v]
  }
- const stopPos=canopy(hinge+.064,0)
- const stop=block(0,stopPos[1]-.012,stopPos[2],.303,.014,.043,brakeChamber,.006)
- stop.rotation.x=.307
+ const wire=shade(gpu?0x483933:0x121923,.47,.14)
+ const gridTop=rearTop+.09,gridBottom=rearBase-.032,wireWidth=gpu?.0021:.0085
+ for(const s of sides)skin(span(gridTop-.002,gridBottom+wireWidth+.002,16,z=>
+  [.641,.649].map(u=>print(z,s*u))),wire)
+ for(let j=0;j<14;j++){
+  const z=mix(gridTop,gridBottom,j/13)
+  skin(span(-.644,.644,32,u=>[print(z,u),print(z+wireWidth,u)]),wire)
+ }
+ const high=(w,lo,hi,d,m)=>{
+  const rows=span(-w,w,22,u=>span(lo,hi,4,t=>print(rearTop+t,u,d)))
+  return skin(rows,m)
+ }
+ high(.207,.006,.071,gpu?-.002:.0001,piano)
+ const stop=high(.187,.018,.058,gpu?0:.0016,brakeChamber)
  stop.userData.noBatch=true
  body.userData.stop=stop
+ fitGuideLenses(ctx)
  // Windshield base curves forward at the centre. The wing's raised blade
  // and the frunk part line end together at the inner tip of each light.
  const bonnet=(dir,t,u)=>{
@@ -415,7 +466,7 @@ export function modelY(ctx){
   }
   const strip=(a,b,n,m)=>skin(span(a,b,n,z=>span(0,1,7,t=>wall(z,t))),m)
   strip(base,start,8,paint)
-  strip(end,deck,10,paint)
+  skin(edges.filter(z=>z>=end).map(z=>span(0,1,7,t=>wall(z,t))))
   // The glass boundaries meet exactly at both tips. The fixed light
   // kicks up behind the rear door, independently of the belt itself.
   const gapAt=z=>rail(z)-belt(z)
@@ -456,7 +507,7 @@ export function modelY(ctx){
   }
   for(const line of [B,C])bead(span(0,1,9,t=>screen(line(t),t,.002)),.003,trim)
 
-  bead(span(base,deck,28,z=>glassEdge(s,z)),.004,piano)
+  bead([...span(base,hinge,25),...edges.slice(1)].map(z=>glassEdge(s,z)),.004,piano)
   // Painted pods over a continuous black stalk. Broad, nearly flat rear
   // facets are independent so they can use the yard's live reflection.
   skin(span(start,-.742,6,z=>[screen(z,0,.002),screen(z,.96,.002)]),piano)

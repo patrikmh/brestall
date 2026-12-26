@@ -107,9 +107,9 @@ vec3 pressedLens(Lamp l,vec3 V,vec2 uv,vec2 bulb,vec2 rib,vec3 tint,vec3 shine,f
 `
 // The same lens as an ordinary material, for lamps of any shape. The cushions
 // stand in rows across the car, and keep their size around a corner.
-export function pressedGlass(m,around,day){
+export function pressedGlass(m,around,day,guide=false){
  m.defines.USE_UV=''
- m.customProgramCacheKey=()=>'pressed-glass'
+ m.customProgramCacheKey=()=>guide?'pressed-glass-guide':'pressed-glass'
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,around().uniforms,{daytime:day,bulbTint:{value:m.emissive}})
   // A domed glass sits on a lamp that faces straight out. Only a lens that
@@ -119,14 +119,24 @@ export function pressedGlass(m,around,day){
   shader.fragmentShader='uniform float daytime;uniform vec3 bulbTint;varying vec3 moulded,axis;\n'+lampGLSL+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 look=normalize(vViewPosition),place=moulded;
    vec3 out_=normalize(axis);
-   Lamp lamp=lampAt(vViewPosition,dot(out_,normal)<0.?-out_:out_,vUv);
-   vec2 rib=vec2(abs(place.x)+abs(place.z),place.y)/.0056;
    // By day the sky outshines the small bulbs, but not the strong ones.
    float strength=max(emissive.r,max(emissive.g,emissive.b));
    strength*=1.-.5*daytime*(1.-smoothstep(1.2,2.6,strength));
    if(broken>.5)strength=0.;
    float border=min(min(vUv.x,vUv.y)*1.,min(1.-vUv.x,1.-vUv.y));
+   ${guide?`
+   // Continuous light pipe. Suppress the individual diffuser facets when
+   // they become smaller than the screen pixel at chase-camera distance.
+   float across=2.*vUv.x-1.,phase=28.*vUv.y;
+   float facets=cos(6.283185*phase)*(1.-smoothstep(.15,.55,fwidth(phase)));
+   float band=exp(-2.2*across*across);
+   outgoingLight=diffuse*(.055+.06*band)+strength*(bulbTint*(.24+.84*band)*(1.+.065*facets)
+     +vec3(.18,.034,.012)*band*band);
+   `:`
+   Lamp lamp=lampAt(vViewPosition,dot(out_,normal)<0.?-out_:out_,vUv);
+   vec2 rib=vec2(abs(place.x)+abs(place.z),place.y)/.0056;
    outgoingLight=pressedLens(lamp,look,vUv,vec2(.5),rib,diffuse,bulbTint,strength);
+   `}
    outgoingLight*=.34+.66*smoothstep(.0,.06,border);
    outgoingLight=lampSkin(outgoingLight,look,normal,0.);
    if(broken>.5)outgoingLight=shatter(outgoingLight,vUv*vec2(4.7,3.4));

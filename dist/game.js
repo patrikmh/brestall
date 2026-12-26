@@ -309,9 +309,9 @@ const std=(color,roughness=.45,metalness=.1,extras={})=>new T.MeshStandardMateri
 const rubber=std(0x101217,.78,0),mould=std(0x171820,.47,.12),alloy=std(0xa6abad,.24,.8),bright=std(0xd5d9de,.13,.86),shadowTrim=std(0x090b0f,.65,.14)
 // Coloured glass over a bulb, for the lamps that are not part of the large
 // clusters. The strength of the lamp is that of the emission.
-function lensMat(color,lum){
+function lensMat(color,lum,guide=false){
  const m=std(color,.191,.19,{emissive:color,emissiveIntensity:lum})
- return R.isWebGLRenderer?pressedGlass(m,()=>around,climate.day):m
+ return R.isWebGLRenderer?pressedGlass(m,()=>around,climate.day,guide):m
 }
 const unlitRed=lensMat(0xc50b12,.03)
 unlitRed.userData.shared=true
@@ -359,8 +359,8 @@ const optics90=createNinetiesOptics({gpu:!!R.isWebGLRenderer,day:climate.day,pow
 function build(model,color){
  const vintage=classicSpecs[model],modern=nineties[model],winter=winterModels[model],direct=winter||vintage||modern,spec=direct||variants[model]
  const wagon=model%10===5,old=model<500||model===544,ax=spec.base*.5
- let car=group(scene),body=group(car),wheels=[],tails=[],red=lensMat(0xdd0a05,1.96)
- const brakeChamber=lensMat(0xac0b05,.08),backChamber=lensMat(0xe1e6e5,.054)
+ let car=group(scene),body=group(car),wheels=[],tails=[],red=lensMat(0xdd0a05,1.96,model===2026)
+ const brakeChamber=lensMat(0xac0b05,.08,model===2026),backChamber=lensMat(0xe1e6e5,.054)
  for(const m of [backChamber,brakeChamber,red])m.userData.shared=true
  const stops=[],backs=[]
  if(direct)body.userData.classic=direct
@@ -2818,7 +2818,18 @@ if(z<0||abs(z)<30){
  spot(-43,6.09,-74.26,14.7,'#ffb74225',maskGlare)
  c.globalAlpha=1
 }
-for(let a of [...tails,...body.userData.rear.stops,...body.userData.rear.backs]){if(!a.material.opacity)continue;let p=a.getWorldPosition(new V);if(e[8]*fx+e[10]*fz<.1){spot(p.x,p.y,p.z,.109+.197*a.material.opacity,body.userData.rear.backs.includes(a)?'#fff5d84b':'#ff12004a',maskGlare)}}
+if(e[8]*fx+e[10]*fz<.1){
+ const {stops,backs,turns}=body.userData.rear
+ for(const group of [tails,stops,backs,turns]){
+  if(group===turns&&!winterModels[body.userData.model])continue
+  const tint=group===turns?'#ff83004c':group===backs?'#fff5d84b':'#ff12004a'
+  for(const a of group){
+   if(!a.material.opacity)continue
+   const p=a.getWorldPosition(temp)
+   spot(p.x,p.y,p.z,.109+.197*a.material.opacity,tint,maskGlare)
+  }
+ }
+}
 // The CPU renderer draws no sprites. Place the two halos exactly on
 // each pair of bowls, and test the centre against the car's depth.
 if(modernLamps){
