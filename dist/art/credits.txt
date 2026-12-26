@@ -33,3 +33,5 @@ Ett kort utdrag har klippts, filtrerats, nivåjusterats, samplats om och loopats
 
 Reservljuden motor.wav, turbo.wav, busbygge.wav, stotstang.wav, femman.wav och
 diesel.wav är korta slingor ur spelets egen mixer.
+
+Musiken i titeln och menyn (meny.mp3) är gjord med ElevenLabs Music v2.5.

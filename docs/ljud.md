@@ -38,6 +38,24 @@ På tomgång hörs mest det räknade ljudet, med slammer från tagningen.
 - **Reglagen** – `mechanics()` i `motor.js`.
 - **Platsen** – `around.js` räknar ut hur mycket som hörs av parkeringen, butiken, macken, skogen, sjön, stormen, flaggorna och elden där bilen står, och när nästa korp, uggla eller hund är på tur.
 
+## Balansen i version 43
+
+Ett fel gjorde att mixern vid varje bild trodde att spelet just vaknat ur en paus. Däck och vind nollställdes hela tiden, och handbroms, växel, blinkers och dumpventil hördes aldrig. När det var rättat ställdes nivåerna in på nytt. Värdena är K-viktade, i dB mot det som hörs samtidigt i en 745, först i fulla högtalare och sedan i en telefon.
+
+| Ljud | Fulla högtalare | Telefon |
+| --- | ---: | ---: |
+| Väg och vind mot motorn, 30 km/h | 0 | +6 |
+| Väg och vind mot motorn, 60 km/h | 0 | +9 |
+| Sladd mot motorn | +1 | +6 |
+| Handbroms i 30 km/h | −3 | −1 |
+| Växel på fullgas, manuell | −12 | −13 |
+| Dumpventil Turbo | −5 | +3 |
+| Nytt märke under en sladd | −2 | 0 |
+| Krock med plåt i 2, 6 och 12 m/s | −3, +7, +15 | −5, +6, +17 |
+| Parkeringen på tomgång | −9 | −2 |
+
+Skillnaden mellan den starkaste och den svagaste bilen på fullgas är 7 dB med dieseln och 4 dB utan. Musiken ligger på −20 LUFS, lite svagare än en bil i 30 km/h (−18).
+
 ## Ändra eller byta ut ett ljud
 
 `native/sound/build.py` klipper, jämnar ut och packar. Överst står vilka tagningar som används och var i dem klippet finns. `takes.json` har beställningen och id för varje tagning. Själva tagningarna ligger i flödet ”Bre'ställ – ljud” i ElevenLabs, inte i repot.
@@ -53,7 +71,7 @@ node tests/recordings.mjs
 
 ## Mätt
 
-- Motorns styrka skiljer högst 1,6 dB från version 41, och i snitt mindre än 3,6 dB per frekvensband. `tests/recordings.mjs` kontrollerar åtta bilar i fyra lägen.
+- I version 42 skilde motorns styrka högst 1,6 dB från version 41, och i snitt mindre än 3,6 dB per frekvensband. `tests/recordings.mjs` kontrollerar åtta bilar i fyra lägen.
 - 240 och 740 är fortfarande de två motorer som ligger närmast varandra, med 1,4 dB per tredjedelsoktav.
 - Ljudtråden tar 3 till 5 procent av en processorkärna på testdatorn. Version 41 tog 2 procent.
 - Uppackning, ljudtråd och byte mellan bilar är körda i Chrome.

@@ -1,4 +1,4 @@
-# Förarplatserna i version 43
+# Förarplatserna i version 46
 
 Inredningarna är modellerade efter fotografier. Måtten är uppskattade ur bilderna och passade in i spelets karosser. Inga foton ingår i spelet.
 

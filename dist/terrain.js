@@ -71,7 +71,11 @@ export function planTextures(plan){
  const half=T.DataUtils.toHalfFloat
  for(let k=0;k<W*H;k++){data[k*4]=half(ground[k]);data[k*4+1]=half(edge[k]);data[k*4+2]=half(across[k]);data[k*4+3]=half(along[k])}
  const make=(d,type)=>Object.assign(new T.DataTexture(d,W,H,T.RGBAFormat,type),{minFilter:T.LinearFilter,magFilter:T.LinearFilter,needsUpdate:true})
- return {map:make(data,T.HalfFloatType),kind:make(kind,T.UnsignedByteType)}
+ const map=make(data,T.HalfFloatType)
+ return {map,kind:make(kind,T.UnsignedByteType),
+  // The distance to the end of the track is only needed for the banks. Once they
+  // are drawn its place is taken by what lies on the ground, see footing.js.
+  lay(footing){for(let k=0;k<W*H;k++)data[k*4+1]=half(footing.map[k]);map.needsUpdate=true}}
 }
 
 export function makeTerrain(R,coarse,plan){

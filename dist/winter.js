@@ -7,7 +7,7 @@ const sat=x=>max(0,min(1,x)),lerp=(x,y,t)=>x+(y-x)*t
 const W=site.w*4,H=site.h*4,X0=site.x0,Z0=site.z0,cm=.0028
 // The same 25 cm lattice is used by suspension, tyres, powder and terrain.
 // One byte per cell keeps dirty texture uploads small on phones.
-export function makeSnowpack(mask,plan){
+export function makeSnowpack(mask,plan,footing=null){
  const depth=new Uint8Array(W*H),unpacked=new Uint8Array(W*H)
  const texture=new T.DataTexture(depth,W,H,T.RedFormat)
  texture.magFilter=texture.minFilter=T.LinearFilter
@@ -141,6 +141,10 @@ export function makeSnowpack(mask,plan){
  }
  for(const {at:[x,z]} of zones)for(let j=floor((z-3.6-Z0)*4);j<(z+3.6-Z0)*4;j++)for(let i=floor((x-3.6-X0)*4);i<(x+3.6-X0)*4;i++)
   depth[j*W+i]*=sat((hypot(X0+i*.25-x,Z0+j*.25-z)-1.9)/1.48)
+ // Bare asphalt and clear ice are bare. Only a few drifts have crept out on them.
+ if(footing)for(let j=0,c=0;j<H;j++)for(let i=0;i<W;i++,c++)if(depth[c]&&plan.ground[(j>>1)*plan.W+(i>>1)]<-.5){
+  const f=abs(footing.map[(j>>1)*footing.W+(i>>1)]);if(f>.5)depth[c]*=1-min(1,(f-.5)*3.3)*(depth[c]>70?.35:.93)
+ }
  unpacked.set(depth)
  texture.needsUpdate=true
  function sample(x,z){

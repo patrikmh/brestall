@@ -20,6 +20,12 @@ const setup={
  850:{bite:.095,turn:1.14,tail:1.06,spring:.78,coast:1.11,brake:1.19},
  855:{bite:.073,turn:1.01,tail:.98,spring:.92,coast:.97,brake:1.14}
 }
+// What the ground gives. A footing of 0 is ice and 1 is packed snow at its best.
+// Bare, sanded asphalt goes up to 2 and wet, polished ice down to -.5. On the
+// former a slide has to be provoked, on the latter it starts by itself.
+const friction=foot=>foot<0?.258+.30*foot:.258+.295*foot
+// The handbrake turns the car round, faster the less there is to hold it back.
+const whirl={turn:7.5,rate:2.3}
 const {sin,cos,abs,min,max,sign,atan,atan2,tan,sqrt,exp,PI}=Math
 const clip=(v,l=0,h=1)=>max(l,min(h,v))
 // How the rear answers the throttle. Kick is the yaw acceleration of a stab at
@@ -51,7 +57,7 @@ export class Chassis{
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
    this.contacts.push({front,driven:front===this.fwd,s,x:s*(front?frontTrack:rearTrack)*.5,
-    arm:0,angle:0,velocity:0,grip:.5,weight:.25,bank:0,alpha:0})
+    arm:0,angle:0,velocity:0,grip:.5,foot:.5,weight:.25,bank:0,alpha:0})
   }
   this.reset()
  }
@@ -72,11 +78,11 @@ export class Chassis{
  reset(trim=0){
   this.configure(trim)
   this.wasOpen=false;this.kickTime=0;this.lastSpeed=null;this.roadAccel=0
-  this.powerSlip=this.driveUtil=this.settled=this.straight=this.jab=this.eager=this.pressed=this.cruise=this.tossed=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
+  this.powerSlip=this.driveUtil=this.settled=this.straight=this.jab=this.eager=this.pressed=this.cruise=this.tossed=this.swung=this.leaned=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
   this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
-  for(const t of this.contacts){t.alpha=t.velocity=t.angle=t.bank=0;t.grip=.5;t.weight=.25}
+  for(const t of this.contacts){t.alpha=t.velocity=t.angle=t.bank=0;t.grip=t.foot=.5;t.weight=.25}
  }
  rack(dt,input,rim,swipe,u){
   // Match a short thumb stroke to the long lock-to-lock travel. At
@@ -151,19 +157,20 @@ export class Chassis{
   // tyres have to scrub the turn away, and nothing helps to keep it straight.
   this.tossed=abs(this.omega)<.4?0:max(0,this.tossed-dt*.45)
   const live=clip((speed+.45*churn+1.7*this.tossed*abs(this.omega)-.65)/2.5),dynamic=live*live*(3-2*live)
-  let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0,driveSnow=0
+  let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0,driveSnow=0,foot=0
   for(const t of this.contacts){
    const zOff=t.front?-fwd:fwd
    let patch=surface(x+cs*t.x+sn*zOff,z-sn*t.x+cs*zOff)
-   t.grip=approach(t.grip,patch,17+1.6*speed,dt)
+   t.foot=approach(t.foot,patch,17+1.6*speed,dt);t.grip=clip(t.foot);foot+=t.foot*.25
    const weight=(t.front?frontShare:1-frontShare)*.5-t.s*latTransfer*(t.front?.56:.44)
    t.weight=weight
    // Distinct peak, breakaway and recovery on each patch, with a small
    // reduction in effective coefficient at high vertical tyre load.
-   t.cap=9.81*weight*(.258+.295*t.grip)*(1-.235*(weight-.25))
+   t.cap=9.81*weight*friction(t.foot)*(1-.235*(weight-.25))
    // Studs find something to hold on to even on glassy ice, best at low
    // speed and with a light foot.
-   t.driveCap=!t.driven?t.cap:t.cap*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
+   // They keep that hold where polished ice lets go of the car sideways.
+   t.driveCap=!t.driven?t.cap:t.cap*friction(max(-.02,t.foot))/friction(t.foot)*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
    if(t.front)frontCap+=t.cap
    else rearCap+=t.cap
    // Studs and a sharper edge help the car along, but the wheels break loose
@@ -176,6 +183,18 @@ export class Chassis{
    snow+=t.grip
   }
   this.grip=snow*.25;this.mu=(frontCap+rearCap)/9.81
+  // glide: polished ice under the car. firm: so much hold that the wheels don't
+  // break loose just because the driver asks for it.
+  const glide=clip(-foot/.4),dry=clip((foot-.92)/.5)
+  // Dry ground gives way to a car that is thrown at it: by the handbrake, or by
+  // a flick from one side to the other that swings the weight across. After
+  // that the throttle can keep the slide alive.
+  const lean=this.sway/3.2
+  if(lean*this.leaned<0&&abs(lean)>.3){this.swung=max(this.swung,clip(abs(this.leaned)*1.7-.45));this.leaned=lean}
+  else this.leaned=lean*this.leaned>=0&&abs(lean)>abs(this.leaned)?lean:this.leaned*exp(-1.3*dt)
+  this.swung=max(hand?.85*clip(abs(this.slip)*4.5):0,this.swung-dt*.6)
+  const thrownOut=max(this.swung,clip((abs(this.slip)-.33)*6)),firm=dry*(1-.85*thrownOut)
+  this.glide=glide;this.dry=dry
   this.shift=max(0,this.shift-dt);this.lockout=max(0,this.lockout-dt)
   // A pedal that goes down in one go empties the flywheel into the axle. The
   // shove is over in a sixth of a second and a slow squeeze never gives one.
@@ -212,7 +231,10 @@ export class Chassis{
   // A tyre already working sideways breaks away earlier under power.
   // This is particularly important for the lower-powered B18 and B20.
   const cornering=clip(abs(this.sway)/4+abs(this.steer)*.8)
-  const overload=max(0,demand/(hold*(1-.205*cornering))-.88)
+  // Dry ground holds until the car has been thrown out of line. After that the
+  // tyres run on their own melt water, and the throttle can keep it there.
+  const torn=1-.46*dry*gas*thrownOut
+  const overload=max(0,demand/(hold*torn*(1-.205*cornering))-.88)
   // With one side on ice the shove would only turn the car round, and glassy
   // ice cannot take much of it. A front-drive car on the handbrake gets none.
   const [left,right]=this.contacts.filter(t=>t.driven)
@@ -239,14 +261,14 @@ export class Chassis{
   this.settled=approach(this.settled,breakaway,breakaway>this.settled?4.2:9,dt)
   // Hold the wheel straight for a moment and the car goes straight, also with
   // full throttle over patches of ice. A slide takes a movement of the wheel.
-  const centred=free*gas*clip(1-8*abs(this.steer))*clip(1.7-7*abs(this.slip))
+  const centred=free*gas*(1-.6*glide)*clip(1-(8+16*glide)*abs(this.steer))*clip(1.7-7*abs(this.slip))
   this.straight=approach(this.straight,centred,centred>this.straight?rear.settle:24,dt)
   const loosened=1-this.straight
-  const side=loosened*clip(this.slip*6+(this.steer*3.2+this.omega*1.3)*clip(1-5*abs(this.slip)),-1,1)
-  const thrown=tailDrive*rear.kick*max(0,breakaway-this.settled)*clip((V-1)/4)*clip(1.35-2.7*abs(this.slip))*side
+  const side=loosened*clip(this.slip*6+(this.steer*(3.2+7*glide)+this.omega*1.3)*clip(1-5*abs(this.slip)),-1,1)
+  const thrown=tailDrive*(1-firm)*rear.kick*max(0,breakaway-this.settled)*clip((V-1)/4)*clip(1.35-2.7*abs(this.slip))*side
   // With the wheel straight and the tail in line, the tyres keep their hold
   // sideways.
-  const asked=loosened*free*clip(abs(this.steer)*5+abs(this.slip)*4)
+  const asked=loosened*free*(1-.6*firm)*clip(abs(this.steer)*(5+8*glide)+abs(this.slip)*4)
   // Full lock and spinning wheels at walking pace: the tail walks round the nose.
   const ring=tailDrive*clip((this.spin-2)/4)*clip(abs(this.steer)*1.8-.5)*clip(1.5-V/5.5)
   // On glassy ice a small amount of slip pulls harder than spinning
@@ -303,7 +325,7 @@ export class Chassis{
     fx+=min(dig,max(0,demand*.5-fx))
    }
    const loose=clip(this.driveUtil-breakaway)
-   const fy=-sign(t.alpha)*brush*budget*(locked?.138:t.driven?1-.47*loose:1)
+   const fy=-sign(t.alpha)*brush*budget*(locked?.138+.32*dry:t.driven?1-.47*loose:1)
    const F=fx*c+fy*s,B=fy*c-fx*s
    const bank=t.bank*min(1.34,.085*speed)
    ax+=F;ay+=B;moment+=F*t.x-B*t.arm-bank*t.x*sign(u)
@@ -329,11 +351,13 @@ export class Chassis{
   // Modest stability assistance for digital controls. Lifting restores
   // rear lateral capacity and countersteer adds yaw damping, not a snap
   // back to the heading. With the handbrake pulled the axle stays loose.
-  const assist=hand?.08:(.64+.36*(1-gas)+.39*counter)*(1-.9*ring)
+  // Far enough round on something slippery nothing catches the car any more.
+  const over=clip((.7-foot)/.7)*clip((abs(slip)-.95)*3.2)*clip(abs(yaw)*1.4)
+  const assist=hand?.08:(.64+.36*(1-gas)+.39*counter)*(1-.9*ring)*(1-.45*glide)*(1+.9*firm)*(1-.9*over)
   // As load comes off the rear axle, let a centred rack settle on ice.
   // Leave the driver in control under power or on the handbrake.
   const settle=hand?0:clip(1-abs(this.steer)*4)*clip(1-2.6*gas)*(1-this.grip)
-  const damping=.21+drift*(1.13+.66*counter)*assist+.47*settle*dynamic
+  const damping=.21+(hand?1.0*dry:1.5*firm)+drift*(1.13+.66*counter)*assist+.47*settle*dynamic
   // A slide on half lock settles by itself around 35 degrees with the throttle
   // open. More lock than that is a request to go all the way round.
   const greedy=clip((this.steer*sign(slip)-.45)*2.5),flick=clip((-this.steer*sign(slip)-.2)*2.5)*drift
@@ -342,13 +366,19 @@ export class Chassis{
   // yaw rate. It gives the driver time to place the car. Lifting lets go.
   const swing=yaw+(ay*u-ax*v)/max(speed*speed,9)
   const calm=hand?0:rear.calm*clip((abs(slip)-.32)*3.4)*gas*(1-flick)*(1-ring)*(1-greedy)*dynamic*swing
-  let omega=yaw+dt*(moment/this.inertia+thrown-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(1-this.tossed)*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
+  // Locked rear wheels only slide along, and the less they have to slide on the
+  // sooner the car comes round. It goes the way it has begun to turn.
+  const begun=clip(abs(yaw)*1.5),way=clip(yaw*1.6+(1-begun)*(this.slip*5+this.steer*1.8)*sign(u||1),-1,1),loose=clip((.95-foot)/1.25)
+  const round=hand?whirl.turn*loose*clip((speed-1.6)/4)*(way-yaw/(whirl.rate+.8*glide))*min(1,abs(way)*1.6):0
+  // The weight that swings back in a flick takes the tail with it.
+  const flung=free*dry*this.swung*3.4*clip(speed/7-.5)*clip(1.5-2.4*abs(slip))*clip(this.steer*2.5+slip*2,-1,1)
+  let omega=yaw+dt*(moment/this.inertia+thrown+round+flung-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(1-this.tossed)*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature
   const correction=(1-dynamic)*(1-exp(-dt*29))
   omega+=correction*(rolling-omega)
   ay+=correction*((-rolling*this.base*this.share-v)/dt-ay)
-  const most=2.36+1.2*this.tossed;this.omega=clip(omega,-most,most)
+  const most=2.36+1.2*this.tossed+.8*glide;this.omega=clip(omega,-most,most)
   this.ax=ax;this.ay=ay
   this.slide=clip((skid-.042)*2.91+breakaway*.23)
   this.surge=approach(this.surge,ax,ax>this.surge?19:13,dt)

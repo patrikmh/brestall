@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 43 är spelklar i `dist/`. Du kan nu köra från förarplatsen. Spelet har också nya ljud för motorer, däck, krockar och omgivning, tillsammans med dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 42. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 46 är spelklar i `dist/`. Du kan nu köra från förarplatsen. Spelet har också olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -12,9 +12,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Förarplatsen i version 43
+## Förarplatsen i version 46
 
-[Se alla elva förarplatser](docs/forarplats-v43.webp) och [vilka bilder de bygger på](docs/forarplats.md). Tryck på C eller kameraknappen för att byta vinkel.
+[Se alla elva förarplatser](docs/forarplats-v46.webp) och [vilka bilder de bygger på](docs/forarplats.md). Tryck på C eller kameraknappen för att byta vinkel.
 
 - **Förarplats** – hela instrumentbrädan, ratten, dörren och backspegeln.
 - **Vid rutan** – nära vindrutan, med mer av vägen. Spelets egna instrument visas också.
@@ -22,6 +22,24 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 - **Ratten och torkarna** – ratten följer styrningen. Torkarna går när det snöar.
 
 Förarplatsen kräver WebGL 2.
+
+## Underlag i version 44
+
+Marken har fem sorters underlag, och de syns:
+
+| Underlag | Ser ut som | Så får du sladd |
+| --- | --- | --- |
+| Blank is | Svart och speglande | Lite ratt och en gnutta gas |
+| Polerad snö | Skimrande, med is som lyser igenom | Lite ratt och gas |
+| Packad snö | Vit | Tydligt rattutslag och gas |
+| Nerkört | Snö med mörka spår: vägarna och huvudslingan runt parkeringen | Handbroms eller kast, och gas |
+| Bar asfalt | Matt och mörk | Kraftigt kast eller handbroms, och gas för att hålla den |
+
+Handbromsen vrider bilen mer ju halare det är. Håller du i den på is snurrar bilen runt. Partierna ligger i `dist/footing.js`, som både fysiken och bilden läser.
+
+## Musik i version 43
+
+Musiken i titeln och menyn är gjord med ElevenLabs. Klippen i titelfilmen följer takten. Tryck på noten uppe till höger, eller N, för att stänga av eller slå på den. Webbläsaren släpper oftast fram ljud först när du har rört skärmen. Musiken tonar ut när du börjar köra.
 
 ## Ljud i version 42
 
@@ -210,7 +228,7 @@ Webbläsaren sparar märkena. Reglerna finns i `feats.js` och bilderna i `sticke
 - **Ljus i luften** – strålkastarna syns som ljuskäglor när det snöar. Under lyktstolparna glittrar flingorna.
 - **Avgaser** – kylan ger vita moln bakom bilen. En avgassmäll ger en låga som lyser upp snön.
 - **Hjul** – fälgar och däckmönster flyter ihop när hjulen snurrar.
-- **Norrsken** – välj **Natt** och **Klart** under V. Då böljar det i norr, över affären. Det speglas i isen och ger snön en svag grön ton.
+- **Norrsken** – välj **Natt** och **Klart** under V. Då syns det som ett svagt band lågt i norr, över affären, så som det brukar se ut från Östergötland. Ibland reser sig några strålar ur det.
 - **Granar** – grenarna bär snö, och skotten hänger ner så att träden är täta från sidan.
 - **Plogade högar** – de består av brutna block i alla storlekar.
 - **Kameran** – den håller sig utanför väggar och lastbilar. Med en vägg bakom bilen flyttar den in och tittar fram över taket. Snöhögar ser den över.

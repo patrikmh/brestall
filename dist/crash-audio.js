@@ -52,7 +52,7 @@ export class Crash{
  add(kind,force,pan=0){
   if(!(force>.2))return
   if(this.bank&&recorded[kind]){
-   const loud=min(2.6,1.2*(force/5)**.7)
+   const loud=min(1.9,1.2*(force/5)**.6)
    recorded[kind](force).forEach(([name,gain],i)=>this.shots.play(this.bank,name,gain*loud,{pan:pan*.8,pitch:1.05-.10*min(1,force/14),wait:i?.004+.012*abs(this.rand()):0,dull:max(0,.42-force/9)}))
    return
   }
@@ -82,8 +82,8 @@ export class Crash{
   this.horn+=.00012*(this.alarm-this.horn)
   this.sirens+=.00012*(this.siren-this.sirens)
   if(this.horns){
-   if(this.horn>.0005){this.horned+=this.dt;const on=this.horned%.74>.37?1:0;this.a+=(on-this.a)*.006;const q=this.horns[0].step(1)*this.a*this.horn*.9;l+=q;r+=q}else if(!this.alarm)this.horned=0
-   if(this.sirens>.0005){const q=this.horns[1].step(1)*this.sirens*.55;l+=q;r+=q}
+   if(this.horn>.0005){this.horned+=this.dt;const on=this.horned%.74>.37?1:0;this.a+=(on-this.a)*.006;const q=this.horns[0].step(1)*this.a*this.horn*.7;l+=q;r+=q}else if(!this.alarm)this.horned=0
+   if(this.sirens>.0005){const q=this.horns[1].step(1)*this.sirens*.45;l+=q;r+=q}
   }else if(this.horn>.0005){
    this.horned+=this.dt;const on=this.horned%.74>.37?1:0;this.a+=(on-this.a)*.004;const p=this.horned*2*PI
    const q=(sin(p*417)+.42*sin(p*834+.4)+.3*sin(p*1251)+.8*sin(p*522)+.34*sin(p*1044))*.085*this.a*this.horn;l+=q;r+=q
