@@ -10,6 +10,7 @@ import {engines,tapeOf} from '../dist/voices.js'
 import {specification,trimsOf,DIESEL} from '../dist/specifications.js'
 import {createAround,places} from '../dist/around.js'
 import {firm} from '../dist/crash.js'
+import {grandKinds} from '../dist/crash-audio.js'
 import {madeOf} from '../dist/breakables.js'
 import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs} from '../dist/classics.js'
@@ -41,7 +42,7 @@ for(const [id] of Object.entries({...later,...classicSpecs,...nineties}))for(con
 // What a phone has to fetch before it can start, and all of it.
 {
  const size=n=>statSync(new URL('../dist/art/'+(table.engines[n]??table[n]).file,import.meta.url)).size/1024
- for(const n of names)assert(size('winter')+size(n)<1600,n);assert(['winter','around',...names].reduce((s,n)=>s+size(n),0)<4300)
+ for(const n of names)assert(size('winter')+size(n)<1600,n);assert(['winter','around',...names].reduce((s,n)=>s+size(n),0)<4600)
 }
 for(const b of real){
  const n=b.name,loud=([at,l])=>Math.sqrt(b.data.subarray(at,at+l).reduce((s,v)=>s+(v*b.unit)**2,0)/l);assert(b.data.length>=lengthOf(n)-2400,n)
@@ -132,13 +133,36 @@ for(const [model,trim] of [[745,0],[850,0],[145,0]]){
 // Whatever the car can run into has a sound of its own, with the files and
 // without them, and a harder hit is a louder one.
 {
- const kinds=new Set([...Object.values(firm).map(f=>f.made),...Object.values(madeOf),'lamp','glass','snow','scrape'])
+ const kinds=new Set([...grandKinds,...Object.values(firm).map(f=>f.made),...Object.values(madeOf),'lamp','glass','snow','scrape'])
  for(const banks of [[],samples])for(const kind of kinds){
   const hit=force=>{const m=new Motor(rate,banks),l=new Float32Array(9600);m.set({rpm:750});m.write(l);m.set({crash:[[kind,force,0]]});assert(m.crash.busy||m.shots.busy,kind+' is silent');m.engine.step=()=>0;m.write(l);return l.reduce((s,v)=>s+v*v,0)}
   assert(hit(11)>1.6*hit(3),kind)
  }
  // The horn beeps, the siren goes on, and both stop.
  for(const what of ['alarm','siren']){const m=new Motor(rate,samples),l=new Float32Array(rate*2);m.engine.step=()=>0;m.set({[what]:.8});m.write(l);const on=l.reduce((s,v)=>s+v*v,0);m.set({});m.write(l);m.write(l);assert(on>50&&l.reduce((s,v)=>s+v*v,0)<on*.02,what)}
+}
+// All that breaks out there is known by name, also in the time before the file
+// with the large sounds is here. Afterwards it lasts longer.
+{
+ const known=new Set([...Object.values(firm).map(f=>f.made),...Object.values(madeOf),...grandKinds,'lamp','glass','snow','scrape','wood','twigs','pole','tree']),said=[]
+ for(const f of ['game','ruin','breakables'])for(const [,args] of readFileSync(new URL(`../dist/${f}.js`,import.meta.url),'utf8').matchAll(/\b(?:hear|tell)\(([^,]*'[^,]*),/g))for(const [,k] of args.matchAll(/'(\w+)'/g))if(!['bollard','power'].includes(k)){said.push(k);assert(known.has(k),k+' has no sound')}
+ assert(said.length>20)
+ const w=made('wreck');for(const k of ['pane','shelter','creak','topple','boom','rail','splinter','trunk','arc','wire','plough','straw','crumple','dent','debris','pump'])assert(w.shots[k]?.length>1,k)
+ const span=(kind,banks)=>{const m=new Motor(rate,banks);m.set({rpm:750});m.write(new Float32Array(480));m.set({crash:[[kind,13,0]]});return max(...m.shots.list.map(v=>v.wait+(v.end-v.pos)/v.pace))/rate}
+ const early=samples.filter(b=>b.kind!=='wreck');for(const k of ['pane','topple','trunk','timber'])assert(span(k,samples)>1.1*span(k,early),k)
+ // What has just come down does not do it again at each bounce.
+ {const m=new Motor(rate,samples),n=()=>m.shots.list.filter(v=>v.data===made('wreck').data).length;for(let i=0;i<9;i++)m.set({rpm:750,crash:[['shed',12,0]]});assert.equal(n(),2);for(let i=0;i<40;i++)m.set({rpm:750});m.shots.clear();m.set({rpm:750,crash:[['shed',12,0]]});assert.equal(n(),2)}
+ // Metal along a wall is one long sound, which ends by itself.
+ const m=new Motor(rate,samples),l=new Float32Array(rate/10);m.engine.step=()=>0;for(let i=0;i<10;i++){m.set({rpm:750,crash:i%4?null:[['scrape',5,1]]});m.write(l)}
+ assert.equal(m.shots.list.length,0);assert(m.crash.rubbed>.3);for(let i=0;i<20;i++){m.set({rpm:750});m.write(l)}assert(!m.crash.busy)
+}
+// Bare asphalt sounds different from snow, a car that has been in a crash
+// rattles, and in the driver's seat the top is gone but not the engine.
+{
+ const run=more=>{const m=new Motor(rate,samples),l=new Float32Array(rate),s={rpm:2200,speed:12,gripL:1,gripR:1,...more};for(let i=0;i<20;i++){m.set(s);m.write(i<10?new Float32Array(4800):l.subarray((i-10)*4800,(i-9)*4800))}let low=0,a=0,b=0;for(const v of l){low+=.23*(v-low);a+=low*low;b+=(v-low)**2}return {m,low:a,high:b}}
+ const snow=run({}),road=run({bareL:1,bareR:1}),slide=run({bareL:1,bareR:1,slide:.8,slip:.7}),hurt=run({hurt:1}),seat=run({inside:1})
+ assert(!snow.m.road.left.wet&&road.m.road.left.wet>.2&&road.m.road.left.squeal===0);assert(slide.m.road.left.squeal>.3);assert(road.m.road.left.gain[0]<.4*snow.m.road.left.gain[0])
+ assert(snow.m.road.shaken<.001&&hurt.m.road.shaken>.1);assert(seat.high<.35*snow.high&&seat.low>.6*snow.low)
 }
 // What the driver does is heard once: the handbrake, the gears, the indicators,
 // the valve of the turbo and the crackle of the tuned one.

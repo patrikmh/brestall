@@ -11,4 +11,4 @@ export function unpack(name){
  if(status)throw Error('ffmpeg could not read '+file)
  return bankOf(name,new Float32Array(stdout.buffer.slice(stdout.byteOffset,stdout.byteOffset+stdout.length)),table.RATE)
 }
-export const recordings=()=>[...Object.keys(table.engines),'winter','around'].map(unpack)
+export const recordings=()=>[...Object.keys(table.engines),'winter','around','wreck'].map(unpack)

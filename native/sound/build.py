@@ -149,6 +149,40 @@ AROUND_SHOTS = {
     'truck': [('lastbil-1', .3, 4.7)], 'whoosh': [('eldstart-1', .15, 1.9)],
 }
 
+# ── Large things that break ──
+# In a file of its own, which is fetched last. Until it is there the short
+# sounds above are used instead.
+WRECK = {
+    'grind': dict(weave=[('o-plat-1', 1.4, 7.9), ('o-plat-2', 1.4, 6.2), ('l-skrap-1', 2.6, 4.3)], length=4.2, grain=.40, low=110),
+    'rattle': dict(weave=[('l-skrammel-3', 0, 7.8), ('l-skrammel-2', .9, 4.0)], length=4.4, grain=.50, low=110),
+    'wet': dict(weave=[('o-vat-1', .3, 7.6), ('o-vat-2', .3, 7.6)], length=4.0, grain=.50, low=140),
+    'squeal': dict(weave=[('o-skrik-2', 1.05, 2.15), ('o-skrik-1', 3.1, 4.6)], length=3.0, grain=.36, low=240),
+    'cabin': dict(weave=[('l-kupe-1', .3, 7.6), ('l-kupe-2', .3, 7.6)], length=4.0, grain=.60, low=60),
+}
+WRECK_SHOTS = {
+    # A whole shop window, and the bus shelter with all its panes.
+    'pane': [('n-ruta-1', 0, 2.1), ('n-ruta-3', 0, 1.6), ('n-skarvor-2', .3, 2.0), ('n-skarvor-3', .4, 2.1)],
+    'shelter': [('n-skjul-1', 0, 1.6), ('n-skjul-2', .1, 1.8), ('n-skjul-3', 0, 1.7)],
+    # A steel post: it gives way, and then all of it lands.
+    'creak': [('m-grind-1', .35, 2.1), ('m-grind-2', .65, 2.3)],
+    'topple': [('m-stallning-1', .6, 1.8), ('m-stallning-2', 1.0, 2.2)],
+    'boom': [('m-container-1', .6, 1.7), ('m-container-2', .7, 1.8)],
+    'rail': [('n-racke-2', .6, 1.3), ('n-racke-3', .5, 1.1), ('m-container-1', .6, 1.1)],
+    # A pole or a tree made of wood, and the wires on it.
+    'splinter': [('m-stam-1', .8, 2.0), ('m-stam-2', .75, 1.9)],
+    'trunk': [('m-trad-1', 1.35, 2.5), ('m-trad-2', 1.85, 3.0)],
+    'arc': [('n-ljusbage-1', .35, 1.9), ('n-ljusbage-3', .25, 1.9)],
+    'wire': [('m-vajer-1', 1.05, 1.8), ('m-vajer-2', .15, .9)],
+    # Snow by the cubic metre, and straw.
+    'plough': [('n-driva-1', .2, 1.2), ('n-driva-2', 1.45, 2.6), ('n-driva-3', .75, 2.0)],
+    'straw': [('n-halm-1', .3, 1.9), ('n-halm-2', .35, 1.9), ('n-halm-3', .35, 1.9)],
+    # The car itself, and what falls off it.
+    'crumple': [('n-krock-1', 0, 1.7), ('n-krock-2', 0, 1.7), ('n-krock-3', .1, 1.9)],
+    'dent': [('n-dorr-1', 1.7, 2.3), ('n-dorr-2', 1.9, 2.6), ('n-dorr-3', 1.65, 2.3)],
+    'debris': [('n-skrot-1', .8, 2.1), ('n-skrot-2', .9, 2.2), ('m-skrot-1', .75, 2.1), ('n-fangare-2', .1, 1.0)],
+    'pump': [('n-pump-1', .9, 2.3), ('n-pump-2', .85, 2.2)],
+}
+
 
 def onset(y, limit=-28):
     e = np.abs(y)
@@ -441,11 +475,13 @@ def main():
         table['winter'] = collect('vinter', 88, LOOPS, SHOTS)
     if not only or 'trakten' in only:
         table['around'] = collect('trakten', 72, AROUND, AROUND_SHOTS)
+    if not only or 'krasch' in only:
+        table['wreck'] = collect('krasch', 72, WRECK, WRECK_SHOTS)
     with open(path, 'w') as f:
         f.write('// Made by native/sound/build.py from takes made with ElevenLabs, see\n// art/credits.txt. Where everything is in the sound files, in samples. For an\n'
                 '// engine: the first ignition, which cylinder it is, and the way to the next\n// one in sixteenths of a sample.\n'
                 f'export const RATE={OUT},CLICK={round(File.CLICK * OUT)}\n')
-        for name in ('engines', 'winter', 'around'):
+        for name in ('engines', 'winter', 'around', 'wreck'):
             f.write(f'export const {name}={json.dumps(table[name], separators=(",", ":"))}\n')
 
 

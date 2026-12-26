@@ -195,7 +195,7 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   if(g.down)return
   g.down=true;tally.shelters++;if(g.obstacle)g.obstacle.off=true
   for(const {l} of g.lights)l[3]=0
-  tell('glass',9,g.box.x,g.box.z);tell('shed',11,g.box.x,g.box.z)
+  tell('glass',7,g.box.x,g.box.z);tell('shed',11,g.box.x,g.box.z)
   for(const t of g.parts){
    if(t.kind==='glass'){shatter(t,car);continue}
    const side=Math.sign(t.cx-g.box.x),a=()=>Math.random()-.5

@@ -387,6 +387,26 @@
   "id": "OJQSjVzd90SnLFovGWaZ",
   "prompt": "Car crashing hard into a wall, crumpling metal, glass and debris settling"
  },
+ "l-kupe-1": {
+  "id": "hNJKThkI5AftJiCjgl9e",
+  "prompt": "Inside an old car with the heater fan blowing, steady muffled cabin air noise, no engine"
+ },
+ "l-kupe-2": {
+  "id": "LF8kPnPElIgqCyu3fevk",
+  "prompt": "Inside an old car with the heater fan blowing, steady muffled cabin air noise, no engine"
+ },
+ "l-skrammel-2": {
+  "id": "k2DztjRfNw4lI0U1rTL7",
+  "prompt": "Loose bodywork rattling on a damaged old car while driving, steady metallic rattle, no engine"
+ },
+ "l-skrammel-3": {
+  "id": "uqaGI5a3airzKnzUNWFo",
+  "prompt": "Loose bodywork rattling on a damaged old car while driving, steady metallic rattle, no engine"
+ },
+ "l-skrap-1": {
+  "id": "58Af9whKcMh05n79KQAO",
+  "prompt": "Car body scraping along a metal wall, harsh continuous steel grinding, steady, close"
+ },
  "lagvarv-drag-2": {
   "id": "vgIVf1MAxhOkkLbqN1Lm",
   "prompt": "Four-cylinder car pulling slowly from idle to medium revs in top gear, onboard exhaust recording, slowly rising pitch"
@@ -427,6 +447,58 @@
   "id": "5VPrPRermrpJaC766n37",
   "prompt": "Truck air brake release, short sharp pssht"
  },
+ "m-container-1": {
+  "id": "OBgJl9bhk1ow4g04ZG1v",
+  "prompt": "Empty dumpster rammed by a truck, booming hollow steel impact"
+ },
+ "m-container-2": {
+  "id": "t75HiZMSMl3ZjMJFjnqT",
+  "prompt": "Empty dumpster rammed by a truck, booming hollow steel impact"
+ },
+ "m-grind-1": {
+  "id": "gy4PXJcEq5BBAuPjwbty",
+  "prompt": "Rusty steel gate creaking and groaning under heavy strain, close-mic"
+ },
+ "m-grind-2": {
+  "id": "TfV0OLefOmVpe1zKmz6U",
+  "prompt": "Rusty steel gate creaking and groaning under heavy strain, close-mic"
+ },
+ "m-skrot-1": {
+  "id": "xfQYWs6mIYIpjR5q1Eny",
+  "prompt": "Heap of loose steel junk crashing onto asphalt, bouncing and settling"
+ },
+ "m-stallning-1": {
+  "id": "fiNjNQoxSMrKRbOgaUbj",
+  "prompt": "Scaffolding poles falling and slamming onto the ground, loud heavy steel impact"
+ },
+ "m-stallning-2": {
+  "id": "2lB6JJ54Z7QHX9bSp7FI",
+  "prompt": "Scaffolding poles falling and slamming onto the ground, loud heavy steel impact"
+ },
+ "m-stam-1": {
+  "id": "tV6NiSkbNqCy7nhn4Vhf",
+  "prompt": "Big tree trunk cracking and splintering loudly as it breaks apart"
+ },
+ "m-stam-2": {
+  "id": "gIDvu8rJZRk5rDMxz6X2",
+  "prompt": "Big tree trunk cracking and splintering loudly as it breaks apart"
+ },
+ "m-trad-1": {
+  "id": "Xp2qUtmvjIgYIgE5TKMT",
+  "prompt": "Large tree falling, wood creaking and then crashing down with a heavy earth-shaking thump"
+ },
+ "m-trad-2": {
+  "id": "x5Py40rA7TKzPCnAgaF8",
+  "prompt": "Large tree falling, wood creaking and then crashing down with a heavy earth-shaking thump"
+ },
+ "m-vajer-1": {
+  "id": "I2l5zBvRomyWVjmcBJvp",
+  "prompt": "Long flagpole wire whipping and slapping against metal, sharp zing"
+ },
+ "m-vajer-2": {
+  "id": "tYIllYivk61z8pzlDUYl",
+  "prompt": "Long flagpole wire whipping and slapping against metal, sharp zing"
+ },
  "m2-hogt-1": {
   "id": "58hlpN1nvCcLnlyPdGvl",
   "prompt": "Four-cylinder car engine, constant high RPM, onboard exhaust microphone, steady loud raspy tone"
@@ -446,6 +518,142 @@
  "mjuk-3": {
   "id": "BHSHtsPm5oyvVXMz4Stl",
   "prompt": "Heavy sack hit by a car, dull soft thud"
+ },
+ "n-dorr-1": {
+  "id": "PID3cB66CrHmgK1oQW9i",
+  "prompt": "Car door panel caving in from a side impact, dull metallic crunch, close"
+ },
+ "n-dorr-2": {
+  "id": "clu36wIm11QbGOB7SCzY",
+  "prompt": "Car door panel caving in from a side impact, dull metallic crunch, close"
+ },
+ "n-dorr-3": {
+  "id": "jrPCtXrpiNwyQ5MOxyq8",
+  "prompt": "Car door panel caving in from a side impact, dull metallic crunch, close"
+ },
+ "n-driva-1": {
+  "id": "eqx1B7LRztgYABdQsHgc",
+  "prompt": "Car ploughing through a huge snow bank, deep muffled whump and heavy snow spraying over the body"
+ },
+ "n-driva-2": {
+  "id": "pEPFfGV8Sc0lcxAWPESk",
+  "prompt": "Car ploughing through a huge snow bank, deep muffled whump and heavy snow spraying over the body"
+ },
+ "n-driva-3": {
+  "id": "smBkwAm21gKq8oAguGfM",
+  "prompt": "Car ploughing through a huge snow bank, deep muffled whump and heavy snow spraying over the body"
+ },
+ "n-fangare-2": {
+  "id": "FrHzXJMVxTP1UfyW5csa",
+  "prompt": "Car bumper falling off and clattering on hard ground"
+ },
+ "n-halm-1": {
+  "id": "LY1x50QhQ9ken7CD4dXp",
+  "prompt": "Large straw figure collapsing, dry rustling straw and snapping sticks"
+ },
+ "n-halm-2": {
+  "id": "fyJ6K371cg2zVr8yBDW6",
+  "prompt": "Large straw figure collapsing, dry rustling straw and snapping sticks"
+ },
+ "n-halm-3": {
+  "id": "KoQ4j3iCIbCv0rxGSYCg",
+  "prompt": "Large straw figure collapsing, dry rustling straw and snapping sticks"
+ },
+ "n-krock-1": {
+  "id": "cmChciHUVzovEKCpYeEz",
+  "prompt": "Violent car crash into a concrete wall, crumpling sheet metal, one single hard hit, close"
+ },
+ "n-krock-2": {
+  "id": "r6nIFeDd7nbtOZxjqRI6",
+  "prompt": "Violent car crash into a concrete wall, crumpling sheet metal, one single hard hit, close"
+ },
+ "n-krock-3": {
+  "id": "oxkZN3E835IHXe99PvSw",
+  "prompt": "Violent car crash into a concrete wall, crumpling sheet metal, one single hard hit, close"
+ },
+ "n-ljusbage-1": {
+  "id": "OKz6Rhi6EAq8msoXtQVR",
+  "prompt": "Power line short circuit, loud electric arc, buzzing zap and crackling sparks"
+ },
+ "n-ljusbage-3": {
+  "id": "0CtFZ6gj6juZ74qrGzpp",
+  "prompt": "Power line short circuit, loud electric arc, buzzing zap and crackling sparks"
+ },
+ "n-pump-1": {
+  "id": "L6mGyN9XEmHMNGl9ZmU8",
+  "prompt": "Fuel pump ripped from its base, sheet metal crunch and hiss of escaping air"
+ },
+ "n-pump-2": {
+  "id": "OM0ozNsa6VhePeQwZ2cp",
+  "prompt": "Fuel pump ripped from its base, sheet metal crunch and hiss of escaping air"
+ },
+ "n-racke-2": {
+  "id": "w2c61fGSOqU82I42dJiY",
+  "prompt": "Car hitting a steel guardrail, hard metallic bang, barrier ringing"
+ },
+ "n-racke-3": {
+  "id": "1LSNmvAW11YjCKOeLeTL",
+  "prompt": "Car hitting a steel guardrail, hard metallic bang, barrier ringing"
+ },
+ "n-ruta-1": {
+  "id": "xAYo45dPawAMXntU4vTS",
+  "prompt": "Huge shop window smashed by a car, thick plate glass bursting and raining down, close"
+ },
+ "n-ruta-3": {
+  "id": "mIwB64irL7PzdX6LMBaJ",
+  "prompt": "Huge shop window smashed by a car, thick plate glass bursting and raining down, close"
+ },
+ "n-skarvor-2": {
+  "id": "AY1d9D4QAsfceJW6FWVz",
+  "prompt": "Large pane of plate glass collapsing in big heavy shards, long tinkling tail"
+ },
+ "n-skarvor-3": {
+  "id": "txVDomp7tsYHoV2Wqkvh",
+  "prompt": "Large pane of plate glass collapsing in big heavy shards, long tinkling tail"
+ },
+ "n-skjul-1": {
+  "id": "64FgMtstTWCMPdm4Dsfx",
+  "prompt": "Bus shelter collapsing, metal frame and glass panels crashing down"
+ },
+ "n-skjul-2": {
+  "id": "fPeARAZZUUwGfS7raiKz",
+  "prompt": "Bus shelter collapsing, metal frame and glass panels crashing down"
+ },
+ "n-skjul-3": {
+  "id": "jkDJnvgQvGVU86hJyVO5",
+  "prompt": "Bus shelter collapsing, metal frame and glass panels crashing down"
+ },
+ "n-skrot-1": {
+  "id": "Hl4iDofHfWiPyrWGznVQ",
+  "prompt": "Small metal and plastic car parts scattering and skittering across frozen asphalt after a crash"
+ },
+ "n-skrot-2": {
+  "id": "fV7DDTEh9FLbE6FIkDyF",
+  "prompt": "Small metal and plastic car parts scattering and skittering across frozen asphalt after a crash"
+ },
+ "o-plat-1": {
+  "id": "lXONEXkScIXy9NV9Rzkd",
+  "prompt": "Heavy steel sheet dragged across concrete, continuous harsh scraping, close"
+ },
+ "o-plat-2": {
+  "id": "skTyRs5oYjdeECms4PTA",
+  "prompt": "Heavy steel sheet dragged across concrete, continuous harsh scraping, close"
+ },
+ "o-skrik-1": {
+  "id": "YJGIEbT6pUXe3tu7yKwc",
+  "prompt": "Tyre squeal, rubber screeching on asphalt, car doing donuts, close to the wheel"
+ },
+ "o-skrik-2": {
+  "id": "OA4bkcmWyeDIR3gOz2GX",
+  "prompt": "Tyre squeal, rubber screeching on asphalt, car doing donuts, close to the wheel"
+ },
+ "o-vat-1": {
+  "id": "YlGsHEfdfKpXZpRgmH0f",
+  "prompt": "Tyres rolling on wet road, close to the wheel arch, constant water spray hiss"
+ },
+ "o-vat-2": {
+  "id": "E2PeW4ZzHkmzYQsIe7kr",
+  "prompt": "Tyres rolling on wet road, close to the wheel arch, constant water spray hiss"
  },
  "parkering-1": {
   "id": "R1nPvLT8jatXIpgQ3kus",
