@@ -14,7 +14,9 @@ export function fingers({root,touch,listen,busy=()=>false}){
  const show=v=>{on=v;root.classList.toggle('fingers',v)}
  show(on)
  listen('pointerdown',e=>{if(e.pointerType==='touch'?!on:e.pointerType==='mouse'&&on&&!busy())show(!on)})
- listen('keydown',e=>{if(on&&!busy()&&!e.metaKey&&!e.ctrlKey&&!e.altKey)show(false)})
+ // The volume buttons of a phone may count as keys, but nobody drives with them.
+ const real=/^(Key[A-Z]|Digit|Arrow|Space|Enter|Escape|Shift|Tab)/
+ listen('keydown',e=>{if(on&&!busy()&&real.test(e.code??'')&&!e.metaKey&&!e.ctrlKey&&!e.altKey)show(false)})
  return {get on(){return on}}
 }
 export function thumbsticks({get,enabled,begin,cancel}){

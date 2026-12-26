@@ -124,7 +124,7 @@ console.log('Twin sticks, proportional pedals, handbrake and pointer ownership O
 {
  const make=(touch,busy=()=>false)=>{const has=new Set,on={},f=fingers({root:{classList:{toggle:(k,v)=>v?has.add(k):has.delete(k)}},touch,busy,listen:(k,g)=>{on[k]=g}});return {f,seen:()=>has.has('fingers'),tap:pointerType=>on.pointerdown({pointerType}),key:(more={})=>on.keydown({code:'KeyW',...more})}}
  const pc=make(false);assert(!pc.seen());pc.tap('mouse');pc.key();assert(!pc.seen());pc.tap('touch');assert(pc.seen(),'a laptop with a touch screen');pc.tap('touch');assert(pc.seen());pc.tap('mouse');assert(!pc.seen()&&!pc.f.on)
- const phone=make(true);assert(phone.seen());phone.tap('touch');assert(phone.seen());phone.key({metaKey:true});assert(phone.seen());phone.key();assert(!phone.seen(),'a tablet with a keyboard');phone.tap('touch');assert(phone.seen())
+ const phone=make(true);assert(phone.seen());phone.tap('touch');assert(phone.seen());phone.key({metaKey:true});for(const code of ['AudioVolumeUp','',undefined])phone.key({code});assert(phone.seen(),'the volume buttons');phone.key();assert(!phone.seen(),'a tablet with a keyboard');phone.tap('touch');assert(phone.seen())
  const held=make(true,()=>true);held.key();held.tap('mouse');assert(held.seen(),'never while a thumb is on them')
 }
 console.log('PASS controls on the screen only for fingers')
