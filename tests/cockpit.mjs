@@ -12,6 +12,49 @@ const parts={544:[420,305,305,112],144:[430,400,400,113],244:[375,410,410,112],
  1201:[418,600,0,166],1300:[406,475,475,110],1079:[396,450,450,109],
  2026:[380,650,500,104],1083:[406,450,450,111],960:[406,530,530,109]}
 const close=(a,b,name)=>assert.ok(Math.abs(a-b)<.01, name+' '+a+' vs '+b)
+const {exteriorSteering}=await import('../dist/winterSteering.js')
+const {winterOrder}=await import('../dist/winterModels.js')
+const {seatDriver}=await import('../dist/cabin.js')
+
+// Compare the two real steering assemblies in body space. The mock
+// driver omits torso and sleeve surfaces but keeps every rounded part,
+// including both mittens, with the positions and rotations from the game.
+function checkSteering(model,rs,rim){
+ const body=new T.Group(),gloves=[]
+ const put=(o,p,x=0,y=0,z=0)=>{o.add(p);p.position.set(x,y,z);return p}
+ const mesh=(o,g,m,...p)=>put(o,new T.Mesh(g,m),...p)
+ const cyl=(o,x,y,z,r,h,m)=>mesh(o,new T.CylinderGeometry(r,r,h,12),m,x,y,z)
+ const rounded=(o,x,y,z,w,h,d,m)=>{
+  const part=mesh(o,new T.BoxGeometry(w,h,d),m,x,y,z)
+  if(m.color.getHex()===0x15161a)gloves.push(part)
+  return part
+ }
+ const ctx={body,model,mesh,cyl,rounded,std:color=>new T.MeshStandardMaterial({color})}
+ exteriorSteering(ctx,body)
+ seatDriver({...ctx,group:o=>put(o,new T.Group()),b:.3,dark:ctx.std(0),loft(){},tube(){}})
+ body.updateMatrixWorld(true)
+ const outer=body.userData.rs,range=new T.Box3().setFromObject(outer,true)
+ close((range.max.x-range.min.x)*1000,rim,model+' exterior wheel diameter')
+ const axis=q=>q.getWorldQuaternion(new T.Quaternion())
+ const centre=q=>q.getWorldPosition(new T.Vector3())
+ close(centre(rs).distanceTo(centre(outer))*1000,0,model+' wheel centre')
+ close(axis(rs).angleTo(axis(outer)),0,model+' wheel tilt')
+ assert.equal(gloves.length,2,model+' left and right grips')
+ const normal=new T.Vector3(0,0,1).applyQuaternion(axis(outer))
+ const ring=outer.children.find(o=>o.geometry?.type==='TorusGeometry'||o.geometry?.type==='TubeGeometry')
+ for(const angle of [0,.6,-1.2,Math.PI/2,Math.PI]){
+  outer.rotation.z=angle;body.updateMatrixWorld(true)
+  for(const glove of gloves){
+   // A line through the palm must enter the grip in front of the
+   // centre of the hand and leave it behind the hand, at any lock.
+   const point=centre(glove)
+   for(const side of [-1,1]){
+    const ray=new T.Raycaster(point.clone().addScaledVector(normal,.04*side),normal.clone().multiplyScalar(-side),0,.04)
+    assert.ok(ray.intersectObject(ring).length,model+' lost grip at '+angle)
+   }
+  }
+ }
+}
 const full=[],warn=console.warn;console.warn=(...a)=>full.push(a.join(' '))
 const attach=m=>m,seat={}
 for(const coarse of [false,true]){
@@ -44,6 +87,7 @@ for(const coarse of [false,true]){
   close(root.getWorldScale(v).x,1,name+' world scale')
   const box=new T.Box3().setFromObject(rs,true)
   close((box.max.x-box.min.x)*1000,rim,name+' steering wheel diameter')
+  if(!boost&&!diesel&&winterOrder.includes(model))checkSteering(model,rs,rim)
   for(const [i,arm] of screen.arms.entries()){
    // The rubber lip lies nearest the windscreen, in local blade space.
    let a=Infinity,b=-Infinity

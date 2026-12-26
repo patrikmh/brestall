@@ -1,6 +1,8 @@
 import * as T from './three.module.js'
 import {mergeGeometries} from './geometry.js'
 import {winterModels} from './winterModels.js'
+import {winterColumns} from './winterSteering.js'
+import {archLift} from './coachwork.js'
 import {panelMapping} from './lacquer.js'
 
 // Seats, door trim, dashboard and headlining. Clear glass shows all of it, so
@@ -82,7 +84,15 @@ export function cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shad
   // Door cards: padded top rail, recess, armrest and map pocket.
   const card=[[.838,.918],[.807,.929],[.783,.921],[.773,.895],[.777,.8],[.772,.742],[.726,.727],[.717,.705],[.727,.681],[.772,.667],[.778,.56],[.784,.47]]
   for(const [a,z] of [[fw+.055,b-.006],[b+.022,(wagon?c-.03:base-.17)]]){
-   loft(inside,[a,a+.006,a+.05,(a+z)*.5,z-.05,z-.006,z].map((q,i)=>card.map(([x,y])=>[s*(x+(i===0||i===6?.03:i===1||i===5?.009:0)),y,q])),vinyl)
+   // Turn the bottom of the rear door card up over the wheel tub.
+   const ax=spec.base/2,rails=[a,a+.006,a+.05,(a+z)*.5]
+   for(let q=ax-.33;q<z-.055;q+=.03)rails.push(q)
+   rails.push(z-.05,z-.006,z)
+   loft(inside,rails.map((q,i)=>{
+    const u=(q-ax)/.36,edge=Math.min(i,rails.length-1-i)
+    const rise=Math.max(0,.325+.36*Math.sqrt(Math.max(0,1-u*u))+archLift(old,u)-.47)
+    return card.map(([x,y])=>[s*(x+(edge===0?.03:edge===1?.009:0)),y+rise*clamp((.77-y)/.3),q])
+   }),vinyl)
    loft(inside,[a+.045,a+.052,z-.052,z-.045].map((q,i)=>[[.7755,.885],[.7705,.88],[.7735,.77],[.7785,.764]].map(([x,y])=>[s*(x+(i===0||i===3?.004:0)),y,q])),inlay)
    rounded(inside,s*.764,.838,z-.3,.018,.034,.105,dark,.008,2);rounded(inside,s*.757,.84,z-.29,.01,.016,.07,metal,.005,2)
    cyl(inside,s*.763,.79,z-.5,.024,.016,dark,16).rotation.z=Math.PI/2
@@ -215,13 +225,13 @@ export function seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b,
  // With clear windows an empty seat would drive itself. The driver gets in
  // when the round starts and is left out of the garage view.
  const driver=group(body),person=new T.Group()
- const winter=winterModels[model],column=winter&&model!==2026?body.userData.rs?.parent:null
- if(column)driver.position.y=Math.min(-.025,winter.height-1.425)
+ const column=winterColumns[model]
+ if(column)driver.position.y=model===2026?.094:Math.min(-.025,winterModels[model].height-1.425)
  {
   const coat=std({244:0x3c4a35,245:0x27435c,744:0x5a2f2c,745:0x2b2d33,144:0x273b50,145:0x483927,544:0x32473e,940:0x2d3e56,945:0x582832,850:0x253644,855:0x303934,
    1036:0x48383b,1089:0x243851,360:0x4e3237,1201:0x283b35,1300:0x364456,1079:0x5c4932,2026:0x354354,1083:0x39402e,960:0x344253}[model],.95,0),knit=std(0xb23a2c,.97,0),cuff=std(0xd8d2c4,.97,0),glove=std(0x15161a,.7,.01),skin=std(0xb98768,.62,0)
   woven.add(coat).add(knit).add(cuff)
-  const x=column?.position.x??-.387,ringOf=(stations,m,n=20)=>loft(person,stations.map(([y,z,w,d,cx=x])=>Array.from({length:n+1},(_,i)=>{const a=2*Math.PI*i/n+Math.PI/2;return [cx+w*swell(Math.cos(a),.82),y,z+d*swell(Math.sin(a),.9)]})),m)
+  const x=column?.x??-.387,ringOf=(stations,m,n=20)=>loft(person,stations.map(([y,z,w,d,cx=x])=>Array.from({length:n+1},(_,i)=>{const a=2*Math.PI*i/n+Math.PI/2;return [cx+w*swell(Math.cos(a),.82),y,z+d*swell(Math.sin(a),.9)]})),m)
   ringOf([[.56,.02,.17,.13],[.66,.035,.175,.135],[.8,.06,.178,.13],[.93,.075,.2,.125],[1.02,.085,.208,.108],[1.066,.09,.18,.092],[1.092,.092,.12,.078],[1.112,.09,.078,.07],[1.15,.084,.07,.066],[1.158,.083,.058,.055]],coat)
   ringOf([[1.13,.078,.05,.052],[1.165,.07,.053,.062],[1.195,.062,.064,.083],[1.235,.06,.073,.094],[1.265,.062,.075,.096],[1.288,.063,.074,.095]],skin)
   rounded(person,x,1.222,-.036,.021,.034,.026,skin,.01,2)
@@ -232,9 +242,20 @@ export function seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b,
   ringOf([[1.266,.064,.0785,.0995],[1.271,.064,.0835,.104],[1.292,.065,.084,.1045],[1.299,.065,.081,.1015]],cuff)
   ringOf([[1.297,.066,.08,.1005],[1.315,.067,.0775,.097],[1.334,.069,.067,.084],[1.348,.071,.05,.062],[1.355,.072,.027,.033],[1.357,.072,.003,.004]],knit)
   for(const s of [-1,1]){
-   // The winter saloons have a lower column. Place the mittens 60 mm
-   // above its hub in the wheel plane and account for the seat height.
-   const hand=column?[x+s*.165,column.position.y+.06*Math.cos(column.rotation.x)-driver.position.y,column.position.z+.06*Math.sin(column.rotation.x)]:model===850||model===855?[-.378+s*.17,.999,-.346]:classic?[x+s*(pv?.183:.173),.964,pv?-.31:-.289]:[-.378+s*.166,1.052,-.366]
+   if(column){
+    // Grip the actual rim slightly above nine and three. The steering
+    // wheel turns through the gloves, so the arms stay on the driver's
+    // side of the wheel even at full lock.
+    const {y,z,r,tilt}=column,grasp=.35,rise=r*Math.sin(grasp)
+    const hand=[x+s*r*Math.cos(grasp),y+rise*Math.cos(tilt)-driver.position.y,z+rise*Math.sin(tilt)]
+    const elbow=[x+s*.246,.856,-.081]
+    tube(person,[[x+s*.17,1.018,.085],[x+s*.211,.985,.06],[x+s*.243,.883,-.045],elbow],.052,coat)
+    tube(person,[elbow,[x+s*.226,(elbow[1]+hand[1])*.5-.017,(elbow[2]+hand[2])*.5],
+     [hand[0]+s*.005,hand[1]-.018,hand[2]+.036]],.04,coat)
+    rounded(person,...hand,.056,.079,.062,glove,.023,3).rotation.set(tilt,0,s*grasp)
+    continue
+   }
+   const hand=model===850||model===855?[-.378+s*.17,.999,-.346]:classic?[x+s*(pv?.183:.173),.964,pv?-.31:-.289]:[-.378+s*.166,1.052,-.366]
    tube(person,[[x+s*.17,1.018,.085],[x+s*.215,.985,.06],[x+s*.262,.87,-.09],[x+s*.258,.852,-.15]],.052,coat)
    tube(person,[[x+s*.26,.86,-.13],[x+s*.225,.93,-.25],[hand[0],hand[1]-.022,hand[2]+.035]],.042,coat)
    rounded(person,...hand,.05,.075,.062,glove,.022,3)
