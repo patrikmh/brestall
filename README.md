@@ -6,7 +6,7 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 Öppna garaget med **G** eller tryck på bilnamnet. BMW 325i E36, Ford Sierra, Volvo 360 GLT, Mercedes-Benz 190 E, Opel Omega 3000, Opel Ascona B, Tesla Model Y Standard, Ford Granada och Volvo 960 står först i listan. Bensinbilarna har tre trimnivåer. 244 och 245 finns även med diesel. Model Y har eldrift med fast utväxling.
 
-[Se de nio bilarna framifrån och bakifrån](docs/nio-vinterbilar.webp) · [Fronterna före och efter](docs/fronter.md) · [Ritningar och referensbilder](docs/vinterbilar.md) · [Förarplatser](docs/nya-interiorer.md) · [Körfysik och källor](docs/nya-drivlinor.md)
+[Se de nio bilarna framifrån och bakifrån](docs/nio-vinterbilar.webp) · [Stolpar och sidorutor före och efter](docs/stolpar.md) · [Fronterna före och efter](docs/fronter.md) · [Ritningar och referensbilder](docs/vinterbilar.md) · [Förarplatser](docs/nya-interiorer.md) · [Körfysik och källor](docs/nya-drivlinor.md)
 
 ## Starta spelet
 

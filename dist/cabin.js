@@ -233,7 +233,9 @@ export function seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b,
    tube(person,[[x+s*.26,.86,-.13],[x+s*.225,.93,-.25],[hand[0],hand[1]-.022,hand[2]+.035]],.042,coat)
    rounded(person,...hand,.05,.075,.062,glove,.022,3)
   }
-  const chest=[[-.735,1.21,b+.03],[-.6,1.098,.128],[-.52,1.052,.0],[-.42,.92,-.062],[-.32,.77,-.088],[-.235,.63,-.05]]
+  const anchor=body.userData.beltAnchor
+  const shoulder=anchor?[anchor[0],anchor[1]-driver.position.y,anchor[2]]:[-.735,1.21,b+.03]
+  const chest=[shoulder,[-.6,1.098,.128],[-.52,1.052,.0],[-.42,.92,-.062],[-.32,.77,-.088],[-.235,.63,-.05]]
   loft(person,chest.map(([a,y,z],i)=>[[a-.018,y-.012,z],[a+.016,y+.016,z]]),dark)
  }
  if(classic){

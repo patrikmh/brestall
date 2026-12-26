@@ -11,6 +11,7 @@ import {boards,square,serif} from './dashboards.js'
 const {sin,cos,PI,abs,min,max,exp,floor}=Math
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(v,a=0,b=1)=>max(a,min(b,v)),soft=t=>{t=clamp(t);return t*t*(3-2*t)},range=(n,f)=>Array.from({length:n},(_,i)=>f(i))
 export const ORANGE=0xff4a1c
+const glassTop=(ap,u)=>ap.high[1]+(ap.crown??0)*(1-u*u)
 
 // Where the glass sits in each body. w, y, zs, zc: half width, height, and how
 // far back the lower edge is at the side and in the middle; then the same for
@@ -319,6 +320,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
  function shell(k,model,ap,c){
   const [w0,y0,zs0,zc0]=ap.low,[w1,y1,zs1,zc1]=ap.high,roof=roofs[model],post=model===544?c.paint:model>=740&&model<900?c.lower:model>800?c.upper??0x33373c:0x1b1c1f,kind=model===544?'lacquer':'soft'
   const [xb,xt]=ap.side,postZ=ap.bPost??.32
+  const [head,lower,upper]=ap.bFrame??[postZ,.11,.11]
   for(const s of [-1,1]){
    // The windscreen pillar, from the dash up to the roof.
    k.skin(kind,post,range(9,i=>{const t=i/8*1.14-.04,y=mix(y0,y1,t),z=mix(zs0,zs1,t),w=mix(w0,w1,t),out=mix(xb,xt,clamp((y-ap.belt)/(ap.top-ap.belt)))
@@ -326,18 +328,27 @@ export function createCockpit({shade,around,climate,coarse=false}){
    k.tube('hard',0x08090a,range(9,i=>{const t=i/8;return [s*(mix(w0,w1,t)-.002),mix(y0,y1,t),mix(zs0,zs1,t)-.02]}),.0055)
    // Above the door, and the post behind it.
    k.skin('soft',model===544?c.paint:0x1a1b1e,[zs1-.03,zs1+.3,.3,.8].map(z=>[[s*(xt+.01),ap.top-.004,z],[s*(xt-.012),ap.top-.006,z],[s*(xt-.03),ap.top+.012,z]]))
-   k.skin(kind,post,range(6,i=>{const t=i/5,y=mix(ap.belt-.02,ap.top,t),x=mix(xb,xt,t);return [[s*x,y,postZ-.05],[s*(x-.035),y,postZ-.035],[s*(x-.04),y,postZ+.04],[s*x,y,postZ+.06]]}))
-   // The belt hangs from the post.
-   k.box('cloth',0x141518,s*(xt-.02),ap.top-.2,postZ,.004,.34,.045)
+   k.skin(kind,post,range(6,i=>{
+    const t=i/5,y=mix(ap.belt-.02,ap.top,t),x=mix(xb,xt,t)
+    const z=mix(postZ,head,t),w=mix(lower,upper,t)/.11
+    return [[s*x,y,z-.05*w],[s*(x-.035),y,z-.035*w],
+     [s*(x-.04),y,z+.04*w],[s*x,y,z+.06*w]]
+   }))
+   // Follow the upholstered face in both directions as the pillar narrows.
+   if(ap.bFrame)k.skin('cloth',0x141518,[.03,.37].map(d=>{
+    const t=1-d/(ap.top-ap.belt+.02)
+    return [-.022,.022].map(z=>[s*(mix(xb,xt,t)-.041),ap.top-d,mix(postZ,head,t)+z])
+   }))
+   else k.box('cloth',0x141518,s*(xt-.02),ap.top-.2,postZ,.004,.34,.045)
    // A folded sun visor.
-   k.at(s*.335,y1+.004,mix(zc1,zs1,.4)+.1,.16,0,0,()=>k.box('soft',roof,0,0,0,.37,.016,.155,.007))
+   k.at(s*.335,glassTop(ap,.335/w1)+.004,mix(zc1,zs1,.4)+.1,.16,0,0,()=>k.box('soft',roof,0,0,0,.37,.016,.155,.007))
   }
   // Headlining with a slight sag, and the edge over the glass.
-  k.skin('cloth',roof,[-.01,.04,.2,.45,.75,1.1].map((d,i)=>range(13,j=>{const u=j/12*2-1,z=mix(zc1,zs1,u*u)+d;return [u*(xt-.012),y1+[.0,.022,.032,.036,.032,.02][i]-.03*abs(u)**6,z]})))
+  k.skin('cloth',roof,[-.01,.04,.2,.45,.75,1.1].map((d,i)=>range(13,j=>{const u=j/12*2-1,z=mix(zc1,zs1,u*u)+d;return [u*(xt-.012),glassTop(ap,u)+[.0,.022,.032,.036,.032,.02][i]-.03*abs(u)**6,z]})))
   k.skin('soft',model===544?c.paint:0x1b1c1f,[-.03,-.008,.006].map((d,i)=>range(13,j=>{const u=j/12*2-1;return [u*(w1+.02),y1-[.02,.022,.01][i],mix(zc1,zs1,u*u)+d]})))
   // The mirror on its arm. What it shows comes from the picture that the wing
   // mirrors use as well.
-  const mz=zc1+.075,my=y1-.062;k.tube('hard',0x101113,[[0,y1+.0,zc1+.03],[0,y1-.02,zc1+.045],[0,my+.004,mz-.012]],.0055);k.at(0,my,mz,.12,-.3,0,()=>k.box('hard',0x0d0e10,0,0,0,model===544?.17:.238,model===544?.05:.062,.024,.012))
+  const mz=zc1+.075,my=glassTop(ap,0)-.062;k.tube('hard',0x101113,[[0,my+.062,zc1+.03],[0,my+.042,zc1+.045],[0,my+.004,mz-.012]],.0055);k.at(0,my,mz,.12,-.3,0,()=>k.box('hard',0x0d0e10,0,0,0,model===544?.17:.238,model===544?.05:.062,.024,.012))
   c.mirror={y:my,z:mz,w:model===544?.156:.222,h:model===544?.037:.047}
   // The seat beside, and the front of the driver's own.
   const cloth=c.cloth,edge=model===544?c.vinyl:model===144||model===145?0x131415:cloth
@@ -350,7 +361,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
  // ── The glass: snow that the wipers don't reach, and the tinted strip ──
  function glazing(root,model,ap,c){
   const [w0,y0,zs0,zc0]=ap.low,[w1,y1,zs1,zc1]=ap.high,nx=24,ny=10,p=[],uv=[],f=[]
-  const point=(u,v,lift=0)=>{const w=mix(w0,w1,v),bow=sin(v*PI)*.012;return [u*w,mix(y0,y1,v)+lift*.6,mix(mix(zc0,zc1,v),mix(zs0,zs1,v),u*u)-.012-bow-lift]}
+  const point=(u,v,lift=0)=>{const w=mix(w0,w1,v),bow=sin(v*PI)*.012;return [u*w,mix(y0,glassTop(ap,u),v)+lift*.6,mix(mix(zc0,zc1,v),mix(zs0,zs1,v),u*u)-.012-bow-lift]}
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){p.push(...point(i/nx*2-1,j/ny));uv.push(i/nx,j/ny);if(i&&j){const a=j*(nx+1)+i;f.push(a-nx-2,a-nx-1,a,a-nx-2,a,a-1)}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(f);g.computeVertexNormals()
   const tall=Math.hypot(y1-y0,zs1-zs0),pins=model===1201?[[0,0]]:model===544?[[-.3,0],[.28,0]]:[[-.47,0],[.1,0]],reach=model===1201?[.06,min(.61,tall)]:model===544?[.12,.375]:[.13,min(.5,tall*.98)]

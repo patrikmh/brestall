@@ -2,6 +2,7 @@
 // sheets (mm). See docs/nya-interiorer.md for the photographs and assumptions.
 import {winterModels} from './winterModels.js'
 import {winterShapes} from './winterBody.js'
+import {modelYFrame} from './modelY.js'
 import {Sheet,scale} from './fittings.js'
 import {vent,rocker,wing,radio,selector,gaiter,pedals,shift,serif} from './dashboards.js'
 
@@ -12,12 +13,13 @@ function cabin(id,seat,roof,cloth,lower,upper,carpet,needle){
  // Seat the seals just inside the actual A-pillar and rail. The Model Y has
  // a separately modelled windscreen, extending well forward of the side glass.
  let ap
- if(id===2026)ap={low:[.829,1,-1.14,-1.31],high:[.713,1.53,-.45,-.52],side:[.903,.767]}
+ if(id===2026)ap={low:[.829,1.012,-1.117,-1.286],high:[.68,1.472,-.325,-.366],
+  side:[.89,.672],bFrame:modelYFrame}
  else{
-  const [foot,head,,,rail]=winterShapes[id].pillars,wall=width/2-.046
-  ap={low:[wall-.022,belt+.024,foot+.012,foot-.007],high:[rail-.016,header+.002,head+.02,head-.005],side:[wall,rail+.015]}
+  const {pillars:[foot,head,,,rail],bFrame}=winterShapes[id],wall=width/2-.046
+  ap={low:[wall-.022,belt+.024,foot+.012,foot-.007],high:[rail-.016,header+.002,head+.02,head-.005],side:[wall,rail+.015],bFrame}
  }
- return {ap:{...ap,bPost,belt,top:header},seat,roof,cloth,lower,upper,carpet,needle}
+ return {ap:{...ap,bPost,belt,top:header,crown:id===2026?.044:.025},seat,roof,cloth,lower,upper,carpet,needle}
 }
 export const winterTrim={
  1036:cabin(1036,[-.35,1.138,.184],0xb8b6af,0x4e545b,0x313237,0x222327,0x212225,0xf5f0e8),

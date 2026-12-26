@@ -31,6 +31,20 @@ Origo ligger på marken mitt mellan axlarna. Positiv z pekar bakåt. [Teslas dä
 | [Car and Driver, bakifrån i rörelse](https://www.caranddriver.com/reviews/a68851083/2026-tesla-model-y-standard-drive/) | Bakrutans lutning, luckans överkant, reflexer och nedre skyltläge |
 | [DailyRevs, bildserie](https://www.dailyrevs.com/cars/2026-tesla-model-y-standard) | Helhetsintryck, hjulhus, dörrspeglar och kupé |
 
-Karossens tvärsnitt, stolpar, skärmkanter och lyktornas placering är uppskattade från bilder. Exempelvis ligger B-stolpens bas 280 mm bakom mitten och hjulhusets radie är 411 mm i spelet. De värdena är modellval. Bilder och ritningar används som visuella referenser. Spelets kaross, lister, text och ljusfält byggs i kod.
+## Stolpar och sidorutor
+
+På [sidobilden av en vit Model Y Standard](https://www.electrive.com/media/2025/10/tesla-model-y-standard-2025-04-min.jpeg) med 1 000 × 666 pixlar ligger hjulcentrumen vid ungefär x = 212 och 765, räknat från vänster. Hjulbasen ger en lokal skala på 2 890 / 553 ≈ 5,23 mm per pixel. En första uppskattning av längdpositionen blir då z ≈ (x − 488,5) × 5,23 mm. Som kontroll användes [en grå Standard](https://images.caradisiac.com/images/9/1/1/4/219114/S1-que-vaut-le-moins-cher-des-tesla-model-y-865044.jpg) och Teslas måttskiss. Perspektiv, skuggor och skillnader i sidled mellan glas och hjul ger osäkerhet på flera centimeter. Bilden av den vita bilen visar exempelvis en mindre längd i förhållande till hjulbasen än måttabellen anger.
+
+I spelet mäts A längs vindrutans yttre skarv. B är mitten av det breda svarta fältet och C den smala listen mellan bakdörrens rörliga glas och den fasta triangelformade rutan. Dörrens bakre plåtskarv möter fönsterlisten 85 mm bakom C. Tabellens koordinater avser spelmodellen i millimeter. Höjden y mäts från marken.
+
+| Linje | Bildens x nere → uppe, cirka | Nedre punkt (z, y) | Övre punkt (z, y) | Lutning mot marken |
+| --- | --- | --- | --- | --- |
+| A | 280 → 427 | −1 117, 1 012 | −325, 1 472 | 30° |
+| B | 550 → 566 | 320, 1 098 | 405, 1 528 | 79° |
+| C | 712 → 717 | 1 177, 1 165 | 1 204, 1 409 | 84° |
+
+Både B och C lutar svagt bakåt. Avståndet i längdled mellan dem minskar från 857 mm vid rutornas underkant till 799 mm upptill. Det fasta glasets spets ligger vid z = 1 624 och y = 1 271 mm. Främre sidorutans spets vid spegelfästet ligger vid z = −883 och y = 1 039 mm. Även karossens tvärsnitt, skärmkanter och lyktornas placering är uppskattade från bilder. Spelets kaross, lister och glas byggs i kod.
+
+## Front
 
 Fronten har ett indraget luftintag under skylten. Tre vågräta lameller löper mellan de täckta hörnen. Vid överkanten sitter ett litet kamerahus, en visuell detalj som motsvarar utförandet med [främre kamera i Teslas instruktionsbok](https://www.tesla.com/ownersmanual/modely/en_gb/GUID-682FF4A7-D083-4C95-925A-5EE3752F4865.html). Skyltens framsida ligger 3 mm framför stötfångarens mitt.

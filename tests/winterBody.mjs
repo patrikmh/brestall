@@ -1,6 +1,7 @@
 // Run with node tests/winterBody.mjs. Exercise the same loft, folded seams
 // and normal pass as game.js, without a WebGL context or a browser canvas.
 import assert from 'node:assert/strict'
+import {sectionAt,sidePanes} from './pillarProfile.mjs'
 import * as T from '../dist/three.module.js'
 import {RoundedBoxGeometry} from '../dist/rounded.js'
 import {classicTrim} from '../dist/classicTrim.js'
@@ -84,6 +85,55 @@ function validate(root,tag,visit){
  })
 }
 
+// Orthographic side sections, in mm. Read the actual glass triangles in
+// both detail levels. A edge, B centre, B width, intermediate bar centres,
+// trailing edge. The fixed light may close below the upper section.
+// See docs/stolpar.md for the two elevations and reference photographs.
+const elevations={
+ 1036:[[-510,365,130,985,1320],[-200,420,105,1000,1135]],
+ 1089:[[-560,305,100,1015,1155,1655],[-260,330,80,960,1155]],
+ 360: [[-500,465,80,1255],[-210,460,75,1035]],
+ 1201:[[-510,340,110,890,1175],[-200,365,80,890,945]],
+ 1300:[[-575,325,95,935,1230,1585],[-265,365,80,930,1175]],
+ 1079:[[-415,540,65,1165],[-150,565,60,1000]],
+ 2026:[[-660,340,155,1180,1455],[-455,370,155,1195,1430]],
+ 1083:[[-540,300,75,920,1265],[-250,315,70,905,1090]],
+ 960: [[-620,275,100,935,1165,1435],[-320,320,85,945,1135,1280]]
+}
+function checkPillars({body,model},material,side,tag){
+ const panes=sidePanes(body,material,side)
+ const [low,high]=model===2026?[1.2,1.34]:[1,1.225]
+ const profile=elevations[model]
+ assert.equal(panes.length,profile[0].length-2,tag+' side pane count')
+ const sections=[low,high].map((y,i)=>{
+  const spans=sectionAt(panes,y)
+  const [[a,left],[right]]=spans
+  const bars=spans.slice(2).map(([z],k)=>(z+spans[k+1][1])/2)
+  const cut=[a,(left+right)/2,right-left,...bars,spans.at(-1)[1]].map(v=>v*1000)
+  assert.equal(cut.length,profile[i].length,tag+' openings at '+y)
+  cut.forEach((v,j)=>assert.ok(Math.abs(v-profile[i][j])<15,tag+' side section '+[side,y,j,v]))
+  return cut
+ })
+ for(const i of [0,1,-1]){
+  const lean=sections[1].at(i)-sections[0].at(i)
+  assert.ok(Math.abs(lean-(profile[1].at(i)-profile[0].at(i)))<9,tag+' pillar rake '+i)
+ }
+ // Also check between the benchmark sections. In particular, a vertical
+ // vent bar must stop at a slanting pillar, not pass through it.
+ for(let y=low-.032;y<high+.035;y+=.011){
+  const spans=sectionAt(panes,y)
+  for(let i=1;i<spans.length;i++)
+   assert.ok(spans[i-1][1]<spans[i][0],tag+' panes intersect at '+y)
+ }
+ if(side<0){
+  const [x,y,z]=body.userData.beltAnchor
+  const [[,left],[right]]=sectionAt(panes,y)
+  assert.ok(z>left&&z<right,tag+' belt outside B post')
+  const hit=new T.Raycaster(new T.Vector3(-2,y,z),new T.Vector3(1,0,0)).intersectObject(body,true)[0]
+  assert.ok(hit&&hit.object.material!==material&&x-hit.point.x>.005&&x-hit.point.x<.05,tag+' belt anchor depth')
+ }
+}
+
 function checkBody(ctx,tag){
  const {body,spec,gpu,model}=ctx,ax=spec.base/2
  const near=(a,b,tol,name)=>assert.ok(Math.abs(a-b)<tol,tag+' '+name+' '+a+' expected '+b+' ± '+tol)
@@ -134,6 +184,7 @@ function checkBody(ctx,tag){
  const pane=model===2026&&!gpu?end(-1,.237,windowY)?.object.material:ctx.glass
  assert.ok(pane&&pane!==ctx.paint&&pane!==ctx.gap,tag+' painted-over windshield')
  for(const s of sides){
+  checkPillars(ctx,pane,s,tag)
   const plate=plates.find(o=>s*o.position.z>ax)
   assert.ok(plate&&plate.getWorldDirection(p).z*s>.9,tag+' plate orientation '+s)
   near(plate.position.z,s<0?-spec.nose:spec.length-spec.nose,.15,'plate depth')
@@ -236,4 +287,4 @@ for(const model of winterOrder)for(const gpu of [false,true]){
  checkFront(ctx,tag)
  if(gpu)checkWheels(ctx,tag)
 }
-console.log('PASS nine winter cars · CPU/GPU geometry, glass, lamp fit and circuits, plates, wheel clearance and dimensions')
+console.log('PASS nine winter cars · CPU/GPU geometry, pillar sections, belt anchors, lamp fit and circuits, plates, wheel clearance and dimensions')

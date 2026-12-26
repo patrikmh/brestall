@@ -1,5 +1,7 @@
 // European Model Y RWD (Standard). Axle midpoint at the origin, +z aft.
 // Section heights are photo estimates. See docs/model-y.md for datums.
+// Shared with the cockpit, in the same order as winterShapes.bFrame.
+export const modelYFrame=[.405,.156,.156]
 export function modelY(ctx){
  const {T,body,spec,gpu,loft,mesh,tube,rounded,std,paint,glass,gap,mould,
   red,brakeChamber,backChamber,unlitRed,indicators,signals=indicators,headlamp,driving,plate}=ctx
@@ -32,10 +34,17 @@ export function modelY(ctx){
  const block=(...a)=>rounded(body,...a)
  const pane=gpu?glass:shade(0x243749,.24,.2)
  const steps=gpu?34:20,join=1.925
+ // Side elevation measurements in docs/model-y.md. Coordinates run from
+ // front axle to rear axle. The fixed light starts inside the door skin,
+ // just forward of the seam that turns back to clear the wheel arch.
+ const start=-.883,end=1.624,frontJoint=-.898,rearJoint=1.262
+ const [head,lowWidth,highWidth]=modelYFrame
+ const B=t=>mix(spec.bPost,head,t),C=t=>1.177+.027*t
+ const leftB=t=>B(t)-mix(lowWidth,highWidth,t)/2,rightB=t=>B(t)+mix(lowWidth,highWidth,t)/2
  // Painted shoulder, high at the rear hips, with a concave door panel.
  // Both skins of each arch finish at the actual tyre opening.
- const belt=profile([[-join,.861],[-1.55,.989],[-1.25,1.006],[-.86,1.01],
-  [0,1.039],[.88,1.09],[1.39,1.149],[1.7,1.17],[join,1.166]])
+ const belt=profile([[-join,.861],[-1.55,.989],[-1.25,1.006],[-.86,1.022],
+  [0,1.063],[.88,1.116],[1.255,1.153],[1.7,1.17],[join,1.166]])
  const hips=z=>ease(1-abs(abs(z)-ax)/.78)
  const sill=z=>.267+.019*ease(abs(z)-.7)+.058*ease((z-1.5)/.425)
  const width=(z,y)=>{
@@ -69,7 +78,8 @@ export function modelY(ctx){
   ...(gpu?[.652,.665]:[]),.671,.678,.685,.697,.713,.733].map(h=>
     h+(brow(a)-.733)*ease((h-.485)/.248))
  for(const s of sides){
-  skin(stations.map(z=>(z===-join?noseRows(1):yrow(belt(z),opening(z))).map(y=>flank(s,z,y))))
+  const flankRows=stations.map(z=>(z===-join?noseRows(1):yrow(belt(z),opening(z))).map(y=>flank(s,z,y)))
+  skin(flankRows)
   skin(yrow(belt(join),sill(join)).map(y=>[-.036,.036].map(d=>flank(s,join+d,y,-.006))))
   skin(stations.map(z=>{
    const y=opening(z)
@@ -86,18 +96,35 @@ export function modelY(ctx){
   }
   skin(span(-ax+lip,ax-lip,20,z=>[[s*.722,.168,z],[s*.818,.182,z],
    [s*.87,.233,z],flank(s,z,sill(z)+.015,.012),flank(s,z,sill(z)+.021,-.005)]),trim)
-  const post=spec.bPost
-  for(const a of [-.942,post,1.249]){
-   const base=a>1?.979:a-.03
-   bead(span(0,1,26,t=>{
-    const z=mix(base,a,a>1?ease((t-.35)/.65):t)-.009*sin(PI*t)
-    return flank(s,z,mix(sill(z)+.018,belt(z)-.004,t),.001)
-   }))
+  // On the software renderer, fit the joint to the actual triangles.
+  // A cord along the smooth design surface sinks under the door hollow.
+  const parting=(z,y)=>{
+   if(gpu)return flank(s,z,y,.001)
+   const j=stations.findIndex(v=>v>z),a=flankRows[j-1],b=flankRows[j]
+   const t=(z-stations[j-1])/(stations[j]-stations[j-1])
+   let x0=mix(a[0][0],b[0][0],t),y0=mix(a[0][1],b[0][1],t)
+   for(let i=1;i<a.length;i++)for(let k=i-1;k<=i;k++){
+    const x1=mix(a[k][0],b[i][0],t),y1=mix(a[k][1],b[i][1],t)
+    if(y>=y0&&y<=y1&&y1>y0)return [mix(x0,x1,(y-y0)/(y1-y0))+s*.001,y,z]
+    x0=x1;y0=y1
+   }
+   return flank(s,z,y,.001)
   }
-  for(const a of [post-.13,1.116]){
+  // The door parting lines bow forward below the side windows. The rear
+  // edge meets the wheel arch trim and then follows it down to the sill.
+  for(const [z0,path] of [[frontJoint,[[-.929,.274],[-.953,.667],[-.946,.892]]],
+    [B(0),[[B(0)-.071,.274],[B(0)-.089,.498],[B(0)-.061,.841]]],
+    [rearJoint,[[ax-lip-.048,.274],[ax-lip-.048,.358],[1.048,.592],
+     [1.154,.731],[1.292,.801],[1.334,1.052]]]]){
+   const h=belt(z0)
+   const zAt=profile([...path.map(([z,y])=>[y,z]),[h,z0]])
+   const line=y=>parting(zAt(y),y)
+   bead([...span(sill(path[0][0])+.009,h-.085,25,line),...span(h-.08,h,16,line)])
+  }
+  for(const a of [B(0)-.239,rearJoint-.164]){
    // Tapered flush handles, slightly wider at the thumb end.
    skin(span(-1,1,12,t=>{
-    const z=a+t*.097,y=belt(z)-.121+.003*t,h=(.011+.012*ease((t-.09)/.5))*max(0,1-t**8)**.3
+    const z=a+t*.098,y=belt(z)-.137+.003*t,h=(.01+.005*ease((t-.09)/.5))*max(0,1-t**12)**.3
     return [flank(s,z,y-h,.003),flank(s,z,y+h,.003)]
    }),piano)
   }
@@ -250,12 +277,12 @@ export function modelY(ctx){
  }
  // Longitudinal crown. Keep the covered roof dark on the exterior, as on
  // the real car. The rear glass cuts into the hatch between the rear rails.
- const base=-1.117,header=-.325,hinge=.632,deck=1.954
- const crown=profile([[base,1.014],[-.837,1.237],[-.571,1.408],[header,1.521],
-  [-.02,1.598],[.271,spec.height],[.53,1.607],[.9,1.55],[1.356,1.435],
-  [1.795,1.283],[deck,1.224]])
- const rail=profile([[base,belt(base)],[-.878,1.161],[-.583,1.348],[-.246,1.487],[.105,1.549],
-  [.317,1.56],[.683,1.531],[1.012,1.476],[1.374,1.372],[1.623,1.29],[1.814,1.217],[deck,1.166]])
+ const base=-1.117,header=-.325,hinge=1.286,deck=1.954
+ const crown=profile([[base,1.014],[-.837,1.233],[-.571,1.398],[header,1.521],
+  [-.02,1.589],[.356,spec.height],[.65,1.61],[.9,1.578],[1.356,1.467],
+  [1.795,1.304],[deck,1.224]])
+ const rail=profile([[base,belt(base)],[-.878,1.17],[-.583,1.352],[-.246,1.497],[.105,1.565],
+  [.356,1.58],[.683,1.565],[1.012,1.51],[1.374,1.409],[1.623,1.323],[1.814,1.231],[deck,1.166]])
  const railWidth=profile([[base,atBelt(1,base)[0]],[-.85,.754],[-.48,.704],[-.06,.658],
   [.43,.657],[1.062,.667],[1.403,.674],[1.641,.688],[1.801,.708],[deck,atBelt(1,join)[0]]])
  const glassEdge=(s,z)=>[s*railWidth(z),rail(z),min(join,z)]
@@ -283,7 +310,7 @@ export function modelY(ctx){
  block(0,1.363,-.391,.227,.064,.032,trim,.014)
  block(0,1.364,-.372,.219,.053,.01,mirror,.005)
  if(gpu)for(let j=0;j<14;j++){
-  const z=.866+j*.074
+  const z=mix(hinge+.1,deck-.117,j/13)
   skin(span(-.89,.89,15,t=>[z,z+.002].map(a=>{
    const [x,y,v]=canopy(a,t)
    return [x,y-.0015,v]
@@ -291,7 +318,7 @@ export function modelY(ctx){
  }
  const stopPos=canopy(hinge+.064,0)
  const stop=block(0,stopPos[1]-.012,stopPos[2],.303,.014,.043,brakeChamber,.006)
- stop.rotation.x=.161
+ stop.rotation.x=.307
  stop.userData.noBatch=true
  body.userData.stop=stop
  // Windshield base curves forward at the centre. The wing's raised blade
@@ -318,7 +345,6 @@ export function modelY(ctx){
   bead(path,.008,trim)
   bead([canopy(base+.004,s*.68),canopy(base+.051,s*.407)],.009,piano)
  }
- const start=-.857,end=1.591
  for(const s of sides){
   bead(span(0,1,32,t=>{
    const [x,y,z]=bonnet(-1,t,s*(.585+.415*t))
@@ -332,56 +358,72 @@ export function modelY(ctx){
   const strip=(a,b,n,m)=>skin(span(a,b,n,z=>span(0,1,7,t=>wall(z,t))),m)
   strip(base,start,8,paint)
   strip(end,deck,10,paint)
-  // Side glass cut line, including curved lower edge of the fixed light.
+  // The glass boundaries meet exactly at both tips. The fixed light
+  // kicks up behind the rear door, independently of the belt itself.
+  const gapAt=z=>rail(z)-belt(z)
   const bounds=z=>{
-   const g=rail(z)-belt(z)
-   const low=(.016+.051*ease((z-1.126)/.48))/g
-   const high=1-(.071+.064*ease((-.308-z)/.588)+.017*ease((z-.957)/.68))/g
-   const centre=(low+high)*.5
-   const half=max(.005,(high-low)*.5)*min(1,(z-start)/.088,(end-z)/.079)
-   return [centre-half,centre+half]
+   const high=.052+(gapAt(start)-.07)*ease((-.217-z)/(-.217-start))
+   const low=.018+(gapAt(end)-.07)*cl((z-rearJoint)/(end-rearJoint))**2.4
+   return [low/gapAt(z),1-high/gapAt(z)]
   }
   const screen=(z,t,d=0)=>{
    const [a,b]=bounds(z)
    return wall(z,mix(a,b,t),d)
   }
-  const ln=span(start,end,gpu?45:34)
-  const taper=z=>min(1,(z-start)/.056,(end-z)/.056)
-  const margin=z=>max(0,bounds(z)[0]-.018*taper(z)/(rail(z)-belt(z)))
-  const top=z=>min(1,bounds(z)[1]+.025*taper(z)/(rail(z)-belt(z)))
-  skin(ln.map(z=>span(0,margin(z),2,t=>wall(z,t))))
-  skin(ln.map(z=>span(margin(z),bounds(z)[0],2,t=>wall(z,t))),piano)
-  skin(ln.map(z=>span(bounds(z)[1],top(z),2,t=>wall(z,t))),piano)
-  skin(ln.map(z=>span(top(z),1,3,t=>wall(z,t))))
-  const B=t=>spec.bPost+.061*t,C=t=>1.207-.159*t
-  for(const [a,b,m,n] of [[()=>start,t=>B(t)-.054,pane,25],
-    [t=>B(t)-.054,t=>B(t)+.064,piano,3],[t=>B(t)+.064,t=>C(t)-.015,pane,20],
-    [t=>C(t)-.015,t=>C(t)+.019,piano,2],[t=>C(t)+.019,()=>end,pane,15]]){
+  // Sample the painted surround, edge seals and glass at exactly the
+  // same stations, even though the tops of the posts are further aft.
+  if(s<0)body.userData.beltAnchor=screen(B(.51),.51,-.029)
+  const bays=[[()=>start,leftB,pane,25],
+    [leftB,rightB,piano,4],[rightB,t=>C(t)-.012,pane,20],
+    [t=>C(t)-.012,t=>C(t)+.012,piano,2],[t=>C(t)+.012,()=>end,pane,15]]
+  for(const [a,b,m,n] of bays){
    skin(span(0,1,n,u=>span(0,1,9,t=>screen(mix(a(t),b(t),u),t))),m)
   }
-  for(const t of [0,1])bead(ln.map(z=>screen(z,t)),.005,piano)
+  for(const t of [0,1]){
+   const at=bays.flatMap(([a,b,,n],i)=>span(a(t),b(t),n).slice(i?1:0))
+   const edge=z=>bounds(z)[t]
+   const trimEdge=z=>{
+    const taper=min(1,(z-start)/.06,(end-z)/.06)
+    return cl(edge(z)+(t?.025:-.018)*taper/gapAt(z))
+   }
+   const band=(a,b,n,m)=>skin(at.map(z=>span(a(z),b(z),n,q=>wall(z,q))),m)
+   if(t){
+    band(edge,trimEdge,2,piano)
+    band(trimEdge,()=>1,3,paint)
+   }else{
+    band(()=>0,trimEdge,2,paint)
+    band(trimEdge,edge,2,piano)
+   }
+   bead(at.map(z=>screen(z,t)),.005,piano)
+  }
   for(const line of [B,C])bead(span(0,1,9,t=>screen(line(t),t,.002)),.003,trim)
 
   bead(span(base,deck,28,z=>glassEdge(s,z)),.004,piano)
   // Painted pods over a continuous black stalk. Broad, nearly flat rear
   // facets are independent so they can use the yard's live reflection.
-  const stem=[wall(-.826,.091),[s*.953,1.042,-.806],[s*.987,1.068,-.783]]
+  skin(span(start,-.742,6,z=>[screen(z,0,.002),screen(z,.96,.002)]),piano)
+  const stem=[screen(-.826,.24,.002),[s*.953,1.042,-.806],[s*.987,1.068,-.783]]
   bead(stem,.025,trim)
   const wingPoint=(t,v,p)=>[s*(.872+.1925*t),1.058+.112*v+.017*t,
-    -.726-.057*t+p*(.72+.28*sin(PI*t))]
-  const pod=(v,u)=>span(0,1,13,t=>{
+    -.689-.057*t+p*(.72+.28*sin(PI*t))]
+  const pod=(v,u,m)=>{
+   const face=(t,a)=>{
+    const k=(1-(2*t-1)**6)**.33
+    const h=mix(v,u,a)
+    return wingPoint(t,.46+(h-.46)*k,-.153*k*max(0,1-(2*h-1)**2)**.48-.015*k)
+   }
+   skin(span(0,1,16,t=>span(0,1,5,a=>face(t,a))),m)
+  }
+  pod(.55,1,paint)
+  pod(0,.55,trim)
+  skin(span(0,1,16,t=>{
    const k=(1-(2*t-1)**6)**.33
-   return [wingPoint(t,.442+(v-.442)*k,-.117*k),wingPoint(t,.442+(u-.442)*k,-.015*k)]
-  })
-  skin(pod(.55,1))
-  skin(pod(.55,0),trim)
-  skin(span(0,1,13,t=>{
-   const k=(1-(2*t-1)**6)**.33
-   return [wingPoint(t,.442+(1-.442)*k,-.015*k),wingPoint(t,.442-.442*k,-.015*k)]
+   return [wingPoint(t,.46+.54*k,-.015*k),wingPoint(t,.46-.46*k,-.015*k)]
   }),trim)
   skin(span(.047,.953,12,t=>{
    const k=.416*max(0,1-((t-.5)/.453)**6)**.33
-   return [wingPoint(t,.466-k,.002),wingPoint(t,.466+k,.002)]
+   const back=-.015*(1-(2*t-1)**6)**.33+.003
+   return [wingPoint(t,.466-k,back),wingPoint(t,.466+k,back)]
   }),mirror)
  }
  // Dark, low instrument shelf without a driver's binnacle. The wheel pivot
