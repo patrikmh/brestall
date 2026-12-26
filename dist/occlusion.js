@@ -324,7 +324,7 @@ export function carShade({R,climate,coarse,around}){
   turn++
   if(drawSun||drawLamp){
    pose(rest,entry)
-   const auto=R.autoClear,centre=hold.set(x,.72,z)
+   const auto=R.autoClear,centre=hold.set(x,.72+entry.car.position.y,z)
    R.autoClear=false
    if(drawSun){
     sunKey=sunNow;look(sun,centre);drawDepth(sunTarget)

@@ -1,6 +1,7 @@
 import {allModels as models} from './classics.js'
-import {skogen} from './bana.js'
+import {skogen,atLake,atDepot} from './bana.js'
 import {snowmen as woodland} from './ulrika.js'
+import {men as icemen} from './ammern.js'
 import {halls,masts,station,streetLamps} from './site.js'
 
 // Badges to win while driving about. Nothing has to be started and nothing can
@@ -47,9 +48,11 @@ export const featNamed=id=>feats.find(f=>f.id===id)
 // How many different snowmen it takes, out of all that stand about, and how
 // much of the other things there is to knock down.
 export const MEN=20,CROWD=26,PINS=10,CARTS=50,SHELTERS=6,CARS=models.length
+// The snowmen at the other places count too, numbered after those at the depot.
+export const FIRST=skogen?CROWD:atLake?CROWD+woodland.length:0
 // Where the trees are sold, where they are wanted and where the pumps stand,
 // as centre and half size.
-const [far]=masts[0],depot=halls.depot??[far,far],sale=skogen?[far,far,0,0]:[50,-66,5.5,4.6],yard=skogen?sale:[180,61,32,25]
+const [far]=masts[0],depot=halls.depot??[far,far],sale=atDepot?[50,-66,5.5,4.6]:[far,far,0,0],yard=atDepot?[180,61,32,25]:sale
 const pumps=[...[-6.6,6.6].map(k=>[station.x,station.z+k,.62,2.1]),...[-3.4,3.4].map(k=>[station.truck[0],station.truck[1]+k,.55,1.3])]
 const lamps=[...masts,...streetLamps]
 const within=([a,b,w,h],x,z)=>abs(x-a)<w&&abs(z-b)<h
@@ -62,7 +65,7 @@ function gap(car,[a,b,w,h,,yaw=0]){
 // What an earlier visit has left behind. Anything that isn't known is dropped.
 function tidy(old){
  const list=(v,ok)=>Array.isArray(v)?[...new Set(v)].filter(ok):[],small=n=>i=>Number.isInteger(i)&&i>=0&&i<n
- return {won:list(old?.won,id=>!!featNamed(id)),cars:list(old?.cars,small(CARS)),men:list(old?.men,small(CROWD+woodland.length))}
+ return {won:list(old?.won,id=>!!featNamed(id)),cars:list(old?.cars,small(CARS)),men:list(old?.men,small(CROWD+woodland.length+icemen.length))}
 }
 
 // things(x,z): what can be hit near a place, as centre and half size. parked:

@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {snowRadiance} from './snowlight.js'
-import {skogen} from './bana.js'
+import {atDepot} from './bana.js'
 import {trials,poles} from './trials.js'
 import {alley,skittles} from './snowmen.js'
 
@@ -46,7 +46,7 @@ const word=(text)=>(c,W,H)=>{
 // in the same meshes and on the same printed sheet as all others.
 export function courses({kit,at}){
  const names={}
- const signs=[...trials.flatMap(t=>t.signs.map(s=>({at:s,id:t.id,name:t.name}))),...skogen?[]:[{at:[alley.x+alley.start+5,alley.z+6.6,PI/2-.25],id:'kaglor',name:'Kägelbanan'}]]
+ const signs=[...trials.flatMap(t=>t.signs.map(s=>({at:s,id:t.id,name:t.name}))),...!atDepot?[]:[{at:[alley.x+alley.start+5,alley.z+6.6,PI/2-.25],id:'kaglor',name:'Kägelbanan'}]]
  for(const {at:[x,z,turn],id,name} of signs){
   const place=kit.at(x,at(x,z)*.3,z,turn),black=paint(0x15181c,.5),size=1.12
   place.at(0,0,0).fine().cap(0,.02,0,.4,.36,.11,{nx:4,nz:4})
@@ -77,8 +77,8 @@ export function springPoles({mesh,rows}){
  function update(dt,car){
   hits=0;let moved=false
   const c=cos(car.yaw),s=sin(car.yaw)
-  poles.forEach((p,i)=>{
-   const o=state[i],dx=p.x-car.x,dz=p.z-car.z
+  rows.forEach(([px,,pz],i)=>{
+   const o=state[i],dx=px-car.x,dz=pz-car.z
    if(!o.lean&&!o.speed&&abs(dx)+abs(dz)>7)return
    const a=dx*c-dz*s,b=dx*s+dz*c,side=.93-abs(a),end=2.38-abs(b)
    if(side>0&&end>0){
@@ -107,7 +107,7 @@ export function springPoles({mesh,rows}){
 }
 
 // Lines sprayed on the snow. They follow the snow as it is pressed down.
-export function sprayedLines({scene,light,field,relief,coarse}){
+export function sprayedLines({scene,light,field,relief,coarse,paint:other=null}){
  const place=[],tint=[],uv=[],index=[],step=coarse?.5:.35
  const shades={red:[.80,.10,.05],blue:[.05,.17,.62],orange:[.92,.26,.04]}
  function line(points,width,shade){
@@ -120,7 +120,8 @@ export function sprayedLines({scene,light,field,relief,coarse}){
   })
  }
  const between=(a,b)=>{const n=max(1,ceil(hypot(b[0]-a[0],b[1]-a[1])/step));return Array.from({length:n+1},(_,i)=>[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n])}
- for(const t of trials){
+ if(other)other(line,between)
+ else for(const t of trials){
   // The line where the lap begins and ends.
   if(t.laps){const g=t.laps[0],on=(a,b)=>[g.x-g.v*a+g.u*b,g.z+g.u*a+g.v*b],w=g.wide/2-.2;for(const b of [-.3,.3])line(between(on(-w,b),on(w,b)),.24,'red')}
   if(t.post)for(let i=0;i<24;i++){const r=t.post.reach,a=i/24*2*PI,b=a+2*PI/24*.62;line(Array.from({length:9},(_,k)=>{const q=a+(b-a)*k/8;return [t.post.x+r*sin(q),t.post.z+r*cos(q)]}),.17,'orange')}
@@ -133,7 +134,7 @@ export function sprayedLines({scene,light,field,relief,coarse}){
  }
  // The skittle alley: a lane, a line where the throw begins and a ring for
  // every skittle.
- if(!skogen){
+ if(atDepot){
   const {x,z,start,side}=alley,end=x-9.4
   for(const s of [-1,1])line(between([x+start,z+s*side],[end,z+s*side]),.17,'blue')
   line(between([x+start,z-side],[x+start,z+side]),.24,'red')
