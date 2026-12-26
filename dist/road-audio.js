@@ -204,8 +204,8 @@ export class Road{
   if(changed||s.resume)this.reset()
   else{
    const news=this.news
-   if(s.gear!==prev.gear){this.clutch=s.gear===-1||prev.gear===-1?.79:.61;news.gear=this.clutch}
-   if(s.hand!==prev.hand){this.hand=s.hand?1:.62;if(s.hand)news.pull=1;else news.drop=1}
+   if(!s.electric&&s.gear!==prev.gear){this.clutch=s.gear===-1||prev.gear===-1?.79:.61;news.gear=this.clutch}
+   if(!s.electric&&s.hand!==prev.hand){this.hand=s.hand?1:.62;if(s.hand)news.pull=1;else news.drop=1}
    if(s.brake&&!prev.brake){this.brakeTick=.38;news.press=1}
    // Match the haptic release and recovery thresholds. A short axle
    // shudder on regaining grip varies with the peak excess tread speed.
@@ -271,7 +271,7 @@ export class Road{
   // Transmission mesh is tied to axle speed. Reverse has its own pitch.
   this.gearAngle+=tau*this.dt*(this.speed*(this.reverse*68+19)+31)
   if(this.gearAngle>tau)this.gearAngle-=tau
-  const whine=Math.sin(this.gearAngle)*(.026*this.reverse+.004*clip(s.speed/11))*clip(this.speed*.38)
+  const whine=s.electric?0:Math.sin(this.gearAngle)*(.026*this.reverse+.004*clip(s.speed/11))*clip(this.speed*.38)
   const shift=this.clutch*.99
   const bottom=this.thud.step(n)*(.4*s.plough+2.6*this.hit+shift+1.6*this.bump+1.4*this.catch)
   const click=this.latch.step(v)*(.87*this.hand+.68*this.hit+.41*this.brakeTick+.23*this.catch*this.catch)

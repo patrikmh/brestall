@@ -1,3 +1,4 @@
+import {winterModels,winterOrder} from './winterModels.js'
 import {specification,engineLabel,DIESEL} from './specifications.js'
 import {chassisLine} from './suspension.js'
 import {nineties} from './nineties.js'
@@ -5,7 +6,7 @@ import {zones} from './site.js'
 import {trials,shown} from './trials.js'
 import {icons} from './scoreboard.js'
 import {paintCard} from './cards.js'
-import {models,modelName,classicSpecs} from './classics.js'
+import {allModels as models,modelName,classicSpecs} from './classics.js'
 import {variants as coaches} from './coachwork.js'
 import {eggs} from './surprises.js'
 // Name, pigment and the share of aluminium flake in the base coat.
@@ -15,10 +16,10 @@ const palette=[
  ['Signalröd',0xe43224,0],['Koppar',0xbb5421,.9],['Champagne',0xb59b75,.95],['Petrol',0x247988,.8],
  ['Gräddgul',0xf3d65e,0],['Fjällgrön',0x135654,.85],['Grafitgrå',0x555f72,.91],['Rubinröd',0xa31835,.68]]
 // Keep one source of truth for the first build, repainting and saved slots.
-const defaults=models.map((id,i)=>nineties[id]?.paint??[0,1,2,3,8,5,4][i])
+const defaults=models.map((id,i)=>winterModels[id]?.paint??nineties[id]?.paint??[0,1,2,3,8,5,4][i])
 export const factoryPaint=defaults.map(index=>palette[index][1])
 // Group the two body styles together without moving a saved garage slot.
-const displayOrder=[940,945,850,855,744,745,244,245,144,145,544]
+const displayOrder=[...winterOrder,940,945,850,855,744,745,244,245,144,145,544]
 export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onCamera,jump,best=()=>({}),finds=null,onPause,onResults=()=>{},seats=true}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
@@ -48,7 +49,7 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  const pictures=[]
  const ratings=choices.map((b,i)=>{
   const id=displayOrder[i],detail=document.createElement('span'),picture=document.createElement('canvas')
-  const type=id===544?'Tvådörrars':id%10===5?'Kombi':'Sedan'
+  const type=winterModels[id]?.kind??(id===544?'Tvådörrars':id%10===5?'Kombi':'Sedan')
   b.appendChild(picture);pictures.push(picture)
   detail.className='kind'
   detail.textContent=type+(nineties[id]?.fwd?', framhjulsdrift':'')
@@ -117,13 +118,13 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
    const [,tone,metallic]=palette[colors[i]]
    v.paint.color.setHex(tone);setPigment(v.paint,metallic)
   })
-  const model=models[choice()],spec=classicSpecs[model]||nineties[model]
+  const model=models[choice()],spec=winterModels[model]||classicSpecs[model]||nineties[model]
   select('carList',displayOrder.indexOf(model))
   $('rwdTip').hidden=!!spec?.fwd
   choices.forEach((b,i)=>{
    const id=displayOrder[i],tr=trimFor(models.indexOf(id)),car=specification(id,tr)
    const {engine}=car
-   const info=tr===2?'Busbygge':tr===1&&!engine.boosted?'Turbobygge':(engine.diesel?'Diesel · ':'')+engine.hk+' hk · '+Math.round(engine.peak)+' Nm'
+   const info=tr===2?'Busbygge':tr===1&&!engine.boosted?'Turbobygge':(engine.electric?'≈ ':engine.diesel?'Diesel · ':'')+engine.hk+' hk · '+Math.round(engine.peak)+' Nm'
    ratings[i].textContent=info
    b.title=engineLabel(id,tr)+' · '+car.box+' · '+car.mass+' kg med förare'
   })

@@ -1,3 +1,4 @@
+import {wingMirror} from './wingMirror.js'
 import {lensPlaces} from './lampglass.js'
 import {divide} from './optics90.js'
 
@@ -19,7 +20,7 @@ export function series850(ctx){
  const front=-spec.nose,back=front+spec.length,nose=front+.101,tail=back-.136
  const roof=spec.height-.039,fw=-.76,b=spec.bPost,c=1.122
  const sideRub=std(0x252730,.57,.07,{side:T.DoubleSide})
- const mirror=std(0xc3cfdb,.14,.76),cloth=std(estate?0x343338:0x433d38,.87,.01)
+ const cloth=std(estate?0x343338:0x433d38,.87,.01)
  const leather=std(estate?0x23252a:0x62574a,.52,.02)
  const pane=gpu?glass:sidePane
  pane.side=T.DoubleSide
@@ -88,13 +89,14 @@ export function series850(ctx){
   }
   for(const z of [b-.125,c-.133]){
    const y=waist(z)-.093,x=section(z,y)
-   block(s*x,y-.008,z,.014,.062,.141,sideRub,.007)
-   block(s*(x+.006),y-.005,z,.012,.042,.129,gap,.006)
-   block(s*(x+.011),y+.008,z,.017,.028,.204,sideRub,.008)
+   block(s*x,y-.008,z,.014,.062,.141,sideRub,.007,2)
+   for(const k of sides)block(s*(x+.006),y+.008,z+k*.084,.019,.027,.035,sideRub,.006,2)
+   block(s*(x+.006),y-.005,z,.012,.042,.129,gap,.006,2)
+   block(s*(x+.011),y+.008,z,.017,.028,.204,sideRub,.008,2)
    block(s*(x+.021),y+.011,z,.024,.022,.184,mould,.009,2)
    if(z<.4){
-    cyl(body,s*(x+.021),y+.009,z+.091,.012,.007,alloy,12).rotation.z=pi/2
-    box(body,s*(x+.025),y+.009,z+.091,.002,.013,.002,gap)
+    cyl(body,s*(x+.033),y+.009,z+.086,.011,.007,alloy,12).rotation.z=pi/2
+    box(body,s*(x+.037),y+.009,z+.086,.002,.013,.002,gap)
    }
   }
   // The wing repeater sits on a black rubber surround just behind the
@@ -321,10 +323,9 @@ export function series850(ctx){
   // Painted mirror shell with its black plinth and recessed mirror.
   skin(seq(6,t=>[wall(s,start(t*.27)+.013,t*.27,.011),
    wall(s,mix(-.561,start(.27)+.013,t),t*.27,.011)]),sideRub)
-  block(s*.826,.962,-.619,.091,.074,.144,mould,.018,2)
-  block(s*.916,.986,-.585,.198,.119,.149,paint,.049,3).rotation.y=.32*s
-  block(s*.936,.985,-.521,.193,.111,.042,mould,.021,2).rotation.y=.32*s
-  block(s*.943,.985,-.501,.168,.088,.013,ctx.wing??mirror,.006).rotation.y=.32*s
+  block(s*.818,.96,-.619,.091,.074,.144,mould,.018,2)
+  block(s*.856,.972,-.601,.062,.084,.114,sideRub,.021,2)
+  wingMirror(ctx,s,paint,[.945,.984,-.503],[.205,.122,.153],.32,.42,1,sideRub)
   if(estate){
    // Slim, elevated roof rails and the rubber feet at each mounting.
    for(const v of [.112,.529,.865]){
@@ -339,10 +340,11 @@ export function series850(ctx){
   const a=s<0?-.798:.024
   const pivot=screen(-1,a,.048,.013)
   block(...pivot,.033,.026,.033,mould,.011)
-  const blade=t=>screen(-1,a-.017+.733*t,.104+.026*t,.022)
-  bead([pivot,screen(-1,a+.197,.085,.02),blade(.51)],.007,mould)
-  bead(seq(8,blade),.005,rubber)
-  for(const t of [.38,.64])bead([blade(t-.13),screen(-1,a+.733*t,.115,.029),blade(t+.13)],.0035,mould)
+  const blade=(t,d=.013)=>screen(-1,a-.017+.733*t,.104+.026*t,d)
+  bead([pivot,screen(-1,a+.197,.085,.025),blade(.51,.035)],.007,mould)
+  bead(seq(12,t=>blade(t)),.005,rubber)
+  for(const t of [.38,.64])bead([blade(t-.13),blade(t,.029),blade(t+.13)],.0035,mould)
+  bead([blade(.38,.029),blade(.51,.035),blade(.64,.029)],.0045,sideRub)
   const [x,y,z]=deck(s*.407,.877,-1)
   block(x,y+.005,z,.028,.012,.029,rubber,.005)
  }

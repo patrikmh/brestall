@@ -19,18 +19,31 @@ function span(mesh,height){
  return [lo,hi]
 }
 
-export function pillarProfile({body,glass,sidePane,gpu},side=1){
- const panes=body.children.filter(o=>{
-  if(o.material!==(gpu?glass:sidePane))return false
+// A short quarter light can end below the selected section.
+export function sidePanes(body,material,side){
+ return body.children.filter(o=>{
+  if(o.material!==material)return false
   const p=o.geometry.attributes.position
   for(let i=0;i<p.count;i++)if(side*p.getX(i)<.52)return false
   return true
  })
+}
+
+export function sectionAt(panes,y){
+ return panes.filter(o=>{
+  const g=o.geometry
+  if(!g.boundingBox)g.computeBoundingBox()
+  return g.boundingBox.min.y<y&&g.boundingBox.max.y>y
+ }).map(o=>span(o,y)).sort((a,b)=>a[0]-b[0])
+}
+
+export function pillarProfile({body,glass,sidePane,gpu},side=1){
+ const panes=sidePanes(body,gpu?glass:sidePane,side)
  if(panes.length!==3)throw Error('Expected three side windows, got '+panes.length)
  // A and the trailing line follow the visible glass edge. For B and C
  // take the midpoint between the two adjacent side windows.
  function section(y){
-  const [[a,b1],[b2,c1],[c2,back]]=panes.map(o=>span(o,y)).sort((a,b)=>a[0]-b[0])
+  const [[a,b1],[b2,c1],[c2,back]]=sectionAt(panes,y)
   if(b2<=b1||c2<=c1)throw Error('Overlapping window apertures at '+y)
   return [a,(b1+b2)*.5,(c1+c2)*.5,back]
  }

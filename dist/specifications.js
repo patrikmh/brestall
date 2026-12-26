@@ -38,6 +38,46 @@ const T5={
  curve:[[800,128],[1400,192],[2000,300],[5200,300],[5800,266],[6500,209]]
 }
 
+// Nine winter cars. Sources, measured points and estimates in docs/nya-drivlinor.md.
+const m50={
+ code:'M50B25TU',hk:192,kw:141,powerAt:5900,peak:245,at:4200,idle:700,limit:6500,shift:6300,
+ curve:[[700,130],[1500,193],[2500,221],[3400,231],[4200,245],[5100,240],atPower(141,5900),[6500,183]]
+}
+const sierra={
+ code:'N9A',hk:120,kw:88,powerAt:5600,peak:171,at:2500,idle:850,limit:6200,shift:5750,
+ curve:[[850,109],[1500,150],[2500,171],[3800,168],[4700,160],atPower(88,5600),[6200,116]]
+}
+const b200={
+ code:'B200E',hk:112,kw:82,powerAt:5700,peak:157,at:4200,idle:850,limit:6200,shift:5820,
+ curve:[[850,92],[1500,119],[2500,143],[3400,151],[4200,157],[4900,150],atPower(82,5700),[6200,112]]
+}
+const m102={
+ code:'M102.962',hk:118,kw:87,powerAt:5100,peak:172,at:3500,idle:750,limit:6100,shift:5400,
+ curve:[[750,96],[1500,141],[2500,161],[3500,172],[4300,169],atPower(87,5100),[6100,109]]
+}
+const c30={
+ code:'C30SE',hk:204,kw:150,powerAt:6000,peak:270,at:3600,idle:750,limit:6600,shift:6210,
+ curve:[[750,142],[1500,205],[2400,237],[3600,270],[4300,251],[5000,261],atPower(150,6000),[6600,182]]
+}
+const cih={
+ code:'20E',hk:110,kw:81,powerAt:5400,peak:159,at:3400,idle:900,limit:6100,shift:5570,
+ curve:[[900,103],[1600,132],[2600,149],[3400,159],[4300,155],atPower(81,5400),[6100,102]]
+}
+const cologne={
+ code:'PRC',hk:150,kw:110,powerAt:5700,peak:216,at:4000,idle:800,limit:6200,shift:5800,
+ curve:[[800,143],[1400,177],[2300,199],[3200,210],[4000,216],[4900,201],atPower(110,5700),[6200,149]]
+}
+const b6304={
+ code:'B6304FS',hk:204,kw:150,powerAt:6000,peak:267,at:4300,idle:750,limit:6500,shift:6140,
+ curve:[[750,135],[1500,199],[2300,222],[3200,248],[4300,267],[5000,258],atPower(150,6000),[6500,189]]
+}
+// Effective rear motor envelope, not certified Tesla output. The torque cap
+// in torqueAt gives constant power above the knee. No idle or clutch.
+const pmsm={
+ code:'PMSM',electric:true,hk:299,kw:220,powerAt:5100,peak:420,at:0,idle:0,limit:13900,
+ curve:[[0,420],[5000,420],atPower(220,5100),atPower(220,9000),atPower(220,13900)]
+}
+
 // The straight six diesel of the 240, a Volkswagen engine with a Bosch VE pump.
 // The pump stops the revs softly just above rated power.
 const D24={
@@ -82,7 +122,26 @@ const two={...aw70,year:1987,engine:B230F,rolling:.301,width:.185,turns:3.5,stee
 const seven={...two,steeringRatio:16.9,circle:9.9}
 const nine={...seven,...aw71l,year:1994,engine:B230FB,rolling:.311,width:.195}
 const eight={...aw50,year:1994,engine:B5254F,rolling:.302,width:.195,turns:3.2,steeringRatio:16.8,circle:10.2}
+const stick={efficiency:.93,inertia:.19,multiplication:1,manual:true}
 const stock={
+ 1036:{...stick,year:1993,engine:m50,box:'Getrag 250',gears:[4.04,4.23,2.52,1.66,1.22,1],final:3.15,stall:2160,
+  mass:1405,share:.51,rolling:.305,width:.205,turns:3.4,steeringRatio:15.4,circle:10.4},
+ 1089:{...stick,year:1989,engine:sierra,box:'MT75',gears:[3.51,3.89,2.08,1.34,1,.82],final:3.92,stall:1800,
+  mass:1245,share:.534,rolling:.290,width:.185,turns:3.6,steeringRatio:17.1,circle:10},
+ 360:{...stick,year:1986,engine:b200,box:'M47R',gears:[3.683,3.705,2.159,1.369,1,.826],final:3.64,stall:1920,
+  mass:1135,share:.502,rolling:.284,width:.175,turns:4.4,steeringRatio:20.1,circle:9.35},
+ 1201:{...stick,year:1990,engine:m102,box:'4-växlad',gears:[3.78,3.91,2.17,1.37,1],final:3.23,stall:1710,
+  mass:1245,share:.538,rolling:.302,width:.185,turns:3.32,steeringRatio:16.66,circle:10.56},
+ 1300:{...stick,year:1991,engine:c30,box:'R28',gears:[3.403,3.808,2.106,1.337,1,.814],final:3.70,stall:1970,
+  mass:1540,share:.551,rolling:.315,width:.205,turns:3.3,steeringRatio:16.1,circle:11},
+ 1079:{...stick,year:1979,engine:cih,box:'4-växlad',gears:[3.317,3.428,2.156,1.366,1],final:3.44,stall:2010,
+  mass:1055,share:.54,rolling:.286,width:.185,turns:3.9,steeringRatio:18.9,circle:10.1},
+ 2026:{year:2026,engine:pmsm,box:'Reduktionsväxel',gears:[1,1],final:9.1,efficiency:.96,inertia:.035,
+  mass:1981,share:.47,rolling:.349,width:.235,turns:2.1,steeringRatio:10.3,circle:12.1},
+ 1083:{...stick,year:1983,engine:cologne,box:'Typ 9',gears:[3.665,3.36,1.81,1.26,1,.825],final:3.64,stall:1700,
+  mass:1417,share:.55,rolling:.306,width:.195,turns:3.55,steeringRatio:17.54,circle:11.2},
+ 960:{...auto,year:1996,engine:b6304,box:'AW30-40',gears:[2.393,2.804,1.532,1,.754],final:3.73,stall:2230,
+  mass:1675,share:.55,rolling:.310,width:.195,turns:3.5,steeringRatio:16.9,circle:9.7},
  544:{...pv,mass:1085,share:.54},
  144:{...early,mass:1295,share:.51},
  145:{...early,mass:1350,share:.48},
@@ -118,13 +177,14 @@ const diesel={
 // Retain the original transmission and avoid stacking boost on a factory turbo.
 export const DIESEL=3
 // In the order that the button goes through them.
-export const trimsOf=model=>diesel[model]?[0,DIESEL,1,2]:[0,1,2]
+export const trimsOf=model=>stock[model]?.engine.electric?[0]:diesel[model]?[0,DIESEL,1,2]:[0,1,2]
 export const charged=trim=>trim===1||trim===2
 export function specification(model,trim=0){
  return trim===DIESEL&&diesel[model]||trim===1&&turbo[model]||stock[model]
 }
 export function engineLabel(model,trim){
  const {engine}=specification(model,trim)
+ if(engine.electric)return engine.code+' · El · En växel'
  if(trim===2)return engine.code+' · Busbygge'
  if(trim===1&&!engine.boosted)return engine.code+' · Turbobygge'
  return engine.code+' · '+engine.hk+' hk · '+Math.round(engine.peak)+' Nm'
@@ -132,7 +192,7 @@ export function engineLabel(model,trim){
 export function crankTorque(spec,rpm,gear,trim,spool){
  const {engine}=spec
  const full=torqueAt(engine,rpm)
- if(!charged(trim))return full
+ if(engine.electric||!charged(trim))return full
  if(trim===2)return full*(1.47+.47*spool)
  if(!engine.boosted)return full*(1.16+.26*spool)
  const torque=full*(.68+.32*spool)

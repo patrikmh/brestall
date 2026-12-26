@@ -3,10 +3,13 @@ import {behaviour} from './suspension.js'
 
 // Estimated yaw radii of gyration (m). All forces below are per kg.
 const yawRadius={144:1.203,145:1.267,544:1.106,244:1.235,245:1.308,
+ 1036:1.207,1089:1.191,360:1.074,1201:1.223,1300:1.307,1079:1.124,2026:1.287,1083:1.354,960:1.328,
  744:1.285,745:1.366,940:1.311,945:1.391,850:1.233,855:1.298}
 // How hard the engine holds back on a closed throttle. All that has to do with
 // springs, tyres, brakes and axles is worked out in suspension.js.
-const coast={544:1.54,144:1.31,145:1.07,244:1.12,245:.92,744:.98,745:.77,940:1.04,945:.86,850:1.11,855:.97}
+const airArea={1036:.59,1089:.66,360:.78,1201:.65,1300:.65,1079:.87,2026:.56,1083:.91,960:.74}
+const coast={1036:1.29,1089:1.33,360:1.15,1201:1.24,1300:1.35,1079:1.39,1083:1.18,960:.91,
+ 544:1.54,144:1.31,145:1.07,244:1.12,245:.92,744:.98,745:.77,940:1.04,945:.86,850:1.11,855:.97}
 // What the ground gives. A footing of 0 is ice and 1 is packed snow at its best.
 // Bare, sanded asphalt goes up to 2 and wet, polished ice down to -.5. On the
 // former a slide has to be provoked, on the latter it starts by itself.
@@ -36,7 +39,7 @@ export class Chassis{
   const {base,frontTrack,rearTrack}=spec
   this.fwd=!!spec.fwd
   this.inertia=yawRadius[model]**2
-  this.dragArea=(model===544?.87:model<500?.89:this.fwd?.65:.77)+(model%10===5?.04:0)
+  this.dragArea=airArea[model]??(model===544?.87:model<500?.89:this.fwd?.65:.77)+(model%10===5?.04:0)
   this.base=base;this.frontTrack=frontTrack
    this.rearTrack=rearTrack
   this.track=(frontTrack+rearTrack)/2
@@ -48,10 +51,11 @@ export class Chassis{
   this.reset()
  }
  configure(trim){
+  const spec=this.spec=specification(this.model,trim)
+  if(spec.engine.electric)trim=0
   this.trim=trim
   // A tuned car also has more to spin its wheels with.
   this.tuned=charged(trim)?trim:0
-  const spec=this.spec=specification(this.model,trim)
   const {mass,share,rolling,engine,gears,final,steeringRatio,turns,circle,width}=spec
   this.mass=mass;this.share=share;this.rolling=rolling
   this.engine=engine;this.gears=gears;this.final=final
@@ -201,18 +205,21 @@ export class Chassis{
   // Converter multiplication fades out as the turbine catches the pump.
   // Never multiply engine output by the snow tyre's grip bonus.
   const turbine=(V+this.spin)*crank
-  const conversion=1+(spec.multiplication-1)*clip(1-turbine/spec.stall)**2
+  const conversion=engine.electric?1:1+(spec.multiplication-1)*clip(1-turbine/spec.stall)**2
   const torque=crankTorque(spec,this.rpm,reverse?0:this.gear,trim,spool)
   // A small pedal movement opens the throttle butterfly quickly just
   // off idle. Its leverage fades as the converter couples.
-  const opening=gas*(1+.68*(1-gas)*clip(1-V/7))
+  // Effective low-speed current cap on the RWD Standard. The full 220 kW
+  // motor envelope is available only after it has gathered speed.
+  const current=engine.electric ? .66+.34*clip(this.rpm/5000) : 1
+  const opening=engine.electric?gas*current:gas*(1+.68*(1-gas)*clip(1-V/7))
   // Accelerating the wheels and rotating driveline takes part of the
   // available torque. Reflect their estimated inertia through the current
   // ratio. Only the road-coupled fraction follows chassis acceleration.
   const roadAccel=(V-(this.lastSpeed??V))/dt
   this.lastSpeed=V
   this.roadAccel=approach(this.roadAccel,clip(roadAccel,-8,8),13,dt)
-  const coupling=clip(V*crank/spec.stall)*clip(1-this.spin/6)*clip(this.roadAccel/1.6)
+  const coupling=engine.electric?1:clip(V*crank/spec.stall)*clip(1-this.spin/6)*clip(this.roadAccel/1.6)
   const rotatingKg=(3.1+spec.inertia*ratio*ratio*coupling)/(this.rolling*this.rolling)
   const pull=torque*ratio*spec.efficiency*conversion/(this.rolling*(this.mass+rotatingKg))
   const demand=cut?0:opening*pull*
@@ -228,11 +235,11 @@ export class Chassis{
   // With one side on ice the shove would only turn the car round, and glassy
   // ice cannot take much of it. A front-drive car on the handbrake gets none.
   const [left,right]=this.contacts.filter(t=>t.driven)
-  const shove=hand?0:answer.jab*this.jab*(.5+.5*driveSnow)*(1-clip(1.4*abs(left.grip-right.grip)))
+  const shove=hand||engine.electric?0:answer.jab*this.jab*(.5+.5*driveSnow)*(1-clip(1.4*abs(left.grip-right.grip)))
   // Wheel overspeed in m/s. Unloading the driven axle onto ice lets
   // it run away faster. The gearing and rev limiter bound that flare.
   const freeSpin=reverse?1.8:(10.1+tuned*2.67)*(1+.17*(1-driveSnow))*(.50+.50*gas)
-  const converterSlip=spec.manual?0:gas*max(0,410-16*V)
+  const converterSlip=spec.manual||engine.electric?0:gas*max(0,410-16*V)
   const targetSpin=min(max(0,(engine.limit-230-converterSlip)/crank-V),freeSpin*(1-exp(-1.35*overload)))
   this.spin=approach(this.spin,targetSpin,cut?47:targetSpin>this.spin?answer.spin:14,dt)
   // Use only driven wheel overspeed for the telltale and rooster tails.
@@ -266,10 +273,14 @@ export class Chassis{
   // grip. Packed snow keeps its launch traction as the tread digs in.
   const ice=reverse?0:clip(1-2*driveSnow)
   const biteOnIce=1+ice*(.145-.19*clip((this.spin-1.6)/(5+.13*V)))
-  const dragPedal=clip(1-gas*(1+3.2*ice))
+  // On the single-speed EV, lifting at speed feeds braking torque back
+  // through the driven tyres. Fade out towards rest and on polished ice.
+  const dragScale=engine.electric?3:1+3.2*ice
+  const dragPedal=clip(1-gas*dragScale)
   // Closed-throttle pumping loss follows the engaged ratio and crank speed.
   const rpmDrag=clip((this.rpm-engine.idle)/3000)
-  const coasting=(.09+.39*rpmDrag)*coast[this.model]*(ratio/9)*(1400/this.mass),engineDrag=coasting*dragPedal
+  const coasting=engine.electric?1.75*clip(V/4)*(.35+.65*driveSnow):(.09+.39*rpmDrag)*coast[this.model]*(ratio/9)*(1400/this.mass)
+  const engineDrag=coasting*dragPedal
   const yaw=this.omega
   let ax=0,ay=0,moment=0,skid=0
   for(const t of this.contacts){
@@ -335,7 +346,7 @@ export class Chassis{
   const drag=.123+(.64*this.dragArea/this.mass+.00029*this.grip)*speed*speed+.088*this.grip+plough*(.4+.6*plough)*min(speed*.31,1.8)
   // The throttle that carries the car at the speed it has right now. A slide has
   // no such thing: there the pedal sets the angle, and all of it is needed.
-  const needed=(drag+coasting)/(pull*(1+.68*clip(1-V/7))+coasting*(1+3.2*ice))
+  const needed=(drag+coasting)/(pull*(engine.electric?current:1+.68*clip(1-V/7))+coasting*dragScale)
   this.cruise=approach(this.cruise,reverse?0:clip(needed,0,.55)*clip((V-.4)/2.2)*clip(1.25-3.5*abs(this.slip)),9,dt)
   ax-=clip(u/dt,-drag,drag)
   ay-=clip(v,-5,5)*plough*.25
@@ -384,7 +395,7 @@ export class Chassis{
   // An engine that lies lengthways twists the body on its springs, so the car
   // rocks to one side when the pedal goes down, before it has begun to move.
   // One that lies across lifts the nose instead.
-  const twist=this.jab*(.0062+.0021*tuned)
+  const twist=engine.electric?0:this.jab*(.0062+.0021*tuned)
   const critical=2*tune.damp
   this.dRoll+=dt*((this.sway*tune.lean+(this.fwd?0:twist)-this.roll)*tune.roll**2-critical*tune.roll*this.dRoll)
   this.dPitch+=dt*((this.surge*tune.dive+(this.fwd?.6*twist:0)-this.pitch)*tune.pitch**2-critical*tune.pitch*this.dPitch)
@@ -394,6 +405,11 @@ export class Chassis{
   // of the flare. Blend between stall and coupled speed as the driven tyres
   // spin up. Do not count spin twice or rev from lateral sliding alone.
   const coupled=(V+this.spin)*crank
+  if(engine.electric){
+   // The rotor cannot idle, flare or decouple from the rear axle.
+   this.rpm=driveLocked?0:min(engine.limit,coupled)
+   return
+  }
   const stall=engine.idle+gas*(spec.stall-engine.idle+130*tuned)
   const rollingRPM=coupled+converterSlip+(spec.manual?260:780)*this.jab
   const flare=cut||reverse?0:clip(this.spin/5)*gas

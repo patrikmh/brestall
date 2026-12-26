@@ -5,8 +5,8 @@ import {lampGLSL,lampVertex as vertexShader,lensPlaces} from './lampglass.js'
 // The P80 has two reflectors behind one cover. The 900's smaller pair of
 // chambers are modelled separately and need independent beam responses.
 function glass(kind,high){
- const twin=kind==='H1',main=kind==='H4',side=kind==='park',round=kind==='round'
- const clear=kind==='clear',signal=clear||kind==='amber'
+ const twin=kind==='H1',main=kind==='H4',side=kind==='park',round=kind==='round'||kind==='projector'||kind==='mainRound'
+ const clear=kind==='clear',signal=clear||kind==='amber',led=kind==='led'||kind==='ledHigh'
  const width=twin?384:main?256:144,height=twin||main?160:round?144:96
  const pixels=new Uint8ClampedArray(width*height*4)
  const {sin,cos,hypot,exp,min,max,abs}=Math
@@ -23,9 +23,9 @@ function glass(kind,high){
   let silver=149+23*y+20*cos(bowl*8)+ribs+39*exp(-abs(y-.62+.17*x*x)*28)
   silver+=27*exp(-abs(y+.54-.24*x*x)*15)-54*exp(-abs(bowl-.27)*17)
   if(side||signal)silver=177+24*sin(81*y)+.53*ribs+17*cos(8*y)
-  if(kind==='fog')silver=174+26*sin(104*w)+14*sin(201*w)+17*y
-  if(round)silver*=.58
-  const drive=inner||kind==='spot',dipped=main||(twin&&!inner)
+  if(kind==='fog')silver=111+22*sin(104*w)+14*sin(201*w)+21*y+34*exp(-rad*1.6)
+  if(round)silver*=kind==='round'?.58:.88
+  const drive=inner||kind==='spot'||kind==='mainRound',dipped=main||kind==='projector'||(twin&&!inner)
   const watts=drive?Number(high):dipped?(main&&high?1:.84):side?.26:0
   const core=exp(-((x+.022*sin(a))**2*2.7+(y+.035)**2*3.4))
   const light=watts*(28+core*114+55*exp(-bowl*3))
@@ -34,6 +34,13 @@ function glass(kind,high){
   pixels[k]=(silver-9+light*1.22)*lip
   pixels[k+1]=(silver+light*.88)*lip
   pixels[k+2]=(silver+10+light*.49)*lip
+  if(led){
+   const lit=kind==='ledHigh'?+high:.85+.15*high
+   const intensity=69+107*lit+49*lit*core+22*cos(y*5)+11*sin(u*118)
+   pixels[k]=intensity*lip
+   pixels[k+1]=(intensity+5)*lip
+   pixels[k+2]=(intensity+11)*lip
+  }
   if(signal){
    // A clear P80 lens shows the bulb and reflector, while the 900
    // indicator is amber across the entire lower chamber.
@@ -53,7 +60,9 @@ function glass(kind,high){
 // the high beam adds. The P80 has one bowl for each beam behind its glass.
 export const circuits={H1:[[0,1],[.84,0]],H4:[[.84,.8]],spot:[[0,1]],fog:[[0,0]],round:[[0,0]],park:[[.09,0]],amber:[[0,1]],clear:[[0,1]]}
 export const divide=.44
-const kinds=Object.keys(circuits)
+const kinds=[...Object.keys(circuits),'led','ledHigh']
+// The projectors reuse the round dish shader with independent filaments.
+const extra={led:[[.8,.25]],ledHigh:[[0,1]],projector:[[.87,0]],mainRound:[[0,1]]}
 
 // On the graphics card there is a real bowl behind the glass, see lampglass.js.
 // The pictures above are for the processor.
@@ -74,7 +83,14 @@ void main(){
  // No light behind a broken glass.
  vec4 power=broken>.5?vec4(0.):watts;
  float edge=min(min(uv.y,uv.x),min(1.-uv.y,1.-uv.x)),rim=edge*2.;
- if(kind<4.5){
+ if(kind>7.5){
+  // Narrow LED chambers use a cold source and a linear diffuser.
+  float strength=power.x+power.y*beam;
+  float diffuser=.5+.5*cos(uv.x*128.);
+  vec3 cool=vec3(.91,.961,1.);
+  col=light*(.115+.12*diffuser)+cool*strength*(1.9+.6*diffuser+1.3*(1.-p.y*p.y));
+  col*=.46+.54*smoothstep(0.,.09,rim);
+ }else if(kind<4.5){
   bool twin=kind<.5,circle=kind>3.5,inner=twin&&uv.x<${divide};
   vec4 cell=twin?(inner?vec4(0.,0.,${divide},1.):vec4(${divide},0.,1.,1.)):vec4(0.,0.,1.,1.);
   vec2 rib,bend;float field=step(.3,uv.y)+step(.7,uv.y);
@@ -111,16 +127,17 @@ export function createNinetiesOptics({gpu,day,powerBeam,around}){
   if(units.has(key))return units.get(key)
   let material
   if(gpu){
-   const bulbs=circuits[kind]
+   const bulbs=extra[kind]??circuits[kind]
+   const shape=kind==='projector'||kind==='mainRound'?'round':kind
    material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,
-    uniforms:{...around?.uniforms,day,beam,pane:{value:units.size*3.7},kind:{value:kinds.indexOf(kind)},watts:{value:new T.Vector4(...bulbs[0],...bulbs.at(-1))}}})
+    uniforms:{...around?.uniforms,day,beam,pane:{value:units.size*3.7},kind:{value:kinds.indexOf(shape)},watts:{value:new T.Vector4(...bulbs[0],...bulbs.at(-1))}}})
   }else{
-   const low=glass(kind,false),lit=side>=0||['spot','H1','H4'].includes(kind)?glass(kind,true):low
+   const low=glass(kind,false),lit=side>=0||['spot','H1','H4','led','ledHigh','mainRound'].includes(kind)?glass(kind,true):low
    material=new T.MeshBasicMaterial({side:T.DoubleSide})
    lenses.set(material,()=>beam.value>.5?lit:low)
   }
   // Only these light the road, so only they can leave it dark.
-  material.userData.road=kind==='H1'||kind==='H4'
+  material.userData.road=kind==='H1'||kind==='H4'||kind==='led'||kind==='projector'
   material.userData.shared=true
   units.set(key,material)
   return material
@@ -131,6 +148,16 @@ export function createNinetiesOptics({gpu,day,powerBeam,around}){
   return fwd?{signals,headlamp:lamp('H1'),driving:lamp('round')}:
    {signals,headlamp:lamp('H4'),driving:lamp('spot'),fog:lamp('fog'),parking:lamp('park')}
  }
+ // The new shells provide UVs in the local frame of the actual opening.
+ // For a shared H4 bulb the road and main beams use the same reflector.
+ function winter(model){
+  const type=model===960||model===1300?'clear':'amber'
+  const kit={signals:[lamp(type,0),lamp(type,1)],mapped:true,fog:lamp('fog')}
+  if(model===2026)return {...kit,led:true,headlamp:lamp('led'),driving:lamp('ledHigh')}
+  if(model===1036)return {...kit,headlamp:lamp('projector'),driving:lamp('mainRound')}
+  const twin=model===960||model===1300||model===1201
+  return {...kit,headlamp:lamp('H4'),driving:lamp(twin?'spot':'H4')}
+ }
  function fit(body,kit){
   const faces=new Set([kit.headlamp,kit.driving,kit.fog].filter(Boolean))
   for(const lens of body.children){
@@ -138,7 +165,14 @@ export function createNinetiesOptics({gpu,day,powerBeam,around}){
    if(!m||(!faces.has(m)&&m!==kit.parking&&!kit.signals.includes(m)))continue
    // The pattern in a swept lens needs even steps along its curved face. It
    // starts at the grille on both sides of the car.
-   if(gpu&&lens.geometry.userData.grid&&!faces.has(m)){
+   if(kit.led&&faces.has(m)){
+    // The swept Tesla lights are built with their rows across the narrow
+    // dimension. Project the UVs along the full length of the light guide.
+    lensPlaces(lens,false)
+    const {uv}=lens.geometry.attributes
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getY(i),uv.getX(i))
+   }
+   if(!kit.mapped&&gpu&&lens.geometry.userData.grid&&!faces.has(m)){
     lensPlaces(lens,false)
     const {position:p,uv}=lens.geometry.attributes,n=lens.geometry.userData.grid[1]
     if(Math.abs(p.getX(0))>Math.abs(p.getX(n-1)))for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i))
@@ -156,7 +190,7 @@ export function createNinetiesOptics({gpu,day,powerBeam,around}){
      uv.setXY(i,lens.position.x<0?1-p.x:p.x,p.y)
     }
    }
-   if(!gpu){
+   if(!gpu&&lenses.has(m)){
     const g=lens.geometry
     if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
     lens.userData.lens=lenses.get(m)
@@ -167,5 +201,5 @@ export function createNinetiesOptics({gpu,day,powerBeam,around}){
   turns[0].value=Math.max(0,-flash)
   turns[1].value=Math.max(0,flash)
  }
- return {get,fit,update}
+ return {get,winter,fit,update}
 }
