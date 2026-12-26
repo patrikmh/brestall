@@ -24,7 +24,7 @@ export function chase(){
   viewAll:{value:vp},wheelAt:{value:Array.from({length:4},()=>new T.Vector4())},wheelTurn:{value:Array.from({length:4},()=>new T.Vector4())},turning:{value:0}
  }
  let mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null,room=1,climb=0,ground=null,hit=0,since=0,lean=0
- const shafts=lampSites.map(([x,y,z])=>({pos:new T.Vector3(x,y+.1,z),score:0}))
+ const shafts=lampSites.map(lamp=>({lamp,pos:new T.Vector3(lamp[0],lamp[1]+.1,lamp[2]),score:0}))
  const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=climb=hit=0;room=1;previousSpeed=null;U.shutter.value=U.softness.value=0}
  function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip,jab=0){
   const k=live?level:0
@@ -143,7 +143,7 @@ export function chase(){
   shafts.sort((a,b)=>a.score-b.score)
   for(let i=0;i<4;i++){
    const light=shafts[i],q=light.pos
-   U.mastLights.value[i].set(q.x,q.y,q.z,(q.y>10?1:.6)*(1-step(2900,7800,light.score)))
+   U.mastLights.value[i].set(q.x,q.y,q.z,(light.lamp[3]>0?q.y>10?1:.6:0)*(1-step(2900,7800,light.score)))
   }
  }
  function turn(wheels,live){
@@ -287,7 +287,7 @@ vec3 shafts(vec3 ray,float farZ){
      if(lit>.004){vec3 w=v+vec3(nose.x,0.,nose.y);lit*=.45+1.7*textureLod(flurry,w.xz*.055+vec2(elapsed*(.05+.4*storm),w.y*.13+elapsed*.07),3.5).r;}
      fogLight+=lit;
     }
-    result+=vec3(.98,.86,.66)*fogLight*path_*(.062+.036*power)/float(BEAM_STEPS)*(.10+airborne)*(1.-.92*day);
+    result+=vec3(.98,.86,.66)*fogLight*path_*(.062+.052*power)/float(BEAM_STEPS)*(.10+airborne)*(1.-.92*day);
    }
  }
  return result;

@@ -195,8 +195,9 @@ export function storefront({kit,rooms,coarse}){
   })
  }
  for(const [a,b] of [[7.5,20.5],[22.5,31],[36,46],[48,53]]){
-  for(const y of [.5,1])kit.bar([a,y,front+4.1],[b,y,front+4.1],y>.8?.028:.02,P.zinc,8)
-  for(let x=a;x<=b+.01;x+=(b-a)/Math.round((b-a)/1.7)){kit.cyl(x,.56,front+4.1,.026,.96,P.zinc,{n:8});fine.cyl(x,.17,front+4.1,.07,.02,P.zinc);fine.cap(x,1.02,front+4.1,.09,.09,.05,{nx:2,nz:2,over:.01})}
+  const n=Math.round((b-a)/.55),part=i=>a+(b-a)*i/n
+  for(let i=0;i<n;i++)kit.at(0,0,0).at(part(i+.5),0,front+4.1).pliant({id:'rail',soft:.4},g=>{const l=(b-a)/n/2;for(const y of [.5,1])g.bar([-l,y,0],[l,y,0],y>.8?.028:.02,P.zinc,8)})
+  for(let x=a;x<=b+.01;x+=(b-a)/Math.round((b-a)/1.7))kit.at(x,0,front+4.1).pliant({id:'rail',soft:.4},g=>{g.cyl(0,.56,0,.026,.96,P.zinc,{n:8});g.fine().cyl(0,.17,0,.07,.02,P.zinc).cap(0,1.02,0,.09,.09,.05,{nx:2,nz:2,over:.01})})
  }
  // Spruces for sale, wrapped in nets and leaning on a rack.
  {
@@ -243,7 +244,7 @@ export function storefront({kit,rooms,coarse}){
   g.box(0,2.55,.02,3.6,4.1,.1,P.black);g.box(0,.55,.12,4.4,1.1,.3,stone)
   for(let k=0;k<8;k++)g.box(0,1.42+k*.36,.1,2.9,.34,.05,i%2?cream:P.white,{r:.012})
   for(const s of [-1,1]){g.box(s*1.72,2.72,.34,.56,3.5,.66,P.rubber,{r:.08});g.box(s*1.5,.72,.42,.24,.5,.2,P.rubber)
-   g.cyl(s*2.5,.55,1.5,.1,1.1,P.yellow,{n:12});g.cyl(s*2.5,.8,1.5,.103,.12,P.black,{n:12});g.cap(s*2.5,1.1,1.5,.2,.2,.07,{nx:3,nz:3,over:.01})}
+   g.at(s*2.5,0,1.5).pliant({id:'bollard'},g=>g.cyl(0,.55,0,.1,1.1,P.yellow,{n:12}).cyl(0,.8,0,.103,.12,P.black,{n:12}).cap(0,1.1,0,.2,.2,.07,{nx:3,nz:3,over:.01}))}
   g.box(0,4.62,.34,4,.62,.66,P.rubber,{r:.08});g.cap(0,4.93,.36,4,.7,.2,{cell:.4})
   g.box(0,1.16,.5,2.2,.1,.9,P.dull)
   g.print(0,5.5,.06,.95,.72,192,(c,W,H)=>{c.fillStyle='#f6c22c';c.fillRect(0,0,W,H);c.fillStyle='#16181c';c.font='900 118px Arial';c.textAlign='center';c.fillText(String(i+1),W/2,116)},{glow:.35})

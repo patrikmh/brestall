@@ -96,10 +96,11 @@ vec3 headlamps(vec3 w,vec3 n,float soft,float day){
   float lo=(v+.075)/.12,hi=(v+.022)/.04;
   float carpet=exp(-u*u*3.1)*(1.-smoothstep(edge-.03,edge+.018,v))*exp(-(lo*lo)*.7);
   float core=exp(-u*u*46.)*(1.-smoothstep(edge-.012,edge+.012,v))*exp(-(hi*hi));
-  float high=mainBeam>0.?mainBeam*(exp(-u*u*22.-v*v*260.)*4.2+exp(-u*u*160.-v*v*900.)*11.):0.;
+  float high=mainBeam>0.?mainBeam*(exp(-u*u*15.-v*v*200.)*7.6+exp(-u*u*130.-v*v*720.)*19.):0.;
   vec3 l=vec3(-dir.x*ahead-left.x*s,-drop,-dir.y*ahead-left.y*s)/d;
   float facing=max(0.,(dot(n,l)+soft)/(1.+soft));
-  sum+=works*(carpet*1.35+core*4.6+high)*facing/(1.8+d2*.052);
+  // The high beam is gathered more tightly, so it also keeps its strength longer.
+  sum+=works*((carpet*1.35+core*4.6)/(1.8+d2*.052)+high/(1.8+d2*.040))*facing;
  }
  return vec3(1.,.83,.60)*sum*smoothstep(.05,1.3,ahead)*(1.-.8*day)*2.6;
 }
@@ -172,10 +173,13 @@ vec2 smoothSlope(vec2 uv){
 }`
 
 const points=rows=>`vec2[${rows.length}](${rows.map(([x,z])=>`vec2(${x.toFixed(1)},${z.toFixed(1)})`).join()})`
+// The lamps of the place as every shader sees them. One that is broken has no
+// strength, see ruin.js.
+export const lampField={value:lampSites.map(p=>new T.Vector4(...p))}
 export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,tracks,car,centre,grid,reflection,mirrorView,shade,extra}){
  const uniforms={...climate,...light.uniforms,...shade?.uniforms,...car,...extra,
   depthField:{value:field},relief:{value:relief},planMap:{value:plan.map},kindMap:{value:plan.kind},centre:{value:centre},
-  lampSites:{value:lampSites.map(p=>new T.Vector4(...p))},
+  lampSites:lampField,
   yardMap:{value:yard.map.texture},sunMask:{value:yard.sunMap.texture},
   mixed:{value:null},dents:{value:null},traffic:{value:null},driftMap:{value:textures.drift},grainMap:{value:textures.grain},
   trackMap:{value:tracks.texture},trackInfo:{value:tracks.info},reflection:{value:reflection},mirrorView:{value:mirrorView}}

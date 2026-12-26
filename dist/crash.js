@@ -11,6 +11,7 @@ export const firm={
  mast:{low:0,top:3,hard:1,made:'pole'},post:{low:0,top:3,hard:.95,made:'pole'},pole:{low:0,top:3,hard:1,made:'tree'},tree:{low:0,top:3,hard:.9,made:'tree'},
  rail:{low:.3,top:1,hard:.8,made:'metal'},kerb:{low:0,top:.36,hard:.75,made:'stone'},shelter:{low:0,top:2.4,hard:.7,made:'shed'},
  logs:{low:0,top:2.2,hard:1,made:'wood'},rock:{low:0,top:.9,hard:1,made:'stone'},fence:{low:.1,top:1.1,hard:.55,made:'wood'},jetty:{low:.2,top:.55,hard:.85,made:'wood'},
+ guard:{low:.38,top:.84,hard:.66,made:'metal'},bollard:{low:0,top:1.15,hard:.85,made:'pole'},boat:{low:.1,top:.75,hard:.5,made:'wood'},
  bale:{low:0,top:1.2,hard:.35,made:'snow'},straw:{low:0,top:2.4,hard:.2,made:'twigs'},angler:{low:0,top:1.2,hard:.1,made:'snow'},
  heap:{low:0,top:1.2,hard:.2,made:'snow'},hedge:{low:0,top:1.1,hard:.14,made:'twigs'},car:{low:.28,top:1.05,hard:.62,made:'metal'}
 }
@@ -28,12 +29,14 @@ export function formOf(model,spec,chassis){
 // A crushed nose takes up less room, so the car can stand close to the wall
 // that did it.
 export function crumpled(form,nose,rear){const n=form.nose-nose,t=form.tail-rear,l=(n+t)/2;return {...form,nose:n,tail:t,l,mid:l-n}}
-// nearby(x,z): what stands firm near a place, as centre, half size and kind.
+// nearby(x,z): what stands firm near a place, as centre, half size, kind and how
+// it is turned.
 // loose: see breakables.js. parked: cars that can be pushed, as boxes with a
 // mass. ground: the height of the snow.
 export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}){
  const hits=[],me={},still={x:0,z:0,w:0,l:0,yaw:0}
  for(const p of parked)Object.assign(p,{home:[p.x,p.z,p.yaw],vx:0,vz:0,omega:0,turn:p.turn??1.7,moving:false,struck:0})
+ const lay=o=>{still.x=o[0];still.z=o[1];still.w=o[2];still.l=o[3];still.yaw=o[5]??0}
  // The car as a box, and where its weight is.
  function pose(car,form){
   const s=sin(car.yaw),c=cos(car.yaw)
@@ -46,9 +49,9 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
  const bodyOf=()=>({x:me.cx,z:me.cz,vx:me.vx,vz:me.vz,omega:me.omega,mass:me.mass,turn:me.turn})
  function take(car,b){car.vx=me.vx=b.vx;car.vz=me.vz=b.vz;car.omega=me.omega=max(-3.6,min(3.6,b.omega))}
  // Where on the car it was, seen from the car: right, height and back.
- function note(car,h,speed,kind,what,force){
+ function note(car,h,speed,kind,what,force,o=null){
   const s=sin(car.yaw),c=cos(car.yaw),dx=h.x-car.x,dz=h.z-car.z
-  hits.push({u:dx*c-dz*s,v:dx*s+dz*c,nu:h.nx*c-h.nz*s,nv:h.nx*s+h.nz*c,x:h.x,z:h.z,wide:h.wide,speed,force,kind,low:what.low,top:what.top,made:what.made,along:abs(me.vx*h.nz-me.vz*h.nx)})
+  const hit={u:dx*c-dz*s,v:dx*s+dz*c,nu:h.nx*c-h.nz*s,nv:h.nx*s+h.nz*c,x:h.x,z:h.z,wide:h.wide,speed,force,kind,low:what.low,top:what.top,made:what.made,along:abs(me.vx*h.nz-me.vz*h.nx),wx:h.nx,wz:h.nz,o};hits.push(hit);return hit
  }
  function solid(car,h,kind,bounce=null){
   shift(car,h.nx*h.depth,h.nz*h.depth)
@@ -56,16 +59,38 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
   if(v>0)take(car,b)
   return v
  }
- // Call this for every small step of the car. It is moved out of what it hit.
- function touch(car,form){
-  hits.length=0;pose(car,form)
+ // How fast the car goes into something at the place where they meet.
+ const into=h=>-((me.vx+me.omega*(h.z-me.cz))*h.nx+(me.vz-me.omega*(h.x-me.cx))*h.nz)
+ // It broke. That costs the car some of its speed, and no more.
+ function through(car,h,most){
+  const v=into(h),arm=h.nx*(h.z-me.cz)-h.nz*(h.x-me.cx),b=bodyOf(),j=min(most,.6*v/(1/me.mass+arm*arm/(me.mass*me.turn)))
+  b.vx+=h.nx*j/me.mass;b.vz+=h.nz*j/me.mass;b.omega+=arm*j/(me.mass*me.turn);take(car,b);return v
+ }
+ // One look at everything that stands firm near the car.
+ const met=[]
+ function firmly(car,round){
+  let any=false;if(!round)met.length=0
   for(const o of nearby(me.x,me.z)){
    if(o.off||o.loose)continue
-   still.x=o[0];still.z=o[1];still.w=o[2];still.l=o[3]
+   lay(o)
    let h=overlap(me,still,me.vx,me.vz);if(h&&o[2]<.9&&o[3]<.9)h=slipOff(me,h);if(!h)continue
-   const kind=o[4]??'wall',what=firm[kind]??firm.wall,rough=hypot(me.vx,me.vz),v=solid(car,h,kind,what.hard<.3?.04:spring(rough))
-   if(v>.05)note(car,h,v,kind,what,v*what.hard)
+   const kind=o[4]??'wall',what=firm[kind]??firm.wall,rough=hypot(me.vx,me.vz)
+   // give: how fast it has to be hit to break. take: the push that costs.
+   if(o.give&&into(h)>o.give){o.off=true;const v=through(car,h,o.take??0);note(car,h,v,kind,what,v*what.hard*.4,o).broke=true;continue}
+   any=true
+   // Each thing gets to push back once. After that it only keeps the car out.
+   if(met.includes(o)){if(h.depth>.004)shift(car,h.nx*h.depth,h.nz*h.depth);continue}
+   met.push(o);const v=solid(car,h,kind,what.hard<.3?.04:spring(rough))
+   if(v>.05)note(car,h,v,kind,what,v*what.hard,o)
   }
+  return any
+ }
+ // Call this for every small step of the car. It is moved out of what it hit.
+ // In a corner the way out of one thing can lead into the next, so it looks
+ // again until it is free of them all.
+ function touch(car,form){
+  hits.length=0;pose(car,form)
+  for(let round=0;round<3&&firmly(car,round);round++);
   loose?.meet(me,(h,v,t)=>{
    if(!t.gives){const w=solid(car,h,t.kind,.05);if(w>.05)note(car,h,w,t.kind,firm[t.kind]??firm.kerb,w*.4);return}
    if(!t.take||v<=0)return
@@ -94,7 +119,7 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
    p.vx*=k;p.vz*=k;p.omega*=q;p.x+=p.vx*dt;p.z+=p.vz*dt;p.yaw+=p.omega*dt
    for(const o of nearby(p.x,p.z)){
     if(o.off)continue
-    still.x=o[0];still.z=o[1];still.w=o[2];still.l=o[3]
+    lay(o)
     const h=overlap(p,still,p.vx,p.vz);if(!h)continue
     p.x+=h.nx*h.depth;p.z+=h.nz*h.depth;const s=bump(p,null,h);if(s>1){p.struck=max(p.struck,s);p.hit={x:h.x,z:h.z,nx:h.nx,nz:h.nz,wide:h.wide,speed:s}}
    }

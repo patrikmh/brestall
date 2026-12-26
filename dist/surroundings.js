@@ -1,6 +1,6 @@
 import {paint,paints as P} from './yardkit.js'
 import {furnitureFront,travFront,showroomFront,showroomMetal} from './neighbours.js'
-import {halls,limit,lines,heaps,polygon,follow} from './site.js'
+import {halls,limit,lines,heaps,polygon,guards} from './site.js'
 import {elk} from './outskirts.js'
 
 // The roads and what lies along them: marker sticks, signs, rails, the bank
@@ -66,16 +66,15 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  sign(-70.6,68.8,0,[{y:2.45,w:1.1,h:.8,px:320,draw:(c,W,H)=>{c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#1c5fae';c.fillRect(8,8,W-16,H-16);c.fillStyle='#fff';c.font='900 '+H*.52+'px Arial';c.textAlign='center';c.fillText('P',W*.24,H*.68);c.font='bold '+H*.24+'px Arial';c.fillText('LASTBIL',W*.66,H*.6,W*.56)}}])
  sign(-80.9,96.5,0,[beware,stretch('0–1 km')]);sign(-90.3,-29,PI,[beware,stretch('0–1 km')]);sign(-97.6,-185.4,-2.1,[beware]);sign(156.6,31.4,PI*.98,[{...wayTo('Hedsjön',1,''),y:2.3}])
  // ── Steel rails where the bend is tight and along the big road ──
- function rail(pts,s){
-  const line=follow(pts.map(p=>[...p,0]),2)
-  for(let i=1;i<line.length;i++){
-   const [ax,az]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az),g=kit.at((ax+bx)/2,at(ax,az)*.3,(az+bz)/2,atan2(bx-ax,bz-az))
-   // The W profile: two waves in one strip.
-   g.sheet([-l/2-.02,l/2+.02].map(z=>[[.0,.45],[.055,.49],[.055,.555],[0,.6],[0,.65],[.055,.695],[.055,.76],[0,.8]].map(([x,y])=>[x*s,y,z])),P.dull,{flip:s<0});g.sheet([-l/2-.02,l/2+.02].map(z=>[[.0,.45],[.055,.49],[.055,.555],[0,.6],[0,.65],[.055,.695],[.055,.76],[0,.8]].map(([x,y])=>[x*s-.004*s,y,z])),P.dull,{flip:s>0})
+ guards.forEach(([x,z,half,yaw,s],n)=>{
+  const l=half*2,i=n+1;kit.at(x,at(x,z)*.3,z,yaw).pliant({id:'guard'+n,soft:.62},g=>{
+   // The W profile: two waves in one strip. It can be bent, so it has points
+   // along the way.
+   const wave=(lift,flip)=>g.sheet([-l/2-.02,-l/6,l/6,l/2+.02].map(z=>[[.0,.45],[.055,.49],[.055,.555],[0,.6],[0,.65],[.055,.695],[.055,.76],[0,.8]].map(([x,y])=>[x*s-lift*s,y,z])),P.dull,{flip})
+   wave(0,s<0);wave(.004,s>0)
    g.box(-.07*s,.38,0,.1,.86,.06,P.dull);g.cap(.02*s,.8,0,.1,l,.07,{nx:2,nz:4,over:.02});if(i%3===1)g.box(.06*s,.625,0,.02,.09,.07,P.reflex)
-  }
- }
- rail([[263.4,42],[261,60],[252,79],[234,96.4],[210,106.4]],-1);rail([[263.8,-170],[267.6,-120],[273.4,-52],[274.6,-22]],1);rail([[113,146.8],[150,146.6],[186,146.4]],-1)
+  })
+ })
  // ── Where the track ends ──
  const stop=paint(0xc32a20,.45),band=(g,w)=>{for(let i=0;i<w/.5;i++)g.box(-w/2+.25+i*.5,1.02,0,.49,.3,.035,i%2?P.reflex:stop,{r:.006});for(const s of [-1,1]){g.box(s*(w/2-.5),.5,0,.06,1.1,.06,P.zinc);g.box(s*(w/2-.5),.05,0,.1,.1,.9,P.rubber);const l=g.at(s*(w/2-.5),1.28,0);l.cyl(0,0,0,.1,.09,paint(0xffa614,.3,0,'light',{night:5}),{rx:PI/2,n:14});l.box(0,-.09,0,.14,.1,.1,P.black)}g.cap(0,1.17,0,w,.05,.06,{nz:2,nx:Math.round(w*3),over:.01})}
  for(const {line,kind} of lines){

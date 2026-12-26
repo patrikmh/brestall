@@ -8,6 +8,7 @@ import {surroundings} from './surroundings.js'
 import {outskirts} from './outskirts.js'
 import {courses} from './courses.js'
 import {forest} from './forest.js'
+import {scarArt} from './ruin.js'
 import {CAST} from './yardlight.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
@@ -25,6 +26,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  outskirts({kit,coarse,at,plan})
  const course=courses({kit,at})
  power(kit,coarse)
+ kit.scars=scarArt(kit)
  kit.flush();rooms.flush()
  // A few Christmas trees are left in front of the shop.
  const sale=[[47.0,-73.5,1.7,0],[47.7,-73.2,1.45,0],[48.45,-73.45,1.9,0],[49.1,-73.05,1.35,0],[51.6,-73.3,1.75,0],[52.3,-73.1,1.5,0]].map(t=>[...t,false,.2])
@@ -101,5 +103,5 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  }
  // While shadows are traced nothing may be hidden.
  function show(on){kit.show(on);if(on)for(const s of swap){for(const m of s.near)m.visible=true;s.rough.visible=false}}
- return {kit,update,show,middle,course,woods,cart,far}
+ return {kit,update,show,middle,course,woods,cart,far,cloth}
 }
