@@ -5,6 +5,10 @@ const words=[]
 const context=()=>new Proxy({},{get:(o,k)=>k in o?o[k]:k==='fillText'?t=>words.push(t):k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{},set:(o,k,v)=>{o[k]=v;return true}})
 globalThis.document={createElement:()=>{const c=context();return {width:0,height:0,getContext:()=>c}}}
 const T=await import('../dist/three.module.js'),{createCockpit}=await import('../dist/cockpit.js'),{models}=await import('../dist/classics.js')
+// Outside rim, both rubber blades in mm and motor travel in degrees.
+const parts={544:[420,305,305,112],144:[430,400,400,113],244:[375,410,410,112],
+ 744:[375,450,450,111],940:[385,510,510,110],850:[374,530,510,109]}
+const close=(a,b,name)=>assert.ok(Math.abs(a-b)<.01, name+' '+a+' vs '+b)
 const full=[],warn=console.warn;console.warn=(...a)=>full.push(a.join(' '))
 const attach=m=>m,seat={}
 for(const coarse of [false,true]){
@@ -12,19 +16,70 @@ for(const coarse of [false,true]){
  const cam=new T.PerspectiveCamera(54,16/9,.16,900)
  for(const model of models)for(const [boost,diesel] of [[false,false],[true,false],...model===244||model===245?[[false,true]]:[]]){
   const body=new T.Group();body.userData.model=model;body.userData.spec={}
+  // Match the mould widths in coachwork.js.
+  if(model===244||model===245)body.scale.x=1.71/1.825
+  if(model===744||model===745)body.scale.x=1.75/1.825
   // A bonnet, a tailgate and something that is hidden by a rule of its own.
   const part=z=>{const o=new T.Mesh(new T.PlaneGeometry(1,.6).rotateX(-Math.PI/2).translate(0,.8,z),new T.MeshStandardMaterial());body.add(o);return o}
   const nose=part(-1.6),tail=part(1.6);tail.layers.mask=4
   const name=model+(boost?' turbo':diesel?' diesel':'');words.length=0
   cockpit.enter(body,{color:0x803020,boost,diesel})
-  const {root,needles,slides,lamps,rs,odo}=cockpit.current
+  const {root,needles,slides,lamps,rs,odo,screen,selector,lcd}=cockpit.current
   assert.equal(nose.layers.mask,0);assert.equal(tail.layers.mask,0)
   assert.equal(body.children.filter(o=>o.userData.source).length,1,name+': only the bonnet is seen through the glass')
   // Nothing may be broken, and the head must have room.
   root.updateWorldMatrix(true,true);const v=new T.Vector3
+  const [rim,left,right,travel]=parts[model]??parts[model-1]??parts[model-5]
+  close(root.getWorldScale(v).x,1,name+' world scale')
+  const box=new T.Box3().setFromObject(rs,true)
+  close((box.max.x-box.min.x)*1000,rim,name+' steering wheel diameter')
+  for(const [i,arm] of screen.arms.entries()){
+   // The rubber lip lies nearest the windscreen, in local blade space.
+   let a=Infinity,b=-Infinity
+   for(const part of arm.children){
+    const p=part.geometry.attributes.position
+    for(let j=0;j<p.count;j++)if(p.getZ(j)>-.0015){
+     a=Math.min(a,p.getX(j));b=Math.max(b,p.getX(j))
+    }
+   }
+   close(1000*(b-a),i?right:left,name+' wiper '+i)
+  }
   for(const mode of [1,2])for(const aspect of [16/9,.46]){
    cam.aspect=aspect;cockpit.aim(cam,.016,{mode,slide:0,side:0,push:0});let near=9
    root.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);assert.ok(Number.isFinite(v.x+v.y+v.z),name);near=Math.min(near,v.distanceTo(cam.position))}})
+   // With the wheel straight the rim, shroud and stalks must leave
+   // the main speed scale, signals and the VDO clock visible.
+   if(mode===1&&!boost&&!diesel){
+    const ray=new T.Raycaster();ray.layers.set(1)
+    const clear=(point,label)=>{
+     const dir=point.clone().sub(cam.position)
+     ray.far=dir.length()-.002;ray.set(cam.position,dir.normalize())
+     const hit=ray.intersectObject(root,true)[0]
+     assert.ok(!hit,name+' '+aspect+' seat view obscures '+label)
+    }
+    for(const l of lamps.filter(l=>['left','right','blink','high','hand'].includes(l.on))){
+     l.g.computeBoundingBox()
+     clear(l.mesh.localToWorld(l.g.boundingBox.getCenter(v)),l.on)
+    }
+    if(model===144||model===145){
+     const q=slides.find(q=>q.read==='selector140')
+     for(const pos of [1,3])clear(q.group.localToWorld(v.set(q.from+.006+pos*.013,q.y,.0034)),'PRNDL')
+    }
+    for(const n of needles.filter(q=>['rpm','temp','fuel','kmh','minutes'].includes(q.read))){
+     for(const a of [n.from,(n.from+n.to)/2,n.to]){
+      const u=a*Math.PI/180
+      clear(n.group.localToWorld(v.set(Math.sin(u)*n.len,Math.cos(u)*n.len,0)),n.read+' '+a)
+     }
+    }
+    const speed=needles.find(n=>n.read==='kmh')
+    if(!speed){
+     const band=slides.find(q=>q.read==='kmh')
+     clear(band.group.localToWorld(v.set((band.from+band.to)/2,band.y-.0095,.0026)),'band')
+    }else{
+     clear(speed.group.localToWorld(v.set(0,speed.len,0)),'speed')
+     if(lcd)clear(speed.group.localToWorld(v.set(.001,-.0655,-.0029)),'clock')
+    }
+   }
    assert.ok(near>.17,`${name}: ${near.toFixed(3)} m from the eye, seat ${mode}`);seat[model]=Math.min(seat[model]??9,near)
   }
   const state={kmh:0,rpm:900,bar:0,hour:15.5,wheel:0,km:186244,trip:1.26,hand:false,high:false,flash:0,cold:-6,snowing:0}
@@ -36,6 +91,25 @@ for(const coarse of [false,true]){
   assert.deepEqual(odo.list.map(d=>d.last).sort((a,b)=>a-b),[12,186244])
   assert.equal(needles.some(n=>n.read==='bar'),boost&&model!==850&&model!==855,name+': boost gauge')
   assert.equal(words.includes('Turbo'),boost&&[244,245,744,745].includes(model),name+': badge')
+  const drive=selector?.handle.position.z,brackets=slides.filter(s=>s.read==='selector140')
+  assert.equal(!!selector,model!==544&&model>200&&!diesel,name+' floor automatic')
+  assert.equal(brackets.length,model===144||model===145?2:0)
+  const pos=brackets.map(q=>q.mesh.position.x)
+  assert.equal(!!lcd,model===850||model===855)
+  if(lcd)assert.equal(lcd.minute,930)
+  const revision=odo.maps[0].version
+  cockpit.update(0,{...state,reverse:true,hour:15.501})
+  assert.equal(odo.maps[0].version,revision,'No redraw in the same minute')
+  if(selector)assert.ok(selector.handle.position.z<drive)
+  brackets.forEach((q,i)=>close(1000*(pos[i]-q.mesh.position.x),26,'D to R'))
+  cockpit.update(0,{...state,hour:23.999})
+  cockpit.update(.625,{...state,hour:24,snowing:1})
+  if(lcd)assert.equal(lcd.minute,0)
+  if(selector)assert.equal(selector.handle.position.z,drive)
+  for(const n of needles)if(['hours','minutes'].includes(n.read))close(n.arm.rotation.z,0,'midnight')
+  for(const g of screen.arms)close((g.rotation.z-screen.start)*180/Math.PI,travel,'full sweep')
+  cockpit.update(.625,state)
+  for(const g of screen.arms)close(g.rotation.z,screen.start,'wipers parked')
   cockpit.leave()
   assert.equal(nose.layers.mask,1);assert.equal(tail.layers.mask,4);assert.equal(root.visible,false)
   assert.equal(body.children.filter(o=>o.userData.source).length,0)
