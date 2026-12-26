@@ -83,6 +83,7 @@ import {createAround} from './around.js'
 import {surroundings} from './road-audio.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
 import {makeSnowpack} from './winter.js'
+import {createFooting} from './footing.js'
 import {makePowder,makeMist,makeCrumbs} from './powder.js'
 import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
@@ -1204,18 +1205,23 @@ let size=512,data=new Uint8Array(size*size)
 function noise(n,a){let v=Array.from({length:n*n},rnd);for(let i=0;i<size*size;i++){let x=i%size*n/size,y=(i>>9)*n/size,f=(u,w)=>v[(u%n)+(w%n)*n],j=x|0,k=y|0;data[i]+=a*mix(mix(f(j,k),f(j+1,k),x-j),mix(f(j,k+1),f(j+1,k+1),x-j),y-k)}}
 noise(8,132);noise(20,65);noise(60,25);noise(160,16);noise(512,17)
 let map=new T.DataTexture(data,size,size,T.RedFormat);map.magFilter=map.minFilter=T.LinearFilter;map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
-const plan=survey(),pack=makeSnowpack(data,plan),obstacles=siteObstacles(),trees=woods(plan)
+const plan=survey(),footing=createFooting((s=>()=>((s=(1664525*s+1013904223)>>>0)/4294967296))(5077)),pack=makeSnowpack(data,plan,footing),obstacles=siteObstacles(),trees=woods(plan)
 // Where the kit builds the world the signs can be knocked down, see breakables.js.
 if(!daylight)for(const t of trials)for(const [x,z] of t.signs)obstacles.push([x,z,.08,.08,'post'])
 for(const [x,z,,,solid] of trees)if(solid)obstacles.push([x,z,.16,.16,'tree'])
-function snow(x,z){
- let u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v)
- let cell=(a,b)=>data[(a&511)+((b&511)<<9)]
- let d=mix(mix(cell(i,j),cell(i+1,j),u-i),mix(cell(i,j+1),cell(i+1,j+1),u-i),v-j)
- const lying=cl(pack.sample(x,z)*10,0,1)
- // Nothing but polished ice out on the lake, where the wind has swept it.
- return shore(x,z)<-.5?lying:max(cl((d-94)/36,0,1),lying)
+// How much trodden snow there is on the ground, in steps of a few metres.
+function trodden(x,z){
+ const u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v),cell=(a,b)=>data[(a&511)+((b&511)<<9)]
+ return cl((mix(mix(cell(i,j),cell(i+1,j),u-i),mix(cell(i,j+1),cell(i+1,j+1),u-i),v-j)-94)/36,0,1)
 }
+const lyingAt=(x,z)=>cl(pack.sample(x,z)*10,0,1)
+// What the wheels can throw up. There is little of it on bare asphalt and on ice.
+function snow(x,z){
+ // Nothing but polished ice out on the lake, where the wind has swept it.
+ return max(shore(x,z)<-.5?0:trodden(x,z)*(1-.9*min(1,1.1*footing.at(x,z)**2)),lyingAt(x,z))
+}
+// What the tyres have to hold on to there, see footing.js.
+const hold=(x,z)=>footing.hold(x,z,shore(x,z)<-.5?0:trodden(x,z),lyingAt(x,z))
 // Compacted tyre ribbons and arcs left by traffic before the snowfall.
 const worn=canvas(2048,2048,(c,w,h)=>{
  c.fillStyle='#000';c.fillRect(0,0,w,h)
@@ -1243,6 +1249,7 @@ const lampRig=makeLampRig()
 const uni={...lampRig.uniforms,pos:{value:new T.Vector2},dir:{value:new T.Vector2},mainBeam:frontUnit.powerBeam,flame:{value:new T.Vector4},alive:{value:new T.Vector4(1,1,1,1)},bonfire:{value:new T.Vector4(0,0,0,0)}}
 const axlePoints={value:new V(.735,.73,1.385)}
 const maps=daylight?planTextures(plan):null,terrain=daylight?makeTerrain(R,isTouch,maps.map):null,surfaces=daylight?snowTextures(R,isTouch):null
+maps?.lay(footing)
 const wheelMarks=daylight?wheelTracks(R,isTouch):null,seconds={value:0}
 const land=daylight?groundMesh(isTouch):null,ground=land?.mesh??mesh(scene,new T.PlaneGeometry(8,8),flat(0x9fb0c8))
 if(land)scene.add(ground)
@@ -1974,7 +1981,7 @@ throttle=approach(throttle,open?(reverse?pressure:opening(pedal,chassis.cruise))
 const partial=pedal>0&&pedal<.87
 const spool=driveUnit.step(dt,gas,reverse||stop||(hand&&!chassis.fwd)||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
-chassis.step(dt,u,l,x,z,-fx,rx,snow,throttle,spool,trim,brake,hand,reverse,plough)
+chassis.step(dt,u,l,x,z,-fx,rx,hold,throttle,spool,trim,brake,hand,reverse,plough)
 grip=chassis.grip
 omega=chassis.omega
 vx+=dt*(fx*chassis.ax+rx*chassis.ay);vz+=dt*(fz*chassis.ax+rz*chassis.ay)

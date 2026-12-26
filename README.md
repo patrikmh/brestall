@@ -4,13 +4,27 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 43 är spelklar i `dist/`. Den har musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 44 är spelklar i `dist/`. Den har olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Underlag i version 44
+
+Marken har fem sorters underlag, och de syns:
+
+| Underlag | Ser ut som | Så får du sladd |
+| --- | --- | --- |
+| Blank is | Svart och speglande | Lite ratt och en gnutta gas |
+| Polerad snö | Skimrande, med is som lyser igenom | Lite ratt och gas |
+| Packad snö | Vit | Tydligt rattutslag och gas |
+| Nerkört | Snö med mörka spår: vägarna och huvudslingan runt parkeringen | Handbroms eller kast, och gas |
+| Bar asfalt | Matt och mörk | Kraftigt kast eller handbroms, och gas för att hålla den |
+
+Handbromsen vrider bilen mer ju halare det är. Håller du i den på is snurrar bilen runt. Partierna ligger i `dist/footing.js`, som både fysiken och bilden läser.
 
 ## Musik i version 43
 

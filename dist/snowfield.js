@@ -293,6 +293,15 @@ void main(){
  // The lake: only snow that really lies there covers the ice.
  float frozen=smoothstep(.70,.96,way.a)*(1.-max(way.r,way.g))*(1.-abroad);
  s=mix(s,soft*.94,frozen);packedSnow*=1.-.6*frozen;
+ // Fields of bare asphalt, polished snow and clear ice, see footing.js. The
+ // grain of the snow frays every edge.
+ float field_=plan.y*(1.-abroad)*(1.-bank)*(1.-frozen)+(plan.y==0.?0.:(fine*.5+(cross_.b-.5)*.35+(n-.4)*.5)*.5*(1.-frozen));
+ float bare=smoothstep(.64,.88,field_),clear_=smoothstep(.62,.86,-field_),glazed=smoothstep(.22,.5,-field_)*(1.-clear_);
+ // Between the two the wheels have worn two tracks through the snow.
+ float worn=smoothstep(.22,.55,field_)*(1.-bare);
+ s*=1.-worn*(1.-.8*soft)*(.42+.5*smoothstep(.36,.62,wide*.6+fine*.6+streak*.8+.18));packedSnow=max(packedSnow,worn*.8);bare=max(bare,worn*.7);
+ s*=(1.-bare*(.97-.5*soft))*(1.-clear_*(.98-.55*soft));
+ s*=1.-glazed*(1.-soft)*(.30+.35*smoothstep(.45,.62,wide+fine*.5));packedSnow=max(packedSnow,glazed);
  float dirt=(1.-frozen)*land.w*.55*smoothstep(.2,.75,drift.b*.5+cross_.b*.5+fine*.5+(slabs-.3)*.5)+.24*packedSnow*smoothstep(.42,.75,wide+fine*.4);
 
  // ── Fresh tracks ──
@@ -420,6 +429,11 @@ void main(){
    ice=mix(ice,lake,frozen);white=mix(white,cloud*.10+line*.3,frozen);
   }
   hoar=smoothstep(.55,.9,drift.b*.6+cross_.b*.5)*.38*(1.-wetness)*(1.-cut.r)*(1.-.75*frozen);
+  // The ice that has just frozen is clear, and shows how black the ground is.
+  ice=mix(ice,road*.42+vec3(.003,.006,.010)+vec3(.05,.07,.085)*smoothstep(.5,.9,veins),clear_*.85);white*=1.-.8*clear_;hoar*=1.-.85*clear_;
+  // Dry asphalt, grey with salt and brown with sand.
+  vec3 dusty=road*1.5+vec3(.030,.030,.029)*(.4+1.2*wide)+vec3(.045,.036,.024)*smoothstep(.45,.75,drift.b*.5+cross_.b*.3+fine);
+  ice=mix(ice,dusty,bare);hoar*=1.-bare;
   ice=mix(ice,vec3(.62,.67,.72),hoar);
   rough=clamp(.085+.44*white+.42*hoar+.12*(1.-middle)*white+.1*slab,.06,.9);
  }
@@ -430,7 +444,7 @@ void main(){
  // Glazed where tyres have spun, brown with sand where cars have turned.
  snow*=1.+(streak*.30+scraped*.36)*packedSnow*(.4+.6*middle);
  snow=mix(snow,vec3(.215,.19,.165),clamp(dirt,0.,.82)*.62);
- snow=mix(snow,snow*vec3(.80,.86,.93),cut.r*.5*(1.-.45*pattern));
+ snow=mix(snow,snow*vec3(.80,.86,.93),max(glazed*.75,cut.r*.5*(1.-.45*pattern)));
  vec3 albedo=mix(ice,snow,s);
  albedo=mix(albedo,vec3(.13,.122,.115),grit*.7);
 
@@ -489,7 +503,8 @@ void main(){
  vec3 c=albedo*(L+direct);
 
  // ── Ice, meltwater and polished tracks mirror the yard ──
- float gloss=1.-s;
+ float gloss=(1.-s)*(1.-.93*bare);
+ gloss=max(gloss,glazed*.34*(1.-soft)*(1.-loose));rough=mix(rough,.42,glazed*s);
  #ifndef COARSE
  gloss=max(gloss,cut.r*.3*(1.-pattern)*packedSnow);
  #endif
