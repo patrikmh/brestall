@@ -2,6 +2,7 @@ import * as T from './three.module.js'
 import {createMarquee} from './marquee.js'
 import {free} from './sightline.js'
 import {size,page} from './logotype.js'
+import {BAR} from './music.js'
 
 // Everything around the driving: the picture while the game loads, the title
 // where the car slides round below its own name, the camera in the menu and
@@ -26,22 +27,23 @@ export function slide(t){
 const beside=(c,right,up,ahead)=>[c.x+cos(c.yaw)*right-sin(c.yaw)*ahead,up,c.z-sin(c.yaw)*right-cos(c.yaw)*ahead]
 const west=-74.5*rad,view=[sin(west),-cos(west)]
 // The cameras of the title. Each tells where it is, what it looks at and how
-// long the lens is, for the seconds since it came on. The first one has the
+// long the lens is, for the seconds since it came on. They change on the beat:
+// all of them take sixteen bars, which is half of the music. The first one has the
 // letters, and on a phone held upright it goes nearly straight ahead, or they
 // would leave the picture. sharp is the nearest and the farthest in focus.
 export const shots=[
- {long:13.4,letters:true,camera(t,c,tall){
+ {long:6*BAR,letters:true,camera(t,c,tall){
   const back=(tall?25:19.6)-2.1*ease(t/16),along=(tall?.2:.9)*sin(t*.12),eye=[ring.x-view[0]*back-view[1]*along,1.12+.012*t,ring.z-view[1]*back+view[0]*along]
   return {eye,aim:[eye[0]+view[0]*10,eye[1]+10*tan((tall?5.4:3.6)*rad),eye[2]+view[1]*10],fov:tall?52:32}
  }},
  // Low at the edge of the circle. The car comes, throws its snow and is gone.
- {long:4.4,camera(t,c){const eye=[ring.x+15.7*cos(.17),.5,ring.z-15.7*sin(.17)],d=hypot(c.x-eye[0],c.z-eye[2]);return {eye,aim:[c.x,.62,c.z],fov:clamp(2*atan(3.1/d)/rad,17,48),sharp:[d-4,d+4.5]}}},
+ {long:2*BAR,camera(t,c){const eye=[ring.x+15.7*cos(.17),.5,ring.z-15.7*sin(.17)],d=hypot(c.x-eye[0],c.z-eye[2]);return {eye,aim:[c.x,.62,c.z],fov:clamp(2*atan(3.1/d)/rad,17,48),sharp:[d-4,d+4.5]}}},
  // Inside the bend, right by the front wheel on full opposite lock.
- {long:4.6,camera:(t,c)=>({eye:beside(c,-2.75-.10*t,.50+.05*t,3.9-.42*t),aim:beside(c,.1,.66,.1),fov:40-1.2*t,sharp:[1.2,7.5]})},
+ {long:2*BAR,camera:(t,c)=>({eye:beside(c,-2.75-.10*t,.50+.05*t,3.9-.42*t),aim:beside(c,.1,.66,.1),fov:40-1.2*t,sharp:[1.2,7.5]})},
  // Along with the rear lamps and the exhaust.
- {long:4.4,camera:(t,c)=>({eye:beside(c,-1.95+.16*t,.62+.03*t,-4.5+.05*t),aim:beside(c,.35,.72,.4),fov:41,sharp:[1.5,8.5]})},
+ {long:2*BAR,camera:(t,c)=>({eye:beside(c,-1.95+.16*t,.62+.03*t,-4.5+.05*t),aim:beside(c,.35,.72,.4),fov:41,sharp:[1.5,8.5]})},
  // From a mast, with all the tracks in view.
- {long:5.2,camera(t,c){const a=.5+.085*t;return {eye:[ring.x+13*sin(a),12.6-.35*t,ring.z+13*cos(a)],aim:[mix(ring.x,c.x,.35),0,mix(ring.z,c.z,.35)],fov:47}}}
+ {long:4*BAR,camera(t,c){const a=.5+.085*t;return {eye:[ring.x+13*sin(a),12.6-.35*t,ring.z+13*cos(a)],aim:[mix(ring.x,c.x,.35),0,mix(ring.z,c.z,.35)],fov:47}}}
 ]
 
 export function createStage(game){
@@ -76,7 +78,7 @@ export function createStage(game){
  function begin(){
   if(act==='load'){if(!eager){eager=true;game.park()}return}
   if(act!=='title'||leaving>=0)return
-  leaving=0;title.classList.add('taken')
+  game.wake?.();leaving=0;title.classList.add('taken')
   const box=name.getBoundingClientRect()
   flash.style.setProperty('--x',(box.left+box.width*page.lampX/page.width)+'px');flash.style.setProperty('--y',(box.top+box.height*.07)+'px')
   flash.hidden=false;flash.classList.remove('fade');void flash.offsetWidth;flash.classList.add('on')
@@ -101,6 +103,12 @@ export function createStage(game){
  // ── The camera ──
  function onTitle(dt,c){
   if(resized){resized=false;hang()}
+  // With music on, it tells which picture it is time for.
+  const heard=still?null:game.beat?.()??null
+  if(heard!==null){
+   let t=heard%(16*BAR),k=0;while(k<shots.length-1&&t>=shots[k].long)t-=shots[k++].long
+   since=t;if(k!==shot){shot=k;if(!k)hang()}
+  }
   const s=shots[still?0:shot],t=since+(s.start??0),p=s.camera(still?0:t,c,tall())
   put(p)
   marquee.show(!!s.letters)
@@ -173,7 +181,7 @@ export function createStage(game){
  }
  if(marquee){
   addEventListener('resize',()=>{resized=true})
-  addEventListener('keydown',e=>{if(act!=='title'&&act!=='load'||e.metaKey||e.ctrlKey||e.altKey||/^(Shift|Tab|F\d+)/.test(e.key))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)begin()},true)
+  addEventListener('keydown',e=>{if(act!=='title'&&act!=='load'||e.metaKey||e.ctrlKey||e.altKey||/^(Shift|Tab|F\d+)/.test(e.key)||e.code==='KeyN'||e.target?.id==='music')return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)begin()},true)
   title.onclick=begin;curtain.onclick=begin
  }
  return {

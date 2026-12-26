@@ -89,16 +89,22 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
 
 /* Top right: badges, high beam and the weather that is set. The frame leans,
    what is in it does not. */
-#menu:not([hidden])~:is(#lights,#weather,#badges),#accept,#albumClose{isolation:isolate;border-color:transparent;border-radius:3px;background:none;box-shadow:none;backdrop-filter:none}
-#menu:not([hidden])~:is(#lights,#weather,#badges)::before,#accept::before,#albumClose::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:3px;border:1px solid var(--line);background:#0b1526b8;transform:skewX(var(--lean));transition:background .16s}
-#menu:not([hidden])~:is(#lights,#weather,#badges):hover{color:#fff}
-#menu:not([hidden])~:is(#lights,#weather,#badges):hover::before{background:#1a2942d9}
+#menu:not([hidden])~:is(#lights,#weather,#badges,#music),#accept,#albumClose{isolation:isolate;border-color:transparent;border-radius:3px;background:none;box-shadow:none;backdrop-filter:none}
+#menu:not([hidden])~:is(#lights,#weather,#badges,#music)::before,#accept::before,#albumClose::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:3px;border:1px solid var(--line);background:#0b1526b8;transform:skewX(var(--lean));transition:background .16s}
+#menu:not([hidden])~:is(#lights,#weather,#badges,#music):hover{color:#fff}
+#menu:not([hidden])~:is(#lights,#weather,#badges,#music):hover::before{background:#1a2942d9}
 #menu:not([hidden])~#lights[aria-pressed=true]{color:#101826}
 #menu:not([hidden])~#lights[aria-pressed=true]::before{border-color:#fff0c8;background:#ffdc93;box-shadow:0 0 18px #ffbe508a}
-#menu:not([hidden])~:is(#lights,#weather,#badges){height:42px;top:var(--top)}
+#menu:not([hidden])~:is(#lights,#weather,#badges,#music){height:42px;top:var(--top)}
 #menu:not([hidden])~#badges{right:calc(var(--right) + 6px);min-width:112px}
 #menu:not([hidden])~#lights{right:calc(var(--right) + 122px);width:48px}
-#menu:not([hidden])~#weather{right:calc(var(--right) + 174px);display:flex;align-items:center;gap:9px;width:auto;padding:0 17px 0 13px;white-space:nowrap;font-size:15px}
+#menu:not([hidden])~#weather{right:calc(var(--right) + 228px);display:flex;align-items:center;gap:9px;width:auto;padding:0 17px 0 13px;white-space:nowrap;font-size:15px}
+/* Music on and off, in the title too. */
+#music{position:fixed;z-index:2;top:var(--top);right:calc(var(--right) + 174px);display:grid;place-items:center;width:48px;height:42px;padding:0}
+#music[aria-pressed=true]{color:var(--accent)}#music[aria-pressed=true] .silent{display:none}
+[data-act=title] #music{z-index:13;right:calc(var(--right) + 6px);filter:drop-shadow(0 1px 5px #0a1426)}[data-act=title] #music svg{width:28px;height:28px}
+:is([data-act=load],[data-act=drive]) #music,.testing #music{display:none}
+@media(max-aspect-ratio:1/1){#menu:not([hidden])~#weather{right:calc(var(--right) + 174px)}#menu:not([hidden])~#music{right:calc(var(--right) + 6px);top:calc(var(--top) + 50px)}}
 #menu[hidden]~#weather #sky{display:none}#sky i{font-style:normal}
 
 /* Phones lying down: all of it in less height. */

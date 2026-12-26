@@ -147,7 +147,7 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  function change(){
   $('timeOfDay').value=hour;
   // Whoever picks a clear night is told what there is to see.
-  $('hour').textContent=(!mode&&(hour<=5.5||hour>=18.5)?'Norrsken · ':'')+String(Math.floor(hour)).padStart(2,'0')+(hour%1?':30':':00')
+  $('hour').textContent=(!mode&&(hour<=5.5||hour>=18.5)?'Svagt norrsken · ':'')+String(Math.floor(hour)).padStart(2,'0')+(hour%1?':30':':00')
   $('hud').dataset.size=size
   $('hud').dataset.mode=tach?'rpm':'all'
   select('dialView',+tach)

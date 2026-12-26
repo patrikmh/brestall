@@ -147,6 +147,7 @@ for(const [model,trim] of [[745,0],[850,0],[145,0]]){
  for(const [a,b] of [[{},{hand:true}],[{hand:true},{hand:false}],[{gear:1},{gear:-1}],[{},{flash:1}],[{flash:1},{flash:0}],[{},{high:true}]])assert.deepEqual(after(a,b),[1,1],JSON.stringify(b))
  const boost={rpm:4300,throttle:1,boost:1,speed:9},lift={throttle:0,boost:.2};assert.equal(after(boost,lift,1)[0],1);assert(after(boost,lift,2)[0]>=2);assert.equal(after({...boost,boost:0},lift,0)[0],0)
  const m=new Motor(rate,samples);m.set({hand:true});m.shots.clear();m.set({hand:false,resume:true});assert.equal(m.shots.list.length,0,'nothing is heard of what happened in the pause')
+ m.set({hand:true});assert.equal(m.shots.list.length,1,'the pause is over')
  // The file may arrive long after he has driven off. What he did until then is
  // not played all at once, and what he does next is heard.
  const slow=new Motor(rate),l=new Float32Array(480),d={trim:1,rpm:3000,speed:9};slow.set({...d,session:1})
