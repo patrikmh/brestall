@@ -99,7 +99,7 @@ vec3 lightOn(vec3 w,vec3 n,float open){
 // What sends light back the way it came shines at the driver.
 float returned(vec3 w,vec3 n,vec3 v){
  vec3 toCar=normalize(vec3(pos.x,.75,pos.y)-w);vec2 off=w.xz-pos;float away=length(off);
- return smoothstep(.80,.995,dot(toCar,v))*smoothstep(.0,.35,dot(n,toCar))*smoothstep(.55,.9,dot(off/max(.01,away),dir))*(.95+3.*mainBeam)*(1.-.85*day)/(1.+away*away*.0011);
+ return smoothstep(.80,.995,dot(toCar,v))*smoothstep(.0,.35,dot(n,toCar))*smoothstep(.55,.9,dot(off/max(.01,away),dir))*(.95+4.1*mainBeam)*(1.-.85*day)/(1.+away*away*.0011);
 }
 `
 // Salt, slush and frost. wear is dirt, frost, snow and a number for the car.

@@ -52,9 +52,9 @@ const pumps=[...[-6.6,6.6].map(k=>[station.x,station.z+k,.62,2.1]),...[-3.4,3.4]
 const lamps=[...masts,...streetLamps]
 const within=([a,b,w,h],x,z)=>abs(x-a)<w&&abs(z-b)<h
 // From the sides of the car, as the collisions see it, to a box.
-function gap(car,[a,b,w,h]){
- let g=99
- for(const o of [-1.52,0,1.52])g=min(g,hypot(max(0,abs(car.x-sin(car.yaw)*o-a)-w),max(0,abs(car.z-cos(car.yaw)*o-b)-h))-.93)
+function gap(car,[a,b,w,h,,yaw=0]){
+ let g=99;const c=cos(yaw),s=sin(yaw)
+ for(const o of [-1.52,0,1.52]){const x=car.x-sin(car.yaw)*o-a,z=car.z-cos(car.yaw)*o-b;g=min(g,hypot(max(0,abs(x*c-z*s)-w),max(0,abs(x*s+z*c)-h))-.93)}
  return g
 }
 // What an earlier visit has left behind. Anything that isn't known is dropped.

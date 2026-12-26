@@ -37,7 +37,7 @@ void main(){
    rib=vec2(uv.x*(54.+5.*early)+field*.15,uv.y*24.);
    bend=vec2(field<.5?.36:field<1.5?.2:field<2.5?.26:.38,.08);
   }
-  float power=main_?(.79-.52*day)+powerBeam*1.9:powerBeam*2.9;
+  float power=main_?(.79-.52*day)+powerBeam*2.4:powerBeam*3.7;
   if(broken>.5)power=0.;
   col=reflectorLamp(l,V,uv,vec4(0.,0.,1.,1.),circle,rib,bend,power,mix(vec3(1.,.70,.37),vec3(1.,.80,.53),powerBeam));
   // Borders between the fields, and the lip where the glass is ground flat.

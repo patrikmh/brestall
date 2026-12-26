@@ -321,7 +321,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
  }
  // Trees beyond the map stand along the ridges, closest together near the bank.
- const all=trees.map(([x,z,h,type,,up=0],i)=>({x,z,y:at(x,z)*.6-.05+up,h,kind:type*2+i%2}))
+ const all=trees.map(([x,z,h,type,solid,up=0],i)=>({x,z,y:at(x,z)*.6-.05+up,h,kind:type*2+i%2,own:true,solid,lean:null}))
  const cx=site.x0+site.w/2,cz=site.z0+site.h/2
  for(let i=0,n=coarse?620:1500,tries=0;i<n&&tries<n*9;tries++){
   const a=rand()*2*PI,d=3+190*rand()**1.7,c=cos(a),q=sin(a),k=min((site.w/2)/max(.001,abs(c)),(site.h/2)/max(.001,abs(q))),x=cx+c*(k+d),z=cz+q*(k+d)
@@ -356,11 +356,12 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   g.setAttribute('instInfo',new T.InstancedBufferAttribute(d,4).setUsage(T.DynamicDrawUsage));m.count=0;m.frustumCulled=false;m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m);return {m,d}
  })
  const M=new T.Matrix4,Q=new T.Quaternion,P=new T.Vector3,S=new T.Vector3,Y=new T.Vector3(0,1,0)
- let ox=1e9,oz=1e9
+ let ox=1e9,oz=1e9,stale=false
  // Nearest first: the closest ones are built from branches as far as there is
  // room for them, and the pictures behind are hidden before they are shaded.
  function update(cam){
-  const {x,z}=cam.position;if(hypot(x-ox,z-oz)<1.2)return
+  const {x,z}=cam.position;if(!stale&&hypot(x-ox,z-oz)<1.2)return
+  stale=false
   ox=x;oz=z
   for(const t of all)t.d=hypot(t.x-x,t.z-z)
   all.sort((a,b)=>a.d-b.d)
@@ -368,8 +369,9 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   let n=0
   for(const t of all){
    const {m,d}=crew[t.kind]
-   if(t.d<t.near&&m.count<m.instanceMatrix.count){d.set([t.lamp,t.turn,0,0],m.count*4);m.setMatrixAt(m.count++,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.setScalar(t.h)))}
-   else{spot[n*4]=t.x;spot[n*4+1]=t.y;spot[n*4+2]=t.z;spot[n*4+3]=t.h;info[n*4]=t.lamp;info[n*4+1]=t.kind;info[n*4+2]=t.flip;info[n*4+3]=t.size;n++}
+   if(t.d<t.near&&m.count<m.instanceMatrix.count){d.set([t.lamp,t.turn,0,0],m.count*4);Q.setFromAxisAngle(Y,t.turn);if(t.lean)Q.premultiply(t.lean);m.setMatrixAt(m.count++,M.compose(P.set(t.x,t.y,t.z),Q,S.setScalar(t.h)))}
+   // The pictures stand upright, so one that has fallen is left out.
+   else if(!t.down){spot[n*4]=t.x;spot[n*4+1]=t.y;spot[n*4+2]=t.z;spot[n*4+3]=t.h;info[n*4]=t.lamp;info[n*4+1]=t.kind;info[n*4+2]=t.flip;info[n*4+3]=t.size;n++}
   }
   for(const {m} of crew){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.instInfo.needsUpdate=true}
   flat.instanceCount=n;spots.needsUpdate=infos.needsUpdate=true
@@ -442,5 +444,10 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   const mesh=new T.Mesh(tied?bundle():spruce(1.3),m);mesh.userData.noBatch=true
   return Object.assign(mesh,{place(x,z){own.value=lampAt(x,z)}})
  }
- return {update,loose}
+ // Where the bark is on each model, low enough for a car, for the marks on it.
+ const stems=crew.map(({m})=>{const g=m.geometry.attributes,idx=m.geometry.index.array,list=[];for(let i=0;i<idx.length;i+=3){const a=idx[i],part=g.part.array[a];if((part===0||part===3||part===5)&&min(...[0,1,2].map(j=>g.position.array[idx[i+j]*3+1]))<.14&&hypot(g.position.array[a*3],g.position.array[a*3+2])<.03)list.push(idx[i],idx[i+1],idx[i+2])}return {m,list}}).filter(s=>s.list.length)
+ const places=new Map(all.filter(t=>t.own).map(t=>[t.x+' '+t.z,t])),tip=new T.Vector3
+ // Lean a tree over, as far along x and z as given.
+ function bend(t,x,z){const a=hypot(x,z);t.lean=a>1e-4?(t.lean??new T.Quaternion).setFromAxisAngle(tip.set(z/a,0,-x/a),a):null;t.down=a>.35;stale=true}
+ return {update,loose,all,stems,bend,near:(x,z)=>places.get(x+' '+z)}
 }

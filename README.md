@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 45 är spelklar i `dist/`. Den har olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 46 är spelklar i `dist/`. Den har starkare helljus, täta hinder och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), tillsammans med version 42 till 45: olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -134,6 +134,20 @@ Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
 
 Speglingarna och lyktorna kräver WebGL 2. Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
 
+## Skador på omgivningen i version 46
+
+[Se skadorna](docs/skador-v46.webp). Bilderna är tagna i spelet efter en krock i runt 50 km/h.
+
+- **Inget att flyta igenom** – vägräcken, pollare vid lastkajen, båten vid sjön, soptunnorna vid macken, kioskens disk, timmerstöden och staketens ändar syntes men saknade hinder. Nu stoppar de bilen. I ett hörn mellan två saker trycks bilen ut från båda.
+- **Lyktstolpar, pollare och flaggstänger** – lutar mer ju hårdare du kör på dem. Gatlyktan blinkar till, och efter en hård smäll slocknar den och marken under blir mörk. De höga masterna rör sig bara lite.
+- **Hus, lastbilar och maskiner** – plåt veckas, sten spricker och flisas och trä splittras. Lacken från din bil sitter kvar, och skrapar du längs en vägg blir det en lång rand.
+- **Räcken** – bågnar där du träffar och står kvar böjda.
+- **Staket** – knäcks mellan två störar i mer än cirka 12 km/h. Slanorna flyger och lägger sig i snön.
+- **Träd** – tunna träd faller åt sidan. De höga skakar, tappar snön och får barken avriven. Buskar och småträd böjer sig under bilen, bromsar den lite och reser sig aldrig helt.
+- **Helljuset** – når längre, är starkare och tänder reflexer på längre håll.
+
+Startar du om blir allt helt igen.
+
 ## Krockar, snögubbar och kägelbana i version 36
 
 [Se krockarna, kägelbanan och bucklorna](docs/krockar-v36.webp). Bilderna är tagna i spelets mobilläge.
@@ -142,7 +156,7 @@ Nästan allt löst på banan går nu att köra sönder, och bilen får märken a
 
 - **Bilen** – plåten bucklas där den träffas. En stolpe lämnar en djup grop och en vägg trycker in hela fronten. Lyktor går sönder och slocknar, stötfångare och backspeglar kan lossna och kylaren kan börja koka. Står du still efter en krock går kameran runt och visar skadan.
 - **Studs och snurr** – en smäll på hörnet snurrar bilen, och tar den bara i en stolpe med kanten glider den förbi med sladd. Väggar tar emot hårt, snöhögar och häckar mjukt.
-- **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Kameran går då över taket, så att du ser bilen. Hus, lastbilar, lyktstolpar och träd står kvar, men träden tappar snön.
+- **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Kameran går då över taket, så att du ser bilen. Hus, lastbilar och höga träd står kvar, men får märken.
 - **Parkerade bilar** – knuffas undan, får bucklor och tappar sin snö. Några har larm.
 - **Snögubbar** – 26 stycken står utspridda, även bakom affären och ute på fälten.
 - **Kägelbanan** – tio snögubbar står uppställda som käglor vid startplatsen Lastbilarna. Kör eller sladda in i dem och försök ta alla i ett svep. De reser sig igen när du har kört därifrån.
@@ -454,6 +468,7 @@ Omgivningen byggs av de här modulerna.
 | `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
 | `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
 | `crash.js`, `collide.js`, `damage.js` | Krockarna: vad bilen kör in i, hur den studsar och hur plåten böjs |
+| `ruin.js` | Skadorna på det som står kvar: bucklor, skrap, lutande stolpar, släckta lampor, staket och träd |
 | `breakables.js`, `bodies.js` | Allt som går att köra loss och hur det flyger, välter och lägger sig |
 | `shards.js`, `blots.js`, `crash-audio.js` | Skärvor, mjuka skuggor under det som rör sig och ljudet av krockar |
 | `boot.js`, `stage.js`, `marquee.js`, `logotype.js` | Laddningsbilden, titeln, kameran i menyn och vägen därifrån, bokstäverna över parkeringen och loggans kurvor |

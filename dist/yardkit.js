@@ -157,7 +157,7 @@ export function kitMaterial({uniforms,textures,coarse,pane=false,lofty=false}){
    normal=normalize((viewMatrix*vec4(kitN,0.)).xyz);`)
    .replace('#include <lights_fragment_begin>',`
    vec3 geometryPosition=-vViewPosition,geometryNormal=normal,geometryViewDir=normalize(vViewPosition),geometryClearcoatNormal=vec3(0.);
-   float kitOpen=mix(kitYard.a,1.,smoothstep(1.,6.,kitAt.y)*smoothstep(-.4,.4,kitBase.y))*kitLamp.a;
+   float kitOpen=mix(kitYard.a,1.,smoothstep(1.,6.,kitAt.y)*smoothstep(-.4,.4,kitBase.y));
    // The snow on a parked car throws its shadow with a coarser copy, which
    // reaches out through the fine one here and there.
    float kitSun=yardShade(kitAt+(kitBase+keyDir)*(kitKind==10?.06:0.),kitBase),kitFace=max(0.,dot(kitN,keyDir));
@@ -202,11 +202,12 @@ export function kitMaterial({uniforms,textures,coarse,pane=false,lofty=false}){
     // Reflective tape sends the headlights straight back to the car.
     vec3 toCar=normalize(vec3(pos.x,.75,pos.y)-kitAt);
     float back=smoothstep(.80,.995,dot(toCar,kitV))*smoothstep(.0,.35,dot(kitBase,toCar)),ahead=smoothstep(.55,.9,dot(normalize(kitAt.xz-pos),dir)),away=length(kitAt.xz-pos);
-    outgoingLight+=kitTint.rgb*back*ahead*(.95+3.*mainBeam)*(1.-.85*day)/(1.+away*away*.0011);
+    outgoingLight+=kitTint.rgb*back*ahead*(.95+4.1*mainBeam)*(1.-.85*day)/(1.+away*away*.0011);
    }
    // Lit surfaces: lamps that follow the hour, and signs that never sleep.
    float kitLevel=kitTrait.z*255.;bool kitNight=kitLevel>127.5;kitLevel=(kitNight?kitLevel-128.:kitLevel)/127.;
-   outgoingLight+=diffuseColor.rgb*kitLevel*kitLevel*14.*(kitNight?eve:mix(1.,.62,day));`)
+   // A lamp that somebody has driven into is out.
+   outgoingLight+=diffuseColor.rgb*kitLevel*kitLevel*14.*kitLamp.a*(kitNight?eve:mix(1.,.62,day));`)
    .replace('#include <opaque_fragment>',pane?`
    // Glass adds its reflection and frost, and lets the rest through.
    float edgeOn=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
@@ -306,6 +307,9 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
  // Things that can come loose lie in meshes of their own. Each one remembers
  // which corners are its, so that it can be moved, see breakables.js.
  const things=[]
+ // Things that stand firm but can be bent out of shape, and every mesh that has
+ // been built, for the marks that a crash leaves. See ruin.js.
+ const pliants=[],meshes=[]
  let target=null,apart=null
  function batch(x,z,fine,pane){
   if(target)return target
@@ -408,6 +412,8 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
     build(place(base).fine(detail));const thing={...spec,x:el[12],y:el[13],z:el[14],yaw:Math.atan2(el[8],el[0]),spans:[...apart.spans].map(([b,from])=>({b,from,to:b.p.length/3}))}
     apart=own;things.push(thing);return thing
    },
+   // The same for what stands firm and only bends. id says which it is.
+   pliant(spec,build){const n=things.length,t=kit.loose(spec,build);things.splice(n);pliants.push(t);return kit},
    // Collect everything that build adds as one shape that can be repeated.
    prototype(build){
     const old=target;target=new Batch;build(place(new T.Matrix4));const b=target;target=old
@@ -470,7 +476,7 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    else if(b.fine)m.layers.set(1)
    if(!b.pane)m.layers.enable(CAST)
    if(b.fine||b.pane)details.push(m.userData.detail={m,x0,x1,z0,z1})
-   b.p=b.n=b.c=b.t=b.u=b.f=null;scene.add(m)
+   b.p=b.n=b.c=b.t=b.u=b.f=null;scene.add(m);meshes.push(m)
   }
   tiles.clear();print.needsUpdate=true
  }
@@ -493,7 +499,7 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
   m.userData.noBatch=true;m.matrixAutoUpdate=false
   if(fine)m.layers.set(1)
   if(cast)m.layers.enable(CAST)
-  scene.add(m);return m
+  scene.add(m);meshes.push(m);return m
  }
  // The same for things that the car can knock loose, one for each row.
  function scatter(proto,rows,spec,options){
@@ -525,5 +531,5 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    if(!all)d.m.visible=d.seen
   }
  }
- return {...place(new T.Matrix4),light,lights,lampAt,heap,flush,repeat,scatter,update,show,solid,glass,sheetMap:print,shelves,things}
+ return {...place(new T.Matrix4),light,lights,lampAt,heap,flush,repeat,scatter,update,show,solid,glass,sheetMap:print,shelves,things,pliants,meshes,skin:options=>kitMaterial({uniforms:shared,textures,coarse,...options})}
 }

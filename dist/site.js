@@ -1,7 +1,7 @@
 // The site plan of Depot Mantorp, measured from the air. Metres, with the shop
 // front along x and z growing towards the big road in the south. Physics,
 // snow, light and both renderers read the same plan.
-const {min,max,hypot,abs,floor,ceil,sqrt,sin,cos,PI}=Math
+const {min,max,hypot,abs,floor,ceil,sqrt,sin,cos,atan2,PI}=Math
 export const site={x0:-144,z0:-312,w:464,h:560}
 
 // The track ends here. Everything inside can be driven on.
@@ -142,6 +142,7 @@ export const tower=[-110.6,97.4],jetty=[199.4,-1.2,9]
 export const rocks=[[127.4,-116.6,2.1],[204.6,-79.4,1.1],[-101.6,86.2,1.2],[-114,43,1.5],[-99.8,-6,1],[-104.6,158.8,1.3],[-83.6,-209.4,1.4],[23.8,-262.5,1.2],[-24,209.6,1.1],[85.6,176.4,1.3],[229,-117,1.2],[132,-31,.9],[216.5,12.4,1.2],[-111,128.6,1],[-90.4,154,.9]]
 // Pole fences and dry stone walls, as runs along x or z.
 export const fences=[[136.4,-191.6,184.6,-191.6],[136.4,-191.4,136.4,-164.6],[184.8,-191.4,184.8,-170],[203,24.6,240,24.6]]
+export function stakes([a,b,c,d]){const n=Math.round(hypot(c-a,d-b)/1.55);return Array.from({length:n+1},(_,i)=>[a+(c-a)*i/n,b+(d-b)*i/n])}
 export const walls=[[-20,213.4,24,213.4],[52,219.6,92,219.6],[204,-88.6,204,-112]]
 // Poles of the power line along the big road.
 export const poles=[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300].map(x=>[x,152.6])
@@ -175,7 +176,9 @@ export function obstacles(){
  for(const [x,z,l,a] of timber)for(let i=0;i<5;i++){const t=(i/4-.5)*(l-2.4);add('logs',[x+t*cos(a),z-t*sin(a),1.5,1.5])}
  for(const k of [-1,1])for(const q of [-1,1])add('pole',[tower[0]+k*.95,tower[1]+q*.95,.14,.14])
  for(const [x,z,r] of rocks)add('rock',[x,z,r*.78,r*.72])
- for(const [kind,runs] of [['fence',fences],['rock',walls]])for(const [a,b,c,d] of runs)add(kind,[(a+c)/2,(b+d)/2,max(.2,abs(c-a)/2),max(.2,abs(d-b)/2)])
+ for(const [a,b,c,d] of walls)add('rock',[(a+c)/2,(b+d)/2,max(.2,abs(c-a)/2),max(.2,abs(d-b)/2)])
+ // A pole fence gives way between one pair of stakes and the next.
+ for(const run of fences){const s=stakes(run);for(let i=1;i<s.length;i++){const [a,b]=s[i-1],[c,d]=s[i];add('fence',[(a+c)/2,(b+d)/2,max(.2,abs(c-a)/2),max(.2,abs(d-b)/2)])}}
  add('jetty',[jetty[0],jetty[1]-jetty[2]/2,.8,jetty[2]/2]);add('straw',[goat[0],goat[1],1.8,1.1]);add('angler',[angler[0],angler[1],.45,.45])
  return list
 }
@@ -293,6 +296,31 @@ function thin(line){
   if(bent){keep.push(line[i]);from=i}
  }
  return keep
+}
+// Steel rails where the bend is tight and along the big road: points along the
+// line and the side that the car comes from. Each piece is a middle, half its
+// length, its heading and that side.
+export const guards=[[[[263.4,42],[261,60],[252,79],[234,96.4],[210,106.4]],-1],[[[263.8,-170],[267.6,-120],[273.4,-52],[274.6,-22]],1],[[[113,146.8],[150,146.6],[186,146.4]],-1]].flatMap(([pts,s])=>{
+ const line=follow(pts.map(p=>[...p,0]),2);return line.slice(1).map(([c,d],i)=>{const [a,b]=line[i];return [(a+c)/2,(b+d)/2,hypot(c-a,d-b)/2,atan2(c-a,d-b),s]})
+})
+export const bollards=[8,20,32,44,56].flatMap(x=>[-2.5,2.5].map(k=>[x+k,-196.52]))
+// What stands firm without the trees having to know about it. They have been
+// planted around the rest. The sixth number is how the box is turned.
+export function extras(){
+ const list=[],add=(kind,...rows)=>{for(const [x,z,w,l,yaw=0] of rows)list.push([x,z,w,l,kind,yaw])},[jx,jz]=jetty,s=halls.service
+ for(const [x,z,l,yaw] of guards)add('guard',[x,z,.11,l+.03,yaw])
+ for(const [x,z] of bollards)add('bollard',[x,z,.1,.1])
+ add('boat',[jx+4.6,jz+2.4,.58,1.92,.5])
+ add('machine',[s[0]-s[2]-.5,s[1]+8.6,.42,.67])
+ // The counter of the kiosk and the posts with its string of lights, the columns under the canopy of the shop and the
+ // stakes that hold the timber.
+ add('wall',[34.75,38.6,.36,3.7]);add('pole',[32.1,50.4,.08,.08],[45.1,50.4,.08,.08]);for(let i=0;i<6;i++)add('post',[5.6+5.44*i,-72.82,.1,.1])
+ for(const [x,z,l,a] of timber)add('logs',[x,z,l/2+.05,2.05,a])
+ // The poles of a fence reach out past its last stakes.
+ for(const [a,b,c,d] of fences){const l=hypot(c-a,d-b),u=(c-a)/l,v=(d-b)/l;add('fence',[c+u*.85,d+v*.85,max(.15,abs(u)*.7),max(.15,abs(v)*.7)])}
+ // In the farmyard.
+ add('logs',[143.4,-181.6,.4,1.4]);add('heap',[173.2,-175.1,.4,.25],[145.8,-170.5,.25,.25]);add('post',[148,-174.6,.1,.1],[150,-174.6,.1,.1])
+ return list
 }
 export const lines=roads.map(r=>({...r,line:thin(follow(r.pts,r.kind==='trail'?4:3))}))
 

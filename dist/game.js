@@ -24,7 +24,7 @@ import {createDaylight} from './daylight.js'
 import {CAST,yardLight} from './yardlight.js'
 import {makeTerrain,planTextures} from './terrain.js'
 import {snowTextures} from './snowtex.js'
-import {mixSurfaces,snowfield} from './snowfield.js'
+import {lampField,mixSurfaces,snowfield} from './snowfield.js'
 import {wheelTracks} from './tracks.js'
 import {slush,wheelPatina} from './coachfinish.js'
 import {previousTraffic} from './snowfinish.js'
@@ -54,7 +54,7 @@ import {createStage} from './stage.js'
 import {createMusic} from './music.js'
 import {createMenu,trims} from './menu.js'
 import {DriveFeedback} from './haptics.js'
-import {survey,woods,shore,obstacles as siteObstacles,masts,lampSites,zones,wreck as stranded} from './site.js'
+import {survey,woods,shore,obstacles as siteObstacles,extras,masts,lampSites,zones,wreck as stranded} from './site.js'
 import {groundMesh} from './groundmesh.js'
 import {buildWorld} from './scenery.js'
 import {reserveScenery} from './reserve.js'
@@ -72,6 +72,7 @@ import {trimsOf,charged,DIESEL} from './specifications.js'
 import {Chassis,pedalRate} from './chassis.js'
 import {createCrash,formOf,crumpled,heft} from './crash.js'
 import {createBreakables} from './breakables.js'
+import {createRuin,treeGives} from './ruin.js'
 import {createShards} from './shards.js'
 import {createDamage} from './damage.js'
 import {free,watch} from './sightline.js'
@@ -1205,10 +1206,10 @@ let size=512,data=new Uint8Array(size*size)
 function noise(n,a){let v=Array.from({length:n*n},rnd);for(let i=0;i<size*size;i++){let x=i%size*n/size,y=(i>>9)*n/size,f=(u,w)=>v[(u%n)+(w%n)*n],j=x|0,k=y|0;data[i]+=a*mix(mix(f(j,k),f(j+1,k),x-j),mix(f(j,k+1),f(j+1,k+1),x-j),y-k)}}
 noise(8,132);noise(20,65);noise(60,25);noise(160,16);noise(512,17)
 let map=new T.DataTexture(data,size,size,T.RedFormat);map.magFilter=map.minFilter=T.LinearFilter;map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
-const plan=survey(),footing=createFooting((s=>()=>((s=(1664525*s+1013904223)>>>0)/4294967296))(5077)),pack=makeSnowpack(data,plan,footing),obstacles=siteObstacles(),trees=woods(plan)
+const plan=survey(),footing=createFooting((s=>()=>((s=(1664525*s+1013904223)>>>0)/4294967296))(5077)),pack=makeSnowpack(data,plan,footing),obstacles=[...siteObstacles(),...extras()],trees=woods(plan)
 // Where the kit builds the world the signs can be knocked down, see breakables.js.
 if(!daylight)for(const t of trials)for(const [x,z] of t.signs)obstacles.push([x,z,.08,.08,'post'])
-for(const [x,z,,,solid] of trees)if(solid)obstacles.push([x,z,.16,.16,'tree'])
+for(const [x,z,,,solid] of trees)if(solid)obstacles.push([x,z,.16,.16,'tree',0])
 // How much trodden snow there is on the ground, in steps of a few metres.
 function trodden(x,z){
  const u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v),cell=(a,b)=>data[(a&511)+((b&511)<<9)]
@@ -1354,7 +1355,7 @@ if(daylight){
  ground.material=snowfield({coarse:isTouch,climate,light:daylight,yard,textures:surfaces,field:pack.texture,relief:terrain.texture,plan:maps,tracks:wheelMarks,car:uni,
   centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{axlePoints,seconds,...glare}})
 }
-const lightField={...climate,...shared,lampSites:{value:lampSites.map(p=>new T.Vector4(...p))},center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
+const lightField={...climate,...shared,lampSites:lampField,center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
 // The picture of the world, the air in front of it and what flies closest to
 // the lens. See film.js, air.js and grains.js.
 const film=R.isWebGLRenderer?createFilm({R,coarse:isTouch,rig,climate}):null
@@ -1874,9 +1875,9 @@ function crashed(dt){
  for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw();p.traced=false;shoved=true}if(p.struck>.8)wreck(p);p.struck=0;if(p.alarm>0)wail(p,dt)}
  shards?.update(dt)
  // Once everything lies still the shadows on the snow are drawn anew.
- if(loose?.news()||shoved&&!sleds.some(p=>p.moving)){
-  const list=loose.scars();for(const p of sleds)if(p.moved&&!p.traced){p.traced=true;for(const [a,b] of [p.home,[p.x,p.z]])list.push({x0:a-6,z0:b-6,x1:a+6,z1:b+6})}
-  shoved=false;yard?.retrace(list,loose.dark)
+ const settled=ruin?.news();if(loose?.news()||settled||shoved&&!sleds.some(p=>p.moving)){
+  const list=[...loose.scars(),...ruin.scars()];for(const p of sleds)if(p.moved&&!p.traced){p.traced=true;for(const [a,b] of [p.home,[p.x,p.z]])list.push({x0:a-6,z0:b-6,x1:a+6,z1:b+6})}
+  shoved=false;yard?.retrace(list,(a,b)=>loose.dark(a,b)||ruin.dark(a,b))
  }
  for(const h of met)if(h.speed>.35)hear(h.made,h.speed*(h.made==='snow'?.8:1),h.x,h.z)
  // Metal that is dragged along something hard, for as long as it lasts.
@@ -1884,7 +1885,12 @@ function crashed(dt){
  for(const e of loose?.listen()??[])hear(e.kind,e.force,e.x,e.z)
  met.sort((a,b)=>b.force-a.force)
  if(met[0]?.force>1){rig.jolt(met[0].force,cl(-met[0].nu+(rnd()-.5)*.4,-1,1));peek.seen(met[0])}
- for(const h of met.slice(0,2))if(h.force>1.5)strike(h)
+ for(const h of met.slice(0,2))if(h.force>1.5&&(!h.broke||h.kind==='tree'))strike(h)
+ if(ruin){
+  const paint_=cars[choice].paint.color.toArray(),seen=new Set
+  for(const h of met){if(seen.has(h.o??h))continue;seen.add(h.o??h);if(h.broke||h.force>1.1)ruin.strike(h,paint_,mover);else ruin.graze(h,paint_)}
+  const left=ruin.brush(mover,hull);vx*=left;vz*=left;ruin.update(dt)
+ }
  if(film){const h=met.find(h=>h.kind==='tree'&&h.force>1.2);if(h&&loads.length<4)shower(h);if(loads.length)unload(dt)}
  met.length=0
 }
@@ -1926,13 +1932,13 @@ function jumpTo(at){
  ;[x,z,yaw]=at;view=yaw
  car.position.set(x,0,z);car.rotation.y=yaw
 }
-function reset(){met.length=0;crash?.reset();crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
+function reset(){met.length=0;crash?.reset();ruin?.reset();crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;car.position.set(x,0,z);car.rotation.y=yaw;body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0;soot.reset();reek=sooty=0;stains?.clear()}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
 const squares=new Map(),none=[]
 for(const o of obstacles){
- const [cx,cz,w,h]=o
+ const [cx,cz]=o,far=o[5]?hypot(o[2],o[3]):0,w=max(o[2],far),h=max(o[3],far)
  for(let i=Math.floor((cx-w-3)/8);i<=(cx+w+3)/8;i++)for(let j=Math.floor((cz-h-3)/8);j<=(cz+h+3)/8;j++){const k=i*4096+j;squares.has(k)?squares.get(k).push(o):squares.set(k,[o])}
 }
 const nearby=(x,z)=>squares.get(Math.floor(x/8)*4096+Math.floor(z/8))??none
@@ -1941,6 +1947,10 @@ const nearby=(x,z)=>squares.get(Math.floor(x/8)*4096+Math.floor(z/8))??none
 const shards=world?createShards({kit:world.kit,at:above,coarse:isTouch}):null
 const loose=world?createBreakables({kit:world.kit,cart:world.cart,far:world.far,at:above,scene,blots,coarse:isTouch,burst:burstSnow,chips:(...a)=>shards.fling(...a),
  shelters:obstacles.filter(o=>o[4]==='shelter'),walls:(a,b)=>nearby(a,b).filter(o=>!o.off)}):null
+// The marks that a crash leaves on everything that stays where it is, and what
+// it takes to bring down a fence or a thin tree.
+if(world)for(const o of obstacles){if(o[4]==='fence')Object.assign(o,{give:3.2,take:900});if(o[4]==='tree'){const t=world.woods.near(o[0],o[1]);if(t)Object.assign(o,treeGives(t.h))}}
+const ruin=world?createRuin({world,scene,obstacles,trees,at:above,coarse:isTouch,burst:burstSnow,chips:(...a)=>shards.fling(...a),hear:(...a)=>hear(...a)}):null
 const sleds=fleet?.sleds?.(obstacles.slice(standing))??[]
 // The camera looks out for the shelters as long as they stand, and for what is
 // left of them afterwards.
