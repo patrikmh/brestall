@@ -1,6 +1,6 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på parkeringen och vägarna runt Depot Mantorp.
+Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på parkeringen och vägarna runt Depot Mantorp, eller på grusvägarna i trollskogen norr om Ulrika.
 
 [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
@@ -18,13 +18,29 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 ## Starta spelet
 
-Version 52 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md). Tidigare versioner lade till [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 54 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och [Trollskogen, en egen bana](#trollskogen-i-version-54). Tidigare versioner lade till [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Trollskogen i version 54
+
+[Se bilderna](docs/trollskog-v54.webp). De är tagna i spelet med körkameran.
+
+Byt bana med **Parkeringen** och **Trollskogen** under loggan i menyn, eller under V. Sidan laddas om vid bytet och spelet minns vad du valde. Med `?bana=skogen` i adressen kommer du direkt dit.
+
+- **Vägarna** – ett varv på 1,7 km från Ulrika förbi Kävarp, Ingvastebo och Skuggebo. De är ritade efter en satellitkarta över de riktiga vägarna, i ungefär en tiondels skala, och har fått fler svängar. De är knappt sex meter breda.
+- **Underlaget** – hjulspåren är nerkörda till gruset, med en sträng av snö i mitten. I skuggan ligger is.
+- **Utanför vägen** – vid gläntor, åkrar, gårdar och på Trollmossen är plogvallen öppen, och där går det att köra ut i lössnön mellan träden. Fyra stigar går tvärs genom skogen.
+- **Skogen** – gamla granar med skägglav, döda knotiga träd, mossiga block, rotvältor och stormfällen som hänger över vägen. Dimman ligger tätare än på parkeringen. När det är mörkt är du inte ensam.
+- **Ulrikarundan** – ett varv på tid, åt vilket håll du vill, förbi åtta kontroller. Brons får du under 3:15, silver under 2:45 och guld under 2:25. Nästa varv börjar direkt.
+
+Älgen, tomten, haren, julbocken och bilen som blev kvar finns även här. Pimplaren finns bara vid parkeringen, och de fyra andra utmaningarna och kägelbanan likaså. Märkena är gemensamma.
+
+Kartan finns i `ulrika.js` och valet av bana i `bana.js`. Alla andra filer läser platsen genom `site.js`, som ger dem den bana som är vald. Kör `node tests/skogen.mjs` när du har ändrat något där.
 
 ## Chassin i version 46
 

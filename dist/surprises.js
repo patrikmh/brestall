@@ -1,7 +1,8 @@
 import * as T from './three.module.js'
 import {puppet} from './wild.js'
 import {paint,paints as P} from './yardkit.js'
-import {mooseSpots,goat,angler,gnome,wreck,site,country} from './site.js'
+import {skogen} from './bana.js'
+import {mooseSpots,goat,angler,gnome,wreck,hares,site,country} from './site.js'
 
 // Things that are only there for those who look: a moose in the woods, somebody
 // behind a spruce, a straw goat that does not like sparks. None of them can be
@@ -11,13 +12,13 @@ const cl=(v,a=0,b=1)=>max(a,min(b,v)),soft=t=>t*t*(3-2*t),go=(a,b,k,dt)=>a+(b-a)
 
 // Name, what the plate says when it is found, and a hint in the settings.
 export const eggs=[
- {id:'alg',name:'Älgen',found:'Han hörde dig långt innan du såg honom',hint:'Skylten vid Runvägen varnar på riktigt'},
+ {id:'alg',name:'Älgen',found:'Han hörde dig långt innan du såg honom',hint:skogen?'Skyltarna varnar på riktigt':'Skylten vid Runvägen varnar på riktigt'},
  {id:'tomte',name:'Tomten',found:'Han har sett hur du kör',hint:'Någon smyger runt en gran vid gården'},
- {id:'fiskare',name:'Pimplaren',found:'Tyst nu, det nappar snart',hint:'Det sitter någon ute på isen'},
+ {id:'fiskare',name:'Pimplaren',found:'Tyst nu, det nappar snart',hint:skogen?'Det sitter någon ute på isen, vid parkeringen':'Det sitter någon ute på isen'},
  {id:'hare',name:'Skogsharen',found:'Bättre vinterdäck än du',hint:'Något vitt rör sig på fälten'},
- {id:'bock',name:'Julbocken',found:'Det luktar bränd halm i hela Mantorp',hint:'Halm och ett avgasrör som smäller'},
- {id:'vrak',name:'Bilen som blev kvar',found:'Genvägen genom skogen var ingen genväg',hint:'En parkering utan p-skiva, långt från butiken'},
- {id:'napp',name:'Abborren',found:'Den som väntar vid hålet får se',hint:'Stå still och ha tålamod vid ett hål i isen'}]
+ {id:'bock',name:'Julbocken',found:'Det luktar bränd halm i hela '+(skogen?'Ulrika':'Mantorp'),hint:'Halm och ett avgasrör som smäller'},
+ {id:'vrak',name:'Bilen som blev kvar',found:'Genvägen genom skogen var ingen genväg',hint:skogen?'En parkering utan p-skiva, mitt i skogen':'En parkering utan p-skiva, långt från butiken'},
+ {id:'napp',name:'Abborren',found:'Den som väntar vid hålet får se',hint:skogen?'Ett hål i isen vid parkeringen, och tålamod':'Stå still och ha tålamod vid ett hål i isen'}]
 // Keeps count, and holds back the news while something else is going on.
 export function createHunt({saved,keep=()=>{}}={}){
  const got=new Set((Array.isArray(saved)?saved:[]).filter(id=>eggs.some(e=>e.id===id))),queue=[];let left=0
@@ -135,7 +136,7 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
  }
 
  // ── The man on the ice ──
- if(models.angler){
+ if(models.angler&&!skogen){
   const m=puppet({model:models.angler,scene,uniforms,coarse,streak:120,frosted:.35,shadow:[1.25,1.5],canvas}),[x,z,yaw]=angler,y=at(x,z)
   // The line, thin as it is, and what may hang on it.
   const loose=build=>{const o=kit.repeat(kit.prototype(build),[[x,y,z,0,1]],{cast:false});o.frustumCulled=false;o.layers.set(1);return o}
@@ -167,7 +168,7 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
 
  // ── The hare, who has better grip than anybody ──
  if(models.hare){
-  const m=puppet({model:models.hare,scene,uniforms,coarse,scale:1.15,streak:240,frosted:0,shadow:[.42,.72],canvas}),homes=[[176,-150,2.4],[214,-150,.5],[20,-262,2.2],[138,-60,1.2],[60,186,2.6],[226,-24,-2.0],[-100,-12,1.4]]
+  const m=puppet({model:models.hare,scene,uniforms,coarse,scale:1.15,streak:240,frosted:0,shadow:[.42,.72],canvas}),homes=hares
   let home=-1,x=0,y=0,z=0,yaw=0,v=0,mode='sit',clock=0,phase=0,away=0,seen=0,zig=0,spin=0
   const put=i=>{home=i;[x,z,yaw]=homes[i];y=ground(x,z)+.04;mode='sit';v=0;m.root.visible=true}
   put(floor(random()*homes.length)%homes.length)

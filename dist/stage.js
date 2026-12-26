@@ -3,6 +3,8 @@ import {createMarquee} from './marquee.js'
 import {free} from './sightline.js'
 import {size,page} from './logotype.js'
 import {BAR} from './music.js'
+import {skogen} from './bana.js'
+import {ring as tarn} from './ulrika.js'
 
 // Everything around the driving: the picture while the game loads, the title
 // where the car slides round below its own name, the camera in the menu and
@@ -13,10 +15,10 @@ const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t,rad=PI/180
 const ease=t=>{t=clamp(t);return t*t*t*(t*(t*6-15)+10)},wrap=a=>atan2(sin(a),cos(a)),toward=(a,b,k,dt)=>mix(a,b,1-exp(-k*dt))
 
 // ── The slide in the title ──
-// A circle on the open part of the yard, in front of the last light in the
-// west. No driver could repeat it as exactly as the cameras need, so the car is
+// A circle on the open part of the yard, or out on the ice in the woods, in
+// front of the last light in the west. No driver could repeat it as exactly as the cameras need, so the car is
 // led: place, heading and spin for any time in seconds.
-export const ring={x:-10,z:12,r:11.6,speed:7.9,from:2.15}
+export const ring={x:-10,z:12,r:11.6,speed:7.9,from:2.15,...skogen?tarn:{}}
 export function slide(t){
  const turn=ring.speed/ring.r,a=ring.from+turn*t,r=ring.r+.45*sin(t*.71),wide=.66+.10*sin(t*1.25)+.04*sin(t*2.9+1),swing=.125*cos(t*1.25)+.116*cos(t*2.9+1)
  return {x:ring.x+r*cos(a),z:ring.z-r*sin(a),yaw:a+wide,vx:-sin(a)*ring.speed,vz:-cos(a)*ring.speed,omega:turn+swing,
