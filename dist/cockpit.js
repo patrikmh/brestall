@@ -1,5 +1,6 @@
 import * as T from './three.module.js'
 import {Kit,Sheet,scale} from './fittings.js'
+import {winterTrim,winterBoard} from './winterDash.js'
 import {nineties} from './nineties.js'
 import {boards,square,serif} from './dashboards.js'
 
@@ -40,6 +41,9 @@ const roofs={244:0xb9b4a6,245:0xb9b4a6,744:0xb4b0a6,745:0xb4b0a6,940:0x9f9688,94
 // Where the head is: beside the middle, height and distance from the axles.
 const seat={544:[-.316,1.232,.18],144:[-.37,1.19,.2],244:[-.37,1.172,.2],245:[-.37,1.185,.2],744:[-.365,1.165,.2],745:[-.365,1.168,.2],940:[-.365,1.17,.2],850:[-.36,1.178,.2]}
 seat[145]=seat[144];seat[945]=seat[940];seat[855]=seat[850]
+for(const [id,t] of Object.entries(winterTrim)){
+ openings[id]=t.ap;trims[id]=t;roofs[id]=t.roof;seat[id]=t.seat
+}
 
 export function createCockpit({shade,around,climate,coarse=false}){
  const built=new Map()
@@ -66,7 +70,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
   const face=(p,x,y,r,tone='#17191c')=>{p.disc('#050607',x,y,r+.8);p.disc(tone,x,y,r)}
   const lit='#f1f2ec'
 
-  const c={k:kit,sheet,ap,charged:boost,diesel,model,cloth:trim.cloth,lower:trim.lower,upper:trim.upper,vinyl:trim.vinyl,carpet:trim.carpet,paint:color,paintHex:new T.Color(color).getHexString(),
+  const c={k:kit,sheet,ap,needle,counter,lamp,slides,charged:boost,diesel,model,cloth:trim.cloth,lower:trim.lower,upper:trim.upper,vinyl:trim.vinyl,carpet:trim.carpet,paint:color,paintHex:new T.Color(color).getHexString(),
    // The top of the dash, from the glass to its rounded edge.
    pad({top,face:Z,drop=0,colour,round=.016,quilt=false,pod=null}){
     const n=25,W=w0+.03,at=range(n,i=>(i/(n-1)*2-1)*W);if(pod)at.push(pod[0]-.001,pod[0]+.001,pod[1]-.001,pod[1]+.001);at.sort((a,b)=>a-b)
@@ -238,21 +242,21 @@ export function createCockpit({shade,around,climate,coarse=false}){
    },
    // The panel under the dash that hides the wires.
    under({y,face:Z,colour}){for(const s of [-1,1])kit.skin('soft',colour,[-.72,-.4,-.14].map(x=>[[s*x,y,Z],[s*x,y-.045,Z-.02],[s*x,y-.1,Z-.1],[s*x,y-.1,Z-.3]]))},
-   column({x,y,z,tilt,r,stalk,signs,flat,none}){
+   column({x,y,z,tilt,r,stalk,signs,flat,none,single=false}){
     c.hub={x,y,z,tilt,r}
     if(none)return
     // Two flat arms that reach out beside the wheel, each with its signs.
-    kit.at(x,y,z,tilt,0,0,()=>{for(const [i,s] of [-1,1].entries()){
+    kit.at(x,y,z,tilt,0,0,()=>{for(const [i,s] of (single?[-1]:[-1,1]).entries()){
      kit.tube('hard',stalk,[[s*.045,-.01,-.105],[s*.09,.022,-.098],[s*.118,.05,-.088]],.0062);kit.at(s*.153,.0565,-.084,0,0,s*-.05,()=>{kit.box('hard',stalk,0,0,0,.082,.0165,.0135,.004);sheet.plate(kit,46,11,8,p=>{p.fall('#1c1f23','#17191d',0,0,46,11,1);p.sign(signs[i],23+s*8,5.5,1.05);if(!i)p.sign(signs[0]==='beam'?'turn':'beam',10,5.5,.95)},0,0,.0071)})
     }})
    },
    doors({colour,inlay,style,belt,upper=colour}){
-    const [xb]=ap.side,card=xb-.068,front=-.74,end=.62
+    const [xb]=ap.side,card=xb-.068,front=ap.bPost?min(-.74,ap.low[2]+.018):-.74,end=.62
     for(const s of [-1,1]){
      const line=(rows,kind,col)=>kit.skin(kind,col,[front,-.6,-.2,.2,end].map(z=>rows.map(([x,y])=>[s*x,y,z])))
      // The upper edge by the glass, the card, and what belongs on it.
      line([[xb+.004,belt+.004],[xb-.016,belt+.008],[xb-.042,belt+.002],[card+.004,belt-.03],[card,belt-.075]],style===544?'lacquer':'soft',style===544?upper:upper)
-     kit.box('hard',0x08090a,s*(xb-.008),belt+.008,-.06,.012,.012,1.34,.003)
+     kit.box('hard',0x08090a,s*(xb-.008),belt+.008,(front+end)/2,.012,.012,end-front-.02,.003)
      line([[card,belt-.075],[card-.002,.72],[card+.002,.5],[card+.006,.3]],'soft',colour)
      const X=s*(card-.006),turned=s<0?PI/2:-PI/2
      kit.at(X,0,0,0,turned,0,()=>{
@@ -269,14 +273,18 @@ export function createCockpit({shade,around,climate,coarse=false}){
       if(style===544){for(let i=0;i<3;i++)kit.box('hard',0x6d150f,at(0),.76-i*.045,.004,1.0,.0014,.0016);kit.box('metal',0xcfd3d5,at(0),.6,.005,1.02,.006,.005,.002);kit.box('metal',0xcfd3d5,at(-.2),.875,.022,.11,.017,.012,.005);kit.cyl('metal',0xcfd3d5,at(-.25),.875,.01,.016,.02);kit.cyl('metal',0xcfd3d5,at(-.38),.86,.012,.016,.02);kit.tube('metal',0xcfd3d5,[[at(-.38),.86,.026],[at(-.33),.83,.034],[at(-.3),.81,.034]],.0062);kit.tube('hard',0x101113,[[at(.0),.745,.004],[at(.01),.74,.03],[at(.13),.74,.03],[at(.14),.745,.004]],.0085)}
      })
      // The black triangle where the wing mirror is fixed, inside the glass.
-     if(style>=740)kit.skin('hard',0x15171a,[[[xb-.02,belt+.0,-.66],[xb-.02,belt+.0,-.50]],[[xb-.028,belt+.03,-.62],[xb-.028,belt+.03,-.505]],[[xb-.048,belt+.115,-.52],[xb-.048,belt+.115,-.515]]].map(r=>r.map(([x,y,z])=>[s*x,y,z])));if(style===740||style===940)kit.box('hard',0x1b1e21,s*(xb-.044),belt+.03,-.55,.02,.03,.026,.005)
+     if(ap.bPost){
+      const foot=ap.low[2]+.04
+      kit.skin('hard',0x15171a,[[[xb-.014,belt,foot],[xb-.017,belt,foot+.166]],[[xb-.032,belt+.04,foot+.036],[xb-.042,belt+.04,foot+.151]],[[xb-.049,belt+.121,foot+.116],[xb-.049,belt+.121,foot+.121]]].map(r=>r.map(([x,y,z])=>[s*x,y,z])))
+     }else if(style>=740)kit.skin('hard',0x15171a,[[[xb-.02,belt+.0,-.66],[xb-.02,belt+.0,-.50]],[[xb-.028,belt+.03,-.62],[xb-.028,belt+.03,-.505]],[[xb-.048,belt+.115,-.52],[xb-.048,belt+.115,-.515]]].map(r=>r.map(([x,y,z])=>[s*x,y,z])));if(style===740||style===940)kit.box('hard',0x1b1e21,s*(xb-.044),belt+.03,ap.bPost?ap.low[2]+.19:-.55,.02,.03,.026,.005)
     }
    }
   }
   const lift=drawn[model]?y0-drawn[model]:0
-  kit.at(0,lift,0,0,0,0,()=>boards[model](c))
+  kit.at(0,lift,0,0,0,0,()=>winterTrim[model]?winterBoard(c):boards[model](c))
   shell(kit,model,ap,c)
   kit.build(root);sheet.build(root,glow,dress);odo.build(root,glow,dress)
+  c.display?.sheet.build(root,glow,dress)
   // Number drums are written again when they have turned.
   odo.list.forEach(d=>d.write=v=>{if(v===d.last)return;d.last=v;odo.paint(d.room,p=>drums(p,v,d.digits,d.w,d.h,d.o))})
 
@@ -284,7 +292,8 @@ export function createCockpit({shade,around,climate,coarse=false}){
   const hub=c.hub,mount=new T.Group(),rs=new T.Group(),wk=new Kit({coarse,dress}),ws=new Sheet(512,512)
   mount.position.set(hub.x,hub.y+lift,hub.z);mount.rotation.x=hub.tilt;mount.add(rs);root.add(mount);c.wheel(wk,ws);wk.build(rs);if(ws.plates.length)ws.build(rs,[],dress)
   // Hands and pointers.
-  const bright=new T.MeshStandardMaterial({color:ORANGE,emissive:ORANGE,emissiveIntensity:.3,roughness:.5});glow.push(bright);bright.userData.hand=true
+  const hand=trim.needle??ORANGE
+  const bright=new T.MeshStandardMaterial({color:hand,emissive:hand,emissiveIntensity:.3,roughness:.5});glow.push(bright);bright.userData.hand=true
   const black=new T.MeshStandardMaterial({color:0x1a1c1e,roughness:.5}),band=new T.MeshStandardMaterial({color:0xb3201a,emissive:0xb3201a,emissiveIntensity:.2,roughness:.6});glow.push(band);band.userData.hand=true
   const add=(g,m,p)=>{const o=new T.Mesh(g,m);o.layers.set(1);o.userData.noBatch=true;p.add(o);return o}
   for(const n of needles){
@@ -303,13 +312,13 @@ export function createCockpit({shade,around,climate,coarse=false}){
   for(const l of lamps){l.mesh=add(l.g,shine,root);l.mesh.position.set(0,0,0);l.mesh.visible=false}
   const screen=glazing(root,model,ap,c)
   root.visible=false;body.add(root)
-  return {root,rs,needles,slides,lamps,odo,glow,screen,ap,body,model,color,boost,diesel}
+  return {root,rs,needles,slides,lamps,odo,display:c.display,glow,screen,ap,body,model,color,boost,diesel}
  }
 
  // ── What surrounds the driver ──
  function shell(k,model,ap,c){
   const [w0,y0,zs0,zc0]=ap.low,[w1,y1,zs1,zc1]=ap.high,roof=roofs[model],post=model===544?c.paint:model>=740&&model<900?c.lower:model>800?c.upper??0x33373c:0x1b1c1f,kind=model===544?'lacquer':'soft'
-  const [xb,xt]=ap.side
+  const [xb,xt]=ap.side,postZ=ap.bPost??.32
   for(const s of [-1,1]){
    // The windscreen pillar, from the dash up to the roof.
    k.skin(kind,post,range(9,i=>{const t=i/8*1.14-.04,y=mix(y0,y1,t),z=mix(zs0,zs1,t),w=mix(w0,w1,t),out=mix(xb,xt,clamp((y-ap.belt)/(ap.top-ap.belt)))
@@ -317,9 +326,9 @@ export function createCockpit({shade,around,climate,coarse=false}){
    k.tube('hard',0x08090a,range(9,i=>{const t=i/8;return [s*(mix(w0,w1,t)-.002),mix(y0,y1,t),mix(zs0,zs1,t)-.02]}),.0055)
    // Above the door, and the post behind it.
    k.skin('soft',model===544?c.paint:0x1a1b1e,[zs1-.03,zs1+.3,.3,.8].map(z=>[[s*(xt+.01),ap.top-.004,z],[s*(xt-.012),ap.top-.006,z],[s*(xt-.03),ap.top+.012,z]]))
-   k.skin(kind,post,range(6,i=>{const t=i/5,y=mix(ap.belt-.02,ap.top,t),x=mix(xb,xt,t);return [[s*(x-.0),y,.27],[s*(x-.035),y,.285],[s*(x-.04),y,.36],[s*(x-.0),y,.38]]}))
+   k.skin(kind,post,range(6,i=>{const t=i/5,y=mix(ap.belt-.02,ap.top,t),x=mix(xb,xt,t);return [[s*x,y,postZ-.05],[s*(x-.035),y,postZ-.035],[s*(x-.04),y,postZ+.04],[s*x,y,postZ+.06]]}))
    // The belt hangs from the post.
-   k.box('cloth',0x141518,s*(xt-.02),ap.top-.2,.32,.004,.34,.045)
+   k.box('cloth',0x141518,s*(xt-.02),ap.top-.2,postZ,.004,.34,.045)
    // A folded sun visor.
    k.at(s*.335,y1+.004,mix(zc1,zs1,.4)+.1,.16,0,0,()=>k.box('soft',roof,0,0,0,.37,.016,.155,.007))
   }
@@ -344,7 +353,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
   const point=(u,v,lift=0)=>{const w=mix(w0,w1,v),bow=sin(v*PI)*.012;return [u*w,mix(y0,y1,v)+lift*.6,mix(mix(zc0,zc1,v),mix(zs0,zs1,v),u*u)-.012-bow-lift]}
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){p.push(...point(i/nx*2-1,j/ny));uv.push(i/nx,j/ny);if(i&&j){const a=j*(nx+1)+i;f.push(a-nx-2,a-nx-1,a,a-nx-2,a,a-1)}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(f);g.computeVertexNormals()
-  const tall=Math.hypot(y1-y0,zs1-zs0),pins=model===544?[[-.3,0],[.28,0]]:[[-.47,0],[.1,0]],reach=model===544?[.12,.375]:[.13,min(.5,tall*.98)]
+  const tall=Math.hypot(y1-y0,zs1-zs0),pins=model===1201?[[0,0]]:model===544?[[-.3,0],[.28,0]]:[[-.47,0],[.1,0]],reach=model===1201?[.06,min(.61,tall)]:model===544?[.12,.375]:[.13,min(.5,tall*.98)]
   const sheet=document.createElement('canvas');sheet.width=1024;sheet.height=512
   const x=sheet.getContext('2d');let state=7;const rnd=()=>(state=(1664525*state+1013904223)>>>0)/4294967296
   // Metres on the glass to points on the picture.
@@ -429,6 +438,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
   const flags={hand:s.hand,high:s.high,left:s.flash<0,right:s.flash>0,blink:!!s.flash,start:s.rpm<350,belt:false}
   for(const l of on.lamps)l.mesh.visible=!!flags[l.on]
   for(const d of on.odo.list)d.write(d.read==='km'?floor(s.km):floor(s.trip*10))
+  on.display?.update(s)
   const dark=1-climate.day.value;for(const m of on.glow)m.emissiveIntensity=m.userData.hand?.22+.75*dark:.04+.92*dark
   on.screen.snow.material.opacity=s.snowing?1:.72
   // The wipers go for as long as it snows, and always finish the stroke.
@@ -458,7 +468,12 @@ export function createCockpit({shade,around,climate,coarse=false}){
 }
 let clockText='0:16'
 // Drums with digits, the last one light on dark when it counts tenths.
-function drums(p,value,digits,w,h,{tenths}={}){
+function drums(p,value,digits,w,h,{tenths,digital}={}){
+ if(digital){
+  p.fill('#101316',0,0,w,h)
+  p.text(tenths?(value/10).toFixed(1):String(value),w/2,h/2,h*.86,digital,{font:'monospace'})
+  return
+ }
  const t=String(max(0,value)%10**digits).padStart(digits,'0'),d=w/digits;p.fill('#040506',0,0,w,h)
  for(let i=0;i<digits;i++){const last=tenths&&i===digits-1;p.fall(last?'#c9cbc4':'#17181a',last?'#8f918b':'#060708',i*d+.25,.3,d-.5,h-.6,.3);p.text(t[i],(i+.5)*d,h/2,h*.82,last?'#17181a':'#f0f1ea',{weight:600})}
 }

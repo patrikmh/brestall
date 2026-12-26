@@ -6,8 +6,11 @@ import {execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {order,W,H} from '../dist/cards.js'
+import {winterOrder} from '../dist/winterModels.js'
+import {order as original,W,H} from '../dist/cards.js'
 import {open} from './photo.mjs'
+// Set WINTER=1 to regenerate the second garage sheet.
+const winter=process.env.WINTER==='1',order=winter?winterOrder:original
 const folder=fs.mkdtempSync(path.join(os.tmpdir(),'cards-')),{browser,inside,tick}=await open({width:640,height:360,hour:12,mode:1})
 await inside('stage.begin()');await tick(14)
 const K=2
@@ -53,5 +56,5 @@ for n in range(N):
         pre=np.dstack([np.clip(c,0,1)*alpha[...,None],alpha]).astype(np.float32);small=cv2.resize(pre,(W,H),interpolation=cv2.INTER_AREA);s=np.maximum(small[...,3:],1e-3)
         sheet[(n*2+i)*H:(n*2+i+1)*H]=np.dstack([(small[...,2::-1]/s*255+.5).clip(0,255),small[...,3]*255+.5]).astype(np.uint8)
 cv2.imwrite(out,sheet,[cv2.IMWRITE_WEBP_QUALITY,74])
-`,folder,new URL('../dist/art/garage.webp',import.meta.url).pathname,W,H,K,order.length].map(String),{stdio:'inherit'})
+`,folder,new URL(winter?'../dist/art/winter-garage.webp':'../dist/art/garage.webp',import.meta.url).pathname,W,H,K,order.length].map(String),{stdio:'inherit'})
 fs.rmSync(folder,{recursive:true})

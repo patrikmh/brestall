@@ -1,10 +1,16 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744, 745, 940, 945, 850 eller 855, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer, och 244 och 245 finns också med diesel.
+Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på parkeringen och vägarna runt Depot Mantorp.
+
+## Nio nya vinterbilar
+
+Öppna garaget med **G** eller tryck på bilnamnet. BMW 325i E36, Ford Sierra, Volvo 360 GLT, Mercedes-Benz 190 E, Opel Omega 3000, Opel Ascona B, Tesla Model Y Standard, Ford Granada och Volvo 960 står först i listan. Bensinbilarna har tre trimnivåer. 244 och 245 finns även med diesel. Model Y har eldrift med fast utväxling.
+
+[Se de nio bilarna framifrån och bakifrån](docs/nio-vinterbilar.webp) · [Ritningar och referensbilder](docs/vinterbilar.md) · [Förarplatser](docs/nya-interiorer.md) · [Körfysik och källor](docs/nya-drivlinor.md)
 
 ## Starta spelet
 
-Version 49 är spelklar i `dist/`. Nyast är [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Spelet finns i `dist/`. Version 49 introducerade [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist

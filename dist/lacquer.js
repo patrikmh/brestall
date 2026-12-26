@@ -1,3 +1,4 @@
+import {winterModels} from './winterModels.js'
 // Automotive finish in four layers: pigment, aluminium flake, clear lacquer
 // and whatever the road has thrown at it. Dirt and frost replace the lacquer
 // instead of being painted on top of its reflections, so a clean panel stays
@@ -17,10 +18,10 @@ const patina=body=>body.userData.patina??={value:[0,0,0,0]}
 const clamp01=x=>Math.min(1,Math.max(0,x))
 // Lip of the rear pressing, in local body coordinates. The rounded PV
 // sheds its snow at the shoulder before the roof slopes into the glass.
-const lips={144:1.19,145:2.25,544:.82,940:1.14,945:2.25,850:1.17,855:2.10}
+const lips={1036:.803,1089:.903,360:1.055,1201:.778,1300:.898,1079:.871,1083:1.015,960:.993,2026:.64,144:1.19,145:2.25,544:.82,940:1.14,945:2.25,850:1.17,855:2.10}
 const roofs={}
 export function roofEdge(model){
- const spec=variants[model]||classicSpecs[model]||nineties[model]
+ const spec=winterModels[model]||variants[model]||classicSpecs[model]||nineties[model]
  return roofs[model]??={z:spec.roofEnd??lips[model],y:spec.height-(model===544?.064:.02),half:model===544?.41:spec.width*.36}
 }
 function exposure(x,z,cx,cz,w,d){

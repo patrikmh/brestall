@@ -1,0 +1,350 @@
+// European Model Y RWD (Standard). Axle midpoint at the origin, +z aft.
+// Section heights are photo estimates. See docs/model-y.md for datums.
+export function modelY(ctx){
+ const {T,body,spec,gpu,loft,mesh,tube,rounded,std,paint,glass,gap,mould,
+  red,brakeChamber,backChamber,unlitRed,indicators,headlamp,driving,plate}=ctx
+ const {abs,sin,cos,sqrt,min,max,PI}=Math
+ const sides=[-1,1],ax=spec.base/2,w=spec.width/2,rad=spec.rolling
+ const front=-spec.nose,rear=front+spec.length,lip=spec.arch
+ const mix=(a,b,t)=>a+(b-a)*t,cl=x=>max(0,min(1,x))
+ const ease=x=>{const t=cl(x);return t*t*(3-2*t)}
+ const span=(a,b,n,f=t=>t)=>Array.from({length:n+1},(_,i)=>f(mix(a,b,i/n)))
+ // Cubic sections with limited slopes keep horizontal tangencies at extrema.
+ const profile=p=>{
+  const slopes=p.slice(1).map(([x,y],i)=>(y-p[i][1])/(x-p[i][0]))
+  const d=p.map((_,i)=>{
+   const a=slopes[i-1]??slopes[0],b=slopes[i]??a
+   return a*b<=0?0:2*a*b/(a+b)
+  })
+  return x=>{
+   let i=0
+   while(i<p.length-2&&x>p[i+1][0])i++
+   const dx=p[i+1][0]-p[i][0],t=cl((x-p[i][0])/dx)
+   return mix(p[i][1],p[i+1][1],ease(t))+dx*t*(1-t)*mix(d[i],-d[i+1],t)
+  }
+ }
+ const shade=(c,r,m)=>std(c,r,m,{side:T.DoubleSide})
+ const trim=shade(0x161a21,.58,.05),piano=shade(0x0e1117,.19,.33)
+ const slate=shade(0x252a31,.44,.1),lens=shade(0x22242a,.17,.42)
+ const mirror=body.userData.wingGlass||shade(0x9dacb6,.12,.7)
+ const skin=(rows,m=paint)=>loft(body,rows,m)
+ const bead=(pts,r=.0026,m=gap,loop=false)=>tube(body,pts,r,m,loop)
+ const block=(...a)=>rounded(body,...a)
+ const pane=gpu?glass:shade(0x243749,.24,.2)
+ const steps=gpu?34:20,join=1.925
+ // Painted shoulder, high at the rear hips, with a concave door panel.
+ // Both skins of each arch finish at the actual tyre opening.
+ const belt=profile([[-join,.861],[-1.55,.989],[-1.25,1.006],[-.86,1.01],
+  [0,1.039],[.88,1.09],[1.39,1.149],[1.7,1.17],[join,1.166]])
+ const hips=z=>ease(1-abs(abs(z)-ax)/.78)
+ const sill=z=>.267+.019*ease(abs(z)-.7)+.058*ease((z-1.5)/.425)
+ const width=(z,y)=>{
+  const h=belt(z),k=hips(z),a=1-k
+  const shoulder=ease((abs(z)-1.47)/.455)
+  return w-.033*a-.03*((y-.812)/.54)**2-.042*ease((.445-y)/.185)
+   -.018*ease((y-h+.061)/.062)-mix(.076,.016,shoulder)*ease((y-h+.047)/.05)
+   -.032*shoulder*ease((y-h+.236)/.24)
+   -.036*a*ease(1-abs(y-.525-.083*z)/.153)+.011*a*ease((y-.64)/.17)
+ }
+ const flank=(s,z,y,d=0)=>[s*(width(z,y)+d),y,z]
+ const atBelt=(s,z)=>flank(s,z,belt(z))
+ const opening=z=>{
+  const k=abs(abs(z)-ax)
+  return k>lip+.00001?sill(z):rad+sqrt(max(0,lip*lip-k*k))
+ }
+ const stations=[-join,...span(-.94,.94,21),join]
+ for(const z of [-ax,ax])stations.push(z-lip-.044,z-lip-.002,
+  ...span(0,PI,steps,t=>z-lip*cos(t)),z+lip+.002,z+lip+.044)
+ stations.sort((a,b)=>a-b)
+ const yrow=(h,low)=>[...span(low,h-.076,gpu?10:8),h-.057,h-.036,h-.027,h-.02,h-.015,h-.009,h-.003,h]
+ for(const s of sides){
+  skin(stations.map(z=>yrow(belt(z),opening(z)).map(y=>flank(s,z,y))))
+  // Returns around the end caps hide the small change of tessellation at
+  // the shoulder, where the longitudinal panels meet transverse sections.
+  for(const z of [-join,join]){
+   skin(yrow(belt(z),sill(z)).map(y=>[-.036,.036].map(d=>flank(s,z+d,y,-.006))))
+  }
+  skin(stations.map(z=>{
+   const y=opening(z)
+   return [flank(s,z,y),flank(s,z,y,-.31),[s*.51,.201,z]]
+  }),trim)
+  for(const z of [-ax,ax]){
+   const arch=(v,r,d)=>flank(s,z+r*cos(v),rad+r*sin(v),d)
+   skin(span(0,PI,steps,t=>[[lip,-.017],[lip,.004],[lip+.006,.01],
+    [lip+.028,.008],[lip+.042,.003],[lip+.043,-.005]].map(([r,d])=>arch(t,r,d))),trim)
+   for(const a of sides)skin(span(0,1,4,t=>[0,.006,.028,.042].map((d,i)=>{
+    const p=z+a*(lip+d)
+    return flank(s,p,mix(rad,sill(p)-.004,t),[.004,.01,.008,.003][i])
+   })),trim)
+  }
+  skin(span(-ax+lip,ax-lip,20,z=>[[s*.722,.168,z],[s*.818,.182,z],
+   [s*.87,.233,z],flank(s,z,sill(z)+.015,.012),flank(s,z,sill(z)+.021,-.005)]),trim)
+  const post=spec.bPost
+  for(const a of [-.942,post,1.249]){
+   const base=a>1?.979:a-.03
+   bead(span(0,1,26,t=>{
+    const z=mix(base,a,a>1?ease((t-.35)/.65):t)-.009*sin(PI*t)
+    return flank(s,z,mix(sill(z)+.018,belt(z)-.004,t),.001)
+   }))
+  }
+  for(const a of [post-.13,1.116]){
+   // Tapered flush handles, slightly wider at the thumb end.
+   skin(span(-1,1,12,t=>{
+    const z=a+t*.097,y=belt(z)-.121+.003*t,h=(.011+.012*ease((t-.09)/.5))*max(0,1-t**8)**.3
+    return [flank(s,z,y-h,.003),flank(s,z,y+h,.003)]
+   }),piano)
+  }
+  skin([[-1.092,.853,.042],[-1.071,.85,.046],[-.984,.871,.011]].map(([z,y,h])=>
+   [flank(s,z,y,.005),flank(s,z,y+h,.01)]),piano)
+  block(...flank(s,-1.071,.876,.011),.014,.025,.023,lens,.006)
+ }
+ block(0,.216,0,1.54,.128,2.02,trim,.036)
+ block(0,.436,0,1.103,.467,4.12,trim,.091)
+ // End caps curve in plan and in elevation. The same parametric surface
+ // locates the lamp bezels, the two grilles, the plates and the boot seams.
+ const fore=profile([[.176,.096],[.262,.032],[.328,.019],[.436,.009],[.489,0],[.539,.004],[.689,.018],[.748,.061],[.87,.106]])
+ const aft=profile([[.176,.223],[.301,.122],[.38,.044],[.505,.019],[.604,0],[.647,.007],
+  [.834,.078],[.936,.092],[1.05,.086],[1.144,.05],[1.166,.051]])
+ const lower=(dir,u)=>mix(dir<0?.187:.218,sill(dir*join),abs(u)**3)
+ const upper=(dir,u)=>dir<0?.743+.118*abs(u)**3:1.166
+ const face=(dir,u,h,d=0)=>{
+  const a=abs(u),z=dir*join,end=dir<0?front+fore(h):rear-aft(h)
+  const k=sqrt(max(0,1-a**4))*(1-.135*a*a)
+  return [width(z,h)*u+d*u**5,h,mix(z,end,k)+dir*d*k]
+ }
+ const tip=(dir,u)=>face(dir,u,upper(dir,u))
+ const across=[...span(-.96,.96,gpu?56:36),-.999,-.995,-.985,-1,1,.985,.995,.999].sort((a,b)=>a-b)
+ for(const dir of sides){
+  const hStep=dir<0?[.303,.38,.431,.489,.546,.62,.661,.693,.717,.73]:[.357,.393,.46,.525,.562,.604,.615,.648,.69,.772,.84,.898,.924,.969,1.014,1.052,1.077,1.136,1.156]
+  skin(across.map(u=>[...hStep,upper(dir,u)].map(y=>face(dir,u,y))))
+  skin(across.map(u=>[face(dir,u,hStep[0]),face(dir,u,mix(hStep[0],lower(dir,u),.46)),
+   face(dir,u,lower(dir,u)),[u*.645,.176,dir*1.794]]),trim)
+ }
+ const patch=(dir,s,a,b,lo,hi,d,m,n=18)=>{
+  // Winding matters for the single-sided lamp materials.
+  const rows=span(a,b,n,t=>{
+   const u=s*t
+   return span(lo(t),hi(t),3,y=>face(dir,u,y,d))
+  })
+  return skin(dir*s>0?rows.reverse():rows,m)
+ }
+ for(const s of sides){
+  patch(-1,s,0,.951,()=>.278,t=>.418-.012*t*t-.112*ease((t-.864)/.087),.004,gap)
+  for(const y of [.31,.339,.368,.397])
+   patch(-1,s,0,.798,()=>y,()=>y+.006,.006,trim,10)
+  // Unbroken body-colour centre on the Standard. The daylight blade
+  // stops well short of the narrow outboard projector and turn lamp.
+  const hi=t=>upper(-1,t)-.005
+  const low=t=>hi(t)-.042-.049*ease((t-.52)/.46)+.032*ease((t-.93)/.06)
+  patch(-1,s,.539,.991,low,hi,.008,piano,36)
+  patch(-1,s,.556,.779,t=>low(t)+.012,t=>hi(t)-.009,.013,headlamp)
+  patch(-1,s,.787,.892,t=>low(t)+.018,t=>hi(t)-.015,.012,driving)
+  patch(-1,s,.904,.968,t=>low(t)+.015,t=>hi(t)-.019,.013,lens,8)
+  patch(-1,s,.906,.967,t=>low(t)+.013,t=>low(t)+.022,.015,indicators[s>0?1:0],7)
+  if(gpu)for(let j=0;j<5;j++){
+   const t=.912+.0094*j
+   bead([face(-1,s*t,low(t)+.026,.014),face(-1,s*t,hi(t)-.024,.014)],.002,piano)
+  }
+  bead(span(0,.54,12,t=>face(-1,s*t,upper(-1,t),.001)))
+  // Deep apron with a recessed European plate and red reflectors.
+  const skirt=t=>.554-.01*t*t-.21*ease((t-.715)/.18)
+  patch(1,s,0,.917,()=>.298,skirt,.005,trim,36)
+  patch(1,s,0,.865,()=>.32,t=>skirt(t)-.029,.009,slate,30)
+  patch(1,s,0,.781,()=>.294,()=>.342,.017,gap)
+  patch(1,s,0,.459,()=>.273,t=>.337-.06*ease((t-.353)/.106),.023,trim)
+  for(const u of [.198,.35])patch(1,s,u,u+.009,()=>.256,()=>.337,.033,slate,2)
+  patch(1,s,.506,.728,t=>.49-.013*t,t=>.513-.013*t,.021,unlitRed)
+  // The trim between the tail clusters is dark, not an illuminated strip.
+  patch(1,s,0,.986,t=>.97-.033*ease((t-.506)/.06)-.056*ease((t-.789)/.053)
+   +.169*ease((t-.882)/.113),t=>1.059+.038*t**6,.008,piano,54)
+  patch(1,s,0,.688,()=>.979,()=>1.03,.013,lens,22)
+  patch(1,s,.694,.893,t=>1.007-.118*ease((t-.78)/.073),
+   t=>1.037-.148*ease((t-.822)/.071),.015,red,24)
+  patch(1,s,.704,.811,()=>1.039,()=>1.053,.013,brakeChamber)
+  patch(1,s,.553,.677,()=>.944,()=>.964,.014,backChamber)
+  patch(1,s,.697,.793,()=>.944,()=>.955,.014,indicators[s>0?1:0])
+  bead(span(.552,1.059,24,y=>face(1,s*(.677+.018*ease((y-.55)/.46)),y,.002)))
+  // The bumper joint turns forward under the pointed end of the lens.
+  bead([...span(0,1,11,t=>face(1,s*mix(.905,.999,t),.892-.226*ease(t*1.26),.002)),
+   ...span(join,1.814,6,z=>flank(s,z,.666,.002))])
+  if(s<0)bead(span(0,1,15,t=>face(1,s*(.939+.038*sin(t*PI)),1.052-.084*t,.012)),.002,piano)
+ }
+ // Lid lettering follows the curvature of the garnish. Constructed from
+ // raised strokes, visible in the chase camera even with no texture atlas.
+ const graphite=shade(0x7a828c,.23,.53)
+ const marks=[[[0,0,1,0],[.5,0,.5,1]],[[0,0,1,0],[0,.5,1,.5],[0,1,1,1]],
+  [[0,0,1,0],[0,0,0,.5],[0,.5,1,.5],[1,.5,1,1],[0,1,1,1]],
+  [[0,0,0,1],[0,1,1,1]],[[0,0,1,0],[0,.5,1,.5],[0,.5,0,1],[1,.5,1,1]]]
+ marks.forEach((letter,i)=>{
+  const at=(x,y)=>face(1,(i-2)*.127+(x-.5)*.068,1.018-.027*y,.017)
+  for(const [a,b,c,d] of letter)bead([at(a,b),at(c,d)],.0031,graphite)
+ })
+ bead(span(0,PI*2,22,t=>face(-1,.473+.039*cos(t),.542+.035*sin(t),.002)),.0017,trim)
+ plate(0,.496,front+.004,0,true)
+ plate(0,.426,rear-.013)
+ body.userData.classicLights={
+  front:face(-1,.65,.733,.013),high:face(-1,.832,.765,.012),
+  rear:face(1,.815,1.007,.015),brake:face(1,.754,1.046,.013),reverse:face(1,.616,.954,.014)
+ }
+ // Longitudinal crown. Keep the covered roof dark on the exterior, as on
+ // the real car. The rear glass cuts into the hatch between the rear rails.
+ const base=-1.117,header=-.325,hinge=.632,deck=1.954
+ const crown=profile([[base,1.014],[-.837,1.237],[-.571,1.408],[header,1.521],
+  [-.02,1.598],[.271,spec.height],[.53,1.607],[.9,1.55],[1.356,1.435],
+  [1.795,1.283],[deck,1.224]])
+ const rail=profile([[base,belt(base)],[-.878,1.161],[-.583,1.348],[-.246,1.487],[.105,1.549],
+  [.317,1.56],[.683,1.531],[1.012,1.476],[1.374,1.372],[1.623,1.29],[1.814,1.217],[deck,1.166]])
+ const railWidth=profile([[base,atBelt(1,base)[0]],[-.85,.754],[-.48,.704],[-.06,.658],
+  [.43,.657],[1.062,.667],[1.403,.674],[1.641,.688],[1.801,.708],[deck,atBelt(1,join)[0]]])
+ const glassEdge=(s,z)=>[s*railWidth(z),rail(z),min(join,z)]
+ const canopy=(z,u)=>{
+  const a=abs(u),warp=-.169*(1-ease((z-base)/1.019))+.069*ease((z-.25)/1.06)
+  const zz=mix(z,min(join,z),a*a)+warp*(1-a*a)
+  return [u*railWidth(z),mix(crown(z),rail(z),a*a),zz]
+ }
+ const stripe=(z1,z2,n,m)=>skin(span(z1,z2,n,z=>span(-1,1,gpu?24:16,u=>canopy(z,u))),m)
+ const frit=(z1,z2,n)=>stripe(z1,z2,n,piano)
+ frit(base,base+.043,3)
+ stripe(base+.043,header-.047,15,pane)
+ frit(header-.047,header,3)
+ stripe(header,hinge,18,lens)
+ frit(hinge,hinge+.046,3)
+ stripe(hinge+.046,deck-.084,18,pane)
+ frit(deck-.084,deck,3)
+ // The roof liner is opaque. Rear-view mirror, camera pod, screen heater
+ // and high-mounted brake light sit under glass.
+ skin(span(header,hinge,12,z=>span(-1,1,12,t=>{
+  const [x,y,a]=canopy(z,t);return [x,y-.024,a]
+ })),trim)
+ for(const z of [header,hinge])bead(span(-1,1,21,u=>canopy(z,u)),.004,piano)
+ block(0,1.424,-.48,.226,.092,.211,piano,.041,2).rotation.x=-.304
+ block(0,1.363,-.391,.227,.064,.032,trim,.014)
+ block(0,1.364,-.372,.219,.053,.01,mirror,.005)
+ if(gpu)for(let j=0;j<14;j++){
+  const z=.866+j*.074
+  skin(span(-.89,.89,15,t=>[z,z+.002].map(a=>{
+   const [x,y,v]=canopy(a,t)
+   return [x,y-.0015,v]
+  })),slate)
+ }
+ const stopPos=canopy(hinge+.064,0)
+ const stop=block(0,stopPos[1]-.012,stopPos[2],.303,.014,.043,brakeChamber,.006)
+ stop.rotation.x=.161
+ stop.userData.noBatch=true
+ body.userData.stop=stop
+ // Windshield base curves forward at the centre. The wing's raised blade
+ // and the frunk part line end together at the inner tip of each light.
+ const bonnet=(dir,t,u)=>{
+  const a=abs(u)
+  const p=tip(dir,u),q=canopy(dir<0?base:deck,u),z=mix(p[2],q[2],t)
+  const edge=mix(dir*join,dir<0?base:join,t)
+  const k=mix(atBelt(1,dir*join)[0],railWidth(dir<0?base:deck),t)
+  const x=mix(p[0],q[0],t)+u**5*(atBelt(1,edge)[0]-k)
+  const h=mix(p[1],q[1],t)+sin(PI*t)*(dir<0?.028+.049*ease((a-.56)/.37):-.014)
+  return [x,mix(h,belt(edge),a**12),z]
+ }
+ skin(span(0,1,16,t=>across.map(u=>bonnet(-1,t,u))))
+ skin(span(0,1,10,t=>across.map(u=>bonnet(1,t,u))))
+ bead(span(-1,1,26,u=>canopy(base,u)),.004,piano)
+ // Dual swept blades rest along the cowl.
+ for(const s of sides){
+  const path=span(.03,.86,11,t=>canopy(base+.041+.03*t,s*t))
+  bead(path,.008,trim)
+  bead([canopy(base+.004,s*.68),canopy(base+.051,s*.407)],.009,piano)
+ }
+ const start=-.857,end=1.591
+ for(const s of sides){
+  bead(span(0,1,24,t=>bonnet(-1,t,s*(.54+.46*t))),.0025)
+  bead(span(0,1,12,t=>bonnet(1,t,s*(.68+.32*t))),.0025)
+  const wall=(z,t,d=0)=>{
+   const [x,h]=atBelt(s,min(z,join)),[a,b,v]=glassEdge(s,z)
+   return [mix(x,a,t)+s*(.019*sin(PI*t)+d),mix(h,b,t),v]
+  }
+  const strip=(a,b,n,m)=>skin(span(a,b,n,z=>span(0,1,7,t=>wall(z,t))),m)
+  strip(base,start,8,paint)
+  strip(end,deck,10,paint)
+  // Side glass cut line, including curved lower edge of the fixed light.
+  const bounds=z=>{
+   const g=rail(z)-belt(z)
+   const low=(.016+.051*ease((z-1.126)/.48))/g
+   const high=1-(.071+.064*ease((-.308-z)/.588)+.017*ease((z-.957)/.68))/g
+   const centre=(low+high)*.5
+   const half=max(.005,(high-low)*.5)*min(1,(z-start)/.088,(end-z)/.079)
+   return [centre-half,centre+half]
+  }
+  const screen=(z,t,d=0)=>{
+   const [a,b]=bounds(z)
+   return wall(z,mix(a,b,t),d)
+  }
+  const ln=span(start,end,gpu?45:34)
+  const taper=z=>min(1,(z-start)/.056,(end-z)/.056)
+  const margin=z=>max(0,bounds(z)[0]-.018*taper(z)/(rail(z)-belt(z)))
+  const top=z=>min(1,bounds(z)[1]+.025*taper(z)/(rail(z)-belt(z)))
+  skin(ln.map(z=>span(0,margin(z),2,t=>wall(z,t))))
+  skin(ln.map(z=>span(margin(z),bounds(z)[0],2,t=>wall(z,t))),piano)
+  skin(ln.map(z=>span(bounds(z)[1],top(z),2,t=>wall(z,t))),piano)
+  skin(ln.map(z=>span(top(z),1,3,t=>wall(z,t))))
+  const B=t=>spec.bPost+.061*t,C=t=>1.207-.159*t
+  for(const [a,b,m,n] of [[()=>start,t=>B(t)-.054,pane,25],
+    [t=>B(t)-.054,t=>B(t)+.064,piano,3],[t=>B(t)+.064,t=>C(t)-.015,pane,20],
+    [t=>C(t)-.015,t=>C(t)+.019,piano,2],[t=>C(t)+.019,()=>end,pane,15]]){
+   skin(span(0,1,n,u=>span(0,1,9,t=>screen(mix(a(t),b(t),u),t))),m)
+  }
+  for(const t of [0,1])bead(ln.map(z=>screen(z,t)),.005,piano)
+  for(const line of [B,C])bead(span(0,1,9,t=>screen(line(t),t,.002)),.003,trim)
+
+  bead(span(base,deck,28,z=>glassEdge(s,z)),.004,piano)
+  // Painted pods over a continuous black stalk. Broad, nearly flat rear
+  // facets are independent so they can use the yard's live reflection.
+  const stem=[wall(-.826,.091),[s*.953,1.042,-.806],[s*.987,1.068,-.783]]
+  bead(stem,.025,trim)
+  const wingPoint=(t,v,p)=>[s*(.872+.1925*t),1.058+.112*v+.017*t,
+    -.726-.057*t+p*(.72+.28*sin(PI*t))]
+  const pod=(v,u)=>span(0,1,13,t=>{
+   const k=(1-(2*t-1)**6)**.33
+   return [wingPoint(t,.442+(v-.442)*k,-.117*k),wingPoint(t,.442+(u-.442)*k,-.015*k)]
+  })
+  skin(pod(.55,1))
+  skin(pod(.55,0),trim)
+  skin(span(0,1,13,t=>{
+   const k=(1-(2*t-1)**6)**.33
+   return [wingPoint(t,.442+(1-.442)*k,-.015*k),wingPoint(t,.442-.442*k,-.015*k)]
+  }),trim)
+  skin(span(.047,.953,12,t=>{
+   const k=.416*max(0,1-((t-.5)/.453)**6)**.33
+   return [wingPoint(t,.466-k,.002),wingPoint(t,.466+k,.002)]
+  }),mirror)
+ }
+ // Dark, low instrument shelf without a driver's binnacle. The wheel pivot
+ // is aligned with the shared seatDriver hands and stays live after batching.
+ const cloth=shade(0x33353a,.87,.02)
+ block(0,.524,0,1.53,.262,2.022,trim,.052)
+ block(0,.899,-.783,1.529,.175,.501,trim,.064,2)
+ block(0,.947,-.532,1.492,.042,.025,cloth,.011)
+ block(0,.973,-.476,.365,.226,.024,piano,.012).rotation.x=-.134
+ block(0,.973,-.462,.348,.208,.005,lens,.002).rotation.x=-.134
+ block(0,.684,-.091,.244,.194,.692,trim,.051)
+ block(0,.803,.207,.237,.074,.318,cloth,.034)
+ block(0,.628,.875,1.408,.161,.481,cloth,.046)
+ block(0,.925,1.165,1.427,.527,.137,cloth,.046,2).rotation.x=.23
+ block(0,1.014,1.597,1.412,.056,.773,trim,.025)
+ for(const s of sides){
+  const x=s*.39
+  block(x,.614,-.041,.498,.135,.502,cloth,.063,2)
+  block(x,.923,.223,.48,.596,.132,trim,.059,2).rotation.x=.241
+  block(x,.947,.169,.341,.474,.054,cloth,.026).rotation.x=.241
+  block(x,1.272,.301,.244,.233,.134,trim,.066,3).rotation.x=.08
+  block(x,1.218,1.238,.245,.16,.124,trim,.06,2)
+  block(s*.773,.803,.062,.081,.391,1.811,trim,.038)
+  block(s*.731,.934,.062,.047,.042,1.789,cloth,.018)
+ }
+ const column=new T.Group(),rs=new T.Group()
+ column.position.set(-.378,1.052,-.366)
+ column.rotation.x=-.351
+ column.add(rs);body.add(column);body.userData.rs=rs
+ mesh(rs,new T.TorusGeometry(.168,.016,7,36),trim)
+ rounded(rs,0,0,0,.193,.127,.048,trim,.022,2)
+ for(const s of sides)rounded(rs,s*.119,.004,0,.084,.05,.021,piano,.009)
+ rounded(rs,0,-.11,0,.051,.115,.022,trim,.01)
+ body.userData.outlet=new T.Vector3()
+}

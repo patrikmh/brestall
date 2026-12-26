@@ -1,5 +1,6 @@
+import {winterModels} from './winterModels.js'
 import {nineties} from './nineties.js'
-import {models,modelName,classicSpecs} from './classics.js'
+import {allModels as models,modelName,classicSpecs} from './classics.js'
 // Fixed dial artwork is painted once per cluster. Dynamic passes only move
 // the clock, needles, number drums and warning lamps.
 const PI=Math.PI,rad=a=>a*PI/180,clamp=x=>Math.max(0,Math.min(1,x))
@@ -68,6 +69,47 @@ function angle(kmh,old){
  return -148+13*clamp(kmh/20)+270*clamp((kmh-20)/(old?180:200))
 }
 const manifoldAngle=bar=>-128+256*clamp((bar+.5)/2)
+// The game's optional HUD is separate from the Model Y's centre screen.
+// Show actual rotor speed up to 14,000 rpm, without the combustion red band,
+// afterfire notch or the oil pressure and fuel gauges.
+const rotorScale=14000
+const rotorAngle=rpm=>-126+252*clamp(rpm/rotorScale)
+function electricFace(c,{w,h,tx,ty,solo}){
+ const {box,stroke,ring,at,label}=drawing(c)
+ const light='#f5f8ff',muted='#b1bbc8'
+ box(1,1,w-2,h-2,28,'#566171')
+ box(3,3,w-6,h-6,26,'#14191ff7')
+ if(!solo){
+  stroke([256,38,256,h-38],'#38404b',2)
+  label('km/h',w/2,186,30,muted,1,'Arial,sans-serif',500)
+  label('km',132,195,21,muted)
+ }
+ ring(tx,ty,75,-126,126,8,'#454d57')
+ for(let k=0;k<=rotorScale;k+=1000){
+  const a=rotorAngle(k),major=k%2000===0
+  stroke([...at(tx,ty,81,a),...at(tx,ty,major?88:85,a)],muted,2)
+  if(major)label(k/1000,...at(tx,ty,101,a),19,light)
+ }
+ label('× 1000',tx,ty+81,15,muted)
+ label('varv/min',tx,ty+34,17,muted)
+}
+function electricUpdate(a,{w,h,tx,ty,solo},speed,rpm,gear,odo,flash,hand,high){
+ const {label,lamp,ring}=a
+ if(!solo){
+  label(speed,w/2,100,128,'#fff',.92,'Arial,sans-serif',500)
+  label(gear,132,82,66,gear==='R'?'#ffaf73':'#f2f7ff')
+  label(odo,132,158,33,'#e1e6ed',1,'monospace')
+ }
+ if(rpm>0)ring(tx,ty,75,-126,rotorAngle(rpm),8,blue)
+ label(Math.round(rpm/10)*10,tx,ty-4,40,'#fff',.97)
+ if(high)lamp(solo?34:56,solo?h-29:95,blue,'H')
+ if(hand)lamp(solo?w-34:208,solo?h-29:95,'#ff5537','P')
+ if(flash){
+  const x=flash<0?33:w-33
+  a.stroke([x-11*flash,20,x,30,x-11*flash,40],'#6cf697',5)
+  a.stroke([x,20,x+11*flash,30,x,40],'#6cf697',5)
+ }
+}
 function turboFace(c,x,y,r,old){
  const {dial,at,stroke,label,ring}=drawing(c),ink=old?'#f4f0d7':'#d7f4ff'
  dial(x,y,r,old)
@@ -283,19 +325,21 @@ function ribbonUpdate(c,a,d,kmh,gear,odo,flash,hand,high){
 }
 
 // How far each car had gone before it came here.
-export const odometers=models.map((id,i)=>nineties[id]?.km??[307745,186244,293245,214744,164144,203145,128544][i])
+export const odometers=models.map((id,i)=>winterModels[id]?.km??nineties[id]?.km??[307745,186244,293245,214744,164144,203145,128544][i])
 export function cluster(canvas){
  let c,model,last,base,art,drums,plate,panel,backdrop,previous,painted
  const scaled=1.25
- function prepare(old,boost,solo,classic,red){
-  const d=classic&&!solo?{old,solo,boost,classic,pv:classic===544,limit:classic===544?160:200,
+ function prepare(old,boost,solo,classic,red,electric){
+  const d=electric?{old,solo,boost,w:solo?240:760,h:240,tx:solo?120:614,ty:120}:
+   classic&&!solo?{old,solo,boost,classic,pv:classic===544,limit:classic===544?160:200,
    w:boost?1242:1002,h:268,tx:882,ty:134,tr:107,bx:1122,by:134}:solo?{old,solo,boost,w:boost?480:240,h:240,tx:120,ty:120,tr:107,bx:360,by:120}:
    {...(old?dash240:dash740),boost,solo,bx:old?637:258,by:old?151:145}
-  d.red=red
+  d.red=red;d.electric=electric
   canvas.width=Math.round(d.w*scaled);canvas.height=Math.round(d.h*scaled)
   const page=document.createElement('canvas');page.width=canvas.width;page.height=canvas.height
   const p=page.getContext('2d');p.scale(scaled,scaled)
-  if(d.classic)ribbonFace(p,d)
+  if(electric)electricFace(p,d)
+  else if(d.classic)ribbonFace(p,d)
   else decorate(p,d,boost,solo)
   base=page;c=canvas.getContext('2d');c.setTransform(scaled,0,0,scaled,0,0)
   art=drawing(c);model=d;last=-1;drums=''
@@ -307,14 +351,15 @@ export function cluster(canvas){
  // red: where the red part of the rev counter begins, if not in the usual place.
  return function update(index,old,kmh,rpm,gear,hand,high,km,flash=0,pressure=null,solo=false,red=0){
   const boost=pressure!==null,bar=boost?Math.round(pressure*250)/250:null
-  const id=models[index],classic=!solo&&classicSpecs[id]?id:undefined
-  if(model?.old!==old||model.solo!==solo||model.boost!==boost||model.classic!==classic||model.red!==red)prepare(old,boost,solo,classic,red)
+  const id=models[index],classic=!solo&&classicSpecs[id]?id:undefined,electric=id===2026
+  if(model?.old!==old||model.solo!==solo||model.boost!==boost||model.classic!==classic||model.red!==red||model.electric!==electric)prepare(old,boost,solo,classic,red,electric)
   const {w,h,x,y,tx,ty,tr}=model,{box,label,gradient}=art
   const speed=Math.max(0,Math.round(kmh))
-  const readout=solo?Math.round(rpm/100)*100:speed
+  const quantum=electric?10:100
+  const readout=solo?Math.round(rpm/quantum)*quantum:speed
   const tenth=boost?Math.round(bar*10):0
   if(readout!==last||drums!==index||tenth!==painted?.tenth){
-   canvas.setAttribute?.('aria-label',(classicSpecs[id]||nineties[id]?modelName(id):'Volvo '+(old?'240':'740'))+' · '+readout+(solo?' varv/min':' km/h')+(boost?' · Turbo '+(tenth/10).toFixed(1).replace('.',',')+' bar':''))
+   canvas.setAttribute?.('aria-label',(winterModels[id]||classicSpecs[id]||nineties[id]?modelName(id):'Volvo '+(old?'240':'740'))+' · '+readout+(solo?' varv/min':' km/h')+(boost?' · Turbo '+(tenth/10).toFixed(1).replace('.',',')+' bar':''))
    last=readout;drums=index
   }
   function needle(c,{circ,stroke},px,py,a,len,wide=1,hub=13){
@@ -325,6 +370,15 @@ export function cluster(canvas){
    c.shadowOffsetX=c.shadowOffsetY=c.shadowBlur=0
    stroke([-.7,3,-.6,-len+1],'#ff924b',2.4)
    circ(0,0,hub-2,'#292b2c');circ(0,0,hub-5,'#131515');c.restore()
+  }
+  const row=h-40,odo=Math.floor(odometers[index]+km)
+  if(electric){
+   const rev=Math.round(rpm/10)
+   if(painted&&painted.speed===speed&&painted.rev===rev&&painted.gear===gear&&painted.odo===odo&&painted.flash===flash&&painted.hand===hand&&painted.high===high)return
+   c.clearRect(0,0,w,h);c.drawImage(base,0,0,w,h)
+   electricUpdate(art,model,speed,rpm,gear,odo,flash,hand,high)
+   painted={speed,rev,gear,odo,flash,hand,high,tenth}
+   return
   }
   const {bx,by}=model,ba=manifoldAngle(bar)
   if(solo){
@@ -338,7 +392,6 @@ export function cluster(canvas){
    painted={rpm,bar,flash,hand,high,tenth}
    return
   }
-  const row=h-40,odo=Math.floor(odometers[index]+km)
   if(classic){
    const notch=Math.round(10*kmh),rev=Math.round(rpm/10)
    if(painted&&painted.notch===notch&&painted.rev===rev&&painted.bar===bar&&painted.gear===gear&&painted.odo===odo&&painted.flash===flash&&painted.hand===hand&&painted.high===high)return

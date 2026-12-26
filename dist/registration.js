@@ -9,14 +9,16 @@ const dies={
  0:[[0,18,17,0,49,0,66,18,66,94,49,112,17,112,0,94,0,17]],
  1:[[7,24,33,0,33,112],[7,112,59,112]],
  2:[[0,24,0,15,16,0,50,0,66,15,66,37,0,100,0,112,66,112]],
+ 3:[[0,12,15,0,54,0,66,13,66,40,51,55,24,55],[51,55,66,70,66,96,50,112,14,112,0,98]],
  4:[[50,112,50,0,43,0,0,71,0,79,71,79]],
  5:[[66,0,1,0,0,49,15,42,50,42,66,58,66,96,50,112,16,112,0,96,0,90]],
+ 6:[[61,9,52,0,20,0,0,22,0,96,16,112,50,112,66,96,66,67,50,51,17,51,0,68]],
  7:[[0,0,66,0,66,8,21,111]],
  8:[[16,54,1,39,1,15,17,0,49,0,65,15,65,39,50,54,16,54,0,70,0,96,16,112,50,112,66,96,66,70,50,54]],
  9:[[0,93,17,112,49,112,66,95,66,16,50,0,16,0,0,16,0,49,16,65,47,65,65,53]]
 }
 function numbers(c,model){
- const text='GBG'+model
+ const text='GBG'+({1036:325,1089:289,1201:190,1300:300,1079:279,1083:283,2026:'026'}[model]??model)
  c.lineJoin='round';c.lineCap='square'
  for(const [dy,width,ink] of [[3,21,'#63645e'],[-2,20,'#fffef2'],[0,18,'#11161b']]){
   c.beginPath()
@@ -50,7 +52,7 @@ function printing(c,w,h,model,rear,offset,gpu){
   c.strokeStyle=col;c.lineWidth=width;c.strokeRect(inset,inset,864-2*inset,192-2*inset)
  }
  numbers(c,model)
- if(rear)tag(c,model)
+ if(rear&&model!==2026)tag(c,model)
  for(const x of [35,829]){
   for(const [y,r,col] of [[98,13,'#59564c'],[96,12,'#caccc9'],[98,10,'#777c7d'],[95,8,'#e7e8e2']]){
    c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=col;c.fill()
@@ -165,8 +167,8 @@ export function finishRegistration({body,model,canvas,day,night,gpu}){
  // The old trim uses one material on both plates. Split it before changing
  // the emission and keep the original transformed geometry and UVs.
  if(front.material===rear.material)front.material=rear.material.clone()
- const [dx,lampHeight]=windows[model],offset=dx/rear.geometry.parameters.width
- body.userData.plateLight=windows[model]
+ const [dx,lampHeight]=windows[model]??[.14,.072],offset=dx/rear.geometry.parameters.width
+ body.userData.plateLight=[dx,lampHeight]
  for(const sign of [front,rear]){
   const m=sign.material,back=sign===rear
   const map=canvas(back?864:432,back?192:96,(c,w,h)=>printing(c,w,h,model,back,offset,gpu))
@@ -183,5 +185,5 @@ export function finishRegistration({body,model,canvas,day,night,gpu}){
   const dy=o.position.y-rear.position.y
   if(Math.abs(dy-lampHeight)<.001)o.material=lens
  }
- frost(body,model)
+ if(windows[model])frost(body,model)
 }

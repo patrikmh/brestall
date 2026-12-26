@@ -40,18 +40,18 @@ function wing(k,sheet,x,y,z,r,turn=0,{collar=true}={}){
   k.box('hard',0xe9ebe6,0,r*.55,.0238,.0013,r*.72,.0006)
  })
 }
-function radio(k,sheet,x,y,z,w,h,kind){
+function radio(k,sheet,x,y,z,w,h,kind,brand='VOLVO'){
  k.box('hard',0x07080a,x,y,z-.02,w+.008,h+.008,.046,.003);k.box('hard',0x101215,x,y,z+.001,w,h,.008,.002)
  sheet.plate(k,w*980,h*960,7,(p,W,H)=>{
   p.fall('#1c1e21','#0d0e10',0,0,W,H,1.5)
   if(kind==='cr'){ // Volvo CR-xxx of the eighties: two knobs, a scale and five keys.
    p.fill('#050607',38,5,W-76,17,1);p.text('FM',43,9.4,3.1,'#9fe0b4');p.text('AM',43,17,3.1,'#9fe0b4')
    for(let i=0;i<8;i++){p.text(String(88+i*3),52+i*8.6,9.4,2.7,'#e9ddb0');p.text(String(6+i*1.4|0),52+i*8.6,17,2.7,'#e9ddb0')}
-   p.ink('#ff5a2c',[79,6.4,79,20.6],.7);p.fill('#07080a',38,25,W-76,13,1);p.edge('#3a3d42',40,27,W-80,9,.6,.4);p.line('#2b2e33',[44,31.5,W-44,31.5],.5);p.text('VOLVO',W/2,42,3.4,'#cfd2cd',{font:serif,wide:1.2})
+   p.ink('#ff5a2c',[79,6.4,79,20.6],.7);p.fill('#07080a',38,25,W-76,13,1);p.edge('#3a3d42',40,27,W-80,9,.6,.4);p.line('#2b2e33',[44,31.5,W-44,31.5],.5);p.text(brand,W/2,42,3.4,'#cfd2cd',{font:serif,wide:1.2})
    for(let i=0;i<5;i++)p.fall('#34373c','#1a1c1f',41+i*12.4,38.6,11,1.2,.3)
   }else if(kind==='sc'){ // SC-8xx of the nineties: a display and many small keys.
    p.fill('#0a1210',52,18,70,13,1);p.text('FM1  P1  97.3',87,24.8,7,'#8ff0c2',{weight:700,wide:.92});p.fill('#050607',58,4,72,10,1);p.line('#23262a',[61,9,127,9],.6)
-   p.text('VOLVO',148,7,4,'#d3d6d2',{font:serif,wide:1.15});p.text('DOLBY B NR',148,13,2.1,'#8d918f')
+   p.text(brand,148,7,4,'#d3d6d2',{font:serif,wide:1.15});p.text('DOLBY B NR',148,13,2.1,'#8d918f')
    for(let i=0;i<6;i++){p.fall('#33363b','#191b1e',52+i*12,34,10.6,6,.8);p.text(String(i+1),57.3+i*12,37.2,3.4,'#eef0ea')}
    for(let i=0;i<4;i++){p.fall('#33363b','#191b1e',134,18+i*5.8,12,4.6,.7);p.text(['SCAN','SEEK','AF','TP'][i],140,20.4+i*5.8,2.2,'#dfe2dc')}
    for(let i=0;i<4;i++){p.fall('#33363b','#191b1e',150,18+i*5.8,14,4.6,.7);p.text(['BASS','TREB','BAL','FAD'][i],157,20.4+i*5.8,2.2,'#dfe2dc')}
@@ -415,4 +415,4 @@ function pv(c){
 }
 
 export const boards={244:two,245:two,744:seven,745:seven,940:nine,945:nine,850:eight,855:eight,144:early,145:early,544:pv}
-export {square,serif,scale}
+export {square,serif,scale,rocker,wing,radio,selector,gaiter,pedals,shift}

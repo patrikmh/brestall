@@ -38,12 +38,13 @@ export function makeLampRig(){
  }
  function update(body,tails,x,z,sn,cs,cam,dt,braking,reverse,signal,gpu){
   const {rear:r,spec,model}=body.userData
-  const stop=br.value=gpu?filament(br.value,+braking,dt):+braking
-  const back=rv.value=gpu?filament(rv.value,+reverse,dt):+reverse
-  const blink=flash.value=gpu?filament(flash.value,signal,dt):signal
+  const filamentBulb=gpu&&model!==2026
+  const stop=br.value=filamentBulb?filament(br.value,+braking,dt):+braking
+  const back=rv.value=filamentBulb?filament(rv.value,+reverse,dt):+reverse
+  const blink=flash.value=filamentBulb?filament(flash.value,signal,dt):signal
   r.bus.stopLamp.value=stop;r.bus.reverseLamp.value=back;r.bus.signalSide.value=blink
   body.userData.residue.value.z=stop;body.userData.residue.value.w=back
-  const sharedStop=model!==940&&model!==850&&model!==855?stop:0
+  const sharedStop=model!==2026&&model!==940&&model!==850&&model!==855?stop:0
   r.red.emissiveIntensity=1.06+4.74*sharedStop
   r.brakeChamber.emissiveIntensity=.037+7.163*stop
   r.backChamber.emissiveIntensity=.048+4.752*back

@@ -1,3 +1,6 @@
+import {winterModels} from './winterModels.js'
+import {winterBody,winterWheel} from './winterBody.js'
+import {modelY} from './modelY.js'
 import {backlight,coldSky,sideGlass,ninetiesSideGlass,glWheelCover,ninetiesScreens} from './glasslite.js'
 import {carShade,casterMesh} from './occlusion.js'
 import {surroundView} from './nearby.js'
@@ -62,7 +65,7 @@ import {reserveScenery} from './reserve.js'
 import {createFront} from './front.js'
 import {createNinetiesOptics} from './optics90.js'
 import {cluster,odometers} from './dials.js'
-import {classicSpecs,models,modelName} from './classics.js'
+import {classicSpecs,allModels as models,modelName} from './classics.js'
 import {pv544} from './pv544.js'
 import {series140} from './series140.js'
 import {nineties,alloyWheel} from './nineties.js'
@@ -354,7 +357,7 @@ shield.anisotropy=4
 const frontUnit=createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day:climate.day,around})
 const optics90=createNinetiesOptics({gpu:!!R.isWebGLRenderer,day:climate.day,powerBeam:frontUnit.powerBeam,around})
 function build(model,color){
- const vintage=classicSpecs[model],modern=nineties[model],direct=vintage||modern,spec=direct||variants[model]
+ const vintage=classicSpecs[model],modern=nineties[model],winter=winterModels[model],direct=winter||vintage||modern,spec=direct||variants[model]
  const wagon=model%10===5,old=model<500||model===544,ax=spec.base*.5
  let car=group(scene),body=group(car),wheels=[],tails=[],red=lensMat(0xdd0a05,1.96)
  const brakeChamber=lensMat(0xac0b05,.08),backChamber=lensMat(0xe1e6e5,.054)
@@ -386,7 +389,7 @@ function build(model,color){
  let highStop
  if(direct){
   const fittings=classicTrim({T,model,body,box,rounded,gpu:R.isWebGLRenderer,mesh,canvas,std,gap,bright,mould})
-  const make=modern?(modern.fwd?series850:series940):model===544?pv544:series140
+  const make=winter?(model===2026?modelY:winterBody):modern?(modern.fwd?series850:series940):model===544?pv544:series140
   const lamps=modern?optics90.get(modern.fwd):{headlamp:frontUnit.round,driving:frontUnit.driving}
   make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,screens,
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
@@ -400,7 +403,7 @@ function build(model,color){
   frontUnit.addRound(body,front,body.userData.classicLights.high??body.userData.classicLights.aux)
   if(R.isWebGLRenderer){
    if(modern)ninetiesCabin({body,spec,box,rounded,cyl,loft,std,dark:gap,alloy,mould})
-   seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b:modern?.bPost??(model===544?.514:.194),dark:gap})
+   seatDriver({body,group,mesh,loft,tube,rounded,std,shade,model,b:winter?.bPost??modern?.bPost??(model===544?.514:.194),dark:gap})
    if(body.userData.rs)fuse(body.userData.rs)
   }
   for(const s of [-1,1]){
@@ -1017,7 +1020,7 @@ function build(model,color){
    }
   }
   stamp('NOKIAN TYRES',0,.128,25,211)
-  stamp(modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
+  stamp(winter?winter.size+'  •  M+S':modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
   for(let k of [-1,1])for(let i=-5;i<=5;i++){
    c.save();c.rotate(k*pi*.5+.068*i);c.fillStyle=i%2?'#333741':'#1c1c21';c.fillRect(-2,-236,4,19);c.restore()
   }
@@ -1042,7 +1045,7 @@ function build(model,color){
  const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
-  wheel.scale.set(modern ? modern.tyre/.2234 : vintage ? .785 : old ? .896 : .932,spec.rolling/.323,spec.rolling/.323)
+  wheel.scale.set(winter||modern ? spec.tyre/.2234 : vintage ? .785 : old ? .896 : .932,spec.rolling/.323,spec.rolling/.323)
   const pickup={value:.058,radius:spec.rolling,hub:model===544?.123:vintage?.096:0}
   wheels.push({pivot,wheel,z,radius:spec.rolling,pickup})
   let N=R.isWebGLRenderer?(isTouch?28:40):24
@@ -1055,13 +1058,15 @@ function build(model,color){
    rim(.269,modern?.092:.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
   }
   let stamped=model===745||model===244,classic=model===244
-  if(!vintage&&!modern){
+  if(!vintage&&!modern&&!winter){
    rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
    tor(.199,.008,bright,.105)
   }
   // Dished steel centre, vent slots, rim lips, lugs and separate hubcaps.
   let wheelSilver=std(0xa6aaac,.319,.5),hub=std(0xbac0bf,.27,.68)
-  if(vintage){
+  if(winter){
+   winterWheel({T,spec,model,wheel,loft,tor,rim,bright,mould,std,mesh,cyl,s,alloy,rubber})
+  }else if(vintage){
    classicWheel({model,s,wheel,loft,tor,rim,T,gpu:R.isWebGLRenderer,bright,mould,shadowTrim,std,coat})
   }else if(modern){
    alloyWheel({T,fwd:modern.fwd,s,wheel,loft,tor,rim,bright,mould,std,mesh,cyl,canvas,gpu:R.isWebGLRenderer,rear:z>0})
@@ -1137,7 +1142,7 @@ function build(model,color){
    rim(.031,.01,0x243044,.146)
    box(wheel,s*.153,0,0,.003,.008,.057,bright)
   }
-  if(!vintage&&!modern&&R.isWebGLRenderer){
+  if(!vintage&&!modern&&!winter&&R.isWebGLRenderer){
    if(classic||!old){
     const x0=classic?.165:stamped?.165:.155
     let disc=mesh(wheel,new T.PlaneGeometry(.049,.049),new T.MeshBasicMaterial({map:shield,transparent:true,color:0x9ca5ab}),s*x0,0,0)
@@ -1150,7 +1155,7 @@ function build(model,color){
    }
   }
   if(glCap)cyl(wheel,s*.126,.16,.026,.0048,.033,rubber,8).rotation.z=pi/2
-  else if(!modern)cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
+  else if(!modern&&!winter)cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
   if(sidewall){
    mesh(wheel,band,sidewall).rotation.y=s*pi*.5
    box(wheel,s*.125,-.198,0,.014,.013,.052,alloy)
@@ -1200,7 +1205,9 @@ function select(n){
  }
  cars.forEach((v,i)=>{if(v)v.car.visible=i===choice})
  ;({car,body,wheels,tails}=cars[choice])
- $('model').textContent=modelName(models[choice])
+ const title=modelName(models[choice])
+ $('model').textContent=title
+ $('model').style?.setProperty('--letters',Math.max(14,title.length+1))
  tune();reset();garage?.sync();if(garage)decorate()
 }
 const poles=masts.map(([x,z])=>new T.Vector2(x,z))
@@ -1499,7 +1506,7 @@ function tune(){
  if(!testing)try{localStorage.setItem('brestall-car-1',JSON.stringify({model:models[choice],trims:Object.fromEntries(models.map((id,i)=>[id,tunes[i]]).filter(([,t])=>t))}))}catch{}
 }
 const menu=createMenu({get:$,best:()=>referee.saved})
-$('tune').onclick=e=>{const pick=e.target.closest?.('[data-trim]'),list=trimsOf(models[choice]);tunes[choice]=pick?+pick.dataset.trim:list[(list.indexOf(trim)+1)%list.length];tune();garage?.sync()}
+$('tune').onclick=e=>{const pick=e.target.closest?.('[data-trim]'),list=trimsOf(models[choice]);if(pick&&!list.includes(+pick.dataset.trim))return;tunes[choice]=pick?+pick.dataset.trim:list[(list.indexOf(trim)+1)%list.length];tune();garage?.sync()}
 // The camera loses its focus, and finds the next car. Quick taps add up.
 let ahead=0
 const browse=d=>{ahead+=d;stage.refocus(()=>{const n=choice+ahead;ahead=0;select(n)})}
@@ -1644,7 +1651,7 @@ const sticks=thumbsticks({
  begin:()=>{preferPhone=true},cancel:()=>driveUnit.cancel()
 })
 if(typeof window!=='undefined')window.addEventListener('orientationchange',clear)
-const chassisSet=models.map(m=>new Chassis(m,classicSpecs[m]||nineties[m]||variants[m]))
+const chassisSet=models.map(m=>new Chassis(m,winterModels[m]||classicSpecs[m]||nineties[m]||variants[m]))
 let chassis
 let high=false,beam=0,signal=0,signalStart=0,flash=0
 function indicate(s){
@@ -1985,7 +1992,7 @@ const sleds=fleet?.sleds?.(obstacles.slice(standing))??[]
 // The camera looks out for the shelters as long as they stand, and for what is
 // left of them afterwards.
 if(loose){watch(obstacles.filter(o=>o[4]==='shelter'));rig.ground=(x,z)=>max(above(x,z),loose.lid(x,z))}
-const crash=createCrash({nearby,loose,parked:sleds,ground:above}),forms=models.map((m,i)=>formOf(m,classicSpecs[m]||nineties[m]||variants[m],chassisSet[i])),mover={},met=[]
+const crash=createCrash({nearby,loose,parked:sleds,ground:above}),forms=models.map((m,i)=>formOf(m,winterModels[m]||classicSpecs[m]||nineties[m]||variants[m],chassisSet[i])),mover={},met=[]
 // How much shorter the car is after its crashes, and the size that is left.
 const crush={nose:0,rear:0};let hull=forms[0]
 // What the badges see: everything that still stands, where it stands now.
@@ -2116,7 +2123,7 @@ function gauge(){
  }
  if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake())
  if($('hud').dataset?.size==='2'||shownSeat===1)return
- instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim)?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0)
+ instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':chassis.engine.electric?'D':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim)?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0)
 }
 const tread=canvas(128,192,(c,w,h)=>{
  let g=c.createLinearGradient(0,0,w,0)
@@ -2175,7 +2182,7 @@ if(wheelMarks){
 let o=stamp,ha=pack.sample(a,b),hb=pack.sample(u,v),length=hypot(u-a,v-b)
  o.position.set((u+a)/2,(ha+hb)*.5+.012,(v+b)/2)
  o.rotation.set(-pi/2-atan2(hb-ha,length),atan2(u-a,v-b),0)
- o.scale.set((classicSpecs[models[choice]]?.186:models[choice]<500?.218:.229)+.047*min(1,abs(slip)),hypot(length,hb-ha)+.038,1);o.updateMatrix();if(R.isWebGLRenderer){
+ o.scale.set((winterModels[models[choice]]?.tyre??(classicSpecs[models[choice]]?.186:models[choice]<500?.218:.229))+.047*min(1,abs(slip)),hypot(length,hb-ha)+.038,1);o.updateMatrix();if(R.isWebGLRenderer){
  let onSnow=snow(u,v)
  const scuff=driven?min(1,chassis.powerSlip+abs(slip)):abs(slip)*.52
  marks.setColorAt(mark%1800,tintMark.setScalar((.082+.051*scuff)*(1-onSnow)+onSnow*(.082-.059*scuff)))}
@@ -2349,7 +2356,7 @@ function plume(dt){
  // inherits the car's velocity and then decelerates toward the crosswind.
  let revs=cl((rpm-820)/4500,0,1),load=throttle*.73+revs*.27
  let pulse=sin(time*13.4+sin(time*3.1)*.52)
- let flow=(24+load*23+revs*9)*(1+.22*pulse+.12*sin(time*6.2))
+ let flow=chassis.engine.electric?0:(24+load*23+revs*9)*(1+.22*pulse+.12*sin(time*6.2))
  // A diesel burns with air to spare, so there is less water in what it breathes
  // out, and none that can be seen through the soot.
  const oily=trim===DIESEL;if(oily)flow*=.8*(1-.85*reek)
