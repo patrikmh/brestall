@@ -81,7 +81,7 @@ export function fuelstation({kit,rooms,coarse,at}){
  // ── Islands ──
  function hose(g,x,z){f0(g).tube([[x*.52,1.62,z*.2],[x*.6,1.5,z*.34],[x*.66,.9,z*.44],[x*.62,.36,z*.5],[x*.5,.2,z*.52],[x*.38,.34,z*.5],[x*.34,.86,z*.44]],.017,P.rubber,{n:7,step:3})}
  const f0=g=>g.at(0,0,0).fine()
- function pump(g,no,fuels){
+ const pump=(g,no,fuels)=>g.pliant({id:'pump'},g=>{
   const q=f0(g)
   // A slim cabinet with card reader and holsters on both faces.
   g.box(0,.86,0,.98,1.72,.52,enamel,{r:.05});g.box(0,.42,0,1.0,.72,.54,enamel,{r:.04});g.box(0,1.86,0,1.12,.3,.62,fascia,{r:.06});g.box(0,1.735,0,1.14,.035,.64,stripe);g.cap(0,2.01,0,1.08,.58,.14,{cell:.2,over:.02})
@@ -102,7 +102,7 @@ export function fuelstation({kit,rooms,coarse,at}){
    })
   }
   for(const k of [-1,1])hose(g,k,k)
- }
+ })
  for(const k of [-1,1]){
   const g=s.at(6.6*k,0,0),q=f0(g)
   g.box(0,.09,0,4.64,.22,1.28,P.kerb,{r:.06});g.box(0,.1,0,4.68,.09,1.32,amber,{r:.04});for(let i=0;i<9;i++)q.box(-2.08+i*.52,.1,.665,.26,.092,.004,P.black,{r:0}).box(-2.08+i*.52,.1,-.665,.26,.092,.004,P.black,{r:0})
@@ -153,7 +153,7 @@ export function fuelstation({kit,rooms,coarse,at}){
  }
  // ── Price sign and service pillar ──
  {
-  const [x,z]=station.totem,g=kit.at(x,0,z,priceSignYaw);g.box(0,.15,0,2.6,.3,1,P.kerb,{r:.05});g.box(0,3.1,0,2.1,5.9,.5,fascia,{r:.05});g.cap(0,6.05,0,2.06,.48,.18,{cell:.3})
+  const [x,z]=station.totem;kit.at(x,0,z,priceSignYaw).pliant({id:'totem'},g=>{g.box(0,.15,0,2.6,.3,1,P.kerb,{r:.05});g.box(0,3.1,0,2.1,5.9,.5,fascia,{r:.05});g.cap(0,6.05,0,2.06,.48,.18,{cell:.3})
   for(const k of [-1,1]){
    g.box(k*1.055,3.2,0,.03,5.56,.36,grey,{r:.012})
    const a=g.at(0,0,0,k>0?0:PI)
@@ -167,6 +167,7 @@ export function fuelstation({kit,rooms,coarse,at}){
    a.box(0,1.1,.252,2,.07,.022,stripe)
    a.print(0,.74,.27,1.6,.3,320,text('preem.se',green,null,.95),{glow:.42})
   }
+  })
   kit.light(x,2.4,z,.12,2)
   kit.at(212,at(212,73)*.3,73,-PI/2).loose({kind:'pillar',mass:90,hold:3,metal:1,boxes:[[0,1,0,.47,1,.27]]},p=>{const q=f0(p);p.box(0,.95,0,.9,1.9,.5,panel,{r:.05});p.box(0,1.86,0,.98,.2,.58,fascia,{r:.04});p.cap(0,1.96,0,.9,.5,.16,{cell:.2});p.print(0,1.52,.256,.8,.3,384,text('Luft & vatten','#ffffff',green,.68),{glow:.9});p.print(0,1.13,.256,.36,.2,192,text('2,4 bar','#9cf0c8','#0a1f1a',.62),{glow:1.3})
   p.print(0,.45,.27,.39,.39,224,bear,{glow:.4})

@@ -11,7 +11,7 @@ export const firm={
  mast:{low:0,top:3,hard:1,made:'pole'},post:{low:0,top:3,hard:.95,made:'pole'},pole:{low:0,top:3,hard:1,made:'tree'},tree:{low:0,top:3,hard:.9,made:'tree'},
  rail:{low:.3,top:1,hard:.8,made:'metal'},kerb:{low:0,top:.36,hard:.75,made:'stone'},shelter:{low:0,top:2.4,hard:.7,made:'shed'},
  logs:{low:0,top:2.2,hard:1,made:'wood'},rock:{low:0,top:.9,hard:1,made:'stone'},fence:{low:.1,top:1.1,hard:.55,made:'wood'},jetty:{low:.2,top:.55,hard:.85,made:'wood'},
- guard:{low:.38,top:.84,hard:.66,made:'metal'},bollard:{low:0,top:1.15,hard:.85,made:'pole'},boat:{low:.1,top:.75,hard:.5,made:'wood'},
+ guard:{low:.38,top:.84,hard:.66,made:'metal'},bollard:{low:0,top:1.15,hard:.85,made:'pole'},stones:{low:0,top:.9,hard:.9,made:'stone'},
  bale:{low:0,top:1.2,hard:.35,made:'snow'},straw:{low:0,top:2.4,hard:.2,made:'twigs'},angler:{low:0,top:1.2,hard:.1,made:'snow'},
  heap:{low:0,top:1.2,hard:.2,made:'snow'},hedge:{low:0,top:1.1,hard:.14,made:'twigs'},car:{low:.28,top:1.05,hard:.62,made:'metal'}
 }

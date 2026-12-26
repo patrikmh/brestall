@@ -153,7 +153,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  for(const [x,a,b] of hedges){
   const n=Math.round((b-a)/(coarse?1.6:.8)),rowsOf=[],wob=(i,j)=>.07*sin(i*1.7+j*2.1)+.05*sin(i*3.9-j)
   for(let i=0;i<=n;i++){const z=a+(b-a)*i/n,q=i===0||i===n?.55:1;rowsOf.push([[-.62,-.05],[-.66,.4],[-.6,.85],[-.42,1.12],[0,1.18],[.42,1.12],[.6,.85],[.66,.4],[.62,-.05]].map(([u,y],j)=>[x+(u+wob(i,j)*Math.sign(u))*q,y*(.94+wob(i,5)*.6),z]))}
-  kit.sheet(rowsOf,leaf,{flip:true});kit.cap(x,1.02,(a+b)/2,1.16,b-a,.34,{nx:5,nz:n,over:.09})
+  kit.at(x,0,(a+b)/2).pliant({id:'hedge'},g=>{g.sheet(rowsOf.map(r=>r.map(([u,y,z])=>[u-x,y,z-(a+b)/2])),leaf,{flip:true});g.cap(0,1.02,0,1.16,b-a,.34,{nx:5,nz:n,over:.09})})
  }
  // ── The grill ──
  {
@@ -325,6 +325,8 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  const cloth=new T.InstancedBufferGeometry,plane=new T.PlaneGeometry(1.46,3.7,coarse?8:14,coarse?12:26)
  cloth.index=plane.index;cloth.setAttribute('position',plane.attributes.position);cloth.setAttribute('uv',plane.attributes.uv);cloth.instanceCount=flagpoles.length
  cloth.setAttribute('spot',new T.InstancedBufferAttribute(new Float32Array(flagpoles.flatMap(([x,z],i)=>[x,at(x,z)*.2,z,i*1.7])),4))
+ // How far each pole leans, along x and z.
+ cloth.setAttribute('lean',new T.InstancedBufferAttribute(new Float32Array(flagpoles.length*2),2))
  cloth.setAttribute('art',new T.InstancedBufferAttribute(new Float32Array(flagpoles.flatMap((_,i)=>sheetArt[i%2])),4))
  return {cloth,swap,cart,far,post}
 }

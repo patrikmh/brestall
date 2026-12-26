@@ -496,7 +496,7 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
   const own=near?new Uint8Array(size*4):lamp,paint_=near?new Uint8Array(size*4).fill(255):tint
   g.setAttribute('instLamp',new T.InstancedBufferAttribute(own,4,true));g.setAttribute('instTint',new T.InstancedBufferAttribute(paint_,4,true))
   if(near){m.count=0;m.frustumCulled=false;swarms.push({m,near,spots,lamp,tint,n,x:1e9,z:1e9})}else m.instanceMatrix.array.set(spots)
-  m.userData.noBatch=true;m.matrixAutoUpdate=false
+  m.userData.copies=n;m.userData.noBatch=true;m.matrixAutoUpdate=false
   if(fine)m.layers.set(1)
   if(cast)m.layers.enable(CAST)
   scene.add(m);meshes.push(m);return m
@@ -519,6 +519,10 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
   }
   m.count=k;m.instanceMatrix.needsUpdate=own.needsUpdate=paint_.needsUpdate=true
  }
+ // One of the copies: where it stands, and a way to put it somewhere else.
+ const piece=(m,i)=>{
+  const s=swarms.find(s=>s.m===m);return {mesh:m,i,get:M=>s?M.fromArray(s.spots,i*16):(m.getMatrixAt(i,M),M),put(M){if(s){M.toArray(s.spots,i*16);s.x=1e9}else{m.setMatrixAt(i,M);const a=m.instanceMatrix;a.addUpdateRange(i*16,16);a.needsUpdate=true}}}
+ }
  // Hide details that would be smaller than a pixel.
  const reach=coarse?44:78
  let all=false
@@ -531,5 +535,5 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
    if(!all)d.m.visible=d.seen
   }
  }
- return {...place(new T.Matrix4),light,lights,lampAt,heap,flush,repeat,scatter,update,show,solid,glass,sheetMap:print,shelves,things,pliants,meshes,skin:options=>kitMaterial({uniforms:shared,textures,coarse,...options})}
+ return {...place(new T.Matrix4),light,lights,lampAt,heap,flush,repeat,scatter,update,show,solid,glass,sheetMap:print,shelves,things,pliants,meshes,piece,skin:options=>kitMaterial({uniforms:shared,textures,coarse,...options})}
 }

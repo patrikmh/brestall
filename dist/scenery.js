@@ -72,7 +72,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  // Cloth in the wind. The free edge travels further than the one at the pole.
  function flags(){
   const m=new T.Mesh(cloth,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...uniforms,printMap:{value:kit.sheetMap}},
-   vertexShader:`attribute vec4 spot,art;uniform float seconds,storm;varying vec3 w,n;varying vec2 cut;varying vec4 page;varying float fold;
+   vertexShader:`attribute vec4 spot,art;attribute vec2 lean;uniform float seconds,storm;varying vec3 w,n;varying vec2 cut;varying vec4 page;varying float fold;
    vec3 ripple(vec2 p,float t){
     float a=(p.x+.73)/1.46,b=(1.85-p.y)/3.7,g=.55+storm*1.5+.25*sin(t*.31);
     float z=a*(.17*sin(3.4*a-t*(2.1+storm*2.)+b*2.6)+.07*sin(7.*a+b*5.-t*3.7)+.03*sin(b*19.-t*5.))*g+.16*a*b*g;
@@ -82,6 +82,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
     float t=seconds+spot.w;vec2 e=vec2(.04,0.);vec3 p=ripple(position.xy,t),u=ripple(position.xy+e,t)-p,v=ripple(position.xy+e.yx,t)-p;
     vec3 q=vec3(p.x+.80,p.y+8.42,p.z),m=normalize(cross(u,v));float c=cos(-.5),s=sin(-.5);
     w=spot.xyz+vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);n=vec3(c*m.x+s*m.z,m.y,-s*m.x+c*m.z);fold=p.z;
+    float a=length(lean);if(a>.0001){vec3 k=vec3(lean.y,0.,-lean.x)/a,r=w-spot.xyz;w=spot.xyz+r*cos(a)+cross(k,r)*sin(a)+k*dot(k,r)*(1.-cos(a));n=n*cos(a)+cross(k,n)*sin(a)+k*dot(k,n)*(1.-cos(a));}
     cut=uv;page=art;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
    }`,
    fragmentShader:`varying vec3 w,n;varying vec2 cut;varying vec4 page;varying float fold;uniform sampler2D printMap;uniform float day,skyGain,fogDensity;uniform vec3 lampTint;

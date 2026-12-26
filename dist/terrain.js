@@ -6,6 +6,16 @@ import {site,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges} from './site.
 // The snow that the car cannot drive over: the bank where the track ends, heaps
 // that the plough has pushed together, collars around masts and drifts along
 // the walls. It is drawn once into a height map of the whole site.
+const {min,max,hypot,abs,exp}=Math
+// How a car cuts through a heap: a trench as wide as the car with a flat bottom
+// and sides as steep as packed snow will stand. Along the sides some of it is
+// pushed up. The car lies along a line from one end to the other. The same sum
+// is worked out here and on the GPU.
+export const FLOOR=.05,SLOPE=1.5
+export function cut(px,pz,{ax,az,bx,bz,r,lip}){
+ const ex=bx-ax,ez=bz-az,t=((px-ax)*ex+(pz-az)*ez)/(ex*ex+ez*ez||1),q=max(0,min(1,t)),d=hypot(px-ax-ex*q,pz-az-ez*q)
+ return {low:FLOOR+SLOPE*max(0,d-r),high:t>0&&t<1?lip*exp(-(((d-r-.5)/.36)**2)):0}
+}
 const list=(rows,n)=>`vec${n}[${rows.length}](${rows.map(r=>`vec${n}(${r.map(v=>v.toFixed(2)).join()})`).join()})`
 const shape=`${noiseGLSL}${siteGLSL}uniform sampler2D plan;
 // Only broad shapes are drawn here, since a texel is a foot wide. The blocks in
@@ -98,11 +108,54 @@ export function makeTerrain(R,coarse,plan){
  pass(R,read,small)
  const bytes=new Uint8Array(w*h*4)
  R.readRenderTargetPixels(small,0,0,w,h,bytes)
- raw.dispose();small.dispose();draw.dispose();slope.dispose();read.dispose()
- const at=(i,j)=>{const k=(Math.max(0,Math.min(h-1,j))*w+Math.max(0,Math.min(w-1,i)))*4;return 4*(bytes[k]+bytes[k+1]/255)/255}
+ small.dispose();draw.dispose();read.dispose()
+ const grid=new Float32Array(w*h);for(let k=0;k<w*h;k++)grid[k]=4*(bytes[k*4]+bytes[k*4+1]/255)/255
+ const at=(i,j)=>{return grid[max(0,min(h-1,j))*w+max(0,min(w-1,i))]}
  function height(x,z){
   const u=x-site.x0-.5,v=z-site.z0-.5,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j
   return (at(i,j)*(1-f)+at(i+1,j)*f)*(1-g)+(at(i,j+1)*(1-f)+at(i+1,j+1)*f)*g
  }
- return {texture:out.texture,height}
+ return {texture:out.texture,height,...carver({R,raw,out,slope,grid,W,H,w,h})}
+}
+
+// Digs in the height map. raw holds the heights, out has their slopes as well,
+// and grid is the coarse copy that JavaScript reads.
+function carver({R,raw,out,slope,grid,W,H,w,h}){
+ const u={line:{value:new T.Vector4},info:{value:new T.Vector4}}
+ const blade=(high,equation)=>new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,transparent:true,blending:T.CustomBlending,blendEquation:equation,blendSrc:T.OneFactor,blendDst:T.OneFactor,
+  vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`varying vec2 vUV;uniform vec4 line,info;${noiseGLSL}${siteGLSL}
+  void main(){
+   vec2 p=vUV*SITE.zw+SITE.xy,e=line.zw-line.xy;float t=dot(p-line.xy,e)/max(1e-4,dot(e,e)),d=length(p-line.xy-e*clamp(t,0.,1.)),r=info.x,rough=noise(p*1.9)-.5;
+   ${high?'gl_FragColor=vec4(t>0.&&t<1.?info.y*(1.+.8*rough)*exp(-pow((d-r-.5)/.36,2.)):0.,0.,0.,1.);':
+    // Freshly cut snow is cleaner than what has stood there since November.
+    `gl_FragColor=vec4(${FLOOR}+(${SLOPE}+.9*rough)*max(0.,d-r+.22*rough),.12+.9*smoothstep(0.,1.5,d-r),9.,9.);`}
+  }`})
+ const lift=blade(true,T.MaxEquation),dig=blade(false,T.MinEquation)
+ const copy=new T.ShaderMaterial({uniforms:{from:{value:null}},depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 vUV;uniform sampler2D from;void main(){gl_FragColor=texture2D(from,vUV);}'})
+ let kept=null,first=null,used=false
+ function part(target,x0,z0,x1,z1,grow,material){
+  const i=max(0,Math.floor((x0-site.x0)/site.w*W)-grow),j=max(0,Math.floor((z0-site.z0)/site.h*H)-grow),n=min(W,Math.ceil((x1-site.x0)/site.w*W)+grow)-i,m=min(H,Math.ceil((z1-site.z0)/site.h*H)+grow)-j
+  if(n<1||m<1)return
+  target.scissor.set(i,j,n,m);target.scissorTest=true;pass(R,material,target,false);target.scissorTest=false;target.scissor.set(0,0,W,H)
+ }
+ // One cut along the car. It gives back how much snow was in the way.
+ function carve(c){
+  if(!first){
+   first=grid.slice();kept=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:false});copy.uniforms.from.value=raw.texture;pass(R,copy,kept)
+  }
+  used=true
+  const far=c.r+2.6,x0=min(c.ax,c.bx)-far,x1=max(c.ax,c.bx)+far,z0=min(c.az,c.bz)-far,z1=max(c.az,c.bz)+far
+  u.line.value.set(c.ax,c.az,c.bx,c.bz);u.info.value.set(c.r,c.lip,0,0)
+  if(c.lip>.02)part(raw,x0,z0,x1,z1,0,lift)
+  part(raw,x0,z0,x1,z1,0,dig);part(out,x0,z0,x1,z1,2,slope)
+  let gone=0
+  for(let j=max(0,Math.floor(z0-site.z0));j<=min(h-1,z1-site.z0);j++)for(let i=max(0,Math.floor(x0-site.x0));i<=min(w-1,x1-site.x0);i++){
+   const q=cut(site.x0+i+.5,site.z0+j+.5,c),k=j*w+i,was=grid[k];grid[k]=min(max(was,q.high),q.low);gone+=max(0,was-grid[k])
+  }
+  return gone
+ }
+ // All the snow is back where the plough left it.
+ function heal(){if(!used)return false;used=false;grid.set(first);copy.uniforms.from.value=kept.texture;pass(R,copy,raw);pass(R,slope,out);return true}
+ return {carve,heal}
 }

@@ -41,7 +41,9 @@ export function outskirts({kit,coarse,at,plan}){
    const y=layer?1.12:at(x,z)*.5-.03;rows.push([x,y,z,a+PI/2*(layer||a?0:0),1])
    if(!bales.some(b=>b[2]>layer&&hypot(b[0]-x,b[1]-z)<1))tops.push([x,y,z,a,1])
   }
-  kit.repeat(roll,rows,{tones:[0xf2f4f2,0xeef1ee,0xf2f4f2,0xdfe9df,0xf2f4f2,0xf0f0ea]});kit.repeat(hat,tops,{cast:false})
+  // Heavy, but they roll when they are hit. The snow on top goes along.
+  const from=kit.things.length;kit.scatter(roll,rows,{kind:'bale',mass:230,hold:1.4,grip:.5,bounce:.08,drag:.1,round:.6,boxes:[[0,.6,0,.6,.58,.58]]},{tones:[0xf2f4f2,0xeef1ee,0xf2f4f2,0xdfe9df,0xf2f4f2,0xf0f0ea]})
+  const hats=kit.repeat(hat,tops,{cast:false});hats.frustumCulled=false;tops.forEach(([x,y,z],i)=>kit.things.slice(from).find(t=>t.x===x&&t.y===y&&t.z===z).copies.push({mesh:hats,i}))
  }
  // ── Logs beside Bygdevägen ──
  {
@@ -59,7 +61,7 @@ export function outskirts({kit,coarse,at,plan}){
    for(const s of [-1,1])for(const q of [-1.2,1.2])g.bar([s*(l/2+.05),0,q],[s*(l/2-.25),1.7,q],.06,bark,6)
   }
   // Long along the stem and thin across it.
-  const m=kit.repeat(log,rows.map(r=>r.slice(0,7)),{cast:true}),M=new T.Matrix4,S=new T.Matrix4
+  const m=kit.logs=kit.repeat(log,rows.map(r=>r.slice(0,7)),{cast:true}),M=new T.Matrix4,S=new T.Matrix4
   rows.forEach((r,i)=>{m.getMatrixAt(i,M);m.setMatrixAt(i,M.multiply(S.makeScale(r[7],r[7],r[8])))});m.instanceMatrix.needsUpdate=true
  }
  // ── The hunting tower, with nobody in it ──
@@ -101,9 +103,9 @@ export function outskirts({kit,coarse,at,plan}){
   for(const [a,b,c,d] of walls){
    const l=hypot(c-a,d-b),n=Math.round(l/.42),ux=(c-a)/l,uz=(d-b)/l
    for(let i=0;i<=n;i++)for(let j=0;j<2;j++){const t=i/n*l,o=(j-.5)*.30+.1*(rand()-.5),x=a+ux*t-uz*o,z=b+uz*t+ux*o;run[(i+j)%3].push([x,at(x,z)*.4+.02+(j+i)%2*.26,z,rand()*7,.26+.12*rand()])}
-   for(let q=0;q<l;q+=6){const m=min(3,(l-q)/2),x=a+ux*(q+m),z=b+uz*(q+m);kit.at(x,at(x,z)*.4+.46,z,atan2(-uz,ux)).cap(0,0,0,m*2,.74,.26,{nz:4,cell:.5})}
+   for(let q=0;q<l;q+=2){const m=min(1,(l-q)/2),x=a+ux*(q+m),z=b+uz*(q+m);kit.at(x,at(x,z)*.4+.46,z,atan2(-uz,ux)).pliant({id:'wallcap'},g=>g.cap(0,0,0,m*2+.06,.74,.26,{nz:4,cell:.5}))}
   }
-  run.forEach((l,i)=>kit.repeat(pebbles[i],l,{cast:false,fine:true,near:coarse?36:70,most:coarse?60:150}))
+  kit.stones=run.map((l,i)=>kit.repeat(pebbles[i],l,{cast:false,fine:true,near:coarse?36:70,most:coarse?60:150}))
  }
  // ── Pole fences: slanting poles between pairs of stakes, tied with withies ──
  {
@@ -121,9 +123,10 @@ export function outskirts({kit,coarse,at,plan}){
   for(let i=0;i<l/.17;i++)g.box(0,.46,-i*.17,1.3,.04,.15,wood,{r:0,ry:.02*(rand()-.5)});for(const s of [-1,1]){g.box(s*.5,.4,-l/2,.09,.12,l,grey);for(let i=0;i<4;i++)g.cyl(s*.62,.35,-.5-i*(l-1)/3,.065,1.1,bark,{n:7}).cap(s*.62,.9,-.5-i*(l-1)/3,.16,.16,.09,{nx:2,nz:2})}
   g.cap(.1,.48,-l/2+.6,1.1,l-1.8,.16,{nx:4,nz:14});for(const s of [-1,1])g.bar([s*.2,-.1,-l-.06],[s*.2,1.2,-l+.02],.025,P.zinc,6);for(let i=0;i<3;i++)g.bar([-.2,.1+i*.3,-l-.05],[.2,.1+i*.3,-l-.05],.02,P.zinc,6)
   // Upside down on two trestles.
-  const b=kit.at(x+4.6,at(x+4.6,z+2.4)*.5,z+2.4,.5),hull=paint(0x3e6a78,.5),rows=[]
+  const hull=paint(0x3e6a78,.5),rows=[]
   for(let i=0;i<=12;i++){const t=i/12*2-1,w=t>0?.64*(1-t**2.3)**.8+.012:.64-.17*t*t,h=.40*(1-.30*max(0,t)**2),lift=.10*max(0,t)**3;rows.push(Array.from({length:11},(_,j)=>{const q=j/10*2-1;return [q*w,.33-lift+h*(1-abs(q)**2.6),t*1.95+.16*max(0,t)*(1-abs(q))]}))}
-  rows.unshift(rows[0].map(([x,,z])=>[x*.96,.33,z]));b.sheet(rows,hull,{flip:true});for(const q of [.35,.62,.84])for(const s of [-1,1])b.fine().tube(rows.slice(1).map(r=>{const k=5+s*5*q,i=Math.floor(k),f=k-i,A=r[i],B=r[min(10,i+1)];return [0,1,2].map(n=>A[n]+(B[n]-A[n])*f+(n===1?.006:0))}),.011,paint(0x2f5562,.5),{n:4,step:1});b.fine(false);for(const q of [-1.1,1.1])b.box(0,.17,q,1.2,.34,.12,grey);b.bar([0,.77,-1.6],[0,.77,1.6],.022,wood,5);b.cap(0,.665,-.25,.80,2.7,.20,{nx:7,nz:12,over:.10});b.bar([-.95,.06,-1.4],[-.78,.12,1.3],.022,fresh,5)
+  rows.unshift(rows[0].map(([x,,z])=>[x*.96,.33,z]))
+  kit.at(x+4.6,at(x+4.6,z+2.4)*.5,z+2.4,.5).loose({kind:'boat',mass:95,hold:1,grip:.28,wood:1,boxes:[[0,.52,0,.6,.19,1.9],[0,.17,-1.1,.6,.17,.06],[0,.17,1.1,.6,.17,.06]]},b=>{b.sheet(rows,hull,{flip:true});for(const q of [.35,.62,.84])for(const s of [-1,1])b.fine().tube(rows.slice(1).map(r=>{const k=5+s*5*q,i=Math.floor(k),f=k-i,A=r[i],B=r[min(10,i+1)];return [0,1,2].map(n=>A[n]+(B[n]-A[n])*f+(n===1?.006:0))}),.011,paint(0x2f5562,.5),{n:4,step:1});b.fine(false);for(const q of [-1.1,1.1])b.box(0,.17,q,1.2,.34,.12,grey);b.bar([0,.77,-1.6],[0,.77,1.6],.022,wood,5);b.cap(0,.665,-.25,.80,2.7,.20,{nx:7,nz:12,over:.10});b.bar([-.95,.06,-1.4],[-.78,.12,1.3],.022,fresh,5)})
  }
  // ── All that a man needs on the ice ──
  {

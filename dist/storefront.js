@@ -1,6 +1,6 @@
 import {cityGross,hours,pharmacy,sportia,recycling,postbox,offers} from './retail.js'
 import {paint,paints as P,lettering} from './yardkit.js'
-import {halls,doorways} from './site.js'
+import {halls,doorways,shopRails} from './site.js'
 import {canopyBars,dockLamps,wallLamps} from './yardlight.js'
 
 // The shopping centre itself: a glazed front between two orange portals, sheet
@@ -194,7 +194,7 @@ export function storefront({kit,rooms,coarse}){
   b.cap(0,.47,0,1.74,.42,.1,{cell:.16,over:.02})
   })
  }
- for(const [a,b] of [[7.5,20.5],[22.5,31],[36,46],[48,53]]){
+ for(const [a,b] of shopRails){
   const n=Math.round((b-a)/.55),part=i=>a+(b-a)*i/n
   for(let i=0;i<n;i++)kit.at(0,0,0).at(part(i+.5),0,front+4.1).pliant({id:'rail',soft:.4},g=>{const l=(b-a)/n/2;for(const y of [.5,1])g.bar([-l,y,0],[l,y,0],y>.8?.028:.02,P.zinc,8)})
   for(let x=a;x<=b+.01;x+=(b-a)/Math.round((b-a)/1.7))kit.at(x,0,front+4.1).pliant({id:'rail',soft:.4},g=>{g.cyl(0,.56,0,.026,.96,P.zinc,{n:8});g.fine().cyl(0,.17,0,.07,.02,P.zinc).cap(0,1.02,0,.09,.09,.05,{nx:2,nz:2,over:.01})})
