@@ -62,3 +62,36 @@ export function sidewallBand(){
  g.computeVertexNormals()
  return g
 }
+
+// CPU renderer. Each pitch has two sloping groove faces and one tread
+// block per half. Join the four shoulder samples to one sidewall segment
+// so the extra detail stays on the contact patch (864 triangles per tyre).
+export function softwareTyre(){
+ const positions=[],indices=[],n=24,step=2*Math.PI/n,shoulder=.082,phase=[0,.12,.88,1]
+ const point=(x,r,t)=>positions.push(x,r*Math.cos(t),r*Math.sin(t))/3-1
+ for(const s of [-1,1]){
+  const face=(a,b,c)=>s>0?indices.push(a,b,c):indices.push(c,b,a)
+  const quad=(a,b,c,d)=>{face(a,b,c);face(a,c,d)}
+  const lean=shoulder*2.35
+  const side=[11,9,7,3,0].map(j=>{
+   const [x,r]=wall[j]
+   return Array.from({length:n},(_,i)=>point(s*x,r,i*step+lean))
+  })
+  for(let i=0;i<n;i++){
+   const j=(i+1)%n
+   for(let k=1;k<side.length;k++)quad(side[k-1][i],side[k-1][j],side[k][j],side[k][i])
+   const sample=(x,k)=>point(s*x,crown(x)-(k===0||k===3?depth:0),
+    (i+phase[k])*step+x*2.35)
+   const [a,b,c,d]=phase.map((_,k)=>sample(shoulder,k)),u=side[0][i],v=side[0][j]
+   face(a,b,u);quad(b,c,v,u);face(c,d,v)
+   // Duplicate the crease vertices so lighting distinguishes each cut.
+   for(let k=0;k<3;k++)quad(sample(0,k),sample(0,k+1),sample(shoulder,k+1),sample(shoulder,k))
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ // The CPU batches the tyre with other indexed, untextured rubber fittings.
+ g.setAttribute('uv',new T.BufferAttribute(new Float32Array(positions.length/3*2),2))
+ g.setIndex(indices);g.computeVertexNormals()
+ return g
+}

@@ -1,5 +1,7 @@
 # Alla 20 bilar i Bre’ställ
 
+Bilderna här visar genomgången fram till version 52. Se [version 53 med uppdaterade överhäng, hjulhus och dörrhandtag](karossmatt.md) för de senaste ändringarna.
+
 De två första kolumnerna visar samma bil från samma kameravinkel i [den förra versionen](https://github.com/patrikmh/brestall/commit/e990930625e0952b9f0185b8a8977320d0174dcf) och efter genomgången. De två sista visar den uppdaterade bilen i profil och snett bakifrån. Bilderna kommer från spelets CPU-renderare. Öppna en bild i full storlek för att se lyktglas, fälgar och fönsterlister.
 
 ## De nio nya vinterbilarna

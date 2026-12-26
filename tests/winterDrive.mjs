@@ -138,6 +138,26 @@ for(const trim of [0,1,2]){
  }
  assert.equal(unit.takePop()+unit.pressure+unit.spool,0)
 }
+// Lamp state follows transmitted regeneration, not pedal position alone.
+for(const id of [2026,1036]){
+ const car=new Chassis(id,winterModels[id])
+ const pedal=(throttle,speed=14,grip=1)=>{
+  for(let i=0;i<60;i++){
+   car.rack(1/120,0,false,true,speed)
+   car.step(1/120,speed,0,0,0,0,1,()=>grip,throttle,0,0,false,false,false,0)
+   assert.ok(Number.isFinite(car.ax))
+  }
+  return car.regenLights
+ }
+ assert.equal(pedal(1),false)
+ assert.equal(pedal(0),id===2026)
+ assert.equal(pedal(.5),false)
+ assert.equal(pedal(0,14,0),false)
+ assert.equal(pedal(0,.5),false)
+ pedal(0)
+ car.reset()
+ assert.equal(car.regenLights,false)
+}
 assert.equal(loopFor(2026),null)
 motor.set({model:2026,rpm:0,throttle:0,trim:0,ignition:true,pop:1})
 assert.equal(motor.bang,0);assert.equal(motor.engine.start.on,false)

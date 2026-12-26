@@ -6,7 +6,7 @@ import {winterOrder} from './winterModels.js'
 // native/cards.mjs renders the two sets independently.
 export const order=[745,244,245,744,144,145,544,940,945,850,855],W=520,H=208
 const original={ids:order,url:new URL('./art/garage.webp',import.meta.url),pending:new Map}
-const additions={ids:winterOrder,url:new URL('./art/winter-garage.webp',import.meta.url),pending:new Map}
+const additions={ids:winterOrder,url:new URL('./art/winter-garage.webp?v=53',import.meta.url),pending:new Map}
 export function paintCard(canvas,model,colour){
  if(!canvas.getContext||typeof Image==='undefined')return
  const page=winterOrder.includes(model)?additions:original

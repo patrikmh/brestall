@@ -12,7 +12,7 @@ import {lacquer,setPigment,trimFinish,glazing,roofEdge,updatePatina} from './lac
 import {makeLampRig,rearLens} from './lamps.js'
 import {finishRegistration} from './registration.js'
 import {cabin,seatDriver,ninetiesCabin} from './cabin.js'
-import {winterTyre,sidewallBand} from './tyres.js'
+import {winterTyre,softwareTyre,sidewallBand} from './tyres.js'
 import {windSheets} from './spindrift.js'
 import {createTrials,trials} from './trials.js'
 import {sprayedLines,springPoles} from './courses.js'
@@ -47,7 +47,7 @@ import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
 import {prepareWorld} from './visibility.js'
-import {variants,calibrate,halfTrack,stripRise,archLift} from './coachwork.js'
+import {variants,calibrate,halfTrack,stripRise,archLift,wingSection,wheelHousings} from './coachwork.js'
 import {chase} from './optics.js'
 import {parkFleet,MIRROR} from './fleet.js'
 import {cast} from './wild.js'
@@ -420,7 +420,8 @@ function build(model,color){
   if(a<0)zlist.push(-.89,-.63,-.44,-.21,0,.25,.58,.82)
  }
  zlist.push(1.94,2.134,2.178,2.195,2.241,2.29,2.324,2.337)
- function sideX(h){return width-(old?.028:.018)*Math.pow((h-.649)*3.1,2)-.018*Math.pow(max(0,(.449-h)*4.45),2)}
+ const sideX=h=>wingSection(old,width,h)
+ wheelHousings({body,model,spec,loft,rounded,gap,rubber,old,width})
  function panel(z,s){
   let q=abs(abs(z)-ax),low=q>.3681?.277+.075*cl((z-ax-.39)/.44,0,1):.317+Math.sqrt(max(0,.368**2-q*q))
   low+=archLift(old,q/.368)
@@ -442,13 +443,6 @@ function build(model,color){
      let h=.317+r*sin(q)+archLift(old,cos(q));return [s*(sideX(h)+off),h,a+r*cos(q)]}))
    }
    loft(body,rings,paint)
-   const liner=Array.from({length:39},(_,i)=>{
-    const t=i*pi/38,h=.317+.36*sin(t)+archLift(old,cos(t)),q=a+.36*cos(t)
-    return [[s*.548,h-.024,q],[s*.782,h-.012,q],[s*(sideX(h)-.002),h,q]]
-   })
-   loft(body,liner,gap)
-   // The inner wall ends at the floor, clear of the road and tyre.
-   loft(body,liner.map(([[x,y,z]])=>[[x,y,z],[s*.48,y,z],[s*.48,.245,z]]),gap)
   }
   estateStrips({body,s,old,wagon,fw,b,c,ax,loft,bright,alloy,gap,mould})
   rounded(body,s*.845,.273,0,.048,.061,2*ax-.742,rubber)
@@ -729,7 +723,7 @@ function build(model,color){
   }
  }
  // Lower body, inset licence plate and bumper corners.
- rounded(body,0,.424,.018,1.48,.33,4.59,rubber,.062);rounded(body,0,.493,2.321,1.506,.04,.063,paint,.009);rounded(body,0,.506,-2.334,1.572,.053,.079,paint,.009)
+ rounded(body,0,.493,2.321,1.506,.04,.063,paint,.009);rounded(body,0,.506,-2.334,1.572,.053,.079,paint,.009)
  rounded(body,0,.655,-2.262,1.652,.351,.159,paint,.043,2)
  rounded(body,0,.68,wagon?2.213:old?2.209:2.245,1.672,wagon?.45:.425,.166,paint,.036,2)
  if(wagon){
@@ -915,7 +909,7 @@ function build(model,color){
   rounded(body,pipeSide*.319,.274,1.988,.516,.117,.336,mould,.052)
   if(R.isWebGLRenderer){
    for(const s of [-1,1]){
-    rounded(body,s*.565,.229,0,.083,.086,2*ax-.104,rubber,.014)
+    rounded(body,s*.565,.229,.16,.083,.086,2*ax-.424,rubber,.014)
     rounded(body,s*.79,.245,0,.018,.046,2*ax-.753,mould,.006)
     if(old){
      rounded(body,s*.87,.322,0,.016,.009,2*ax-.766,alloy,.003)
@@ -1000,7 +994,7 @@ function build(model,color){
  // The painted PV rims follow the selected colour, with a satin finish.
  const coat=model===544?std(color,.43,.21,{side:T.DoubleSide,envMapIntensity:1.04}):null
  if(coat){coat.color=paint.color;coat.userData.shared=true}
- const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
+ const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):softwareTyre(),band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
   wheel.scale.set(winter||modern ? spec.tyre/.2234 : vintage ? .785 : old ? .896 : .932,spec.rolling/.323,spec.rolling/.323)
@@ -1009,12 +1003,7 @@ function build(model,color){
   let N=R.isWebGLRenderer?(isTouch?28:40):24
   let rim=(r,d,m,q=0)=>{let a=cyl(wheel,s*q,0,0,r,d,m,N);a.rotation.z=pi/2}
   let tor=(r,d,m,q)=>{let a=mesh(wheel,new T.TorusGeometry(r,d,isTouch?4:6,N),m,s*q,0,0);a.rotation.y=pi/2}
-  if(tyreShape)mesh(wheel,tyreShape,rubber).rotation.x=s*.13+z
-  else{
-   rim(.322,modern?.082:.145,rubber)
-   for(let i of [-1,1])tor(.283,.039,rubber,i*.064)
-   rim(.269,modern?.092:.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
-  }
+  mesh(wheel,tyreShape,rubber).rotation.x=s*.13+z
   let stamped=model===745||model===244,classic=model===244
   if(!vintage&&!modern&&!winter){
    rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
@@ -1633,7 +1622,7 @@ dashCanvas.onclick=e=>{
 function updateBeams(dt){
  flash=indicatorPhase()
  const blink=lampRig.update(body,tails,x,z,sin(yaw),cos(yaw),cam.position,dt,
-  footBrake||(playing&&handbrake()),reverse,flash,!!film)
+  footBrake||(playing&&(handbrake()||chassis.regenLights)),reverse,flash,!!film)
  for(let i=0;i<2;i++){
   const m=rearIndicators[i],lit=max(0,blink*(i*2-1))
   // Older amber glass is dark when the filament is cold.
