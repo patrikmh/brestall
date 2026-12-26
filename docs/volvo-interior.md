@@ -1,8 +1,8 @@
 # Förarplatsen i Bre’ställ
 
-[Alla elva kupéer i samma bild](volvo-forarplats.webp) · [Karosser och yttermått](volvo-karosser.md) · [Tidigare underlag för förarplatsen](forarplats.md)
+[Alla elva kupéer i samma bild](volvo-forarplats.webp) · [Närbilder av instrument och mittpaneler](volvo-reglage.webp) · [Karosser och yttermått](volvo-karosser.md) · [Tidigare underlag för förarplatsen](forarplats.md)
 
-Tryck på **C** eller kameraknappen tills **Förarplats** visas. Nästa läge, **Vid rutan**, flyttar ögonen närmare glaset. Jämför i dagsljus med ratten rakt fram och växla sedan till kväll för att se instrumentbelysningen. Bildbladet bygger på spelets geometri med förenklat ljus och en neutral bakgrund. Det återger inte speglar, väder eller väg i realtid.
+Tryck på **C** eller kameraknappen tills **Förarplats** visas. Nästa läge, **Vid rutan**, flyttar ögonen närmare glaset. Jämför i dagsljus med ratten rakt fram och växla sedan till kväll för att se instrumentbelysningen. Bildbladen bygger på spelets geometri med förenklat ljus och en neutral bakgrund. De återger inte speglar, väder eller väg i realtid.
 
 ## Mått i de körbara bilarna
 
@@ -47,7 +47,7 @@ Jämför Volvos ritningar i [144, TP 756, s. 6–12](https://www.240.se/litterat
 
 ## Volvo 940/945 GLE och 850/855 GLT, 1994–95
 
-Sedan och kombi delar förarplats inom respektive modellserie. Utrustningen varierar med bland annat marknad och tillverkningsdatum. Instruktionsböckerna nedan är nordamerikanska. Använd dem för placering och funktion, och jämför skalorna med de europeiska bilderna.
+Sedan och kombi har samma grundpanel inom respektive modellserie. Kombin har ett extra reglage på torkarspaken. Utrustningen varierar med bland annat marknad och tillverkningsdatum. Instruktionsböckerna nedan är nordamerikanska. Använd dem för placering och funktion, och jämför skalorna med de europeiska bilderna.
 
 | Modell | Fotografier | Detaljer från förarplatsen |
 |---|---|---|
@@ -60,8 +60,52 @@ Sedan och kombi delar förarplats inom respektive modellserie. Utrustningen vari
 
 **Växelväljare.** På 940 och 945 används P R N D 2 1 enligt [instruktionsbokens beskrivning av lägena](https://manuals.plus/m/5453708c51371dc2f5d11c2a7957416177329a3f498c8560ea3e60da6add65d8.pdf#page=113) och [bilden av en 940 från 1994](https://volvoforums.com/forum/attachments/volvo-240-740-940-12/9161d1375395774-replacing-shifter-light-94-940-sedan-wp_000540.jpg). Bokens efterföljande stycke om spärren har motstridiga beteckningar. För 850 och 855 används [P R N D 3 L](https://volvotips.com/brochures/850/Volvo-850-MY95-US-Canada-owners-manual.pdf#page=137) med [programknapparna till vänster om spaken](https://www.planetcarsz.com/img/carros/galeria/2022/11/volvo-850-t5-r-1994-14-20221102084530-1600x1067.jpg). I spelet rör sig automatväljaren mellan D och R. Övriga lägen och programknappar är visuella detaljer.
 
+## Detaljgranskning från förarstolen
+
+[Närbilderna](volvo-reglage.webp) visar instrument och mittpanel i ett utförande per serie. I spelet rör sig hastighetsband, visare, blinkersspak och vindrutetorkare. Radio, värmereglage, elhissknappar och bakrutetorkarens reglage är modellerade detaljer utan egen manövrering. Panelernas djup, radier, knappstorlekar och spakarnas utslag är bildtolkningar.
+
+### PV544 och 140-serien
+
+**PV544.** [Volvos PV-broschyr, bild 5](https://www.solhem9.se/Broschyrbank_ovrigt_2013/Volvo_PV_544.pdf#page=5) visar signalringen, instrumentbrädans lister och täckplåten för radion. [Närbilden på instrumentet](https://d2q01ftr6ua4w.cloudfront.net/assets/images/e5c52ccb0a0202239e183493af44a2eafb1f918a.jpeg?t=1614618849) visar en röd markering vid 50, bränsle- och temperaturfälten samt bokstäverna på den ribbade listen. I spelet ligger markeringen kvar vid 50 km/h när det röda hastighetsbandet rör sig.
+
+**144 och 145.** Volvos svenska instruktionsböcker [TP 756 för 142/144](https://www.240.se/litteratur/tp756.pdf#page=8) och [TP 764 för 145](https://www.240.se/litteratur/tp764.pdf#page=8), tryckta s. 6–12, visar de separata dragreglagen till vänster, värmerullarna med röda band, den räfflade rattdynan, motorhuvslåset och friskluftsreglagen. Kombin har ett extra reglage för bakrutetorkaren. Radion är ett valt tillbehör i spelet. Handböckernas översiktsbilder visar den tomma radioplatsen. Paneldjup, smådetaljernas mått och reglagens lägen är uppskattade från bilderna.
+
+### 244 och 245
+
+[Instruktionsboken för 1987, bild 57663](https://www.240.se/litteratur/tp2730.pdf#page=6) visar stående signalplattor, tändningslås till höger och den separata bälteslampan på mittpanelen. Märket på ritningen sitter i mitten. Spelets placering nere till höger följer [fotot av en 240 från 1987](https://cdn.lesanciennes.com/0/8/08d10cd7dc66a943c7b1484fb61772d8.jpg). Jämför [mittutsläppens galler och reglage](https://www.240.se/litteratur/tp2730.pdf#page=8), [kontrollamporna för choke, trasig glödlampa och urkopplad överväxel](https://www.240.se/litteratur/tp2730.pdf#page=10) samt [värmepanelens länkarmar och fläktvred](https://www.240.se/litteratur/tp2730.pdf#page=22). De tre extra symbolerna är tryckta detaljer.
+
+### 744 och 745
+
+[Volvos 1987-broschyr, s. 16–17](https://autocatalogarchive.com/wp-content/uploads/2021/06/Volvo-740-1987-NL.pdf#page=14) visar liggande signalplattor, ytterställda tumhjul, luftfördelningens två kilar, röd värmeskala och en separat fembandsutjämnare intill tändaren. [Närbild av EQ-2111](https://allumsimports.com/products/volvo-240-740-940-960-factory-equilizer-eq-2111). För de runda sidomätarna och lampornas gruppering användes även [ett VDO-instrument](https://volvo-parts.org.uk/volvo-740-vdo-instrument-cluster-dashboard-binnacle-not-yazaki/) och [en 740 GLE från 1988](https://collectingcars.com/for-sale/1988-volvo-740-gle). Dessa två har mph-skala. Spelet behåller km/h från 1987 års broschyr. Exakta kontrollampor och radioutrustning varierar mellan marknader och årsmodeller.
+
+### 940, 945, 850 och 855
+
+**Detaljer på 940 och 945.** [Det metriska instrumentet](https://www.pixelfehler-hh.de/en/products/volvo-940-960-tacho-reparatur-zeigerausfall-kombiinstrument) visar 10 km/h mellan skalstrecken, siffror med 20 km/h mellanrum och rak nederkant under hastighetsmätaren. [SRS-kåpan](https://www.partsbit.com/cars_parts/p1366698-airbag-fahrer-volvo-940-ii-kombi-945-3543982-7099946.html) har bred nederdel. [Mittpanelen på 1994 års bil](https://psauction.com/item/view/732971/volvo-940-td-se-1994) ligger till grund för valet av manuell AC med två separata tryckknappar för återcirkulation och AC OFF. Se även [förvaringsfacket under radion](https://www.americanmotors-oc.com/pre-owned-cars/detail/1994-Volvo-940/608554).
+
+**Detaljer på 850 och 855.** [VDO-instrumentet 9442045](https://auto-lackner.de/tachokombi-tacho-cockpit-kombiinstrument-volvo-850-ls-2-0-bj-1996-9442045.html) visar tre öppningar med plan nederkant, reservmarkering, två svarta knappar intill hastighetsmätaren och urpanelens inramning. Fotot visar en del från 1996. [Fyrekrad SRS-ratt från 1995](https://www.carandclassic.com/make-an-offer/1995-volvo-850-t5r-nRLwK8) och [mittkonsol med ECC](https://www.carandclassic.com/auctions/1995-volvo-850-t5r-automatic-8E7yWn) styr formen på ekrarna, den rektangulära Volvo-brickan och knapparna under temperaturvreden. Proportionerna är uppskattade från foton. Utrustningen varierade mellan bilar.
+
+### Rattspakar och dörrsidor
+
+- På PV och 140 följer delningslisten mellan ventilationsrutan och den vevbara sidorutan motsvarande list på karossen. Låsvredet sitter på insidan. På 145 kan ratten skymma dragknappen för bakrutetorkaren när hjulen står rakt.
+- På 240 visar instruktionsboken [blinkersspaken](https://www.240.se/litteratur/tp2730.pdf#page=13) och [skilda torkarspakar för sedan och kombi](https://www.240.se/litteratur/tp2730.pdf#page=14). Dörrens högtalare och list följer [en 240 från 1987](https://collectingcars.com/for-sale/1987-volvo-240-b230k). Fönstervevens läge under högtalaren och det sneda draghandtaget bygger på [en dörrsida från 1988](https://i.ebayimg.com/images/g/K0gAAOSwNXtlwnhY/s-l1200.jpg) och [en 245 från 1985](https://topclassiccarsforsale.com/uploads/photoalbum/1985-volvo-240-wagon-11.jpg).
+- 740 och 940 har i spelet elhissreglage på förarens armstöd, sidodefroster och stående ribbor på högtalargallret. Jämför [740 GLE](https://classiccardb.com/uploads/postfotos/1987-volvo-740-gle-sedan-4-door-23l-no-reserve-8.JPG), [940 med dörrsidan monterad](https://volvoforums.com/forum/volvo-240-740-940-12/94-volvo-door-panel-replacement-82445/) och [gallret på 940](https://enthuno-mori.com/volvo/20240326volvo/big/b31.jpg).
+- På 850 sitter öppningshandtaget nedsänkt i armstödet. Jämför [dörrens uppbyggnad](https://www.matthewsvolvosite.com/850-door-panel-removal-pics/) och [klädsel, galler och ficka](https://i.ebayimg.com/images/g/7VEAAOSwKoBjVDFu/s-l1200.jpg).
+- På 245, 745, 945 och 855 finns ett räfflat reglage och en spolknapp längst ut på höger spak. Se även [940-bokens teckning](https://manuals.plus/m/5453708c51371dc2f5d11c2a7957416177329a3f498c8560ea3e60da6add65d8.pdf#page=68) och [850, avsnitt 1:10](https://volvotips.com/brochures/850/Volvo-850-MY95-US-Canada-owners-manual.pdf). Formen är förenklad, särskilt på 745 där underlaget är tunnare.
+
+### Val av radio
+
+| Serie | Förebild för panelen |
+|---|---|
+| 240 | [1986 års tillbehörskatalog](https://240.se/litteratur/volvokatalog6-86.pdf) med CR-308 och tre frekvensskalor under kassettluckan. |
+| 740 | [1987 års broschyr](https://autocatalogarchive.com/wp-content/uploads/2021/06/Volvo-740-1987-NL.pdf#page=15) med display till vänster om stationsknapparna och en separat fembandsutjämnare. |
+| 940 | [CR-814 i instruktionsboken](https://manuals.plus/m/5453708c51371dc2f5d11c2a7957416177329a3f498c8560ea3e60da6add65d8.pdf#page=20). Knapprader och display skiljer sig från 740. |
+| 850 | [SC-710 i avsnitt 1:25–26](https://volvotips.com/brochures/850/Volvo-850-MY95-US-Canada-owners-manual.pdf) och [närbild av fronten](https://i.ebayimg.com/images/g/w9oAAOSwBh1mTQip/s-l1200.jpg). Dubbel höjd med kassett och display ovanför knapparna. |
+
 ## Kontroll i spelet
 
+- Kör långsamt från stillastående i PV och 140. Det röda bandet ska börja vid noll. På PV ska märket vid 50 ligga kvar när bandet passerar.
+- Prova **Q** och **E**. Spaken ska ligga kvar mellan blinkningarna och återgå till mitten när du trycker på samma knapp igen.
+- Växla till en annan bil mitt i ett torkarslag. Den nya bilens torkare och temperaturmätare ska ha egna lägen.
 - Välj 145 och leta efter den extra dragknappen för bakrutetorkaren. Byt till 144 och jämför. Backa och se markeringen i nederkant på instrumentet flytta sig från D till R.
 - Tänd helljuset, blinka och dra åt handbromsen. På 140-serien och PV används en gemensam blinkerslampa. Nyare bilar har separata pilar.
 - Byt mellan 244 och 245 och sedan mellan 744 och 745. Rattens diameter ska vara densamma inom varje par även när panelhöjd och klädsel skiljer sig.

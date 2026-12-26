@@ -24,7 +24,7 @@ for(const coarse of [false,true]){
   const nose=part(-1.6),tail=part(1.6);tail.layers.mask=4
   const name=model+(boost?' turbo':diesel?' diesel':'');words.length=0
   cockpit.enter(body,{color:0x803020,boost,diesel})
-  const {root,needles,slides,lamps,rs,odo,screen,selector,lcd}=cockpit.current
+  const {root,needles,slides,lamps,rs,odo,screen,selector,lcd,stalks}=cockpit.current
   assert.equal(nose.layers.mask,0);assert.equal(tail.layers.mask,0)
   assert.equal(body.children.filter(o=>o.userData.source).length,1,name+': only the bonnet is seen through the glass')
   // Nothing may be broken, and the head must have room.
@@ -84,10 +84,35 @@ for(const coarse of [false,true]){
   }
   const state={kmh:0,rpm:900,bar:0,hour:15.5,wheel:0,km:186244,trip:1.26,hand:false,high:false,flash:0,cold:-6,snowing:0}
   const hand=read=>needles.find(n=>n.read===read)?.arm.rotation.z??slides.find(s=>s.read===read)?.mesh.position.x
-  cockpit.update(0,state);const still=hand('kmh');cockpit.update(0,{...state,kmh:100,wheel:1.3,high:true,flash:-1})
+  assert.equal(cockpit.current.warm,.02,name+' starts with its own cold engine')
+  assert.equal(screen.sweep,0,name+' starts with parked wipers')
+  assert.equal(!!stalks.wiper,model>200&&model!==544,name+' wiper stalk')
+  for(const [radio,modelsWithRadio] of [['CR-308',[244,245]],['CR-814',[940,945]],['SC-710',[850,855]]]){
+   assert.equal(words.includes(radio),modelsWithRadio.includes(model),name+' '+radio)
+  }
+  cockpit.update(0,state)
+  const still=hand('kmh'),band=slides.find(q=>q.read==='kmh'&&q.shape==='band')
+  assert.equal(!!band,[544,144,145].includes(model))
+  if(band){
+   assert.equal(band.mesh.visible,false)
+   cockpit.update(0,{...state,kmh:999})
+   assert.equal(band.mesh.visible,true)
+   close(1000*band.mesh.scale.x,1000*(band.to-band.from),name+' band stops at end of scale')
+  }
+  cockpit.update(0,{...state,kmh:100,wheel:1.3,high:true,signal:-1,flash:-1})
   assert.notEqual(hand('kmh'),still,name+': the speedometer moves');assert.equal(rs.rotation.z,1.3)
   assert.ok(lamps.some(l=>l.on==='high'&&l.mesh.visible)&&lamps.some(l=>(l.on==='left'||l.on==='blink')&&l.mesh.visible))
   assert.ok(lamps.every(l=>l.on!=='right'||!l.mesh.visible))
+  const lever=stalks.signal.lever,latched=lever.rotation.z
+  assert.ok(latched>0)
+  cockpit.update(.35,{...state,signal:-1,flash:0})
+  assert.equal(lever.rotation.z,latched,name+' lever holds between flashes')
+  assert.ok(lamps.every(l=>!['blink','left','right'].includes(l.on)||!l.mesh.visible))
+  cockpit.update(.35,{...state,signal:1,flash:1})
+  assert.ok(lever.rotation.z<0)
+  assert.ok(lamps.some(l=>['blink','right'].includes(l.on)&&l.mesh.visible))
+  cockpit.update(.35,state)
+  close(lever.rotation.z,0,name+' lever released')
   assert.deepEqual(odo.list.map(d=>d.last).sort((a,b)=>a-b),[12,186244])
   assert.equal(needles.some(n=>n.read==='bar'),boost&&model!==850&&model!==855,name+': boost gauge')
   assert.equal(words.includes('Turbo'),boost&&[244,245,744,745].includes(model),name+': badge')
@@ -104,12 +129,18 @@ for(const coarse of [false,true]){
   brackets.forEach((q,i)=>close(1000*(pos[i]-q.mesh.position.x),26,'D to R'))
   cockpit.update(0,{...state,hour:23.999})
   cockpit.update(.625,{...state,hour:24,snowing:1})
+  if(stalks.wiper)close(stalks.wiper.lever.rotation.z,-.12,'wiper lever engaged')
   if(lcd)assert.equal(lcd.minute,0)
   if(selector)assert.equal(selector.handle.position.z,drive)
   for(const n of needles)if(['hours','minutes'].includes(n.read))close(n.arm.rotation.z,0,'midnight')
   for(const g of screen.arms)close((g.rotation.z-screen.start)*180/Math.PI,travel,'full sweep')
   cockpit.update(.625,state)
   for(const g of screen.arms)close(g.rotation.z,screen.start,'wipers parked')
+  if(stalks.wiper)close(stalks.wiper.lever.rotation.z,0,'wiper lever released')
+  // Leave one car mid-stroke. Its neighbour must start with the blades down.
+  cockpit.update(.25,{...state,snowing:2})
+  assert.ok(screen.sweep>0&&cockpit.current.warm>.02)
+  if(stalks.wiper)close(stalks.wiper.lever.rotation.z,-.22,'wiper lever fast')
   cockpit.leave()
   assert.equal(nose.layers.mask,1);assert.equal(tail.layers.mask,4);assert.equal(root.visible,false)
   assert.equal(body.children.filter(o=>o.userData.source).length,0)

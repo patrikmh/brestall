@@ -1,4 +1,4 @@
-import {Group,CylinderGeometry} from './three.module.js'
+import {Group} from './three.module.js'
 import {Kit,scale} from './fittings.js'
 
 // What the driver has in front of him in each of the cars, measured from
@@ -41,30 +41,142 @@ function wing(k,sheet,x,y,z,r,turn=0,{collar=true}={}){
   k.box('hard',0xe9ebe6,0,r*.55,.0238,.0013,r*.72,.0006)
  })
 }
+// The receivers are drawn in mm from the top left of each faceplate.
+// Caps, thumb sliders and tape doors sit in front of the printed fascia.
 function radio(k,sheet,x,y,z,w,h,kind){
- k.box('hard',0x07080a,x,y,z-.02,w+.008,h+.008,.046,.003);k.box('hard',0x101215,x,y,z+.001,w,h,.008,.002)
- sheet.plate(k,w*980,h*960,7,(p,W,H)=>{
-  p.fall('#1c1e21','#0d0e10',0,0,W,H,1.5)
-  if(kind==='cr'){ // Volvo CR-xxx of the eighties: two knobs, a scale and five keys.
-   p.fill('#050607',38,5,W-76,17,1);p.text('FM',43,9.4,3.1,'#9fe0b4');p.text('AM',43,17,3.1,'#9fe0b4')
-   for(let i=0;i<8;i++){p.text(String(88+i*3),52+i*8.6,9.4,2.7,'#e9ddb0');p.text(String(6+i*1.4|0),52+i*8.6,17,2.7,'#e9ddb0')}
-   p.ink('#ff5a2c',[79,6.4,79,20.6],.7);p.fill('#07080a',38,25,W-76,13,1);p.edge('#3a3d42',40,27,W-80,9,.6,.4);p.line('#2b2e33',[44,31.5,W-44,31.5],.5);p.text('VOLVO',W/2,42,3.4,'#cfd2cd',{font:serif,wide:1.2})
-   for(let i=0;i<5;i++)p.fall('#34373c','#1a1c1f',41+i*12.4,38.6,11,1.2,.3)
-  }else if(kind==='sc'){ // SC-8xx of the nineties: a display and many small keys.
-   p.fill('#0a1210',52,18,70,13,1);p.text('FM1  P1  97.3',87,24.8,7,'#8ff0c2',{weight:700,wide:.92});p.fill('#050607',58,4,72,10,1);p.line('#23262a',[61,9,127,9],.6)
-   p.text('VOLVO',148,7,4,'#d3d6d2',{font:serif,wide:1.15});p.text('DOLBY B NR',148,13,2.1,'#8d918f')
-   for(let i=0;i<6;i++){p.fall('#33363b','#191b1e',52+i*12,34,10.6,6,.8);p.text(String(i+1),57.3+i*12,37.2,3.4,'#eef0ea')}
-   for(let i=0;i<4;i++){p.fall('#33363b','#191b1e',134,18+i*5.8,12,4.6,.7);p.text(['SCAN','SEEK','AF','TP'][i],140,20.4+i*5.8,2.2,'#dfe2dc')}
-   for(let i=0;i<4;i++){p.fall('#33363b','#191b1e',150,18+i*5.8,14,4.6,.7);p.text(['BASS','TREB','BAL','FAD'][i],157,20.4+i*5.8,2.2,'#dfe2dc')}
-   for(let i=0;i<3;i++){p.fall('#33363b','#191b1e',9+i*13,4,11,5.4,.7);p.text(['FM','AM','TAPE'][i],14.5+i*13,6.8,2.4,'#dfe2dc')}
-  }else{ // A small set of its time in the 144: a scale and three white keys.
-   p.fill('#07080a',26,5,W-52,15,.8);for(let i=0;i<9;i++)p.ink('#d8d4bd',[33+i*(W-66)/8,8,33+i*(W-66)/8,i%2?11:13],.5)
-   for(let i=0;i<5;i++)p.text(String([55,65,80,110,160][i]),33+i*(W-66)/4,16.6,3,'#d8d4bd');p.ink('#ff5a2c',[62,6,62,19],.8)
-   for(let i=0;i<3;i++){p.fill('#e9e7dc',34+i*(W-68)/3,25,(W-74)/3,9,.7);p.text(['L','M','UKV'][i],34+(i+.5)*(W-68)/3-.6,29.7,3.2,'#1a1b1c',{dark:true})}
+ const W=w*1000-4,H=h*1000-3
+ const tone=kind==='old'?'#f0d7a4':'#c4e7cd'
+ const X=u=>x+(u-W/2)*.001,Y=v=>y+(H/2-v)*.001
+ k.box('hard',0x090a0b,x,y,z-.02,w+.006,h+.006,.046,.003)
+ k.box('hard',0x1c1e21,x,y,z+.001,w,h,.008,.002)
+ function dial(u,v,r,metal=false){
+  k.at(X(u),Y(v),z+.006,0,0,0,()=>{
+   k.cyl('hard',0x070809,0,0,.001,r+.002,.003)
+   k.cyl(metal?'gloss':'hard',0x1b1d21,0,0,.008,r,.013,'z',r-.001)
+   k.cyl(metal?'dull':'hard',metal?0xb7b9b8:0x282b30,0,0,.0145,r-.0016,.001)
+   if(!metal)k.box('hard',0xc5c7bd,-r*.54,r*.52,.0151,.00085,r*.26,.00045,0,0,0,.78)
+  })
+ }
+ function key(u,v,a,b,label,sz=2.7,ivory=false){
+  k.box('hard',ivory?0xb2a687:0x151619,X(u),Y(v),z+.007,a*.001,b*.001,.005,.0007)
+  sheet.plate(k,a-.5,b-.5,5,(p,m,n)=>{
+   p.fall(ivory?'#fff5db':'#36393e',ivory?'#d1c8b3':'#17191b',0,0,m,n,.7)
+   p.edge(ivory?'#9c9484':'#0b0c0d',.25,.25,m-.5,n-.5,.6,.35)
+   p.text(label,m/2,n*.47,sz,ivory?'#202124':tone,{dark:ivory})
+  },X(u),Y(v),z+.0097)
+ }
+ function sliders(u,v,step){
+  for(const [j,label] of ['BASS','TREB','FAD'].entries()){
+   const a=u+step*j
+   k.box('hard',0x090b0d,X(a),Y(v),z+.006,.004,.014,.001)
+   k.box('hard',0x34383b,X(a),Y(v+j-1),z+.009,.0075,.004,.006,.0007)
+   k.box('hard',0xb7bcab,X(a),Y(v+j-1),z+.012,.006,.0006,.0004)
+   sheet.plate(k,9,3,5,p=>p.text(label,4.5,1.5,2,tone),X(a),Y(v-9),z+.0058)
   }
- },x,y,z+.0056)
- if(kind!=='sc')for(const s of [-1,1]){const u=x+s*(w/2-.0165);k.cyl('hard',0x0b0c0e,u,y,z+.007,.0125,.004);k.cyl(kind==='cr'?'hard':'gloss',0x1a1c1f,u,y,z+.014,.0102,.014,'z',.0092);k.cyl('dull',0xa9adaf,u,y,z+.0215,.0062,.001)}
- else k.cyl('hard',0x1b1d20,x-w/2+.021,y-.007,z+.012,.0125,.015,'z',.0112)
+ }
+ const cassette=(p,u,v,a,b)=>{
+  p.fill('#070809',u,v,a,b,1.2).edge('#4e5153',u,v,a,b,1,.4)
+  p.fall('#121315','#26282c',u+1.6,v+1.8,a-3.2,b-3.7,.7)
+  p.line('#414347',[u+2,v+b-1.6,u+a-2,v+b-1.6],.55)
+  p.text('VOLVO',u+a/2,v+b/2,4.3,'#c7c8c0',{font:serif,wide:1.16,dark:true})
+ }
+ const lcd=(p,u,v,a,b)=>{
+  p.fill('#080908',u,v,a,b,1.7)
+  p.fall('#50635b','#9bac90',u+1.3,v+1.3,a-2.6,b-2.6,.7)
+  if(p.lit){p.c.fillStyle='#809e79';p.c.fillRect(u+1.3,v+1.3,a-2.6,b-2.6)}
+  p.text('FM 1',u+a*.17,v+b*.35,b*.21,'#14231f')
+  p.text('ST',u+a*.17,v+b*.68,b*.21,'#14231f')
+  p.text('97.3',u+a*.63,v+b*.52,b*.68,'#14231f',{wide:1.12,font:'monospace'})
+ }
+ function face(draw){
+  sheet.plate(k,W,H,H>70?4.7:5.7,p=>{
+   p.fall('#232529','#121315',0,0,W,H,1.3).edge('#42454a',.6,.6,W-1.2,H-1.2,1.1,.35)
+   draw(p)
+  },x,y,z+.0056)
+ }
+ if(kind==='old'){
+  face(p=>{
+   p.fill('#07080a',26,5,W-52,15,.8)
+   for(let i=0;i<33;i++){
+    const u=33+i*(W-66)/32
+    p.ink(tone,[u,7,u,i%4?9:12],i%4?.26:.5)
+    if(i%8===0)p.text(String([55,65,80,110,160][i/8]),u,16,3.8,tone)
+   }
+   p.ink('#ff592c',[62,6,62,19],.8)
+  })
+  for(const u of [16,W-16])dial(u,20,.0095,true)
+  for(const [i,t] of ['L','M','UKV'].entries())key(W/2+(i-1)*25,29.3,23.5,10,t,3.3,true)
+ }else if(kind==='cr'){
+  // CR-308, with the three band scales below the cassette.
+  face(p=>{
+   cassette(p,37,3,74,14)
+   p.fill('#080a09',36,19,107,17,.4)
+   for(const [row,band] of ['FM','MW','LW'].entries()){
+    const v=22+row*5
+    p.text(band,41,v,2.4,tone)
+    for(let i=0;i<11;i++){
+     const a=48+i*8.6
+     if(!row||!(i%2))p.text(String([88+i*2,53+i*11,15+i*1.5][row]),a,v,2.4,'#ecdcb8')
+     p.ink(tone,[a+4,v-1,a+4,v+.6],.35)
+    }
+   }
+   p.ink('#ff5f31',[88,19,88,36],.65)
+   for(const [u,t] of [[18,'POWER   VOL'],[W-18,'TUNING']])p.text(t,u,4,2.55,tone)
+   p.text('CR-308',18,44,2.7,tone);p.text('VOLVO',W-18,44,3.3,tone,{font:serif})
+  })
+  dial(18,18,.0103);dial(W-18,18,.0103)
+  for(const [i,t] of ['◀◀','■','▶▶'].entries())key(118+i*10,10,9,11,t,2.4)
+  for(const [i,t] of ['LW','MW','FM 1','FM 2','FM 3'].entries())key(51+i*19,42,18,8,t)
+  for(const [i,t] of ['LD','REV','MTL','DNR'].entries())key(i<2?11+i*14:W-25+(i-2)*14,35,12,7,t,2.3)
+ }else if(kind==='cr700'||kind==='sc'){
+  const seven=kind==='cr700'
+  face(p=>{
+   lcd(p,36,5,45,19)
+   cassette(p,seven?31:50,29,seven?88:69,17)
+   p.text('VOL',16,4,2.6,tone);p.text('TUNING',W-17,4,2.6,tone)
+   if(seven){
+    p.text('STEREO',17,48,2.4,tone)
+    p.text('MEM',135,4,2.6,tone)
+    p.fill('#d74729',129,7,12,3,.6)
+    for(let i=0;i<4;i++)p.fill(i===1?'#e4552c':'#414341',136+i*10,30,4,1.8,.3)
+   }else{
+    p.text('CR-814',65,48,2.4,tone)
+    p.text('anti-theft',54,3,2.3,tone)
+    for(let i=0;i<3;i++)p.disc(i===0?'#d35432':'#535859',125,8+i*7,1.1)
+   }
+  })
+  dial(16,16,.0097);dial(W-17,16,.0097)
+  for(let i=0;i<6;i++)key(91+i%3*13,10+Math.floor(i/3)*11,seven?7:9,9,String(i+1),3.7)
+  if(seven){
+   for(const [i,t] of ['FM','AM'].entries())key(135,15+i*7,10,5,t,2.15)
+   key(10,36,9,13,'BAS',2.3);key(22,36,9,13,'TRE',2.3)
+  }else{
+   for(const [i,t] of ['CD','A','SCAN'].entries())key(135,8+i*7,10,5,t,2.15)
+   sliders(8,38,9);key(41,33,12,7,'◀ ▶');key(41,42,12,7,'▲')
+  }
+  for(const [i,t] of ['◀◀','▶▶','ST','DNR','RPT','EJ'].entries())
+   key(i<2?126:138+(i-2)*10,i<2?33+i*9:39,i<2||!seven?9:7,i<2||!seven?8:13,t,2.3)
+ }else{
+  // SC-710 double-height front. Pushbuttons under the cassette and LCD.
+  face(p=>{
+   cassette(p,45,6,89,22)
+   lcd(p,45,35,89,21)
+   p.text('VOLVO',76,63,4,'#d9dad2',{font:serif,wide:1.2})
+   p.text('SC-710',103,63,3.4,tone)
+   p.text('VOL / BAL',19,21,3.2,tone)
+   p.disc('#862a18',29,10,1.3)
+   p.text('PROG',155,26,2.7,tone)
+  })
+  dial(18,36,.0125);sliders(10,81,13)
+  key(15,10,18,10,'PWR',3.3)
+  key(36,16,12,16,'▲',4);key(36,33,12,8,'RND')
+  key(36,48,12,15,'CD',3.6)
+  key(145,15,12,15,'◀◀');key(160,15,12,15,'▶▶')
+  key(155,35,32,8,'<  TUNE  >',3.4)
+  key(146,49,14,15,'AUTO');key(164,49,14,15,'SEEK')
+  for(const [i,t] of ['FM 1','FM 2','AM'].entries())key(122+i*20,64,18,8,t)
+  for(let i=0;i<6;i++)key(57+i*21,82,18,19,String(i+1),4.3)
+ }
 }
 // The gate and the lever of an automatic box on the floor.
 function selector(k,sheet,{x=0,y,z,labels=['P','R','N','D','2','1'],knob='t',tilt=.2,w=.1,l=.2}){
@@ -114,7 +226,7 @@ function pedals(k,{y=.44,z,manual=false,metal=false,x=-.37}){
 // ── Steering wheels ──
 // The four-legged one of the 240 and the 740: a large pad that is wider at the
 // top, two horn keys and two legs at the bottom.
-function padWheel(k,sheet,{r=.187,grip=.0158,badge='VOLVO',airbag=false}){
+function padWheel(k,sheet,{r=.187,grip=.0158,badge='VOLVO',airbag=false,verticalKeys=false}){
  k.ring('soft',0x18191b,0,0,0,r,grip)
  // Below the thumbs the rim has a soft swelling on both sides.
  for(const s of [-1,1])k.box('soft',0x18191b,s*(r-.006),.018,0,.02,.052,.026,.009)
@@ -124,15 +236,30 @@ function padWheel(k,sheet,{r=.187,grip=.0158,badge='VOLVO',airbag=false}){
   sheet.plate(k,40,9,8,p=>{p.fill('#1f2124',0,0,40,9);p.text('VOLVO',20,4.7,6.6,'#3b3e43',{font:serif,weight:700,wide:1.25,dark:true})},0,.0225,.0419)
   sheet.plate(k,26,6,8,p=>{p.fill('#191a1d',0,0,26,6);p.text('S R S',13,3.2,4.4,'#36393d',{dark:true})},0,-.034,.0398)
  }else{
-  // The seams on both sides of the pad, and the badge in its lower corner.
-  for(const s of [-1,1])k.box('hard',0x08090a,s*.0665,-.003,.0398,.0017,.108,.0016,0,0,0,s*.05)
-  if(badge==='turbo')sheet.plate(k,30,12,9,p=>{p.fill('#0a0b0c',0,0,30,12,1);p.edge('#4a4d50',.6,.6,28.8,10.8,.8,.4);p.text('Turbo',15,6.2,8,'#f1f2ee',{weight:700})},.034,-.027,.0402)
-  else sheet.plate(k,30,9,9,p=>{p.fill('#0a0b0c',0,0,30,9,.8);p.edge('#5a5d60',.5,.5,29,8,.7,.4);p.text('VOLVO',15,4.7,6.4,'#f1f2ee',{font:serif,weight:700,wide:1.2})},.034,-.027,.0402)
+  // TP 2730, drawing 57663. The 240 has full-height horn push
+  // strips. On the 740 the push buttons run along the upper spokes.
+  for(const s of [-1,1]){
+   if(verticalKeys){
+    k.at(s*.079,-.004,.012,0,0,s*.044,()=>{
+     k.box('hard',0x090b0d,0,0,.013,.028,.115,.029,.005)
+     k.box('soft',0x24262a,0,0,.021,.023,.109,.024,.004)
+     k.box('hard',0x33363a,s*.0108,0,.033,.0008,.098,.0008)
+    })
+   }else{
+    k.tube('hard',0x090a0d,[[s*.069,.053,.036],[s*.066,.048,.0395],[s*.067,-.01,.0395],[s*.068,-.052,.037]],.0016)
+    k.box('hard',0x0b0c0e,s*.119,.041,.016,.051,.028,.018,.004,0,.19*s)
+    k.box('hard',0x282b2e,s*.119,.041,.021,.046,.025,.014,.003,0,.19*s)
+   }
+  }
+  // The enamel badge sits in a shallow pocket on the lower right.
+  k.box('hard',0x08090a,.034,-.027,.039,.037,.016,.003,.0014)
+  if(badge==='turbo')sheet.plate(k,30,12,9,p=>{p.fill('#0a0b0c',0,0,30,12,1);p.edge('#4a4d50',.6,.6,28.8,10.8,.8,.4);p.text('Turbo',15,6.2,8,'#f1f2ee',{weight:700})},.034,-.027,.0409)
+  else sheet.plate(k,30,9,9,p=>{p.fill('#0a0b0c',0,0,30,9,.8);p.edge('#5a5d60',.5,.5,29,8,.7,.4);p.text('VOLVO',15,4.7,6.4,'#f1f2ee',{font:serif,weight:700,wide:1.2})},.034,-.027,.0409)
  }
  for(const s of [-1,1]){
   // The horn keys sit in the two upper arms.
   k.skin('soft',0x18191b,[[s*.078,.05,.026],[s*.112,.044,.018],[s*.15,.043,.006],[s*(r-.004),.05,0]].map(([x,y,z],i)=>range(9,j=>{const a=j/8*2*PI,h=[.02,.0165,.0165,.024][i],d=[.012,.0095,.009,.012][i];return [x,y-.004+h*cos(a),z+d*sin(a)]})))
-  k.box('hard',airbag?0x25282c:0x0c0d0f,s*.118,.041,.0215,.04,.027,.012,.004)
+  if(airbag)k.box('hard',0x25282c,s*.118,.041,.0215,.04,.027,.012,.004)
   if(airbag)sheet.plate(k,15,10,8,p=>{p.fill('#25282c',0,0,15,10);p.sign('horn',7.5,5,1.4)},s*.118,.041,.0282)
   k.skin('soft',0x18191b,[[s*.07,-.045,.02],[s*.072,-.085,.014],[s*.074,-.125,.006],[s*.078,-.168,0]].map(([x,y,z],i)=>range(9,j=>{const a=j/8*2*PI,w=[.024,.019,.021,.03][i];return [x+w*cos(a),y,z+.0105*sin(a)]})))
  }
@@ -155,6 +282,11 @@ function two(c){
  // The curved brow turns down the two outer cheeks of the pod.
  const brow=[[-.602,.949],[-.601,.967],[-.598,.976],[-.592,.981],[-.573,.984],[-.44,.986],[-.23,.987],[.119,.984],[.137,.982],[.145,.977],[.149,.969],[.15,.949]]
  k.skin('soft',BLACK,brow.map(([x,v])=>[x,v+.006]).map(([x,y])=>[[x,y-.014,Z-.114],[x,y-.003,Z-.06],[x,y,Z+.035],[x,y-.001,Z+.06],[x,y-.006,Z+.068],[x,y-.015,Z+.068],[x,y-.022,Z+.061],[x,y-.025,Z+.043]]))
+ // The key cylinder sits just beyond the right-hand horn push.
+ k.cyl('hard',0x08090b,-.221,.787,Z+.033,.022,.021)
+ k.cyl('dull',0x929496,-.221,.787,Z+.044,.017,.004)
+ k.cyl('hard',0x24272b,-.221,.787,Z+.047,.013,.003)
+ k.box('hard',0x060708,-.221,.787,Z+.049,.0028,.015,.001,0,0,-.45)
  // The switches to the left of the cluster. The fog switch is between
  // the rheostat and the light switch in the Swedish car.
 
@@ -190,8 +322,14 @@ function two(c){
  k.box('hard',0x08090b,.015,.93,Z-.018,.238,.062,.014,.003)
  k.box('hard',0x1e2022,.015,.93,Z-.014,.234,.058,.012,.003)
  k.box('hard',0x2e3133,.015,.899,Z-.008,.236,.002,.004)
- vent(k,-.0395,.864,Z-.006,.096,.053,{rows:5,cols:7});vent(k,.0705,.864,Z-.006,.096,.053,{rows:5,cols:7})
- for(const x of [-.0955,.0155])thumb(k,x,.873,Z-.004,.024)
+ // Six horizontal blades, three uprights and a raised ribbed grip in
+ // each register. Both thumbwheels are to the left of their outlet.
+ for(const x of [-.0395,.0705]){
+  vent(k,x,.864,Z-.006,.096,.053,{rows:6,cols:3,lean:.18,tab:false})
+  thumb(k,x-.056,.872,Z-.004,.026)
+  k.box('hard',0x303235,x,.864,Z-.002,.014,.007,.007,.001)
+  for(const u of [-1,0,1])k.box('hard',0x868986,x+u*.0028,.864,Z+.002,.001,.005,.001)
+ }
  // The shelf that hands always find, and the panel below it.
  k.box('soft',BLACK,-.012,.79,Z+.022,.292,.03,.09,.012);k.box('hard',0x070809,-.012,.806,Z+.02,.262,.004,.055,.002)
  k.at(-.015,.7,Z+.022,-.16,0,0,()=>{
@@ -204,21 +342,32 @@ function two(c){
   k.cyl('hard',0x101113,lighter,.038,.006,.011,.014)
   sheet.plate(k,17,17,6,p=>{p.disc('#17191c',8.5,8.5,8.5);p.sign('lighter',8.5,8.5,1.8)},lighter,.038,.0134)
   for(const x of [-.062,-.007,.049,.079])blank(k,x,.038,0,.026,.047)
-  rocker(k,sheet,-.035,.038,0,.022,.042,'rear',{tint:'#312b23'})
-  rocker(k,sheet,.021,.038,0,.022,.042,'hazard',{tint:'#711416',colour:0x8d1717})
+  for(const [x,sign,window] of [[-.035,'rear',0x653d22],[.021,'hazard',0x932720]]){
+   rocker(k,sheet,x,.038,0,.022,.042,sign,{tint:'#15171a'})
+   k.box('hard',0x070809,x,.049,.008,.016,.009,.006,.001)
+   k.box('gloss',window,x,.049,.011,.013,.006,.002,.0008)
+  }
   k.box('hard',0x100c0c,.107,.038,.001,.022,.042,.005,.002)
   sheet.plate(k,18,34,5,p=>{p.fall('#371819','#1f1012',0,0,18,34,1);p.sign('belt',9,17,1.9,p.lit?'#000':'#804345')},.107,.038,.004)
   // Two pairs of slides for the heater and the knob of the fan.
   sheet.plate(k,250,64,6,(p,w,h)=>{
    p.fall('#17191c','#101114',0,0,w,h,2)
-   const slide=(x,upper,lower)=>{
+   const slide=(x,upper,lower,positions)=>{
     for(const y of [10,54])p.fall('#323538','#202124',x-8,y-4,68,8,.8)
     for(const [i,word] of upper.entries())p.text(word,x+26*i,10,4.8)
     for(const [i,word] of lower.entries())p.text(word,x+26*i,54,4.8)
-    for(const y of [23,41])p.fill('#040506',x-8,y-4,68,8,1.4)
+    for(const [i,y] of [23,41].entries()){
+     p.fill('#040506',x-8,y-4,68,8,1.4)
+     // The control arms meet at the tab and fan out at the slot ends.
+     const u=positions[i]
+     if(!p.lit){
+      p.solid('#3c4041',[x-7,y-3,u,y-1,x+59,y-3,x+59,y+3,u,y+1,x-7,y+3])
+      p.line('#808284',[x-7,y-3,u,y-1,x+59,y-3],.65)
+     }
+    }
    }
-   slide(22,['COOL','TEMP','WARM'],['COOL','AIR MIX','WARM'])
-   slide(121,['MIN','DEF','MAX'],['MIN','FLOOR','MAX'])
+   slide(22,['COOL','TEMP','WARM'],['COOL','AIR MIX','WARM'],[62,48])
+   slide(121,['MIN','DEF','MAX'],['MIN','FLOOR','MAX'],[147,134])
    p.fall('#323538','#202124',190,6,55,8,1)
    p.text('FAN',197,10,4.8)
    for(let i=0;i<4;i++)p.text(String(i),208+i*11,10,4.8)
@@ -228,7 +377,12 @@ function two(c){
    k.box('hard',0x292c2f,x,y,.001,.006,.014,.015,.001)
    k.box('hard',0xe7e9e2,x,y,.0088,.0012,.009,.0006)
   }
-  wing(k,sheet,.098,-.039,-.0035,.012,.35)
+  k.cyl('hard',0x08090b,.098,-.039,.003,.014,.016)
+  k.cyl('hard',0x2a2c2f,.098,-.039,.012,.011,.005)
+  for(let i=0;i<16;i++){
+   const a=i*PI/8
+   k.box('hard',i===2?0xf0f0e2:0x34363a,.098-.013*sin(a),-.039+.013*cos(a),.008,.0016,.002,.009,0,0,a)
+  }
  })
  // The radio sits low in front of the tunnel.
  k.box('soft',0x141517,-.01,.56,Z+.0,.25,.15,.14,.016);k.at(-.01,.572,Z+.073,-.1,0,0,()=>radio(k,sheet,0,0,0,.182,.052,'cr'))
@@ -247,8 +401,8 @@ function two(c){
  }
  k.at(-.37,.788,Z+.04,-.45,0,0,()=>{k.box('hard',0x131417,0,-.012,.03,.098,.085,.13,.02)})
  pedals(k,{z:Z-.13,manual:diesel})
- c.column({x:-.3615,y:.849,z:-.263,tilt:-.24,r:.187,stalk:0x17191c,signs:['turn','wiper']})
- c.wheel=(q,s)=>padWheel(q,s,{badge:boost?'turbo':'VOLVO'})
+ c.column({x:-.3615,y:.849,z:-.263,tilt:-.24,r:.187,stalk:0x17191c})
+ c.wheel=(q,s)=>padWheel(q,s,{verticalKeys:true,badge:boost?'turbo':'VOLVO'})
  c.doors({colour:0x15161a,inlay:cloth,style:240,belt:ap.belt})
 }
 const new_top=(k,x,y,z)=>{const f=k.frame.clone();return {frame:f.multiply(k.frame.clone().identity().makeRotationX(-PI/2).setPosition(x,y,z))}}
@@ -257,7 +411,6 @@ function shift(p,x,y,s,gears){
  p.ink('#eceee6',[x+cols[0]*w,y,x+cols.at(-1)*w,y],.7);cols.forEach((u,i)=>p.ink('#eceee6',[x+u*w,y-(i||gears>0?h*.62:0),x+u*w,y+(i===cols.length-1&&gears===5?0:i?h*.62:0)],.7))
  const names=gears===5?['R','1','3','5','','2','4']:['R','1','3','','2','4'],n=cols.length;names.forEach((t,i)=>t&&p.text(t,x+cols[i%n]*w,y+(i<n?-1:1)*h*1.12,4*s))
 }
-function c_grad(p,x,y,w,h,[a,b]){const g=p.c.createLinearGradient(x,0,x+w,0);g.addColorStop(0,a);g.addColorStop(1,b);p.c.fillStyle=g;p.c.globalAlpha=p.lit?.9:.8;p.c.fillRect(x,y,w,h);p.c.globalAlpha=1}
 
 // ── 740 and 745, 1987 ──
 function seven(c){
@@ -268,9 +421,9 @@ function seven(c){
  k.box('hard',0x080a0b,.0295,.872,Z+.006,.292,.061,.01,.004)
  for(const s of [-1,1]){
   const x=.0295+s*.067
-  vent(k,x,.872,Z+.018,.124,.047,{rows:5,cols:3,wheel:s,lean:.33})
+  vent(k,x,.872,Z+.018,.124,.047,{rows:6,cols:3,wheel:s,lean:.21,tab:false})
   k.box('hard',0x313438,x,.872,Z+.022,.013,.008,.007,.001)
-  for(let j=-1;j<=1;j++)k.box('hard',0x0e1012,x,.872+j*.002,Z+.026,.011,.0008,.001)
+  for(let j=-2;j<=2;j++)k.box('hard',0x858683,x+j*.002,.872,Z+.026,.0008,.006,.001)
   k.box('hard',0xb8beba,x+s*.073,.872,Z+.025,.002,.015,.002)
  }
  k.box('soft',0x1c1f24,.337,.872,Z+.004,.325,.057,.012,.005);vent(k,.573,.872,Z+.013,.114,.047,{rows:6,cols:6,wheel:-1})
@@ -284,12 +437,12 @@ function seven(c){
  for(const s of [-1,1]){
   const x=mid+s*(W/2-.013)
   k.skin('soft',dark,[[.82,.001],[.905,.001],[.945,.005],[.956,.009],[.965,.017],[.973,.03],[.976,.049]].map(([y,u])=>
-   [[x+s*(.014-u),y,Z-.094],[x+s*(.014-u),y,Z+.041],[x+s*(.01-u),y,Z+.049],[x-s*(.009+u),y,Z+.086],[x-s*(.016+u),y,Z+.043],[x-s*(.021+u),y,Z-.035]]))
+   [[x+s*(.014-u),y,Z-.094],[x+s*(.014-u),y,Z+.041],[x+s*(.01-u),y,Z+.049],[x-s*(.009+u),y,Z+.049],[x-s*(.016+u),y,Z+.043],[x-s*(.021+u),y,Z-.035]]))
   k.box('hard',0x34383d,mid,.893+s*.067,Z-.01,W-.057,.004,.052)
  }
  k.box('hard',0x0b0d0e,mid,.82,Z+.07,W,.005,.008)
  k.box('dull',0x737779,mid,.815,Z+.068,W,.0016,.006)
- k.box('soft',dark,-.655,.868,Z-.035,.13,.095,.12,.014);vent(k,-.6525,.872,Z+.0275,.082,.047,{rows:6,cols:4})
+ k.box('soft',dark,-.655,.868,Z-.035,.13,.095,.12,.014);vent(k,-.6525,.872,Z+.0275,.082,.047,{rows:6,cols:4,wheel:1,lean:.21})
  const band=(x,w,y,h,d=.03)=>k.box('soft',lower,x,y,Z-.02+d/2,w,h,.05+d,.012)
  band(.4,.47,.757,.115,.035);band(.4,.47,.687,.03,.012);k.box('hard',0x050607,.166,.75,Z+.01,.003,.13,.05);band(.65,.05,.757,.12,.03)
  k.cyl('soft',lower,.38,.768,Z+.034,.0225,.006);k.cyl('metal',CHROME,.38,.768,Z+.039,.0125,.007);k.cyl('dull',0x54585c,.38,.768,Z+.0432,.0072,.002);k.box('hard',0x101113,.38,.768,Z+.0445,.0014,.008,.0006)
@@ -306,38 +459,64 @@ function seven(c){
  k.cyl('hard',0x373939,-.245,.752,Z+.038,.012,.003)
  k.box('hard',0x080909,-.245,.752,Z+.04,.0026,.016,.0012,0,0,0,.42)
  for(let i=0;i<4;i++)i===1?rocker(k,sheet,-.57+i*.031,.753,Z+.027,.023,.046,'fog'):blank(k,-.57+i*.031,.753,Z+.027,.027,.056)
- rocker(k,sheet,-.186,.753,Z+.027,.024,.048,'screen',{});rocker(k,sheet,-.156,.753,Z+.027,.024,.048,'rear')
+ blank(k,-.186,.753,Z+.027,.024,.048)
+ rocker(k,sheet,-.156,.753,Z+.027,.024,.048,'rear',{sign:'#bcdbc7'})
+ k.box('gloss',0x581914,-.156,.767,Z+.036,.013,.005,.004,.001)
  // Controls and radio turn toward the driver as one assembly.
  const panel=Z+.017
  k.at(-.095,0,panel,0,-.093,0,()=>k.at(.095,0,-panel,0,0,0,()=>{
  k.box('hard',0x111317,.005,.752,Z+.009,.182,.087,.029,.004)
  k.box('hard',0x08090a,-.053,.753,Z+.0255,.044,.062,.004,.001);sheet.plate(k,42,60,7,p=>{p.fall('#191b1e','#121316',0,0,42,60,1);p.sign('fan',8,10,1.1);for(let i=0;i<5;i++)p.text(String(i),...p.spot(21,34,17,-90+i*45),5.4)},-.053,.753,Z+.0278);wing(k,sheet,-.053,.749,Z+.028,.0142,-.8)
- sheet.plate(k,112,62,7,(p,w,h)=>{p.fall('#191b1e','#121316',0,0,w,h,1);p.sign('face',24,9,1);p.sign('screen',91,9,1)
-  p.ink('#dadad3',[31,9,47,9],.6);p.ink('#dadad3',[61,9,84,9],.6)
-  for(const y of [21,49])p.fill('#050607',8,y-4,96,8,1.5)
-  c_grad(p,12,34,88,6,['#5572b4','#ed503f'])
-  for(let i=0;i<22;i++)p.line('#0a0b0c',[12+i*4.1,34,12+i*4.1,40],.72)
-  p.sign('feet',54,9,1)},.037,.753,Z+.0258)
- for(const [x,y] of [[.065,.763],[.054,.735]]){
+ // 1987 brochure p. 17. The face-to-foot and foot-to-screen
+ // triangles taper in opposite directions. The heat scale is red.
+ sheet.plate(k,112,62,7,(p,w,h)=>{
+  p.fall('#191b1e','#101113',0,0,w,h,1)
+  p.edge('#464a49',.5,.5,w-1,h-1,1,.6)
+  p.sign('face',10,8,1.25);p.sign('feet',55,8,1.25);p.sign('screen',101,8,1.25)
+  for(const u of [16,61]){
+   p.ink('#dadad3',[u,5,u+34,5,u+34,11,u,11],.6,true)
+   p.ink('#dadad3',u===16?[u,5,u+34,11]:[u,11,u+34,5],.75)
+  }
+  for(const y of [21,49]){
+   p.fill('#050607',6,y-4,100,8,1.5)
+   p.line('#414346',[6,y+4,106,y+4],.75)
+  }
+  for(let j=0;j<28;j++){
+   const x=8+j*3.48
+   p.ink(p.lit?'#f25938':'#bf382c',[x,31,x,38],.55+j*.097)
+  }
+ },.037,.753,Z+.0258)
+ for(const [x,y] of [[.039,.763],[.041,.735]]){
   k.box('hard',0x050607,x,y,Z+.034,.0125,.015,.017,.002)
   k.box('hard',0x292c2e,x,y,Z+.042,.01,.014,.004,.001)
   k.box('hard',0xe2e6dc,x,y,Z+.0442,.0013,.009,.0007)
  }
  // The console: radio, pocket and ashtray between two coloured sides.
  for(const s of [-1,1])k.box('soft',lower,.004+s*.1155,.6,Z+.005,.03,.24,.11,.012)
- k.box('hard',0x101215,.004,.6,Z-.0,.202,.23,.07,.004);radio(k,sheet,.004,.668,Z+.037,.182,.054,'cr')
- // Narrow cassette keys project beyond the receiver face.
- for(let i=-2;i<=2;i++)k.box('hard',0x34373c,.004+i*.017,.655,Z+.044,.015,.005,.006,.001)
- // A recessed storage slot, with the cigarette lighter beside it.
- k.box('hard',0x050607,.015,.594,Z+.034,.148,.046,.003)
- for(const s of [-1,1]){
-  k.box('hard',0x1a1d20,.004,.594+s*.0265,Z+.052,.186,.005,.036,.001)
-  k.box('hard',0x1a1d20,.015+s*.075,.594,Z+.052,.004,.051,.036,.001)
+ k.box('hard',0x101215,.004,.6,Z-.0,.202,.23,.07,.004);radio(k,sheet,.004,.668,Z+.037,.182,.054,'cr700')
+ // Storage above the five-band equaliser. The left-hand lighter
+ // shares the same face as the sliders, below the receiver.
+ k.box('hard',0x060708,.004,.621,Z+.037,.18,.029,.004)
+ k.box('hard',0x181a1d,.004,.606,Z+.05,.185,.004,.03,.001)
+ k.box('hard',0x111315,.016,.579,Z+.047,.148,.051,.038,.002)
+ sheet.plate(k,143,45,5,p=>{
+  p.fall('#222528','#141619',0,0,143,45,1)
+  for(let j=0;j<5;j++)p.text(['60Hz','250Hz','1kHz','3.5kHz','10kHz'][j],13+j*21,5,3.8)
+  for(let j=-2;j<=2;j++)p.line('#4b5155',[5,22+5*j,106,22+5*j],.55)
+  for(let j=0;j<5;j++)p.fill('#060809',11+j*21,9,4,26)
+  p.text('VOLVO',125,6,5,'#c7c9c3',{font:serif})
+  p.text('EQ-2111',17,39,3.5)
+ },.016,.579,Z+.0665)
+ for(let j=0;j<5;j++){
+  const x=-.0425+.021*j,y=.58+[.004,0,-.003,0,.003][j]
+  k.box('hard',0x25272a,x,y,Z+.072,.014,.009,.013,.001)
+  k.box('dull',0xa2a5a1,x,y,Z+.079,.011,.001,.001)
  }
- k.box('hard',0x15171a,-.076,.594,Z+.05,.03,.05,.038,.002)
- k.ring('dull',0x868888,-.076,.594,Z+.07,.012,.0014)
- k.cyl('hard',0x0c0e10,-.076,.594,Z+.076,.0105,.017)
- sheet.plate(k,16,16,6,p=>{p.disc('#141618',8,8,8);p.sign('lighter',8,8,1.5)},-.076,.594,Z+.085)
+ k.cyl('hard',0x202327,.07,.577,Z+.074,.009,.016)
+ k.box('hard',0x15171a,-.076,.579,Z+.05,.03,.05,.038,.002)
+ k.ring('dull',0x868888,-.076,.579,Z+.07,.012,.0014)
+ k.cyl('hard',0x0c0e10,-.076,.579,Z+.076,.0105,.017)
+ sheet.plate(k,16,16,6,p=>{p.disc('#141618',8,8,8);p.sign('lighter',8,8,1.5)},-.076,.579,Z+.085)
  k.box('hard',0x17191c,.004,.524,Z+.036,.182,.066,.012,.006);k.box('hard',0x0a0b0d,.004,.5485,Z+.0425,.074,.02,.004,.006)
  }))
  c.tunnel({y:.45,w:.2,from:Z+.03,colour:lower,carpet:c.carpet})
@@ -348,7 +527,7 @@ function seven(c){
  k.box('soft',lower,.0,.545,.17,.15,.09,.32,.03)
  c.under({y:.69,face:Z+.0,colour:lower});pedals(k,{z:Z-.13})
  k.at(-.365,.79,Z+.05,-.4,0,0,()=>k.box('hard',0x121417,0,-.014,.03,.105,.08,.13,.02))
- c.column({x:-.365,y:.862,z:-.22,tilt:-.24,r:.188,stalk:0x1b1e22,signs:['turn','wiper'],flat:true})
+ c.column({x:-.365,y:.862,z:-.22,tilt:-.24,r:.188,stalk:0x1b1e22,flat:true})
  c.wheel=(q,s)=>padWheel(q,s,{r:.188,badge:boost?'turbo':'VOLVO'})
  c.doors({colour:lower,inlay:cloth,style:740,belt:ap.belt,upper:lower})
 }
@@ -399,6 +578,7 @@ function nine(c){
  const band=(x,w,y,h,d=.02)=>k.box('soft',lower,x,y,Z-.02+d/2,w,h,.05+d,.013)
  band(.405,.475,.752,.128,.034);k.box('hard',0x0a0b0d,.166,.752,Z+.012,.0028,.13,.05);band(.66,.055,.752,.13,.03);k.box('soft',lower,.41,.682,Z-.0,.5,.022,.06,.008)
  k.cyl('soft',lower,.383,.776,Z+.032,.025,.007);k.cyl('hard',0x1a1c1f,.383,.776,Z+.0355,.0165,.006);k.cyl('dull',0x7e8387,.383,.776,Z+.0395,.0092,.004)
+ k.box('hard',0x090a0b,.383,.776,Z+.0417,.0021,.011,.0008,.0003)
  band(-.28,.86,.806,.02,.03);band(-.28,.86,.698,.026,.022);band(-.69,.05,.75,.11,.02);band(.132,.06,.75,.14,.02)
  k.box('hard',0x101215,-.28,.753,Z+.0,.76,.084,.05,.005)
  sheet.plate(k,54,76,7,p=>{p.fall('#1b1d20','#131417',0,0,54,76,1.5);p.edge('#2c2f33',2,2,50,72,1.5);p.text('0',12,15,6.5);p.sign('park',26,13,1.05);p.sign('beam',42,14,1.05);p.sign('sun',45,66,.8)},-.622,.753,Z+.0258);wing(k,sheet,-.622,.746,Z+.026,.0165,.75)
@@ -409,22 +589,47 @@ function nine(c){
  sheet.plate(k,184,64,6.5,(p,w,h)=>{
   p.fall('#1a1c1f','#121316',0,0,w,h,1.5);p.edge('#2c2f33',1.5,1.5,w-3,h-3,1.5)
   for(const x of [34,92,150])p.rim('#787d80',x,35,17.6,.55)
-  for(let j=0;j<6;j++)p.text(String(j),...p.spot(34,35,22.5,-120+j*48),5.5)
-  p.sign('fan',10,10,1)
-  for(const [a,icon] of [[-94,'face'],[-47,'face'],[0,'feet'],[47,'feet'],[94,'screen']])p.sign(icon,...p.spot(92,35,23,a),1)
-  p.arc('#4b86ff',150,35,21,-130,-8,2.5);p.arc('#ff4632',150,35,21,8,130,2.5)
+  for(let j=0;j<6;j++)p.text(String(j),...p.spot(34,35,22.5,-90+j*36),5.5)
+  p.sign('fan',34,57,.95)
+  for(const [a,icon] of [[-90,'face'],[0,'screen'],[90,'feet'],[180,'feet']])p.sign(icon,...p.spot(92,35,23,a),1)
+  p.arc('#4b86ff',150,35,21,-90,-2,2.5);p.arc('#ff4632',150,35,21,2,90,2.5)
   p.ink('#eceee6',[150,12,150,16],.8)
  },.004,.753,Z+.0258)
- for(const [x,a] of [[-.054,-.9],[.004,-1.35],[.062,.7]])wing(k,sheet,x,.75,Z+.026,.0148,a)
+ for(const [x,a] of [[-.054,PI/10],[.004,0],[.062,-.86]])wing(k,sheet,x,.75,Z+.026,.0148,a)
+ // Manual A/C has two separate recessed buttons below the three dials.
+ for(const x of [-.025,.033]){
+  k.box('hard',0x08090a,x,.734,Z+.027,.016,.016,.004,.0015)
+  k.box('hard',0x25282b,x,.734,Z+.031,.013,.013,.006,.0014)
+  sheet.plate(k,11,11,7,p=>{
+   p.fill('#25282b',0,0,11,11)
+   if(x<0){
+    p.arc('#e7e9e3',5.5,5.5,3.3,44,338,.75)
+    p.solid('#e7e9e3',[3,1.1,6.1,2.1,3.6,4.2])
+   }else{p.text('AC',5.5,3.5,3.8);p.text('OFF',5.5,7.7,3.7)}
+  },x,.734,Z+.0345)
+ }
  for(const s of [-1,1])k.box('soft',lower,.004+s*.117,.6,Z+.01,.034,.25,.12,.014)
  k.box('hard',0x101215,.004,.6,Z-.0,.204,.24,.07,.004);radio(k,sheet,.004,.668,Z+.037,.184,.054,'sc')
- k.box('hard',0x33373c,.004,.606,Z+.032,.18,.04,.012,.002);k.box('hard',0x17191c,.004,.543,Z+.034,.182,.066,.012,.004);for(let i=0;i<7;i++)k.cyl('hard',0x08090a,-.05+i*.017,.548,Z+.0405,.0028,.002)
+ // Open shelf, ashtray pull and lighter below the radio.
+ k.box('hard',0x060708,.004,.606,Z+.035,.18,.04,.003,.001)
+ for(const sign of [-1,1])k.box('hard',0x24272b,.004+sign*.09,.606,Z+.043,.004,.045,.02,.0015)
+ k.box('hard',0x282b30,.004,.585,Z+.044,.184,.006,.021,.002)
+ k.box('hard',0x17191c,.004,.543,Z+.034,.182,.066,.012,.004)
+ k.box('hard',0x25282c,.019,.555,Z+.044,.119,.012,.013,.003)
+ k.cyl('dull',0x64686b,-.062,.55,Z+.043,.013,.006)
+ k.cyl('hard',0x111215,-.062,.55,Z+.05,.011,.012)
+ sheet.plate(k,13,13,6,p=>{
+  p.fill('#111215',0,0,13,13)
+  if(!p.lit)p.sign('lighter',6.5,6.5,1.52,'#b3b6b8')
+ },-.062,.55,Z+.0564)
  c.tunnel({y:.45,w:.2,from:Z+.03,colour:lower,carpet:c.carpet});selector(k,sheet,{y:.47,z:-.19,knob:'r',tilt:.15,w:.13,l:.24});rocker(new_lie(k),sheet,-.03,-.005,.47,.03,.03,null);rocker(new_lie(k),sheet,.03,-.005,.47,.03,.03,null)
  c.under({y:.69,face:Z+.0,colour:lower});pedals(k,{z:Z-.13})
  k.at(-.365,.79,Z+.05,-.4,0,0,()=>k.box('hard',0x1a1c20,0,-.014,.03,.11,.08,.13,.02))
- c.column({x:-.365,y:.862,z:-.22,tilt:-.24,r:.188,stalk:0x1b1e22,signs:['beam','wiper'],flat:true})
+ c.column({x:-.365,y:.862,z:-.22,tilt:-.24,r:.188,stalk:0x1b1e22,flat:true})
  c.wheel=(q,s)=>{
+  q.slab('soft',0x181a1d,[[-.077,.052],[.077,.052],[.094,-.054],[.086,-.072],[-.086,-.072],[-.094,-.054]],.005,.023,.005)
   padWheel(q,s,{r:.188,airbag:true})
+  q.box('hard',0x0d0e10,0,-.067,.033,.146,.002,.003,.0008)
   // Lower struts meet the outer ring in a moulded, nearly vertical return.
   for(const sign of [-1,1]){
    q.tube('hard',0x111315,[[sign*.079,.049,.035],[sign*.078,.005,.039],[sign*.073,-.048,.037],[sign*.069,-.067,.024]],.00105)
@@ -444,6 +649,8 @@ function eight(c){
  const brow=[[-.7,.905],[-.66,.93],[-.585,.956],[-.5,.982],[-.4,.99],[-.25,.988],[-.08,.976],[.085,.955],[.117,.944],[.127,.92]]
  k.skin('soft',upper,[[-.2,-.012],[-.05,.0],[.03,.0],[.058,-.006],[.066,-.016]].map(([z,d])=>brow.map(([x,y])=>[x,y+d,Z+z])))
  k.skin('soft',upper,[[.066,0],[.062,1],[-.03,1]].map(([z,t])=>brow.map(([x,y])=>[mix(x,x*.985-.003,t),y-.016-t*.012,Z+z])))
+ // Close the vertical return under the brow, behind the vents and cluster.
+ k.skin('hard',0x17191d,brow.map(([x,y])=>[[x*.985-.003,y-.028,Z-.03],[x*.985-.003,.907,Z-.023]]))
  for(const x of [-.703,.1235])k.box('soft',upper,x,.83,Z+.018,.02,.19,.09,.008)
  k.box('hard',0x17191d,-.29,.82,Z-.012,.83,.24,.03,.004)
  for(const s of [-1,1]){
@@ -465,7 +672,7 @@ function eight(c){
  k.box('hard',0x202328,-.004,.757,Z+.012,.232,.09,.024,.003);rocker(k,sheet,-.139,.77,Z+.02,.027,.046,'rear');k.box('hard',0x15171b,-.205,.765,Z+.006,.1,.06,.02,.003)
  for(let j=0;j<3;j++)blank(k,-.228+j*.029,.767,Z+.018,.027,.05)
  // ECC, European temperature markings. Two independent selectors and
- // a single air distributor above the fan slide, REC and A/C OFF keys.
+ // a single air distributor above the fan slide, REC and AC keys.
  sheet.plate(k,216,82,6.4,(p,w,h)=>{
   p.fall('#1e2125','#16181b',0,0,w,h,1.5);p.edge('#33373c',1.5,1.5,w-3,h-3,1.5)
   for(const x of [34,176]){
@@ -481,21 +688,29 @@ function eight(c){
   for(const [a,icon] of [[-45,'face'],[0,'screen'],[45,'screen'],[90,'face'],[135,'feet'],[180,'feet'],[225,'feet']])p.sign(icon,...p.spot(106,34,29,a),.94)
   p.text('AUT',13,63,4.6);p.text('0',23,63,4.8);p.ink('#e0e3e0',[29,63,58,62,58,64,29,63],.45)
   p.sign('fan',63,63,.98);p.fill('#050607',8,70,56,5,1.5)
-  for(const [x,label] of [[150,'REC'],[188,'A/C OFF']]){
-   p.text(label,x,62,4.6);p.fill('#060709',x-15,67,30,11,1);p.disc('#63513a',x-13,62,1.1)
+  for(let i=0;i<8;i++)p.disc('#92989b',...p.spot(106,34,29,i*45+22.5),.75)
+  for(const [x,label] of [[150,'REC'],[188,'AC']]){
+   p.text(label,x,62,4.6);p.fill('#060709',x-15,67,30,11,1);p.disc(x===150?'#63513a':'#58946a',x-13,62,1.1)
   }
  },-.004,.757,Z+.0244)
  wing(k,sheet,-.078,.766,Z+.0245,.0165,1.57);wing(k,sheet,-.006,.764,Z+.0245,.0215,.785);wing(k,sheet,.064,.766,Z+.0245,.0165,1.57)
- for(const x of [.038,.076])k.box('hard',0x25282d,x,.7255,Z+.029,.027,.008,.012,.002)
+ for(const x of [.038,.076]){
+  k.box('hard',0x25282d,x,.7255,Z+.029,.027,.009,.012,.002)
+  k.box('hard',0x111215,x,.7255,Z+.035,.001,.008,.001)
+  if(x===.076)sheet.plate(k,24,7,7,p=>{
+   p.fill('#25282d',0,0,24,7);p.text('OFF',5.5,3.6,3.5);p.text('AUT',18.5,3.6,3.5)
+  },x,.7255,Z+.0357)
+ }
  k.box('hard',0x25282d,-.089,.7255,Z+.029,.015,.011,.012,.002)
  k.box('hard',0xd6d7d2,-.089,.727,Z+.035,.001,.006,.001)
- for(const [s,x] of [[-1,-.13],[1,.126]])k.box('soft',lower,x,.68,Z+.025,.024,.25,.1,.01)
- k.box('hard',0x16181c,-.002,.65,Z-.0,.226,.18,.05,.004);radio(k,sheet,-.002,.678,Z+.0265,.184,.053,'sc')
- k.box('hard',0x050607,-.002,.62,Z+.014,.176,.046,.026);for(const s of [-1,1])k.box('hard',0x22252a,-.002,.62+s*.0265,Z+.027,.186,.005,.008,.001);k.box('hard',0x1b1e22,-.002,.577,Z+.032,.2,.022,.03,.005)
+ for(const x of [-.126,.119])k.box('soft',lower,x,.635,Z+.007,.018,.157,.075,.009)
+ k.box('hard',0x16181c,-.002,.65,Z-.0,.226,.18,.05,.004);radio(k,sheet,-.002,.651,Z+.0265,.184,.103,'sc850')
+ k.box('hard',0x1b1e22,-.002,.577,Z+.032,.2,.022,.03,.005)
  sheet.plate(k,30,7,8,p=>{p.fill('#1b1e22',0,0,30,7);p.text('PUSH',15,3.8,4.2)},-.002,.577,Z+.0474)
  // The passenger's side: a light band with the lid of the glovebox.
  k.box('soft',upper,.42,.872,Z-.04,.6,.12,.07,.02);vent(k,.633,.898,Z-.0,.066,.042,{rows:5,cols:4});k.box('hard',0x0c0d0f,.42,.822,Z-.0,.58,.003,.02)
  k.box('soft',lower,.43,.752,Z-.012,.57,.134,.09,.03);k.box('hard',0x0e1012,.193,.785,Z+.0335,.064,.045,.004,.003);k.box('hard',0x24272c,.184,.787,Z+.0375,.037,.026,.01,.004);k.cyl('dull',0x8b9094,.2125,.787,Z+.0365,.006,.004)
+ k.box('hard',0x111315,.2125,.787,Z+.0387,.0015,.008,.0009,.0003)
  k.box('soft',lower,-.42,.712,Z+.02,.57,.04,.1,.018);k.box('soft',lower,-.717,.76,Z+.0,.05,.2,.1,.02)
  c.tunnel({y:.44,w:.24,from:Z+.05,colour:lower,carpet:c.carpet});selector(k,sheet,{x:.0,y:.462,z:-.2,labels:['P','R','N','D','3','L'],knob:'r',tilt:.1,w:.12,l:.22})
  k.at(-.079,.466,-.2,-PI/2,0,0,()=>{
@@ -511,25 +726,38 @@ function eight(c){
  })
  c.under({y:.70,face:Z+.02,colour:lower});pedals(k,{z:Z-.1})
  k.at(-.365,.775,Z+.07,-.36,0,0,()=>k.box('hard',0x1a1c20,0,-.012,.02,.12,.085,.12,.026))
- c.column({x:-.365,y:.838,z:-.22,tilt:-.26,r:.187,stalk:0x15171a,signs:['turn','wiper']})
+ c.column({x:-.365,y:.838,z:-.22,tilt:-.26,r:.187,stalk:0x15171a})
  c.wheel=(q,s)=>{
-  // Four round arms and a pad with an oval badge.
+  // The SRS pad flares into the four spokes on both sides.
   q.ring('soft',0x18191b,0,0,0,.187,.0165)
   // Reinforced thumb rests and the narrow leather joint around the hub.
   for(const sign of [-1,1]){
    q.ball('soft',0x18191b,sign*.174,.053,0,.016,1.34,1.72,1.04)
-   q.tube('hard',0x111214,[[sign*.069,.04,.039],[sign*.076,.01,.042],[sign*.064,-.028,.041],[sign*.046,-.052,.041]],.0011)
-   q.tube('hard',0x0e1011,[[sign*.151,.023,.014],[sign*.15,.043,.016],[sign*.142,.064,.013]],.0011)
-   q.tube('hard',0x0e1011,[[sign*.073,-.129,.012],[sign*.091,-.123,.013],[sign*.105,-.11,.012]],.0012)
+   q.skin('soft',0x1b1d20,[[.061,.012,.021,.038,.012],[.086,.008,.017,.031,.013],[.122,.013,.008,.018,.012],[.164,.018,.004,.014,.013],[.184,.018,0,.022,.014]].map(([x,y,z,h,d])=>range(13,i=>{
+    const a=i/12*PI*2
+    return [sign*x,y+h*cos(a),z+d*sin(a)]
+   })))
+   q.skin('soft',0x1b1d20,[[.057,-.054,.02,.026],[.073,-.089,.013,.018],[.096,-.131,.004,.017],[.11,-.15,0,.023]].map(([x,y,z,w])=>range(13,i=>{
+    const a=i/12*PI*2
+    return [sign*(x+w*cos(a)),y+w*.52*cos(a),z+.012*sin(a)]
+   })))
+   q.tube('hard',0x0e1011,[[sign*.112,.032,.01],[sign*.112,.013,.023],[sign*.112,-.007,.01]],.001)
+   q.tube('hard',0x0e1011,[[sign*.076,-.131,.007],[sign*.092,-.123,.018],[sign*.109,-.114,.008]],.001)
   }
-  q.slab('soft',0x1a1b1e,[[-.079,.02],[-.066,.043],[-.034,.057],[.034,.057],[.066,.043],[.079,.02],[.068,-.022],[.046,-.052],[.026,-.064],[-.026,-.064],[-.046,-.052],[-.068,-.022]],.004,.028,.011)
-  for(const s_ of [-1,1])for(const [a,w] of [[.29,.03],[-.95,.027]]){const u=[cos(a)*s_,sin(a)];q.skin('soft',0x18191b,[.062,.1,.14,.184].map((d,i)=>range(9,j=>{const t=j/8*2*PI,h=[w,w*.7,w*.72,w*1.15][i];return [u[0]*d-u[1]*h*cos(t)*.9,u[1]*d+u[0]*h*cos(t)*.9,[.02,.013,.005,0][i]+[.014,.011,.01,.012][i]*sin(t)]})))}
-  q.add('dull',0x33363b,ring2(q),0,.028,.0425);s.plate(q,40,17,9,p=>{p.c.beginPath();p.fill('#1a1b1e',0,0,40,17);if(!p.lit){p.c.fillStyle='#0a0b0d';p.c.beginPath();p.c.ellipse(20,8.5,18.5,7.4,0,0,7);p.c.fill();p.c.strokeStyle='#a9adb0';p.c.lineWidth=.7;p.c.stroke()}p.text('VOLVO',20,8.8,7.6,'#eceeea',{font:serif,weight:700,wide:1.15})},0,.028,.0436)
-  s.plate(q,26,6,8,p=>{p.fill('#1a1b1e',0,0,26,6);p.text('SRS',13,3.2,4.6,'#3a3d42',{dark:true})},0,-.012,.0436)
+  q.slab('soft',0x202225,[[-.081,.036],[-.074,.048],[-.05,.053],[0,.055],[.05,.053],[.074,.048],[.081,.036],[.075,-.021],[.079,-.069],[.061,-.085],[.046,-.072],[.023,-.067],[-.023,-.067],[-.046,-.072],[-.061,-.085],[-.079,-.069],[-.075,-.021]],.004,.026,.008)
+  q.box('hard',0x0c0d0e,0,.001,.038,.155,.0015,.0014,.0005)
+  q.box('hard',0x101112,0,.026,.039,.056,.021,.005,.002)
+  s.plate(q,48,15,8,p=>{
+   p.fill('#101112',0,0,48,15);p.edge('#8d9193',.7,.7,46.6,13.6,1.7,.74)
+   p.text('VOLVO',24,7.8,8.5,'#c4c6c7',{font:serif,weight:700,wide:1.16,dark:true})
+  },0,.026,.0419)
+  s.plate(q,26,13,7,p=>{
+   p.text('S R S',13,4,5.9,'#424549',{dark:true})
+   p.text('AIRBAG',13,10,4.7,'#424549',{dark:true})
+  },0,-.035,.0386)
  }
  c.doors({colour:lower,inlay:cloth,style:850,belt:ap.belt,upper:upper})
 }
-const ring2=()=>new CylinderGeometry(.0195,.0205,.002,28).rotateX(PI/2).scale(1.03,.43,1)
 
 // ── 144 and 145, 1971 ──
 function early(c){
@@ -539,7 +767,16 @@ function early(c){
  k.box('soft',dark,0,.975,Z-.01,1.36,.028,.075,.013);k.box('soft',dark,0,.812,Z+.006,1.36,.062,.1,.022)
  for(const s of [-1,1])k.box('soft',dark,s*.665,.9,Z-.0,.05,.2,.09,.02)
  k.at(0,.904,Z,-.14,0,0,()=>{
-  k.box('hard',0x0e0f11,0,0,-.012,1.29,.125,.02,.003);k.box('metal',CHROME,.17,.0585,.0,.92,.0022,.004);k.box('metal',CHROME,0,-.0565,.0,1.27,.0026,.005,.001);k.box('metal',CHROME,-.638,-.045,.0,.0024,.022,.004)
+  k.box('hard',0x101114,0,0,-.012,1.29,.125,.02,.003)
+  // The bright trim turns the rounded corners by each front door.
+  for(const side of [-1,1]){
+   const edge=range(16,i=>{
+    const a=PI*(i/15-.5),y=.034*(i<8?-1:1)+.018*sin(a)
+    return [side*(.618+.018*cos(a)),y,.0014]
+   })
+   k.skin('metal',0xc6c7bd,edge.map(([x,y,z])=>[[x,y,z],[x*.995,y*.95,z]]))
+   for(const t of [-1,1])k.box('metal',0xc6c7bd,side*.31,t*.051,.0014,.62,.0023,.002)
+  }
   // TP 756/764, p. 6. The estate has its own rear wiper pull below
   // the windscreen wipers. The choke is a vertical paddle on both.
   const pull=(x,y,name)=>{
@@ -551,10 +788,22 @@ function early(c){
     sheet.plate(k,11,37,8,p=>[...name].forEach((t,i)=>p.text(t,5.5,5+i*6.7,6)),x,y,.0468)
    }else if(name)sheet.plate(k,25,25,9,p=>{
     p.disc('#0b0c0e',12.5,12.5,12.5)
+    if(p.lit)return
+    p.rim('#393939',12.5,12.5,12,.5)
     if(name==='WARNING'||name==='REAR DEFR'){
      p.disc(name==='WARNING'?'#75271d':'#a8935b',12.5,12.5,3.3)
      p.c.translate(12.5,12.5)
      ;[...name].forEach((t,i)=>{p.c.save();p.c.rotate((i-(name.length-1)/2)*.43);p.text(t,0,-9.2,4.6);p.c.restore()})
+    }else if(name==='wiper'){
+     // 1971 washer and wiper pictogram, TP 764, page 7.
+     p.ink('#eceae4',[9,6,2,12.5,9,19,9,6],.9)
+     p.ink('#eceae4',[13,4,13,21],1.6)
+     for(const a of [-1,0,1])for(const w of [16,20])p.ink('#eceae4',[w,12.5+a*(w-12)*.7,w+2,12.5+a*(w-10)*.7],1)
+    }else if(name==='beam'){
+     for(const v of [7,17]){
+      p.solid('#eceae4',[5,v-1,8,v-3,11,v-3,11,v+3,8,v+3,5,v+1])
+      for(const f of [-1,0,1])p.ink('#eceae4',[12.5,v+f*2,20,v+f*3],.95)
+     }
     }else if(name==='lighter'){
      p.ink('#ebece6',[7,17,18,10],2.2)
      p.ink('#ebece6',[7,14,5,11,6,6,9,11,7,14],.75)
@@ -563,29 +812,39 @@ function early(c){
   }
   pull(-.611,.001,'wiper')
   if(c.model===145)pull(-.59,-.034,'')
-  pull(-.564,0,'CHOKE');pull(-.525,0,'REAR DEFR')
+  pull(-.564,0,'CHOKE');pull(-.525,0,'beam')
   c.ribbon140(k,-.357)
-  pull(-.18,-.027,'beam')
-  pull(-.14,.002,'fan');pull(-.115,.035,'WARNING');pull(-.09,.002,'lighter')
+  pull(-.543,-.033,'REAR DEFR')
+  pull(-.14,.002,'fan');pull(-.14,.035,'WARNING');pull(-.09,.002,'lighter')
   for(const [i,t] of ['TEMP','DEFR','FLOOR'].entries()){
    const x=-.042+i*.03
    k.box('hard',0x050607,x,-.006,0,.017,.073,.006,.003)
    k.cyl('gloss',0x111316,x,-.006,-.024,.036,.012,'x')
    // A red strip grows from the top as each knurled roller is turned.
    sheet.plate(k,15,66,7,p=>{
-    p.fill('#141518',0,0,15,66)
+    p.fall('#121416','#353638',0,0,15,66)
     for(let j=0;j<22;j++)p.line('#626164',[1,j*3+1,14,j*3+1],.76)
     p.fill('#aaa99a',5.8,1,3.4,64);p.fill('#bd3125',5.8,1,3.4,[41,31,13][i])
    },x,-.006,.0125)
-   sheet.plate(k,26,9,9,p=>{p.fill('#101113',0,0,26,9);p.edge('#595959',.4,.4,25,8);p.text(t,13,4.7,5.2)},x,.042,.001)
+   sheet.plate(k,26,9,9,p=>{p.fill('#17191a',0,0,26,9);p.edge('#8b8b83',.4,.4,25,8,1,.65);p.text(t,13,4.7,5.2,'#efece6',{font:square,dark:true})},x,.042,.001)
   }
   k.box('hard',0x090a0b,.072,-.004,-.001,.063,.058,.006,.002);k.box('hard',0x17191c,.072,-.004,.003,.054,.047,.004,.003)
-  radio(k,sheet,.185,-.002,.004,.158,.043,'old')
+  // Ashtray with a recessed rectangular finger pull. Keep a narrow
+  // strip of the dashboard between the ashtray and the radio bezel.
+  k.box('hard',0x050608,.072,-.004,.006,.043,.033,.004,.0015)
+  k.box('dull',0x858582,.072,-.004,.01,.044,.003,.008,.001)
+  k.box('metal',0xabb0ae,.201,-.002,-.001,.168,.053,.008,.003)
+  radio(k,sheet,.201,-.002,.004,.158,.043,'old')
+  for(const side of [-1,1])k.ring('metal',0x8a8e8f,.201+side*.0625,-.002,.014,.0122,.0012)
   // Handle over the loudspeaker grille.
   sheet.plate(k,171,76,4,(p,w,h)=>{
    p.fill('#101113',0,0,w,h,2)
    for(let i=0;i<31;i++)for(let j=0;j<14;j++)p.disc('#030303',5+i*5.3,4+j*5.2,1.36)
   },.48,0,-.0015)
+  for(const x of [.36,.594]){
+   k.box('hard',0x26282a,x,0,.001,.031,.034,.009,.004)
+   k.box('hard',0x101214,x,0,.006,.024,.027,.005,.002)
+  }
   k.tube('soft',dark,[[.36,0,0],[.37,0,.025],[.396,0,.036],[.559,0,.036],[.584,0,.025],[.594,0,0]],.0115)
  })
  if(boost)k.at(-.02,1.018,Z-.03,-.25,0,0,()=>{k.cyl('gloss',0x0c0d0f,0,0,-.012,.0285,.05);k.ring('metal',CHROME,0,0,.013,.0275,.0018);k.at(0,0,.0135,0,0,0,()=>c.boost(k,.0262))})
@@ -593,6 +852,19 @@ function early(c){
  c.tunnel({y:.4,w:.2,from:Z+.06,colour:0x121315,carpet:0x3b241a});k.at(0,.45,-.33,-.75,0,0,()=>{k.box('soft',dark,0,0,-.02,.13,.12,.06,.02);k.cyl('gloss',0x0b0c0e,0,.006,.012,.039,.012);k.ring('metal',CHROME,0,.006,.018,.0385,.0022);k.at(0,.006,.0185,0,0,0,()=>c.clock(k,.0365,{}))})
  k.at(0,.436,-.23,-1.2,0,0,()=>{k.box('hard',0x141518,0,0,-.006,.11,.066,.014,.004);for(const x of [-.03,0])rocker(k,sheet,x,0,.002,.024,.04,x?'rear':'fog');blank(k,.031,0,.002,.028,.046)})
  c.under({y:.79,face:Z+.02,colour:0x0e0f11});pedals(k,{z:Z-.09,y:.4})
+ // The bonnet release sits in a small recess, above the outboard
+ // fresh air tabs (TP 764, controls 16, 17 and 27).
+ k.box('soft',0x121314,-.597,.764,Z+.013,.087,.063,.02,.008)
+ k.box('hard',0x070809,-.597,.764,Z+.024,.07,.046,.006,.003)
+ k.cyl('dull',0x777977,-.597,.764,Z+.039,.006,.028)
+ k.box('hard',0x1e1f21,-.597,.764,Z+.055,.057,.015,.013,.005)
+ for(const side of [-1,1]){
+  const x=side*.627
+  k.box('hard',0x17181a,x,.71,Z-.035,.008,.075,.009)
+  k.box('dull',0x5c5b5a,x,.681,Z-.028,.026,.021,.009,.002)
+  k.box('hard',0x17181a,x,.681,Z-.023,.022,.017,.004,.001)
+  for(let j=-1;j<=1;j++)k.box('dull',0x424340,x+j*.005,.681,Z-.02,.0015,.013,.002)
+ }
  // Ribbed glovebox with separate lock and recessed latch. Fuse panel below the radio.
  for(const [x,w] of [[.02,.278],[.438,.39]]){
   k.box('soft',0x101113,x,.71,Z-.003,w,.141,.043,.012)
@@ -609,22 +881,31 @@ function early(c){
   k.cyl('dull',0x888a88,.045,-.019,.074,.014,.012)
   k.cyl('hard',0x151618,.045,-.019,.085,.009,.014)
   k.ring('metal',CHROME,.045,-.033,.094,.012,.001)
+  k.box('gloss',0x111215,.045,-.057,.096,.018,.024,.004,.002)
+  k.box('dull',0xb6b8b5,.045,-.079,.096,.006,.025,.002,.001)
  })
  k.tube('metal',0x7b8084,[[-.325,.81,Z+.1],[-.27,.85,Z+.115],[-.18,.925,Z+.135]],.0052);k.at(-.158,.944,Z+.14,0,.1,-.86,()=>k.box('hard',0x25272a,0,0,0,.026,.062,.024,.009))
- k.tube('metal',0x7b8084,[[-.42,.8,Z+.1],[-.48,.822,Z+.11],[-.532,.834,Z+.112]],.0036);k.ball('dull',0x9a9ea1,-.535,.835,Z+.112,.0072)
+ c.turnStalk(k,-.42,.8,Z+.1,q=>{
+  q.tube('gloss',0x151619,[[-.42,.8,Z+.1],[-.48,.822,Z+.11],[-.532,.845,Z+.112]],.0042)
+  q.tube('gloss',0x17181a,[[-.513,.837,Z+.112],[-.536,.847,Z+.112]],.006)
+  q.ball('dull',0xa8aaa6,-.536,.847,Z+.112,.0055)
+ })
  c.column({x:-.37,y:.838,z:-.295,tilt:-.55,r:.205,none:true})
  c.wheel=(q,s)=>{
   // Padded two-spoke wheel with a broad, fluted centre and a separate horn ring.
   q.ring('gloss',0x0a0a0b,0,0,0,.205,.0112)
   const outline=[[-.17,.004],[-.125,.019],[-.055,.03],[0,.033],[.055,.03],[.125,.019],[.17,.004],[.17,-.009],[.12,-.022],[0,-.038],[-.12,-.022],[-.17,-.009]]
   for(const u of [-1,1])q.tube('gloss',0x0a0a0b,[[u*.13,0,-.009],[u*.166,0,-.004],[u*.204,.008,0]],.014)
-  q.slab('soft',0x18191a,outline,-.016,.032,.004)
-  q.slab('hard',0x0b0b0c,outline.map(([x,y])=>[x*.87,y*.59]),.016,.003,.001)
-  q.slab('soft',0x222324,outline.map(([x,y])=>[x*.84,y*.52]),.019,.003,.001)
-  for(let j=-8;j<=8;j++)for(const side of [-1,1]){
-   const x=j*.016,y=side*(.027-.012*(j/8)**2)-.002
-   q.box('hard',0x090a0b,x,y,.0166,.0014,.009,.002,0,0,0,-j*.034)
+  q.slab('soft',0x191a1c,outline,-.016,.031,.003)
+  // Fluted edges wrap the narrowing ends. Set them in front of the
+  // bevel of the wheel pad, leaving one uninterrupted cushion inside.
+  for(let j=-6;j<=6;j++)for(const side of [-1,1]){
+   const x=j*.021,y=side*(.026-.011*(j/6)**2)-.002
+   q.box('hard',0x07080a,x,y,.0183,.0018,.011,.002,0,0,0,-j*.046)
+   q.box('hard',0x353639,x+.0014,y,.0183,.0009,.011,.0017,0,0,0,-j*.046)
   }
+  q.slab('gloss',0x090a0b,outline.map(([x,y])=>[x*.871,y*.586]),.018,.002,.001)
+  q.slab('soft',0x232528,outline.map(([x,y])=>[x*.856,y*.535]),.020,.003,.0015)
   q.tube('metal',CHROME,range(48,j=>{
    const a=j/48*2*PI,h=sin(a)
    return [.145*cos(a),h>0?.086*h:.151*h,.018-.007*abs(h)]
@@ -648,24 +929,67 @@ function pv(c){
  k.at(X,0,Z+.006,0,0,0,()=>{
   const o=[[-.158,.921],[-.118,1.028],[-.108,1.036],[.108,1.036],[.118,1.028],[.158,.921]],i=o.map(([x,y])=>[x*.955,(y-.975)*.93+.976])
   k.slab('metal',CHROME,o,0,.006,.0022,[i]);k.slab('hard',0x72716b,i,-.004,.004,0);c.ribbonPV(k,0,.988)
-  for(let j=0;j<8;j++)k.box('metal',0xc3c7c9,0,.9265+j*.00345,.0065,.302-j*.0027,.0021,.003,.0008);[...'VOLVO'].forEach((t,j)=>sheet.plate(k,11,13,10,p=>{p.fall('#33373a','#4d5255',0,0,11,13);p.text(t,5.5,7,11.5,'#d9c09a',{weight:700,dark:true});p.line('#3a3d3f',[0,12.6,11,12.6],.3)},-.0475+j*.0238,.9405,.0092))
+  // Ribbed chrome, with five separate raised letters and the same
+  // chrome visible behind each one through the transparent atlas.
+  k.box('dull',0x797b7b,0,.9375,.005,.29,.027,.003)
+  for(let j=0;j<8;j++)k.box('metal',0xc3c7c9,0,.9265+j*.00345,.0065,.302-j*.0027,.0021,.003,.0008)
+  sheet.plate(k,104,17,8,p=>{
+   for(const [j,t] of [...'VOLVO'].entries()){
+    const x=12+j*20
+    p.text(t,x+.6,9,14,'#413933',{font:square,weight:800,wide:.81,dark:true})
+    p.text(t,x,8.35,14,'#dfc99e',{font:square,weight:800,wide:.81,dark:true})
+   }
+  },0,.938,.0092)
  })
  // The name of the car, the glovebox, and the knobs below the strip.
- k.box('lacquer',paint,.035,.971,Z+.007,.19,.07,.008,.0035);sheet.plate(k,96,20,9,(p,w,h)=>{p.fill('#'+c.paintHex,0,0,w,h);p.line('#aeb5b8',[4,10,92,10],2.4);p.line('#6d7478',[4,11.4,92,11.4],.5);['5','4','4'].forEach((t,i)=>p.text(t,28+i*20,10,17,'#6d7478',{weight:800,dark:true}))},.035,.971,Z+.0114)
+ // The model number and the long chrome spear sit on the painted
+ // radio blanking plate. Keep the paint visible between the strokes.
+ k.box('hard',0x353737,.035,.971,Z+.003,.194,.073,.003,.0015)
+ k.box('lacquer',paint,.035,.971,Z+.007,.19,.07,.008,.0035)
+ k.box('metal',CHROME,.035,.971,Z+.012,.103,.0028,.002)
+ sheet.plate(k,96,20,9,p=>{
+  for(let i=0;i<3;i++){
+   const x=29+i*19
+   p.text(i?'4':'5',x+.6,10.6,17,'#4c5456',{weight:800,wide:.91,dark:true})
+   p.text(i?'4':'5',x,10,17,'#c9cecd',{weight:800,wide:.91,dark:true})
+  }
+ },.035,.971,Z+.0134)
  k.box('lacquer',paint,.385,.936,Z+.012,.37,.142,.03,.012);k.box('metal',CHROME,.385,.921,Z+.029,.362,.0062,.006,.0022);k.cyl('metal',CHROME,.385,.984,Z+.03,.0125,.012,'z',.0105);k.cyl('dull',0x33363a,.385,.984,Z+.037,.0055,.003)
- const knob=(x,word,r=.0135)=>{k.cyl('metal',CHROME,x,.884,Z+.027,.0165,.009,'z',.0135);if(word)sheet.plate(k,34,34,9,p=>{p.fill('#'+c.paintHex,0,0,34,34);p.disc('#cfd3d4',17,17,16.6);p.disc('#e6e9ea',17,17,13);p.c.save();p.c.translate(17,17);[...word].forEach((t,i)=>{p.c.save();p.c.rotate((i-(word.length-1)/2)*.36);p.text(t,0,-14.4,4.6,'#17181a',{dark:true});p.c.restore()});p.c.restore()},x,.884,Z+.032);k.cyl('gloss',0x19191a,x+.002,.882,Z+.05,r*.77,.036);k.cyl('gloss',0x101113,x+.002,.882,Z+.07,r*1.12,.007,'z',r)}
+ k.box('hard',0x111213,.385,.984,Z+.039,.0018,.008,.001)
+ const knob=(x,word,r=.0135)=>{
+  k.cyl('metal',CHROME,x,.884,Z+.027,.0165,.009,'z',.0135)
+  k.ring('metal',CHROME,x,.884,Z+.031,.0158,.0012)
+  if(word)sheet.plate(k,34,34,9,p=>{
+   p.disc('#636665',17,17,15.2).disc('#bfc3c4',17,17,11.3)
+   p.c.translate(17,17)
+   for(const [i,t] of [...word].entries()){
+    p.c.save();p.c.rotate((i-(word.length-1)/2)*.34)
+    p.text(t,0,-13.1,4.2,'#f1ecda',{dark:true})
+    p.c.restore()
+   }
+  },x,.884,Z+.032)
+  k.cyl('gloss',0x19191a,x,.884,Z+.05,r*.77,.036)
+  k.cyl('gloss',0x101113,x,.884,Z+.07,r*1.12,.007,'z',r)
+  k.ring('gloss',0x272829,x,.884,Z+.073,r*.94,.0007)
+ }
  knob(-.432,'LJUS');knob(-.386,'FLÄKT');knob(-.196,'TORK');knob(.105,'')
  // The lock with its keys, the ashtray and the two slides of the heater.
- k.cyl('metal',CHROME,-.24,.884,Z+.031,.0152,.014,'z',.013);k.cyl('dull',0x8f9497,-.24,.884,Z+.039,.008,.006);k.box('metal',CHROME,-.24,.872,Z+.05,.0025,.026,.02,.001);k.ring('metal',CHROME,-.24,.851,Z+.052,.0105,.0011);k.box('dull',0xb3b7b9,-.236,.824,Z+.052,.017,.036,.002,.001,0,0,.15)
+ k.cyl('metal',CHROME,-.24,.884,Z+.031,.0152,.014,'z',.013);k.cyl('dull',0x8f9497,-.24,.884,Z+.039,.008,.006);k.box('metal',CHROME,-.24,.872,Z+.05,.0025,.026,.02,.001);k.ring('metal',CHROME,-.24,.851,Z+.052,.0105,.0011);k.box('soft',0x57201a,-.236,.824,Z+.052,.022,.038,.004,.001,0,0,.15)
+ k.box('metal',0x999b97,-.239,.822,Z+.05,.005,.045,.002,.001,0,0,-.13)
+ k.cyl('dull',0xb4a991,-.237,.834,Z+.054,.0026,.0015)
  k.box('lacquer',paint,-.045,.881,Z+.026,.105,.034,.012,.004);k.box('metal',CHROME,-.045,.869,Z+.034,.046,.013,.008,.004)
  k.box('metal',CHROME,-.53,.884,Z+.024,.116,.036,.006,.003);for(const [y,x,t] of [[.891,-.574,'VÄRME'],[.876,-.488,'DEFROSTER']]){k.box('hard',0x3b3e41,-.53,y,Z+.0275,.09,.0034,.002);k.box('gloss',0x0b0c0d,x,y,Z+.032,.012,.0165,.014,.003)}
- sheet.plate(k,40,38,8,p=>{p.fill('#'+c.paintHex,0,0,40,38);p.disc('#d3d7d8',20,19,18.5);p.text('CHOKE',20,6.4,5,'#17181a',{dark:true})},-.555,.972,Z+.005);k.at(-.555,.972,Z+.008,0,0,.12,()=>{k.cyl('gloss',0x0b0c0d,0,0,.006,.012,.01);k.box('gloss',0x0b0c0d,0,-.004,.014,.0125,.05,.014,.005)})
+ sheet.plate(k,40,38,8,p=>{p.disc('#d3d7d8',20,19,18.5);p.text('CHOKE',20,6.4,5,'#17181a',{dark:true})},-.555,.972,Z+.005);k.at(-.555,.972,Z+.008,0,0,.12,()=>{k.cyl('gloss',0x0b0c0d,0,0,.006,.012,.01);k.box('gloss',0x0b0c0d,0,-.004,.014,.0125,.05,.014,.005)})
  if(boost)k.at(-.09,1.082,Z-.05,-.25,0,0,()=>{k.cyl('gloss',0x0c0d0f,0,0,-.012,.0285,.05);k.ring('metal',CHROME,0,0,.013,.0275,.0018);k.at(0,0,.0135,0,0,0,()=>c.boost(k,.0262))})
  // Grey ribbed rubber over the tunnel and the long lever with its flat knob.
  c.tunnel({y:.4,w:.22,from:Z+.0,colour:0x7f837f,carpet:0x767a77,ribs:true});k.ball('soft',0x857d6b,-.0,.44,-.33,.042,1,1.05,1.1);k.tube('metal',0xaeb3b6,[[0,.46,-.335],[-.004,.515,-.27],[-.012,.585,-.13]],.0062);k.at(-.013,.603,-.115,-.95,0,0,()=>{k.cyl('hard',0x2b2d2f,0,0,-.004,.0295,.02);k.ball('hard',0x2b2d2f,0,0,-.008,.0285,1,1,.6);k.ring('metal',CHROME,0,0,.007,.0215,.0016);sheet.plate(k,42,42,8,p=>{p.disc('#17090a',21,21,20.5);p.c.save();shift(p,21,21,1.15,4);p.c.restore()},0,0,.0085)})
  c.under({y:.845,face:Z+.01,colour:0x5d625f});pedals(k,{z:Z-.1,manual:true,y:.42,x:-.3})
  k.at(X,.856,Z+.12,-.55,0,0,()=>k.cyl('gloss',0x0e0f11,0,0,-.03,.036,.2,'z',.043))
- k.tube('metal',0xaab0b3,[[X-.03,.88,-.315],[X-.09,.9,-.31],[X-.15,.916,-.305]],.0035);k.tube('hard',0x17181a,[[X-.15,.916,-.305],[X-.178,.922,-.302]],.0058)
+ c.turnStalk(k,X-.03,.88,-.315,q=>{
+  q.tube('metal',0xaab0b3,[[X-.03,.88,-.315],[X-.09,.9,-.31],[X-.15,.916,-.305]],.0035)
+  q.tube('hard',0x17181a,[[X-.15,.916,-.305],[X-.178,.922,-.302]],.0058)
+  q.ball('gloss',0x0d0e0f,X-.178,.922,-.302,.0059)
+ })
  c.column({x:X,y:.905,z:-.25,tilt:-.50,r:.205,none:true})
  c.wheel=(q,s)=>{
   q.ring('gloss',0x0a0a0b,0,0,0,.205,.0108);for(let i=0;i<36;i++){const a=PI+.25+i/35*(PI-.5);q.ball('gloss',0x0a0a0b,cos(a)*.205,sin(a)*.205,-.004,.0098,1,1,1)}
@@ -674,6 +998,7 @@ function pv(c){
   for(const u of [-1,1]){
    const arm=[[.028,.018],[.074,.003],[.15,-.025],[.2,-.038],[.2,-.053],[.148,-.044],[.07,-.026],[.028,-.02]]
    q.slab('metal',0xbfc5c8,arm.map(([x,y])=>[u*x,y]),-.009,.015,.002)
+   q.tube('metal',CHROME,[[u*.041,.012,.008],[u*.111,-.012,.008],[u*.191,-.034,.008]],.00135)
    q.tube('dull',0x5b6063,[[u*.04,-.003,.007],[u*.111,-.024,.007],[u*.192,-.045,.007]],.0021)
   }
   const arch=[[-.147,-.028,.011],[-.147,.034,.012],[-.14,.056,.012],[-.06,.098,.011],[-.022,.112,.011],[.022,.112,.011],[.06,.098,.011],[.14,.056,.012],[.147,.034,.012],[.147,-.028,.011]]
@@ -684,9 +1009,13 @@ function pv(c){
   q.cyl('gloss',0x0d0e10,0,0,-.004,.046,.05,'z',.05);q.cyl('metal',CHROME,0,0,.021,.041,.014,'z',.044);q.cyl('dull',0xc9cccb,0,0,.0285,.036,.002)
   q.ring('metal',CHROME,0,0,.03,.0345,.0017)
   s.plate(q,64,64,7,p=>{
-   p.disc('#ece7d8',32,32,32);p.disc('#5c110f',32,32,22);p.disc('#9a251b',32,31,20.5)
-   if(!p.lit)p.solid('#eee9d7',[18,20,32,32,46,20,32,47])
-   p.rim('#bdb8a8',32,32,23,.8)
+   p.disc('#ece7d8',32,32,32).rim('#b8ab94',32,32,31,.7)
+   p.disc('#5c110f',32,32,19.5).disc('#9a251b',32,31,17.8)
+   if(!p.lit){
+    p.solid('#eee9d7',[20,21,32,32,44,21,32,46])
+    p.arc('rgba(255,230,197,.45)',32,32,15,-74,17,.8)
+   }
+   p.rim('#bdb8a8',32,32,20,.8)
   },0,0,.0301)
  }
  c.doors({colour:vinyl,inlay:vinyl,style:544,belt:ap.belt,upper:paint})

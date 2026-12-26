@@ -63,7 +63,7 @@ function aperture(ap,sx){
 
 export function createCockpit({shade,around,climate,coarse=false}){
  const built=new Map()
- let on=null,near=0,look=0,leanX=0,leanZ=0,nod=0,sweep=0,wiping=false,warm=.02,hiddenParts=[],outside=[],settled=false
+ let on=null,near=0,look=0,leanX=0,leanZ=0,nod=0,hiddenParts=[],outside=[]
  // Light comes in through all the windows and bounces about between the seats.
  // The measure for the outside of the car finds it darker here than it is.
  const dress=m=>{
@@ -80,6 +80,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
   root.userData.cockpit=true
   root.scale.x=1/sx
   const small=new Sheet(512,128),odo=new Sheet(512,64)
+  const stalks={}
   let lcd=null
   // A lamp in the instruments. It is dark until something switches it on.
   const lamp=(k,on_,name,color,x,y,z,w=9,h=7)=>{
@@ -197,6 +198,18 @@ export function createCockpit({shade,around,climate,coarse=false}){
       const w=i===7||i===8?29:19
       p.fall('#17191b','#0b0c0d',x+u-w/2,119,w,14,1).edge('#323439',x+u-w/2,119,w,14,1,.42)
      })
+     // TP 2730, p. 8. Choke, failed bulb and overdrive lockout
+     // share the row with the charging, oil and braking warnings.
+     if(!p.lit){
+      const choke=x+windows[1],bulb=x+windows[9],od=x+windows[10],faint='#55585a'
+      p.line(faint,[choke-4,122,choke-4,130],.65)
+      p.line(faint,[choke+4,122,choke+4,130],.65)
+      p.line(faint,[choke-3,124,choke+3,128],1)
+      p.rim(faint,bulb,125,2.9,.65)
+      p.line(faint,[bulb-1.6,129,bulb+1.6,129],.85)
+      for(const sign of [-1,1])p.line(faint,[bulb-4,126+sign*4,bulb+4,126-sign*4],.65)
+      if(!diesel)p.line(faint,[od-3.5,125,od,122,od+3.5,125,od+1.3,125,od+1.3,130,od-1.3,130,od-1.3,125,od-3.5,125],.7)
+     }
      for(const [i,name] of [[2,'battery'],[3,'oil'],[6,'beam']])p.sign(name,x+windows[i],126,1.18,p.lit?'#000':'#aeb0a9')
      for(const [i,name] of [[7,'PARKING'],[8,'BRAKE']]){
       p.text(name,x+windows[i],123.8,4,'#c0c0b9',{dark:true})
@@ -218,8 +231,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
     const cell=(i,on_,name,color)=>lamp(k,on_,name,color,...at(x+windows[i],126),16,11)
     cell(2,'start','battery','#ff4030');cell(3,'start','oil','#ff4030')
     cell(7,'hand','hand','#ff4030');cell(6,'high','beam','#4aa2ff')
-    cell(8,'start','brake','#ff4030');cell(9,'start','engine','#ffa02e')
-    cell(10,'belt','belt','#ff4030')
+    cell(8,'start','brake','#ff4030')
     c.squareTurns(k,at,x,54,25)
    },
    gauges700(k,z){
@@ -243,7 +255,8 @@ export function createCockpit({shade,around,climate,coarse=false}){
      scale(p,x+86,y,38,{from:-120.5,to:121.5,low:0,high:7,step:.5,every:1,ink:ivory,size:7.2,number:.85,out:.68,long:.15,short:.12,wide:1.12});p.text('1/min×1000',x+86,y+26,4,ivory,t)
      // Fuel below on the left, coolant on the right; the air outside, or boost, above.
      for(const [u,name] of [[31,'pump'],[w-31,'temp']]){
-      p.fall('#111316','#191b1d',u-25,72,50,42,4)
+      face(p,u,91,27,'#181b1e')
+      p.rim('#303236',u,91,26.6,.6)
       p.arc(ivory,u,105,24,-52,52,1)
       for(const a of [-52,0,52])p.ink(ivory,[...p.spot(u,105,26,a),...p.spot(u,105,22.3,a)],1)
       p.arc('#ff3a2c',u,105,24,name==='pump'?-52:43,name==='pump'?-43:52,3.6)
@@ -254,7 +267,18 @@ export function createCockpit({shade,around,climate,coarse=false}){
       p.text('-6 °C',31,29,9.2,'#86ce91',{font:square,weight:700})
      }
      p.fill('#17191b',w-54,8,46,44,2)
-     for(let i=0;i<15;i++)if(i!==7)p.fall('#1b1e21','#111315',x-118.5+i*15.9,y+48,13.8,11.5,.4),p.edge('#0a0b0c',x-118.5+i*15.9,y+48,13.8,11.5,.4,.5)
+     // The trip reset interrupts the strip. Oil and alternator sit
+     // together on the left, the brake warnings on the right.
+     const labels=['','service','','','oil','battery','beam','','','brake','hand','','wiper','','belt']
+     for(const [i,name] of labels.entries()){
+      if(i===7)continue
+      const u=x-118.5+i*15.9
+      p.fall('#1b1e21','#111315',u,y+48,13.8,11.5,.4).edge('#0a0b0c',u,y+48,13.8,11.5,.4,.5)
+      if(name==='service'){
+       p.text('SER',u+6.9,y+51.5,3.8,'#56585b',{dark:true})
+       p.text('VICE',u+6.9,y+56,3.8,'#56585b',{dark:true})
+      }else if(name&&!p.lit)p.sign(name,u+6.9,y+53.7,1.36,'#515355')
+     }
      for(const s of [-1,1])p.solid(p.lit?'#000':'#2b3033',[x+s*45,y-41,x+s*50,y-41,x+s*50,y-44,x+s*56,y-38,x+s*50,y-32,x+s*50,y-35,x+s*45,y-35])
      cover(p,w,h)
     },X,Y,z)
@@ -262,7 +286,9 @@ export function createCockpit({shade,around,climate,coarse=false}){
     for(const [u,r] of [[120,.038],[206,.045],[292,.038]])k.ring('hard',0x0a0c0e,...at(u,61),r,.0012)
     for(const u of [31,381]){
      const [x,y]=at(u,124)
-     k.box('hard',0x22252a,x,y,z+.002,.041,.012,.003,.001)
+     k.ring('hard',0x0d0f11,...at(u,91),.027,.001)
+     k.box('hard',0x22252a,x,y,z+.003,.049,.015,.006,.001)
+     k.box('hard',0x0d0f11,x,y,z+.006,.046,.012,.002,.001)
      k.cyl('hard',0x0c0d0e,x,y,z+.009,.004,.014)
     }
     put({read:'hours',from:0,to:360,low:0,high:12,len:.02,wide:.0024},120,61);put({read:'minutes',from:0,to:360,low:0,high:60,len:.0275,hub:.0066},120,61)
@@ -272,7 +298,8 @@ export function createCockpit({shade,around,climate,coarse=false}){
     counter(k,'km',6,35,6.4,...at(206,48.7));counter(k,'trip',4,27,6.4,...at(209.5,73.2),{tenths:true})
     k.at(...at(206,115),0,0,0,()=>{k.cyl('hard',0x0c0d0f,0,0,.004,.0032,.01);k.cyl('metal',0xe0e3e4,0,0,.0095,.0017,.001)})
     const cell=(i,on_,name,color)=>{const [x,y,zz]=at(206-118.5+i*15.9+6.9,114.7);lamp(k,on_,name,color,x,y,zz,13.4,11)}
-    cell(1,'start','battery','#ff3b2c');cell(3,'start','oil','#ff3b2c');cell(5,'hand','hand','#ff3b2c');cell(9,'high','beam','#4aa2ff');cell(11,'start','engine','#ffa02e');cell(13,'belt','belt','#ff3b2c')
+    cell(4,'start','oil','#ff3b2c');cell(5,'start','battery','#ff3b2c');cell(6,'high','beam','#4aa2ff')
+    cell(9,'start','brake','#ff3b2c');cell(10,'hand','hand','#ff3b2c');cell(14,'belt','belt','#ff3b2c')
     c.squareTurns(k,at,206,50.5,23)
    },
    gauges900(k,z,X){
@@ -281,19 +308,23 @@ export function createCockpit({shade,around,climate,coarse=false}){
     const Y=.893,at=(u,v)=>[X+(u-206)/1000,Y+(71-v)/1000,z+.0006]
     const put=(o,u,v)=>{const [x,y]=at(u,v);needle(k,{...o,x,y,z:z+.0035})}
     sheet.plate(k,412,142,4.9,(p,w,h)=>{
+     const lit=p.lit?'#d7e8ad':'#f1f2ec'
      p.fall('#151619','#27292b',0,0,w,h,2)
      for(const [u,v,r] of [[30,88,18.5],[94,68,41],[206,68,55],[318,68,41],[382,88,18.5]]){
       face(p,u,v,r,'#202225');p.rim('#34373a',u,v,r-1,.45)
      }
+     // A flat chord at the foot of the speedometer leaves the warning strip clear.
+     p.fall('#222426','#252729',166,109,80,14.5)
+     p.line('#090a0d',[169,109,243,109],1.25)
      // Four printed numerals, eight slim marks and two live hands.
      for(let i=1;i<=12;i++){
       if(i%3)p.ink(lit,[...p.spot(94,68,37,i*30),...p.spot(94,68,30,i*30)],.86)
       else p.text(String(i),...p.spot(94,68,34,i*30),8.4,lit,{weight:500})
      }
-     scale(p,206,68,55,{from:-133,to:133,low:0,high:240,step:5,every:20,mid:10,ink:lit,size:7.6,number:.847,out:.715,long:.15,short:.065,thick:1,thin:.55,weight:500})
+     scale(p,206,68,55,{from:-133,to:133,low:0,high:240,step:10,every:20,mid:10,ink:lit,size:7.6,number:.847,out:.715,long:.15,short:.065,thick:1,thin:.55,weight:500})
      const fifty=mix(-133,133,50/240)
      p.ink('#fa4433',[...p.spot(206,68,40,fifty),...p.spot(206,68,33,fifty)],1.1)
-     p.text('km/h',206,97,5.5,lit,{weight:500})
+     p.text('km/h',206,101,5.3,lit,{weight:500})
      for(const [v,width] of [[49,37],[86,32]]){
       p.edge('#424449',206-width/2,v-4,width,8,.6,.55);p.fill('#050607',206-width/2,v-4,width,8,.6)
      }
@@ -307,14 +338,17 @@ export function createCockpit({shade,around,climate,coarse=false}){
       p.sign(name,u+(name==='pump'?11:-11),94,1.05,lit)
      }
      p.fall('#0c0d0f','#191b1c',39,122,334,16,1)
-     for(let i=0;i<16;i++)p.fill('#202224',40+i*20.8,123,19.9,14,1)
+     for(let i=0;i<16;i++)p.fill('#191b1d',40+i*20.8,123,19.9,14,1)
      for(const s of [-1,1])p.solid(p.lit?'#000':'#13181a',[206+s*56,24,206+s*63,24,206+s*63,20,206+s*70,27,206+s*63,34,206+s*63,30,206+s*56,30])
      cover(p,w,h)
     },X,Y,z)
     // Separate the recess of each instrument from the moulded mask.
-    for(const [u,v,r] of [[30,88,19],[94,68,41.6],[206,68,55.6],[318,68,41.6],[382,88,19]]){
+    for(const [u,v,r] of [[30,88,19],[94,68,41.6],[318,68,41.6],[382,88,19]]){
      k.ring('hard',0x101114,...at(u,v),r/1000,.00085)
     }
+    const angle=Math.acos(-41/55.6)
+    k.add('hard',0x101114,new T.TorusGeometry(.0556,.00085,6,48,angle*2),...at(206,68),0,0,PI/2-angle)
+    k.box('hard',0x101114,...at(206,109),.075,.0016,.0014)
     put({read:'hours',from:0,to:360,low:0,high:12,len:.024,wide:.0024},94,68)
     put({read:'minutes',from:0,to:360,low:0,high:60,len:.034,hub:.0074},94,68)
     put({read:'kmh',from:-133,to:133,low:0,high:240,len:.041,tail:.009,hub:.0078,wide:.0022},206,68)
@@ -345,9 +379,14 @@ export function createCockpit({shade,around,climate,coarse=false}){
      for(const [u,v,r] of [[81,72,40],[178,64,52],[278,72,40]]){
       face(p,u,v,r,'#1e2023');p.rim('#35383a',u,v,r-1,.4)
      }
-     p.fill('#202225',135,98,86,18)
+     // The three apertures in the VDO mask have level, flat lower edges.
+     for(const [u,v,r] of [[81,72,40],[178,64,52],[278,72,40]]){
+      const span=Math.sqrt(r*r-(104-v)**2)
+      p.fall('#1e2023','#202226',u-span-1,104,2*span+2,13)
+      p.line('#0a0c0e',[u-span,104,u+span,104],1.1)
+     }
      scale(p,x,64,52,{from:-131,to:130,low:0,high:240,step:10,every:20,ink:lit,size:7.2,number:.74,out:.966,long:.103,short:.086,thick:1,thin:.66,weight:500})
-     p.text('km/h',x,91,4.7,lit)
+     p.text('km/h',x,96,4.7,lit)
      for(const [v,d] of [[51,31],[78,27]]){
       p.edge('#484a4c',x-d/2,v-3.5,d,7,.45,.54);p.fill('#050607',x-d/2,v-3.5,d,7,.45)
      }
@@ -357,30 +396,39 @@ export function createCockpit({shade,around,climate,coarse=false}){
      scale(p,278,72,40,{from:-122,to:121,low:0,high:8,step:.5,every:1,ink:lit,size:7.8,number:.74,out:.965,long:.125,short:.094,weight:500})
      p.text('×1000 r/min',278,96,4.1,lit)
      // These pointers swing outwards. Normal temperature is at 3 o'clock.
-     p.arc(lit,70,73,24,-130,-60,.8)
+     p.arc(lit,68,73,19.5,-130,-60,.8)
      for(const [i,v] of [10,30,50,70].entries()){
       const b=-130+i*70/3
-      p.ink(lit,[...p.spot(70,73,26,b),...p.spot(70,73,23,b)],.8)
-      p.text(String(v),...p.spot(70,73,30,b),5.3,lit)
+      p.ink(lit,[...p.spot(68,73,21.5,b),...p.spot(68,73,18.3,b)],.8)
+      p.text(String(v),...p.spot(68,73,24.1,b),5.3,lit)
      }
-     p.arc(lit,92,73,24,55,125,.8)
-     for(const a of [55,125])p.ink(lit,[...p.spot(92,73,26,a),...p.spot(92,73,22,a)],.9)
-     p.arc('#ff3a24',92,73,24,55,64,2.6)
-     p.sign('pump',53,53,1.12,lit);p.sign('temp',109,53,1.12,lit)
+     p.arc('#f43f29',68,73,19.5,-130,-124,2.1)
+     p.arc(lit,94,73,22,55,125,.8)
+     for(const a of [55,125])p.ink(lit,[...p.spot(94,73,24,a),...p.spot(94,73,20,a)],.9)
+     p.arc('#ff3a24',94,73,22,55,64,2.6)
+     p.sign('pump',58,52,1.12,lit);p.sign('temp',105,52,1.12,lit)
      // Two five-column warning panels flank the clock.
      p.line('#0a0b0d',[2,115,w-2,115],1.4)
-     p.edge('#0b0c0d',x-69,118,148,26,3,.8);p.fill('#10120c',x-15,122,32,15,1);p.text('h',x-54,127,5.4,lit);p.text('m',x-54,136,5.4,lit);for(const v of [127,136])p.disc('#08090a',x-61,v,2.2)
+     p.edge('#0b0c0d',x-69,118,148,26,3,.8)
+     p.fill('#191c1e',x-40,121,82,17,1.3);p.edge('#0a0b0c',x-40,121,82,17,1.3,.65)
+     p.sign('sun',x+51,130,.92,lit);p.disc('#73342d',x+58,130,1.75)
+     p.fill('#10120c',x-15,122,32,15,1);p.text('h',x-54,127,5.4,lit);p.text('m',x-54,136,5.4,lit);for(const v of [127,136])p.disc('#08090a',x-61,v,2.2)
      for(const u of [10,266]){
       p.fill('#111214',u,119,80,25,1.6)
-      for(let j=0;j<10;j++)p.fill('#242527',u+.8+(j%5)*15.8,j<5?120:132,15,11.1,1)
+      for(let j=0;j<10;j++)p.fill('#191a1d',u+.8+(j%5)*15.8,j<5?120:132,15,11.1,1)
      }
      for(const s of [-1,1])p.solid(p.lit?'#000':'#121619',[x+s*49,32,x+s*55,32,x+s*55,29,x+s*61,35,x+s*55,41,x+s*55,38,x+s*49,38])
      cover(p,w,h)
     },X,Y-.015,z)
+    for(const [u,v,r] of [[81,72,40],[178,64,52],[278,72,40]]){
+     const angle=Math.acos((v-104)/r)
+     k.add('hard',0x101114,new T.TorusGeometry(r/1000,.0007,6,44,angle*2),...at(u,v),0,0,PI/2-angle)
+     k.box('hard',0x101114,...at(u,104),2*r*sin(angle)/1000,.0013,.0013)
+    }
     // Share the small changing atlas with the two distance drums.
     lcd={minute:-1,room:odo.plate(k,30,13,4,p=>digitalTime(p,0),...at(179,129.5))}
     // Trip reset and clock setting buttons project through the clear cover.
-    for(const [u,v,r] of [[124,102,.004],[117,127,.0019],[117,136,.0019]]){
+    for(const [u,v,r] of [[124,102,.004],[230,102,.0035],[117,127,.0019],[117,136,.0019]]){
      k.at(...at(u,v),0,0,0,()=>{
       k.cyl('hard',0x101115,0,0,r*1.6,r*.82,r*3.2)
       k.cyl('hard',0x292b2f,0,0,r*3.25,r,r*.8)
@@ -388,8 +436,8 @@ export function createCockpit({shade,around,climate,coarse=false}){
     }
     put({read:'kmh',from:-131,to:130,low:0,high:240,len:.0465,tail:.004,hub:.0062,wide:.002},178,64)
     put({read:'rpm',from:-122,to:121,low:0,high:8000,len:.0355,tail:.004,hub:.0062,wide:.002},278,72)
-    put({read:'fuel',from:-130,to:-60,low:0,high:1,len:.023,hub:.005},70,73)
-    put({read:'temp',from:125,to:55,low:0,high:1,len:.023,hub:.005},92,73)
+    put({read:'fuel',from:-130,to:-60,low:0,high:1,len:.0195,hub:.005},68,73)
+    put({read:'temp',from:125,to:55,low:0,high:1,len:.0215,hub:.005},94,73)
     counter(k,'km',6,29,5.8,...at(178,51));counter(k,'trip',4,25,5.8,...at(178,78),{tenths:true})
     const cell=(u,v,on_,name,color)=>lamp(k,on_,name,color,...at(u,v),15,10)
     cell(18,125.5,'start','oil','#ff3b2c');cell(34,125.5,'start','battery','#ff3b2c')
@@ -409,6 +457,8 @@ export function createCockpit({shade,around,climate,coarse=false}){
      p.fall('#060708','#2c2e31',12,12,264,30,1)
      p.fill('#08090a',14,32,241,10)
      p.edge('#343538',12,12,264,30,1,.55)
+     p.fill('#0a0a0a',15,89,258,4)
+     p.line('#929595',[14,91,274,91],1.2)
      for(let v=20;v<=200;v+=10){
       p.ink(lit,[u(v),26,u(v),v%20?29.6:31],v%20?.72:1.28)
       if(v%20===0)p.text(String(v),u(v),20.4,8.3,lit,{font:square,wide:1.35,weight:800})
@@ -426,7 +476,8 @@ export function createCockpit({shade,around,climate,coarse=false}){
       p.text(t,x+18,68.7,4.3,lit,{font:square,wide:1.22})
       for(const [j,m] of fuel?[[3,'0'],[9,'R'],[21,'1/2'],[33,'F']]:[[3,'C'],[33,'H']])p.text(m,x+j,58.9,3.7,lit)
      }
-     p.fall('#292b2d','#111214',189,55,81,17,1)
+     p.fall('#4e4e4c','#161819',189,55,81,17,1)
+     p.edge('#07080a',189,55,81,17,1,.8)
      p.fill('#030405',111,76,66,13,1)
      p.edge('#444649',111,76,66,13,1,.45)
      ;[...'PRNDL'].forEach((t,i)=>p.text(t,118+i*13,82.5,7.1,lit,{font:square}))
@@ -440,6 +491,10 @@ export function createCockpit({shade,around,climate,coarse=false}){
     for(const x of [10,278])k.at(...at(x,83),0,0,0,()=>{
      k.cyl('hard',0x090a0b,0,0,.006,.0068,.013)
      k.ring('dull',0x8b8d8d,0,0,.012,.0056,.00065)
+     for(let i=0;i<12;i++){
+      const a=i*PI/6
+      k.box('hard',0x202226,.0068*cos(a),.0068*sin(a),.007,.001,.0012,.011,0,0,0,a)
+     }
     })
     slides.push({read:'kmh',low:0,high:200,from:at(u(0),0)[0],to:at(u(200),0)[0],at:k.frame.clone(),y:at(0,27.5)[1],shape:'band'})
     for(const [x,read] of [[24,'fuel'],[68,'temp']])slides.push({read,low:0,high:1,from:at(x,0)[0],to:at(x+30,0)[0],at:k.frame.clone(),y:at(0,63)[1],shape:'pin'})
@@ -458,21 +513,30 @@ export function createCockpit({shade,around,climate,coarse=false}){
      p.line('#393934',[...glass,40,3],1.4)
      p.line('#bbbcb6',[26,33,262,33],.8)
      p.fill('#050607',34,23,208,8)
-     p.text('VDO',44,19,4.2,lit,{wide:1.2});p.text('km/h',248,26,5,lit)
+     p.text('VDO',44,19,4.2,lit,{wide:1.2,font:square});p.text('km/h',248,26,5,lit,{font:square})
+     // The red triangle stays between 40 and 60 even at rest. Only the
+     // horizontal ribbon moves (1964 Swedish cluster close-up).
+     const limit=u(50)
+     p.solid('#e35436',[limit-3.5,4,limit+3.5,4,limit,15])
      for(let v=20;v<=180;v+=10){
       p.ink(lit,[u(v),17,u(v),v%20?20.3:21.8],v%20?1:1.9)
-      if(v%20===0)p.text(String(v),u(v),10.6,12.2,'#f3efdc',{wide:.83,weight:700})
+      if(v%20===0)p.text(String(v),u(v),10.6,12.2,'#f3efdc',{wide:.83,weight:700,font:square})
      }
      for(const [x,t] of [[16,'TEMP'],[234,'BENSIN']]){
       const temp=t==='TEMP'
       p.solid(p.lit?'#000':'#101214',temp?[x+4,49,x+38,49,x+36,66,x-2,66]:[x,49,x+34,49,x+40,66,x+2,66])
       p.text(t,x+19,62.7,4.4,lit)
-      p.text(temp?'K                 V':'T       ½       F',x+19,51.9,3.6,lit)
+      for(const [j,label] of temp?[[7,'K'],[31,'V']]:[[6,'T'],[19,'½'],[32,'F']])
+       p.text(label,x+j,51.9,3.6,lit,{font:square})
       p.ink('#328153',[x+6,56.5,x+32,56.5],3.7)
       p.ink('#c6c19d',temp?[x+26,56.5,x+32,56.5]:[x+6,56.5,x+12,56.5],3.7)
       for(const j of [12,19,26])p.ink(lit,[x+j,54.8,x+j,58.2],.55)
      }
      for(const x of [104,184]){p.fill('#08090a',x-19,50,38,15,1);p.edge('#444441',x-19,50,38,15,1,.7)}
+     if(!p.lit){
+      p.solid('rgba(158,183,196,.09)',[40,3,248,3,253,13,35,13])
+      p.line('#cdcabc',[26,33,262,33],.8)
+     }
     },X,Y,.0008)
     k.box('dull',0x85847b,X,Y-.002,.002,.254,.006,.004,.0015)
     slides.push({read:'kmh',low:0,high:180,from:at(u(0),0)[0],to:at(u(180),0)[0],at:k.frame.clone(),y:at(0,17.5)[1],shape:'band'})
@@ -510,17 +574,66 @@ export function createCockpit({shade,around,climate,coarse=false}){
    },
    // The panel under the dash that hides the wires.
    under({y,face:Z,colour}){for(const s of [-1,1])kit.skin('soft',colour,[-.72,-.4,-.14].map(x=>[[s*x,y,Z],[s*x,y-.045,Z-.02],[s*x,y-.1,Z-.1],[s*x,y-.1,Z-.3]]))},
-   column({x,y,z,tilt,r,stalk,signs,flat,none}){
+   // The hinge belongs to the fixed column, not to the steering wheel.
+   // Keep the legends on the same atlas as the rest of the dashboard.
+   turnStalk(k,x,y,z,draw){
+    c.hinge(k,x,y,z,draw,'signal')
+   },
+   hinge(k,x,y,z,draw,control){
+    const hinge=new T.Group(),lever=new T.Group(),q=new Kit({coarse,dress})
+    k.frame.clone().multiply(new T.Matrix4().makeTranslation(x,y,z)).decompose(hinge.position,hinge.quaternion,hinge.scale)
+    root.add(hinge);hinge.add(lever)
+    const start=sheet.plates.length
+    q.at(-x,-y,-z,0,0,0,()=>draw(q))
+    q.build(lever)
+    stalks[control]={lever,labels:sheet.plates.splice(start)}
+   },
+   column({x,y,z,tilt,r,stalk,none}){
     c.hub={x,y,z,tilt,r}
     if(none)return
-    // Two flat arms that reach out beside the wheel, each with its signs.
+    const estate=[245,745,945,855].includes(model),two=model===244||model===245,eight=model===850||model===855
     kit.at(x,y,z,tilt,0,0,()=>{
      kit.cyl('hard',0x141619,0,0,-.073,.038,.138,'z',.031)
      kit.cyl('hard',0x222427,0,0,-.041,.036,.006)
-     const dy=model===850||model===855?-.023:0
-     for(const [i,s] of [-1,1].entries()){
-      kit.tube('hard',stalk,[[s*.045,-.01,-.105],[s*.09,.022+dy,-.098],[s*.118,.05+dy,-.088]],.0062)
-      kit.at(s*.153,.0565+dy,-.084,0,0,s*-.05,()=>{kit.box('hard',stalk,0,0,0,.082,.0165,.0135,.004);sheet.plate(kit,46,11,8,p=>{p.fall('#1c1f23','#17191d',0,0,46,11,1);p.sign(signs[i],23+s*8,5.5,1.05);if(!i)p.sign(signs[0]==='beam'?'turn':'beam',10,5.5,.95)},0,0,.0071)})
+     const dy=eight?-.023:0
+     for(const side of [-1,1]){
+      const left=side<0,rear=estate&&!left,pivot=.034,end=two?.216:eight?.226:.222
+      kit.box('hard',0x0d0e10,side*.038,0,-.102,.021,.036,.036,.007)
+      c.hinge(kit,side*pivot,0,-.102,q=>{
+       q.tube('hard',stalk,[[side*pivot,0,-.102],[side*.088,.022+dy,-.098],[side*.145,.047+dy,-.088]],.0062)
+       // Slight taper, bevelled tip and parting line around the grip.
+       const len=.088,h=two?.009:eight?.011:.0095
+       q.at(side*(end-len/2),.052+dy,-.085,0,0,side*(two?.165:.085),()=>{
+        const edge=(u,depth)=>[side*u,h*(u<0?.73:1)*depth]
+        const outline=[edge(-.044,-1),edge(.039,-1),edge(.044,-.71),edge(.044,.69),edge(.039,1),edge(-.044,1)]
+        q.slab('hard',stalk,outline,-.009,.015,.0018)
+        q.box('hard',0x0a0c0e,0,-h*.83,.0002,len-.008,.00085,.015)
+        const W=72,H=two?12:14
+        sheet.plate(q,W,H,5,p=>{
+         // Unlit white silkscreen, seen only in reflected light.
+         if(p.lit)return
+         const ink='#deded7',mid=H/2
+         if(left){
+          p.sign('beam',13,mid,1.26,ink)
+          p.ink(ink,[21,1.7,21,H-1.7],.65)
+          p.sign('turn',30,mid,1.27,ink)
+         }else{
+          const a=rear?23:46
+          p.sign('wiper',a,mid,1.2,ink)
+          p.ink(ink,[a+7,1.7,a+7,H-1.7],.65)
+          p.sign('washer',a+14,mid,1.1,ink)
+          if(rear)p.sign('tailWiper',67,mid,.94,ink)
+         }
+        },0,0,.00815)
+        if(rear){
+         // The tailgate wiper switch is separate from the washer push-cap.
+         q.box('hard',0x07080a,.016,0,.0082,.021,h*1.65,.004,.001)
+         for(let j=-5;j<=5;j++)q.box('hard',j===0?0xc0c1b9:0x36393b,.016+j*.00158,0,.0105,.00085,h*1.46,.001)
+         q.cyl('hard',0x222529,.044,0,0,.006,.005,'x')
+         q.cyl('hard',0xc2c5bd,.0467,0,0,.0013,.0008,'x')
+        }else q.box('hard',two?0x393c40:0x111315,side*.04,0,.0078,.006,h*1.4,.0016,.0006)
+       })
+      },left?'signal':'wiper')
      }
     })
    },
@@ -539,26 +652,129 @@ export function createCockpit({shade,around,climate,coarse=false}){
      const X=s*(card-.006),turned=s<0?PI/2:-PI/2
      kit.at(X,0,0,0,turned,0,()=>{
       // Along the door: u grows towards the front on the left side. y is up.
-      const f=s<0?1:-1,at=z=>-f*z*1
-      if(style===240){kit.box('cloth',inlay,at(-.0),.66,.0,1.0,.2,.006,.003);kit.box('metal',0xb9bdbf,at(0),.548,.004,1.05,.004,.004,.001);kit.box('soft',colour,at(.02),.47,.022,.98,.13,.05,.016)
-       kit.box('soft',colour,at(.03),.70,.034,.34,.052,.07,.018);kit.tube('soft',colour,[[at(-.2),.83,.02],[at(-.17),.8,.05],[at(-.12),.735,.052]],.016);kit.box('hard',0x060708,at(-.04),.812,.004,.1,.052,.012,.006);kit.box('dull',0x64686b,at(-.05),.812,.013,.04,.012,.01,.003)}
-      if(style===740||style===940){kit.box('cloth',inlay,at(.03),.758,.0,.74,.1,.008,.02);kit.box('soft',colour,at(.0),.655,.02,1.2,.1,.06,.02);kit.box('hard',0x060708,at(-.1),.7075,.024,.3,.003,.034,.004)
-       if(style===740)for(let i=0;i<14;i++)kit.box('soft',colour,at(-.5+i*.0075),.66,.052,.0035,.085,.004,.001);else for(let i=0;i<16;i++)kit.box('soft',colour,at(-.56+i*.0085),.775,.004,.004,.12,.008,.002)
-       kit.tube('soft',colour,[[at(-.31),.655,.052],[at(-.31),.655,.068],[at(-.225),.7,.075]],.0085);kit.cyl('soft',colour,at(-.225),.7,.09,.014,.022);kit.box('hard',0x0c0d0f,at(.02),.8,.012,.1,.03,.012,.004)}
-      if(style===850){kit.box('cloth',inlay,at(.05),.79,.0,.8,.085,.008,.02);kit.box('soft',colour,at(.0),.68,.02,1.22,.085,.06,.022);kit.box('hard',0x07080a,at(-.02),.705,.04,.17,.03,.03,.008);kit.box('hard',0x090a0c,at(-.32),.5,.02,.36,.13,.03,.02);kit.tube('soft',colour,[[at(-.36),.67,.05],[at(-.36),.67,.066],[at(-.28),.715,.072]],.008);kit.cyl('soft',colour,at(-.28),.715,.086,.013,.02)}
+      const f=-s,at=z=>-f*z
+      const inset=(u,y,w,h,tone)=>{
+       kit.box('hard',0x101114,at(u),y,.001,w+.009,h+.01,.009,.004)
+       kit.box('cloth',tone,at(u),y,.005,w,h,.008,.003)
+      }
+      const pull=(u,y,metal)=>{
+       kit.box(metal?'metal':'hard',metal?0xc2c5c6:0x25282b,at(u),y,.012,.124,.062,.015,.006)
+       kit.box('hard',0x090a0b,at(u),y,.019,.106,.047,.006,.003)
+       kit.box(metal?'metal':'dull',metal?0xd1d3d5:0x747574,at(u-.012),y,.024,.014,.038,.011,.003,0,0,f*.22)
+      }
+      if(style===240){
+       inset(-.052,.681,.885,.286,inlay)
+       pull(-.095,.774,false)
+       // Early 240 front speaker and metal trim ring.
+       const u=at(-.376)
+       kit.box('hard',0x191b1d,u,.758,.013,.141,.129,.013,.005)
+       kit.cyl('hard',0x0b0c0d,u,.758,.019,.057,.006)
+       kit.ring('dull',0xa59f94,u,.758,.023,.054,.003)
+       kit.cyl('hard',0x212327,u,.758,.023,.043,.004)
+       kit.cyl('hard',0x101214,u,.758,.026,.016,.004)
+       for(let j=-9;j<=9;j++)kit.box('hard',0x303235,u,.758+.005*j,.029,2*Math.sqrt(.049**2-(.005*j)**2),.0014,.002)
+       // The winder pivots just below the speaker, clear of the pull.
+       kit.cyl('hard',0x131518,u,.638,.014,.024,.016)
+       kit.cyl('soft',colour,u,.638,.026,.018,.012)
+       kit.tube('soft',colour,[[u,.638,.026],[at(-.336),.626,.031],[at(-.292),.611,.032]],.014)
+       kit.cyl('hard',0x101214,at(-.292),.611,.046,.014,.036)
+       kit.cyl('soft',colour,at(-.292),.611,.061,.017,.012)
+       kit.box('soft',colour,at(.065),.65,.042,.402,.068,.084,.013)
+       kit.box('hard',0x222326,at(.065),.65,.084,.358,.041,.004,.002)
+       for(const off of [-.134,.134])kit.cyl('hard',0x0b0c0d,at(.065+off),.65,.087,.007,.004)
+       kit.tube('soft',colour,[[at(-.246),.791,.009],[at(-.244),.787,.046],[at(-.13),.657,.061],[at(-.107),.65,.064]],.018)
+       kit.box('dull',0x878887,at(.02),.555,.006,.98,.004,.005,.0015)
+       kit.box('soft',colour,at(.02),.44,.023,.98,.18,.052,.016)
+       kit.box('hard',0x090a0b,at(.02),.524,.036,.94,.012,.03,.004)
+      }
+      if(style===740||style===940){
+       const seven=style===740
+       inset(.05,.761,.778,.104,inlay)
+       kit.box('soft',colour,at(.066),.636,.03,.86,.143,.066,.015)
+       kit.box('hard',0x131518,at(-.44),.641,.034,.165,.142,.06,.007)
+       for(let i=-11;i<=11;i++){
+        kit.box('hard',seven?0x303338:0x25282a,at(-.44+i*.0066),.641,.065,.0033,.127,.005,.001)
+       }
+       // The side window demister is let into the top of the door.
+       kit.box('hard',0x141619,at(-.426),belt+.006,-.031,.126,.005,.022,.001)
+       for(let j=-3;j<=3;j++)kit.box('soft',upper,at(-.426+j*.016),belt+.009,-.031,.003,.003,.021,0,0,.24)
+       // Four window keys and the safety switch on the driver's armrest.
+       kit.box('hard',0x121416,at(-.102),.708,.039,.368,.012,.062,.004)
+       kit.box('hard',0x090a0b,at(-.004),.713,.04,.127,.012,.041,.004)
+       kit.box('hard',0x34363a,at(-.043),.724,.04,.038,.022,.03,.005,0,0,-.28*f)
+       const keys=s<0?5:1
+       for(let i=0;i<keys;i++){
+        const u=at(-.25+Math.floor(i/2)*.036),d=.026+(i%2)*.025
+        kit.box('hard',0x303336,u,.718,d,.029,.009,.02,.002,0,0,f*.13)
+        kit.box('hard',0x8c918f,u+f*.009,.724,d,.0018,.001,.012)
+       }
+       kit.box('soft',colour,at(-.08),.482,.025,.85,.132,.065,.013)
+       kit.box('hard',0x0f1113,at(-.18),.544,.039,.593,.018,.036,.006)
+      }
+      if(style===850){
+       // Recessed textile insert, inset latch, front grille and map pocket.
+       const shape=[[-.36,.836],[.343,.836],[.294,.714],[-.278,.714]]
+       const outline=shape.map(([u,y])=>[at(u),y])
+       kit.slab('hard',0x212428,outline,0,.004,.004)
+       kit.slab('cloth',inlay,outline.map(([u,y])=>[u*.967,.775+(y-.775)*.91]),.004,.005,.003)
+       for(let j=-7;j<=7;j++)kit.box('cloth',colour,at(j*.033),.775,.0093,.001,.098,.001,0,0,0,.06*sin(j))
+       kit.box('soft',colour,at(.012),.651,.034,.765,.127,.073,.021)
+       kit.box('hard',0x25272a,at(-.125),.711,.042,.144,.012,.052,.005)
+       kit.box('hard',0x0d0e10,at(-.125),.718,.042,.125,.006,.035,.002)
+       kit.box('hard',0x393c3f,at(-.156),.722,.041,.043,.018,.026,.006,0,0,-f*.26)
+       kit.box('hard',0x282b30,at(-.46),.751,.018,.152,.168,.03,.012)
+       for(let j=-11;j<=11;j++){
+        const w=.135-.043*(j/11)**4
+        kit.box('soft',upper,at(-.46),.751+j*.006,.035,w,.0028,.006,.001)
+       }
+       kit.box('carpet',c.carpet,at(-.024),.472,.024,.972,.162,.059,.02)
+       kit.box('hard',0x0e1012,at(-.335),.543,.033,.31,.043,.047,.011)
+      }
       if(style===140){for(let i=0;i<8;i++)kit.box('hard',0x08090a,at(0),.84-i*.026,.0045,1.16,.0018,.002);kit.box('metal',0xcfd3d5,at(0),.868,.006,1.2,.005,.005,.0015);kit.tube('soft',0x17181b,[[at(-.27),.83,.012],[at(-.24),.8,.045],[at(-.18),.74,.055]],.014);kit.box('soft',0x17181b,at(-.02),.728,.034,.34,.034,.055,.014)
-       kit.box('metal',0xcfd3d5,at(-.1),.812,.005,.104,.055,.006,.012);kit.box('hard',0x050607,at(-.1),.812,.0075,.09,.042,.005,.009);kit.box('metal',0xcfd3d5,at(0),.5,.006,1.1,.004,.004,.001);kit.cyl('metal',0xcfd3d5,at(-.32),.62,.016,.016,.02);kit.tube('metal',0xcfd3d5,[[at(-.32),.62,.03],[at(-.27),.65,.036],[at(-.23),.67,.034]],.006)}
-      if(style===544){for(let i=0;i<3;i++)kit.box('hard',0x6d150f,at(0),.76-i*.045,.004,1.0,.0014,.0016);kit.box('metal',0xcfd3d5,at(0),.6,.005,1.02,.006,.005,.002);kit.box('metal',0xcfd3d5,at(-.2),.875,.022,.11,.017,.012,.005);kit.cyl('metal',0xcfd3d5,at(-.25),.875,.01,.016,.02);kit.cyl('metal',0xcfd3d5,at(-.38),.86,.012,.016,.02);kit.tube('metal',0xcfd3d5,[[at(-.38),.86,.026],[at(-.33),.83,.034],[at(-.3),.81,.034]],.0062);kit.tube('hard',0x101113,[[at(.0),.745,.004],[at(.01),.74,.03],[at(.13),.74,.03],[at(.14),.745,.004]],.0085)}
+       kit.box('metal',0xcfd3d5,at(-.1),.812,.005,.104,.055,.006,.012);kit.box('hard',0x050607,at(-.1),.812,.0075,.09,.042,.005,.009);kit.box('metal',0xcfd3d5,at(0),.5,.006,1.1,.004,.004,.001);kit.cyl('metal',0xcfd3d5,at(-.32),.62,.016,.016,.02);kit.cyl('hard',0x191a1c,at(-.23),.67,.048,.011,.026);kit.tube('metal',0xcfd3d5,[[at(-.32),.62,.03],[at(-.27),.65,.036],[at(-.23),.67,.034]],.006)}
+      if(style===544){for(let i=0;i<3;i++)kit.box('hard',0x6d150f,at(0),.76-i*.045,.004,1.0,.0014,.0016);kit.box('metal',0xcfd3d5,at(0),.6,.005,1.02,.006,.005,.002);kit.box('metal',0xcfd3d5,at(-.2),.875,.022,.11,.017,.012,.005);kit.cyl('metal',0xcfd3d5,at(-.25),.875,.01,.016,.02);kit.cyl('metal',0xcfd3d5,at(-.38),.86,.012,.016,.02);kit.tube('metal',0xcfd3d5,[[at(-.38),.86,.026],[at(-.33),.83,.034],[at(-.3),.81,.034]],.0062);kit.cyl('hard',0x202021,at(-.3),.81,.046,.011,.027);kit.tube('hard',0x101113,[[at(.0),.745,.004],[at(.01),.74,.03],[at(.13),.74,.03],[at(.14),.745,.004]],.0085)}
      })
-     // The black triangle where the wing mirror is fixed, inside the glass.
-     if(style>=740)kit.skin('hard',0x15171a,[[[xb-.02,belt+.0,-.66],[xb-.02,belt+.0,-.50]],[[xb-.028,belt+.03,-.62],[xb-.028,belt+.03,-.505]],[[xb-.048,belt+.115,-.52],[xb-.048,belt+.115,-.515]]].map(r=>r.map(([x,y,z])=>[s*x,y,z])));if(style===740||style===940)kit.box('hard',0x1b1e21,s*(xb-.044),belt+.03,-.55,.02,.03,.026,.005)
+     const pv=style===544
+     if(pv||style===140){
+      // The exterior window channels disappear with the outer door mesh.
+      // Reconstruct their inner faces on the same line as pv544/series140.
+      const rail=(t,d)=>[s*(mix(xb,ap.side[1],t)-d),mix(belt,ap.top,t),pv?-.061+.015*t:-.416+.084*t]
+      const maxT=pv?1:.86
+      kit.tube('hard',0x101112,[rail(0,.01),rail(maxT,.01)],.0118)
+      kit.tube('metal',0xc4c7c7,[rail(0,.017),rail(maxT,.017)],.0067)
+      const [x,y,z]=rail(.21,.024)
+      kit.cyl('metal',0xb7b9b9,x,y,z,.011,.021,'x')
+      kit.box('metal',0xbec2c4,x-s*.012,y,z-.019,.012,.01,.054,.004,.16)
+      kit.box('hard',0x17181a,x-s*.012,y+.004,z-.041,.014,.013,.018,.004,.16)
+      if(style===140)kit.at(X,.814,-.1,0,turned,0,()=>{
+       kit.box('metal',0xbcbfc0,.006,0,.014,.014,.032,.009,.003,0,0,.24)
+      })
+     }else{
+      // The cover on the inside of the mirror mounting and its adjuster.
+      const front=style===240?-.57:style===850?-.533:-.592
+      kit.at(s*(xb-.025),belt,front,0,turned,0,()=>{
+       const f=-s
+       kit.slab('hard',0x14161a,[[f*.095,0],[-f*.082,0],[-f*.078,.118],[-f*.042,.104]],0,.014,.005)
+       if(style!==850){
+        kit.cyl('hard',0x24262a,-f*.031,.036,.019,.018,.013)
+        kit.cyl('hard',0x0c0e0f,-f*.031,.036,.032,.008,.022)
+        kit.box('hard',0x272a2e,-f*.031,.036,.046,.023,.017,.02,.005)
+       }
+      })
+     }
     }
    }
   }
   const lift=drawn[model]?y0-drawn[model]:0
   kit.at(0,lift,0,0,0,0,()=>boards[model](c))
   shell(kit,model,ap,c)
-  kit.build(root);sheet.build(root,glow,dress);odo.build(root,glow,dress)
+  kit.build(root)
+  const print=sheet.build(root,glow,dress)
+  for(const {lever,labels} of Object.values(stalks))for(const g of labels){
+   const o=new T.Mesh(g,print.material)
+   o.layers.set(1);o.userData.noBatch=true;lever.add(o)
+  }
+  odo.build(root,glow,dress)
   if(kit.selector){
    const {frame,handle}=kit.selector,base=new T.Group()
    frame.decompose(base.position,base.quaternion,base.scale)
@@ -587,15 +803,19 @@ export function createCockpit({shade,around,climate,coarse=false}){
   }
   for(const s of slides){
    s.group=new T.Group();s.at.decompose(s.group.position,s.group.quaternion,s.group.scale);root.add(s.group)
-   if(s.shape==='marker'){const o=s.mesh=new T.Group();add(new T.ShapeGeometry(new T.Shape([[0,.0075],[.0042,-.002],[-.0042,-.002]].map(q=>new T.Vector2(...q)))),bright,o);add(new T.PlaneGeometry(.0052,.017),band,o).position.set(0,-.0098,-.0001);s.group.add(o);o.position.set(0,s.y+.003,.0034)}
-   else if(s.shape==='pin'){s.mesh=add(new T.PlaneGeometry(.0014,.011),bright,s.group);s.mesh.position.set(0,s.y,.0034)}
-   else{s.mesh=add(new T.PlaneGeometry(1,.0075),band,s.group);s.mesh.position.set(0,s.y-.0095,.0026);s.tip=add(new T.ShapeGeometry(new T.Shape([[-.003,.0035],[.003,.0035],[0,-.0045]].map(q=>new T.Vector2(...q)))),bright,s.group);s.tip.position.set(0,s.y+.0118,.0032)}
+   if(s.shape==='pin'){
+    s.mesh=add(new T.PlaneGeometry(.0014,.011),bright,s.group)
+    s.mesh.position.set(0,s.y,.0034)
+   }else{
+    s.mesh=add(new T.PlaneGeometry(1,.0075),band,s.group)
+    s.mesh.position.set(0,s.y-.0095,.0026)
+   }
   }
   small.settle();const shine=new T.MeshBasicMaterial({map:small.maps[0],color:0xffffff,alphaTest:.5,toneMapped:false})
   for(const l of lamps){l.mesh=add(l.g,shine,root);l.mesh.position.set(0,0,0);l.mesh.visible=false}
   const screen=glazing(root,model,ap,c)
   root.visible=false;body.add(root)
-  return {root,rs,needles,slides,lamps,odo,lcd,glow,screen,ap,body,model,color,boost,diesel,selector:kit.selector}
+  return {root,rs,stalks,warm:.02,needles,slides,lamps,odo,lcd,glow,screen,ap,body,model,color,boost,diesel,selector:kit.selector}
  }
 
  // ── What surrounds the driver ──
@@ -727,7 +947,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
   // The glass of the inner mirror.
   const {y,z,w,h}=c.mirror,mirror=new T.Mesh(new T.PlaneGeometry(w,h),around.attach(new T.MeshStandardMaterial({color:0xa9b6c0,roughness:.05,metalness:.95,envMapIntensity:1.5})))
   const hold=new T.Group();hold.position.set(0,y,z);hold.rotation.set(.12,-.3,0,'XYZ');mirror.position.z=.0125;mirror.layers.set(1);mirror.userData.noBatch=true;hold.add(mirror);root.add(hold)
-  return {snow,arms,start,end}
+  return {snow,arms,start,end,sweep:0}
  }
 
  // ── Coming and going ──
@@ -753,7 +973,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
   const model=body.userData.model,key=body.uuid;let it=built.get(key)
   if(it&&(it.color!==options.color&&model===544||it.boost!==options.boost||it.diesel!==options.diesel)){leave();it.root.removeFromParent();it.root.traverse(o=>{o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.emissiveMap?.dispose();o.material.dispose()}});built.delete(key);it=null}
   if(on&&on!==it)leave()
-  if(!it){it=make(model,body,options);built.set(key,it);settled=false}
+  if(!it){it=make(model,body,options);built.set(key,it)}
   if(on===it)return
   on=it;look=leanX=leanZ=nod=0;it.root.visible=true
   const raw=openings[model],half=raw.side[0]+.004
@@ -778,7 +998,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
   for(const o of outside)follow(o)
   // A bumper that has come loose lies on the road and is to be seen again.
   if(s.broken)for(const e of hiddenParts)if(e[2].parent!==on.body&&e[1]){e[0].layers.mask=e[1];e[1]=0}
-  warm=min(.52,warm+dt*.006)
+  on.warm=min(.52,on.warm+dt*.006)
   if(on.lcd){
    const minute=(floor(s.hour*60+1e-6)%1440+1440)%1440
    if(minute!==on.lcd.minute){
@@ -787,28 +1007,44 @@ export function createCockpit({shade,around,climate,coarse=false}){
    }
   }
   if(on.selector)on.selector.setReverse(!!s.reverse)
-  Object.assign(value,{selector140:s.reverse?1:3,kmh:s.kmh,rpm:s.rpm,bar:s.bar??-.5,fuel:.64,temp:warm,cold:s.cold,hours:s.hour%12,minutes:s.hour%1*60})
+  Object.assign(value,{selector140:s.reverse?1:3,kmh:s.kmh,rpm:s.rpm,bar:s.bar??-.5,fuel:.64,temp:on.warm,cold:s.cold,hours:s.hour%12,minutes:s.hour%1*60})
   on.rs.rotation.z=s.wheel
+  // The stalk stays latched through the dark half of each blink.
+  // On the left of the column a positive rotation lowers the tip.
+  const ease=dt>0?1-exp(-dt*30):1
+  const {signal,wiper}=on.stalks
+  if(signal)signal.lever.rotation.z=mix(signal.lever.rotation.z,-(s.signal??0)*.14,ease)
+  if(wiper)wiper.lever.rotation.z=mix(wiper.lever.rotation.z,s.snowing>1?-.22:s.snowing?-.12:0,ease)
   for(const n of on.needles){const t=clamp((value[n.read]-n.low)/(n.high-n.low),n.stop?-.012:0,1.02),a=mix(n.from,n.to,t)
    // Clocks wrap at 12. Interpolation through zero would spin the hands backwards.
    n.shown=n.shown===undefined||dt<=0||n.read==='hours'||n.read==='minutes'?a:mix(n.shown,a,1-exp(-dt*22))
    n.arm.rotation.z=-n.shown*PI/180
   }
-  for(const q of on.slides){const t=clamp((value[q.read]-q.low)/(q.high-q.low),-.03,1.01),x=mix(q.from,q.to,t);if(q.tip){q.tip.position.x=x;q.mesh.scale.x=max(.0005,x-q.from);q.mesh.position.x=(x+q.from)/2}else q.mesh.position.x=x}
+  for(const q of on.slides){
+   const t=clamp((value[q.read]-q.low)/(q.high-q.low)),x=mix(q.from,q.to,t)
+   if(q.shape==='band'){
+    q.mesh.visible=t>0
+    q.mesh.scale.x=max(.0005,x-q.from)
+    q.mesh.position.x=(x+q.from)/2
+   }else q.mesh.position.x=x
+  }
   const flags={hand:s.hand,high:s.high,left:s.flash<0,right:s.flash>0,blink:!!s.flash,start:s.rpm<350,belt:false}
   for(const l of on.lamps)l.mesh.visible=!!flags[l.on]
   for(const d of on.odo.list)d.write(d.read==='km'?floor(s.km):floor(s.trip*10))
   const dark=1-climate.day.value;for(const m of on.glow)m.emissiveIntensity=m.userData.hand?.22+.75*dark:.04+.92*dark
   on.screen.snow.material.opacity=s.snowing?1:.72
   // The wipers go for as long as it snows, and always finish the stroke.
-  if(s.snowing&&!wiping)wiping=true
-  if(wiping){sweep+=dt*(s.snowing>1?1.15:.8);if(sweep>=1){sweep%=1;if(!s.snowing){sweep=0;wiping=false}}}
-  const a=mix(on.screen.start,on.screen.end,.5-.5*cos(sweep*2*PI))
-  for(const g of on.screen.arms)g.rotation.z=a
+  const screen=on.screen
+  if(s.snowing||screen.sweep>0){
+   screen.sweep+=dt*(s.snowing>1?1.15:.8)
+   if(screen.sweep>=1)screen.sweep=s.snowing?screen.sweep%1:0
+  }
+  const a=mix(screen.start,screen.end,.5-.5*cos(screen.sweep*2*PI))
+  for(const g of screen.arms)g.rotation.z=a
  }
 
  // The head: it looks where the car is going in a slide and gives way a little
- // when the car brakes and turns. mode 1 is right behind the glass.
+ // when the car brakes and turns. mode 2 is right behind the glass.
  const local=new T.Vector3,turn=new T.Quaternion,tip=new T.Euler(0,0,0,'YXZ')
  function aim(cam,dt,{mode,slide,side,push,motion=1,shake=0}){
   if(!on)return
