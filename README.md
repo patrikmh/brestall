@@ -18,7 +18,7 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 ## Starta spelet
 
-Version 55 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och [Trollskogen, en egen bana](#trollskogen-i-version-54). Tidigare versioner lade till [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 56 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och [Trollskogen, en egen bana](#trollskogen-i-version-54). Tidigare versioner lade till [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist

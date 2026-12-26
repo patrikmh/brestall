@@ -198,4 +198,11 @@ for(const [model,trim] of [[745,0],[850,0],[145,0]]){
  const off=createAround(rnd),by={x:70,z:-20,view:0,storm:1};for(let i=0;i<60*120;i++)off.step(1/60,by);assert((off.take()?.length??0)<=2,'saved up')
  off.say('moose',74,-20,.9,22);off.step(1/60,by);assert(off.take().some(c=>c[0]==='moose'),'what is said between two pictures is heard')
 }
+// The audio thread has no import map, so some modules carry their number with
+// them. It has to be the same as in the page, or they are loaded twice.
+{
+ const dist=new URL('../dist/',import.meta.url),{imports}=JSON.parse(readFileSync(new URL('index.html',dist),'utf8').match(/<script type="importmap">\s*(\{.*?\})\s*<\/script>/s)[1]);let n=0
+ for(const f of ['motor','engine','voices','road-audio','crash-audio','around','sampler'])for(const [,at] of readFileSync(new URL(f+'.js',dist),'utf8').matchAll(/from '(\.\/[^']+\?v=[^']+)'/g)){n++;assert.equal(imports[at.split('?')[0]],at,f+'.js asks for another '+at)}
+ assert(n>4)
+}
 console.log(`PASS ${samples.length} sound files with everything in its place${real.length?'':' (the files themselves were not unpacked, there is no ffmpeg)'}, engines in step with the crank, crashes, clicks and the place itself`)
