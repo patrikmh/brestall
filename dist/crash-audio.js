@@ -23,6 +23,28 @@ const recorded={
  // Dragged along, not hit.
  scrape:f=>[['scrape',.46]]
 }
+// The large things have sounds of their own in the file that is fetched last.
+// The third number is how many seconds later it is heard, for what follows.
+const grand={
+ metal:f=>f<2.6?[['knock',.62]]:f<7?[['dent',.62],['metal',.62],['knock',.30]]:[['crumple',1.02],['smash',.52],['metal',.42],['debris',.46,.32]],
+ rail:f=>f<3?[['knock',.55]]:[['rail',.86],['metal',.45],...f>8?[['debris',.38,.25]]:[]],
+ shed:f=>f<8?[['shed',.88],['glass',.42]]:[['shelter',1.05],['debris',.34,.6]],
+ vagn:f=>f<9?[['cart',.74]]:[['cart',.86],['metal',.5],['debris',.30,.2]],
+ pane:f=>[['pane',1.0],...f>9?[['glass',.42,.24]]:[]],
+ // A post bends at its foot and groans on the way down.
+ bend:f=>[['pole',.74],['metal',.42],['creak',.58,.10]],
+ topple:f=>f<9?[['topple',.72]]:[['topple',1.0],['boom',.52],['debris',.30,.3]],
+ timber:f=>[['splinter',1.02],['wood',.45]],
+ trunk:f=>f<9?[['trunk',.70],['twigs',.42]]:[['trunk',1.10],['tree',.42],['twigs',.46,.05]],
+ arc:f=>[['arc',.62]],wire:f=>[['wire',.55]],
+ plough:f=>[['plough',.82],['burst',.40]],
+ straw:f=>[['straw',.95],['twigs',.46]],
+ pump:f=>[['pump',.95],['metal',.45]],
+ debris:f=>[['debris',.55]]
+}
+// And what stands in for them until it has arrived.
+const instead={rail:'metal',pane:'glass',bend:'pole',topple:'pole',timber:'wood',trunk:'tree',arc:'lamp',wire:'sign',plough:'snow',straw:'twigs',pump:'metal',debris:'plast'}
+export const grandKinds=Object.keys(grand)
 // modes: pitch, how fast it dies away and how loud. burst: the first blow.
 // rattle: pieces per second that follow and how fast they get fewer. level: how
 // loud it is next to the engine.
@@ -44,16 +66,25 @@ const voices={
 voices.shed=voices.metal;voices.tree=voices.wood
 export class Crash{
  // shots: where the recorded ones are played.
+ // more: the file with the large sounds, once it is here.
+ more(bank){this.wreck=bank;this.grind=new Texture(bank,'grind',this.rate)}
  use(bank,shots){this.bank=bank;this.shots=shots;this.horns=bank?['horn','siren'].map(k=>new Texture(bank,k,this.rate)):null}
- constructor(rate){this.bank=null;this.siren=this.sirens=0;this.rate=rate;this.dt=1/rate;this.list=[];this.seed=4127;this.l=this.r=0;this.alarm=this.horn=0;this.horned=0;this.a=this.b=0}
+ constructor(rate){this.turn=0;this.told={};this.bank=this.wreck=this.grind=null;this.rubs=this.rubbed=this.rubAt=this.rubTo=0;this.siren=this.sirens=0;this.rate=rate;this.dt=1/rate;this.list=[];this.seed=4127;this.l=this.r=0;this.alarm=this.horn=0;this.horned=0;this.a=this.b=0}
  rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return this.seed/2147483648}
- get busy(){return this.list.length>0||this.horn>.0005||this.alarm>0||this.siren>0||this.sirens>.0005}
+ get busy(){return this.list.length>0||this.horn>.0005||this.alarm>0||this.siren>0||this.sirens>.0005||this.rubs>0||this.rubbed>.0005}
  // force: how hard it was in metres per second. pan: -1 is left.
  add(kind,force,pan=0){
   if(!(force>.2))return
-  if(this.bank&&recorded[kind]){
+  // Metal along metal goes on for as long as the game says so.
+  if(kind==='scrape'&&this.grind){this.rubs=.55;this.rubTo=min(1,.22+force*.10);this.rubAt=pan*.7;return}
+  // A roof that bounces does not come down anew each time.
+  const again=this.turn-(this.told[kind]??-99)<30
+  if(!again&&force>7)this.told[kind]=this.turn
+  if(!this.wreck||!this.bank||again)kind=instead[kind]??kind
+  if(this.bank&&(recorded[kind]||this.wreck&&grand[kind])){
    const loud=min(1.9,1.2*(force/5)**.6)
-   recorded[kind](force).forEach(([name,gain],i)=>this.shots.play(this.bank,name,gain*loud,{pan:pan*.8,pitch:1.05-.10*min(1,force/14),wait:i?.004+.012*abs(this.rand()):0,dull:max(0,.42-force/9)}))
+   const list=(this.wreck&&!again&&grand[kind]||recorded[kind])(force)
+   list.forEach(([name,gain,later=0],i)=>this.shots.play(this.wreck?.shots[name]?this.wreck:this.bank,name,gain*loud,{pan:pan*.8,pitch:1.05-.10*min(1,force/14),wait:later*(1+.3*this.rand())+(i?.004+.012*abs(this.rand()):0),dull:max(0,.42-force/9)}))
    return
   }
   const v=voices[kind];if(!v)return
@@ -77,6 +108,10 @@ export class Crash{
    }
    y*=o.loud*o.v.level;l+=y*(1-o.pan);r+=y*(1+o.pan)
    o.left=o.loud*exp(-t*min(rattle[1]||9,o.v.modes[0][1])*.8);if(o.left<.0025||t>2.6)this.list.splice(k,1)
+  }
+  if(this.grind){
+   this.rubs-=this.dt;this.rubbed+=(this.rubs>0?.0011:.0004)*((this.rubs>0?this.rubTo:0)-this.rubbed)
+   if(this.rubbed>.0005){const q=this.grind.step(.82+.34*this.rubTo)*this.rubbed*2.8;l+=q*(1-this.rubAt);r+=q*(1+this.rubAt)}
   }
   // A car alarm somewhere on the car park.
   this.horn+=.00012*(this.alarm-this.horn)

@@ -1,4 +1,4 @@
-import {RATE,CLICK,engines,winter,around} from './soundbank.js'
+import {RATE,CLICK,engines,winter,around,wreck} from './soundbank.js'
 import {unpack} from './cycles.js'
 
 // Fetches the recorded sounds and makes them ready for the audio thread. Runs
@@ -24,10 +24,10 @@ export function bankOf(name,x,rate){
   const {cylinders,load,coast,start,idle}=engines[name]
   return {...bank,kind:'engine',cylinders,load:load.map(r=>unpack(r,rate,scale,shift)),coast:coast.map(r=>unpack(r,rate,scale,shift)),start:at(start),idle:at(idle)}
  }
- const {loops,shots}={winter,around}[name]
+ const {loops,shots}={winter,around,wreck}[name]
  return {...bank,kind:name,loops:all(loops,at),shots:all(shots,v=>v.map(at))}
 }
-const files={...Object.fromEntries(Object.entries(engines).map(([k,v])=>[k,v.file])),winter:winter.file,around:around.file}
+const files={...Object.fromEntries(Object.entries(engines).map(([k,v])=>[k,v.file])),winter:winter.file,around:around.file,wreck:wreck.file}
 const kept=new Map
 // Begins to fetch a file, and holds on to it until somebody takes it.
 export function fetchSound(name){

@@ -1568,7 +1568,7 @@ function updateMotor(ignition=false,now){
   session:trip,model:models[choice],ignition,trim,boost:charged(trim)?driveUnit.spool:0,
   rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
-  storm:climate.storm.value,camera:rig.view,chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,air:place.air,calls:place.take()
+  storm:climate.storm.value,camera:rig.view,inside:rig.inside?1:0,hurt:battered(),chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,air:place.air,calls:place.take()
  })
  impact=chime=pat=wailing=howling=0;noises=[]
 }
@@ -1771,6 +1771,8 @@ function darken(){
 }
 // The bumpers and the mirrors first hang by one end and then fall off. Which
 // pieces they are is told by where they sit on the body.
+// How much on the car has come loose, for what is heard of it: from 0 to 1.
+const battered=()=>min(1,.18*dented.size+.5*min(1,(min(1,fallen.front)+min(1,fallen.rear))))
 const fallen={front:0,rear:0},steam={left:0,due:0},dented=new Set
 const bumperAt=front=>{
  const f=forms[choice],wide=q=>q.x1-q.x0>1.5,there=q=>q.y1<.668&&(front?q.z1<.8-f.nose&&q.z0<.3-f.nose:q.z0>f.tail-.85&&q.z1>f.tail-.35),near=q=>q.y0>.16&&q.y1>.36&&there(q)
@@ -1802,7 +1804,7 @@ function comeLoose(h,d){
  if(d.part==='side'||d.part==='corner'){if(abs(h.v+.7)<.75&&h.top>.9&&h.force>4)drop(mirrorAt(side),'mirror',1.4,h)}
  if(d.part==='side')return
  const now=fallen[name]=before+d.deep*(front?1:1.5)
- if(now>.44&&before<9){if(drop(bumperAt(front),'bumper',9,h))fallen[name]=99}
+ if(now>.44&&before<9){if(drop(bumperAt(front),'bumper',9,h)){fallen[name]=99;hear('debris',7)}}
  else if(now>.17&&before<=.17){const a=.10+.35*d.deep;damage.hang(body,bumperAt(front),(X,Y,Z)=>{const far=max(0,X*side+.72);return [0,-far*a,(front?-1:1)*far*far*.022]})}
  if(front&&d.deep>.13)steam.left=max(steam.left,min(1,d.deep*3)*26)
 }
@@ -1866,10 +1868,11 @@ function shower(h){
 }
 function unload(dt){for(let i=loads.length-1;i>=0;i--){const l=loads[i];if((l.at-=dt)>0)continue;loads.splice(i,1);burstSnow(l.x,l.y,l.z,l.r,{vx:0,vz:0,speed:0});hear('snow',2.5,l.x,l.z)}}
 // Snow that is thrown out of a heap: a cloud, lumps, and the clods on top.
-let edge=0,rested=0,puffed=0
+let edge=0,rested=0,puffed=0,rushed=0
 function ploughed({gone,deep,v,dx,dz}){
  const c=cos(yaw),s=sin(yaw),nose=(dx*-s+dz*-c)>=0?-1:1,big=min(1,gone*.22),me={vx:vx*.75,vz:vz*.75,speed:max(3,v)}
- hear('snow',min(12,3+v*.45+deep*2))
+ // A deep bank goes over the bonnet in one long rush.
+ if(--rushed<0&&deep>.55&&v>6){rushed=5;hear('plough',min(14,4+v*.5+deep*2))}else hear('snow',min(12,3+v*.45+deep*2)*(rushed>0?.6:1))
  ruin.scatterClods(x+s*nose*1.4,z+c*nose*1.4,1.7,vx*.6,vz*.6)
  if((puffed+=big)>.35){puffed=0;for(const u of [-.6,.6]){const a=x+u*c+s*nose*2.1+dx*.4,b=z-u*s+c*nose*2.1+dz*.4;burstSnow(a,min(1.3,.3+deep*.45),b,.35+.3*big,me,(isTouch?.4:.6)*min(1.3,.4+deep*.5))}}
  for(let i=0,n=Math.round((isTouch?4:9)*min(1.4,deep*.8));i<n;i++){const u=(rnd()-.5)*1.9,side=(u<0?-1:1)*(1+2.6*rnd());shards.fling('lump',x+u*c+s*nose*2.2,.3+min(1.1,deep*.6)*rnd(),z-u*s+c*nose*2.2,vx*(.3+.6*rnd())+side*c,1.4+.16*v*rnd()+2*rnd(),vz*(.3+.6*rnd())-side*s)}
@@ -1886,7 +1889,7 @@ let wailing=0,howling=0,noises=[],shoved=false,rubbed=0
 function hear(kind,force,px=x,pz=z){
  const dx=px-x,dz=pz-z,d=hypot(dx,dz),f=force/(1+d*.10);if(f<.35)return
  const same=noises.find(q=>q[0]===kind);if(same){same[1]=min(16,hypot(same[1],f));return}
- if(noises.length<6)noises.push([kind,f,d>2?(cos(view)*dx-sin(view)*dz)/d:0])
+ if(noises.length<8)noises.push([kind,f,d>2?(cos(view)*dx-sin(view)*dz)/d:0])
 }
 function wail(p,dt){
  p.alarm-=dt;const on=p.alarm>0&&p.alarm%.74>.37;p.car.own.awake.value=on?1.3:p.car.awake
@@ -1907,7 +1910,7 @@ function crashed(dt){
  }
  for(const h of met)if(h.speed>.35)hear(h.made,h.speed*(h.made==='snow'?.8:1),h.x,h.z)
  // Metal that is dragged along something hard, for as long as it lasts.
- if((rubbed-=dt)<0){const h=met.find(h=>h.along>2.4&&(h.made==='metal'||h.made==='pole'));if(h){rubbed=.42+.2*rnd();hear('scrape',min(9,h.along*.6),h.x,h.z)}}
+ if((rubbed-=dt)<0){const h=met.find(h=>h.along>2.4&&(h.made==='metal'||h.made==='pole'||h.made==='rail'));if(h){rubbed=.42+.2*rnd();hear('scrape',min(9,h.along*.6),h.x,h.z)}}
  for(const e of loose?.listen()??[])hear(e.kind,e.force,e.x,e.z)
  met.sort((a,b)=>b.force-a.force)
  if(met[0]?.force>1){rig.jolt(met[0].force,cl(-met[0].nu+(rnd()-.5)*.4,-1,1));peek.seen(met[0])}

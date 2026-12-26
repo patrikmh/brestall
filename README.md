@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 50 är spelklar i `dist/`. Nyast är [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 51 är spelklar i `dist/`. Nyast är [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -51,9 +51,16 @@ Handbromsen vrider bilen mer ju halare det är. Håller du i den på is snurrar 
 
 Musiken i titeln och menyn är gjord med ElevenLabs. Klippen i titelfilmen följer takten. Tryck på noten uppe till höger, eller N, för att stänga av eller slå på den. Webbläsaren släpper oftast fram ljud först när du har rört skärmen. Musiken tonar ut när du börjar köra.
 
+## Större ljud i version 51
+
+- **Stort låter stort** – ett skyltfönster rasar, en lyktstolpe gnisslar på väg ner och dånar i marken, en elstolpe knäcks så att linorna piskar och det slår gnistor. Träd, halmbocken, väderskydden, bensinpumpen, vägräcket och de höga snövallarna har också egna ljud. Efter en hård krock skramlar delarna iväg.
+- **Asfalt** – däcken väser i vätan, dubbarna rasslar och gummit skriker när du sladdar. Du hör var snön tar slut.
+- **Bilen** – en krockad bil skramlar, mest där det är ojämnt. Plåt längs en vägg är ett enda långt skrap.
+- **Förarplatsen** – därinne är ljudet dovt och fläkten går.
+
 ## Ljud i version 42
 
-Nästan allt som hörs har nu tagningar från ElevenLabs i botten. De är AI-genererade och alltså inte inspelade på riktiga Volvo, utom tomgången på 240. Av 363 tagningar är 182 med i spelet. [Läs hur ljuden är gjorda och hur du ändrar dem](docs/ljud.md).
+Nästan allt som hörs har nu tagningar från ElevenLabs i botten. De är AI-genererade och alltså inte inspelade på riktiga Volvo, utom tomgången på 240. Av 467 tagningar är 234 med i spelet. [Läs hur ljuden är gjorda och hur du ändrar dem](docs/ljud.md).
 
 - **Motorerna** – den räknade motorn från version 41 bestämmer fortfarande varv, styrka och klang för varje bil. Nu vävs tagningarna in i den, en tändning i taget, och ger de ojämnheter som en riktig motor har. PV och 140, 240 till 940, Busbygge, femman och dieseln har egna tagningar och varsin startmotor.
 - **Däcken** – packad snö knastrar när du kryper och brusar när du kör. Dubbarna hörs på is, en sladd låter olika på snö och is, och snöklumpar slår i hjulhusen när hjulen spinner.
@@ -452,7 +459,7 @@ Kör `node native/audio.mjs prov.wav` från projektets rot för att höra tio mo
 
 Motorn räknas fram cylinder för cylinder, se [docs/motorljud.md](docs/motorljud.md), och vävs ihop med inspelningar, se [docs/ljud.md](docs/ljud.md). Turbo och Busbygge har andra avgassystem, turbinljud och avlastning. Kaross och kameravstånd påverkar klangen. Profilerna är tolkningar för spelet.
 
-Ljudfilerna är sju MP3-filer i `dist/art/`, och `soundbank.js` säger var i dem allting ligger. Saknas en fil spelar Web Audio vidare med bara det räknade ljudet. Om AudioWorklet saknas schemaläggs samma stereomix i korta buffertar. Utan Web Audio spelas en enklare varvtalsstyrd slinga för motorns typ. `node native/audio.mjs --loops` återskapar dessa sex WAV-filer. Skripten behöver ffmpeg.
+Ljudfilerna är åtta MP3-filer i `dist/art/`, och `soundbank.js` säger var i dem allting ligger. Saknas en fil spelar Web Audio vidare med bara det räknade ljudet. Om AudioWorklet saknas schemaläggs samma stereomix i korta buffertar. Utan Web Audio spelas en enklare varvtalsstyrd slinga för motorns typ. `node native/audio.mjs --loops` återskapar dessa sex WAV-filer. Skripten behöver ffmpeg.
 
 Kör `npm test` för hela testsviten, `node tests/audio.mjs` för mixern och hjulspinn eller `node tests/recordings.mjs` för inspelningarna.
 

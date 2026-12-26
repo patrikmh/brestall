@@ -14,6 +14,7 @@ Lyssna på motorerna med `node native/audio.mjs prov.wav`. Skriptet behöver ffm
 | `busbygge.mp3` | 543 kB | Alla fyror med Busbygge | När bilen väljs |
 | `femma.mp3` | 448 kB | 850, 855 | När bilen väljs |
 | `diesel.mp3` | 297 kB | 244, 245 Diesel | När bilen väljs |
+| `krasch.mp3` | 576 kB | Sådant som rasar och faller, asfalt, kupé, skrammel | Efter bilen |
 | `trakten.mp3` | 530 kB | Parkeringen, skogen, sjön, djuren | Sist |
 
 Första körningen behöver ungefär 1,6 MB. Tills en fil är framme hörs det räknade ljudet, och sedan glider tagningarna in.
@@ -35,6 +36,9 @@ På tomgång hörs mest det räknade ljudet, med slammer från tagningen.
 
 - **Däcken** – sju slingor per sida: packad snö i två farter, dubbar, sladd på snö och is, och spinn på snö och is. `blend()` i `road-audio.js` bestämmer hur mycket som hörs av varje.
 - **Krockarna** – tabellen `recorded` i `crash-audio.js` säger vad som spelas för varje material och hur hårt det måste gå. Det finns två till fyra tagningar av de flesta, och samma spelas aldrig två gånger i rad.
+- **Det stora** – tabellen `grand` i `crash-audio.js` tar över när `krasch.mp3` är framme. Den kan lägga ett ljud en stund efter ett annat, till exempel skrotet efter krocken. Tills filen är här spelas det som står i `instead`. Samma ras hörs högst två gånger i sekunden, och studsarna däremellan får de små ljuden.
+- **Asfalten** – `bareL` och `bareR` säger hur mycket av marken som är bar. `blend()` byter då snöslingorna mot väta, dubbar och skrik.
+- **Förarplatsen** – `inside` i `motor.js` tar bort det mesta över 1 200 Hz och lägger till fläkten.
 - **Reglagen** – `mechanics()` i `motor.js`.
 - **Platsen** – `around.js` räknar ut hur mycket som hörs av parkeringen, butiken, macken, skogen, sjön, stormen, flaggorna och elden där bilen står, och när nästa korp, uggla eller hund är på tur.
 
@@ -55,6 +59,21 @@ Ett fel gjorde att mixern vid varje bild trodde att spelet just vaknat ur en pau
 | Parkeringen på tomgång | −9 | −2 |
 
 Skillnaden mellan den starkaste och den svagaste bilen på fullgas är 7 dB med dieseln och 4 dB utan. Musiken ligger på −20 LUFS, lite svagare än en bil i 30 km/h (−18).
+
+## Balansen i version 51
+
+Mätt över 150 Hz mot en 745 i 25 km/h: starkaste tiondelen, och hur länge smällen hörs över bilen.
+
+| Ljud | Förut | Nu |
+| --- | ---: | ---: |
+| Skyltfönster | +9 dB, 0,3 s | +11 dB, 1,2 s |
+| Lyktstolpe som viker sig | +12 dB, 0,2 s | +11 dB, 1,3 s |
+| Lyktstolpe som slår i marken | +12 dB, 0,2 s | +12 dB, 0,7 s |
+| Elstolpe som knäcks | +10 dB, 0,1 s | +11 dB, 0,5 s |
+| Hög snövall | +10 dB, 0,4 s | +10 dB, 0,8 s |
+| Halmbocken | +8 dB, 0,3 s | +10 dB, 0,9 s |
+
+I 43 km/h är asfalten 5 dB starkare än snön mellan 2 och 8 kHz och lika stark längre ner. På förarplatsen är samma område 10 dB svagare än utanför.
 
 ## Ändra eller byta ut ett ljud
 
