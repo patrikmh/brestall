@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 48 är spelklar i `dist/`. Nyast är [snöhögar du kan plöja igenom och lyktstolpar som faller](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 49 är spelklar i `dist/`. Nyast är [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -154,6 +154,15 @@ Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
 - **Tak** – lågt solljus lägger inte längre en orange slöja över lacken.
 
 Speglingarna och lyktorna kräver WebGL 2. Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
+
+## Skyltfönster och elstolpar i version 49
+
+[Se bilderna](docs/skador-v49.webp).
+
+- **Skyltfönster** – kör in i en butik, kiosken, macken eller bilhallen så går rutan sönder. Sprickorna löper ut från hålet, glaset rasar och du ser rakt in.
+- **Elstolpar** – längs stora vägen knäcks de i ungefär 45 km/h. Ledningarna följer med ner, det gnistrar och gatlyktorna intill slocknar.
+- **Halmbocken** – rasar i sina knippen om du kör på den.
+- **Mjukare krockar** – bilens plåt bucklas under några bilder i stället för på en gång, så att spelet inte hackar till vid en smäll.
 
 ## Mer att förstöra i version 48
 

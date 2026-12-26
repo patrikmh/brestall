@@ -6,6 +6,9 @@ import {cut,FLOOR,SLOPE} from '../dist/terrain.js'
 import {snaps,weaker} from '../dist/ruin.js'
 import {createCrash,formOf} from '../dist/crash.js'
 import {pieces,shopRails,obstacles,masts,streetLamps,flagpoles} from '../dist/site.js'
+import {createRooms} from '../dist/rooms.js'
+import {createDamage} from '../dist/damage.js'
+import * as T from '../dist/three.module.js'
 import {Chassis} from '../dist/chassis.js'
 import {variants} from '../dist/coachwork.js'
 const {hypot,max,min,abs}=Math,form=formOf(745,variants[745],new Chassis(745,variants[745]))
@@ -38,4 +41,20 @@ for(const [kind,s] of Object.entries(snaps)){
 }
 const list=obstacles();for(const [x,z] of [...masts,...streetLamps,...flagpoles])assert.equal(list.filter(o=>o[0]===x&&o[1]===z).length,1)
 for(const [a,b] of shopRails){const p=pieces(a,b,1.7);assert(abs(p.reduce((s,q)=>s+q[1]*2,0)-(b-a))<1e-9)}
-console.log('PASS heaps are ploughed, trenches stay, and posts snap')
+// ---- Shop windows: only the one that is hit breaks, the hole grows, and all of
+// them are whole again afterwards.
+{
+ const added=[],r=createRooms({scene:{add:m=>added.push(m)},uniforms:{},textures:{},coarse:true});r.pane(0,2,0,4,3,0,0);r.pane(5,2,0,4,3,0,0);r.pane(0,8,0,4,1,0,0);r.pane(-3,2,-3,4,3,-Math.PI/2,0);r.flush()
+ const blow=added[0].geometry.attributes.blow.array,first=blow.slice(),hit=(x,big,dx=0,dz=-1)=>r.smash(x,1,.4,dx,dz,big,.3)
+ const [a,...rest]=hit(.5,.6);assert(!rest.length&&abs(a.x-.5)<1e-6&&a.r===.6&&a.nz===1);assert(blow[2]>.59&&!blow[4*4+2]);assert.equal(hit(.5,.3).length,0);assert(hit(.5,.9)[0].r>=.9)
+ assert.equal(hit(0,1,1,0).length,0,'from the side');assert.equal(r.smash(0,1,6,0,-1,1).length,0,'far away');assert.equal(hit(2.8,.8).length,1);r.mend();assert.deepEqual(blow,first)
+}
+// ---- A dent that is spread over several pictures ends up just like one that is
+// made at once, and a repair in the middle of it leaves nothing behind.
+{
+ const car=()=>{const b=new T.Group;for(const [w,h,l,z] of [[1.7,.6,4.4,0],[1.5,.2,.4,-2]]){const m=new T.Mesh(new T.BoxGeometry(w,h,l,6,3,12),new T.MeshBasicMaterial);m.position.set(0,.6,z);b.add(m)}return b}
+ const size={w:.86,nose:2.2,tail:2.2},hit={u:.2,v:-2.2,nu:0,nv:1,low:0,top:3,wide:1.4,force:14},shape=b=>b.children.map(m=>[...m.geometry.attributes.position.array])
+ const A=createDamage(),a=car(),b=car(),whole=shape(b);A.dent(a,hit,size);A.dent(b,hit,size,true);assert.deepEqual(shape(b),whole,'nothing yet');let n=0;while(A.work(0)&&n++<999);assert(n>0,'all at once');assert.deepEqual(shape(b),shape(a))
+ A.dent(b,{...hit,force:22},size,true);A.work(0);A.repair(b);assert.equal(A.work(5),0);assert.deepEqual(shape(b),whole)
+}
+console.log('PASS heaps are ploughed, trenches stay, posts snap, windows break and dents take their time')

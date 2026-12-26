@@ -92,7 +92,7 @@ export function refine(g,most){const work=cutting(g,most);let step;while(!(step=
 // bend well, as cell, and whether it is the glass of a lamp, as lens.
 export function createDamage({fits=()=>({cell:.2})}={}){
  const kept=new WeakMap,out=[0,0,0,0],v=new T.Vector3
- let now=null
+ let now=null,room=new Float32Array(0)
  // All that sits on the body, with its corners in the coordinates of the body.
  function survey(body){
   if(kept.has(body))return kept.get(body)
@@ -167,7 +167,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
  // Something has come loose at one end and hangs: move(x,y,z) gives how far a
  // place on the pieces that inside points out goes.
  function hang(body,inside,move){
-  const own=survey(body);prepare(body);own.hurt=true
+  const own=survey(body);prepare(body);finish(own);own.hurt=true
   for(const {p,ids} of pick(own,inside)){
    const P=p.bent.attributes.position,B=p.back.elements,S=p.shift.array,m=p.moved
    for(let i=0;i<P.count;i++)if(ids.has(p.root[i])){
@@ -180,7 +180,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
  // Something falls off. Gives it back as meshes of its own, still in the
  // coordinates of the body, with the box around them.
  function tear(body,inside){
-  const own=survey(body);prepare(body);const meshes=[],box=new T.Box3
+  const own=survey(body);prepare(body);finish(own);const meshes=[],box=new T.Box3
   for(const {p,ids} of pick(own,inside)){
    const g=p.bent,index=g.index?.array,n=g.attributes.position.count,count=index?index.length:n,map=new Map,faces=[],use=i=>{let k=map.get(i);if(k===undefined)map.set(i,k=map.size);return k}
    for(let k=0;k<count;k+=3){const a=index?index[k]:k;if(ids.has(p.root[a]))for(let j=0;j<3;j++)faces.push(use(index?index[k+j]:k+j))}
@@ -198,7 +198,9 @@ export function createDamage({fits=()=>({cell:.2})}={}){
  // Which way the triangles round each corner face, taken together. With only,
  // just for the corners that are marked in it.
  function facing(index,rest,moved,n,only=null){
-  const out=new Float32Array(n*3),count=index?index.length:n
+  // A blow borrows the same room every time, and only its own corners count.
+  if(only){if(room.length<n*3)room=new Float32Array(n*3);else room.fill(0,0,n*3)}
+  const out=only?room:new Float32Array(n*3),count=index?index.length:n
   for(let k=0;k<count;k+=3){
    const a=index?index[k]:k,b=index?index[k+1]:k+1,c=index?index[k+2]:k+2;if(only&&!only[a]&&!only[b]&&!only[c])continue
    const i=a*3,j=b*3,l=c*3,x=rest[i]+moved[i],y=rest[i+1]+moved[i+1],z=rest[i+2]+moved[i+2]
@@ -206,19 +208,34 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    const X=v*r-w*q,Y=w*p-u*r,Z=u*q-v*p
    out[i]+=X;out[i+1]+=Y;out[i+2]+=Z;out[j]+=X;out[j+1]+=Y;out[j+2]+=Z;out[l]+=X;out[l+1]+=Y;out[l+2]+=Z
   }
-  for(let i=0;i<out.length;i+=3){const l=1/(hypot(out[i],out[i+1],out[i+2])||1);out[i]*=l;out[i+1]*=l;out[i+2]*=l}
+  for(let i=0;i<n*3;i+=3){if(only&&!only[i/3])continue;const l=1/(hypot(out[i],out[i+1],out[i+2])||1);out[i]*=l;out[i+1]*=l;out[i+2]*=l}
   return out
  }
+ // Bending all of a car takes longer than one picture. later: only the lamps
+ // are seen to at once, and work() does the rest, a few thousandths of a second
+ // at a time. Whatever needs the result first calls finish().
+ const waiting=[]
+ function work(time=3){
+  const end=performance.now()+time
+  while(waiting.length){if(waiting[0].step.next().done)waiting.shift();if(performance.now()>=end)break}
+  return waiting.length
+ }
+ function finish(own){for(let i=0;i<waiting.length;)if(waiting[i].own===own){while(!waiting[i].step.next().done);waiting.splice(i,1)}else i++}
  // One crash. size: the measures of the car. Gives back how deep it went.
- function dent(body,hit,size){
-  const own=survey(body);prepare(body);
+ function dent(body,hit,size,later=false){
+  const own=survey(body);prepare(body)
   const field=dentField(hit,size);field.broken=[];if(field.deep<.004)return field
   own.hurt=true;own.hits++;own.most=max(own.most,field.deep);now=own
-  for(const p of own.parts){
+  for(const p of own.parts){const step=bend(p,{...hit},size,field);if(later&&!p.lamps.length)waiting.push({own,step});else while(!step.next().done);}
+  return field
+ }
+ // One part of the car, with a pause now and then.
+ function* bend(p,hit,size,field){
    const [x0,x1,y0,y1,z0,z1]=p.box,r=.9+size.w
-   if(field.part==='nose'&&z0>-size.nose+field.long+.02||field.part==='rear'&&z1<size.tail-field.long-.02||field.part==='side'&&(z1<hit.v-r||z0>hit.v+r))continue
+   if(field.part==='nose'&&z0>-size.nose+field.long+.02||field.part==='rear'&&z1<size.tail-field.long-.02||field.part==='side'&&(z1<hit.v-r||z0>hit.v+r))return
    const {rest,moved,bent,back,rows,flat,smooth:even}=p,P=bent.attributes.position,N=bent.attributes.normal,S=p.shift.array,B=back.elements,W=rows.elements,n=P.count,mark=new Uint8Array(n);let any=false
    for(let i=0;i<n;i++){
+    if(i%4000===3999)yield
     if(p.gone[i])continue
     const push=field.at(rest[i*3],rest[i*3+1],rest[i*3+2],out);if(push<.0012)continue
     any=true;mark[i]=1
@@ -229,7 +246,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
     S[i*4]=B[0]*x+B[3]*y+B[6]*z;S[i*4+1]=B[1]*x+B[4]*y+B[7]*z;S[i*4+2]=B[2]*x+B[5]*y+B[8]*z
     S[i*4+3]=max(0,min(S[i*4+3],1-out[3]*min(1,field.deep*8)))
    }
-   if(!any)continue
+   if(!any)return
    // A lens does not bend. It breaks, all of it, when one corner is pushed in.
    p.lamps.forEach((l,k)=>{
     if(!l.broken){let m=0;for(let i=0;i<n;i++)if(p.corner[i]===k)m=max(m,hypot(moved[i*3],moved[i*3+1],moved[i*3+2]));if(m>.042){l.broken=true;field.broken.push(l)}}
@@ -245,8 +262,6 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    }
    P.needsUpdate=N.needsUpdate=p.shift.needsUpdate=true
    wear(p)
-  }
-  return field
  }
  // How far the corners of a mesh have moved on the side of the car that sign
  // tells, at most.
@@ -261,6 +276,8 @@ export function createDamage({fits=()=>({cell:.2})}={}){
  // As good as new.
  function repair(body){
   const own=kept.get(body);if(!own?.hurt)return false
+  // What has not been bent yet doesn't have to be.
+  finish(own)
   for(const p of own.parts)if(p.hurt){
    for(const l of p.lamps)l.broken=false
    p.gone.fill(0);for(const q of p.pieces??[])q.gone=false
@@ -270,5 +287,5 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   }
   own.hurt=false;own.hits=own.most=0;return true
  }
- return {dent,prepare,repair,moved,hang,tear,survey,lamps,lampAt,get now(){return now}}
+ return {dent,work,prepare,repair,moved,hang,tear,survey,lamps,lampAt,get now(){return now}}
 }

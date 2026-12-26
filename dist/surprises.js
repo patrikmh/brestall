@@ -208,11 +208,15 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
   const horns=kit.repeat(kit.prototype(p=>{for(const s of [-1,1]){const way_=Array.from({length:9},(_,i)=>{const t=i/8,a=-.35+t*3.5;return [s*(.13+.34*sin(t*PI)*.9),3.22+.72*sin(a+.35)+.42*t*(1-t)*2,1.42-1.20*(1-cos(a*.62+.25))*.86]});for(let k=0;k<3;k++)p.tube(way_.map(([x,y,z],i)=>{const q=i*1.5+k*2.09,r=.052*(1-.55*i/8);return [x+r*cos(q),y+r*sin(q)*.6,z+r*sin(q)]}),.066-.004*k,paint(0xe0bc6e,.8,0,'straw'),{n:6,step:3,along:true});for(const i of [1,4,7])p.mesh(new T.TorusGeometry(.115-.02*i/7,.028,6,12),red,{x:way_[i][0],y:way_[i][1],z:way_[i][2],rx:i*.5})}}),[[gx,gy,gz,turn,1]],{cast:true})
   const snow=kit.repeat(kit.prototype(p=>{p.cap(0,2.375,-.05,.74,2.04,.23,{nx:7,nz:12,over:.10});p.at(0,3.285,1.52,0,.29).cap(0,0,0,.26,.50,.11,{nx:4,nz:5,over:.03})}),[[gx,gy,gz,turn,1]],{cast:false})
   // The frame inside is all that is left on Boxing Day, as every year.
+  kit.goat={body,horns,snow,down:false}
+  g.pliant({id:'goatframe'},g=>{
   for(const s of [-1,1]){g.bar([s*.42,-.1,.88],[s*.30,2.0,.82],.05,char,6);g.bar([s*.42,-.1,-.95],[s*.30,2.0,-.86],.05,char,6);g.bar([s*.22,1.9,-1.05],[s*.22,1.9,1.05],.045,char,6);g.bar([s*.10,3.0,1.45],[s*.17,3.42,1.40],.024,char,5)}
   for(const z of [-.86,0,.82])g.bar([-.32,1.95,z],[.32,1.95,z],.04,char,6);g.bar([0,1.95,.82],[0,3.1,1.45],.05,char,6);g.bar([0,3.1,1.45],[0,2.9,2.05],.04,char,6)
+  })
   kit.at(gx-3.1,at(gx-3.1,gz-2.2)*.5,gz-2.2,PI-.25).loose({kind:'sign',mass:12,hold:1.4,wood:1,boxes:[...[-.5,.5].map(u=>[u,.7,0,.035,.75,.035]),[0,1.12,.04,.65,.36,.02]]},g=>g.bar([-.5,-.1,0],[-.5,1.45,0],.035,P.wood,6).bar([.5,-.1,0],[.5,1.45,0],.035,P.wood,6).box(0,1.12,.03,1.3,.72,.03,P.white).print(0,1.12,.05,1.24,.66,420,(c,W,H)=>{c.fillStyle='#f4efe2';c.fillRect(0,0,W,H);c.strokeStyle='#b01a17';c.lineWidth=12;c.strokeRect(9,9,W-18,H-18);c.fillStyle='#b01a17';c.textAlign='center';c.font='900 56px Arial';c.fillText('ELDNING',W/2,86,W-50);c.fillText('FÖRBJUDEN',W/2,142,W-50);c.fillStyle='#1c1a18';c.font='700 27px Arial';c.fillText('Gäller även avgasrör',W/2,192,W-50)}).cap(0,1.48,.03,1.28,.1,.07,{nx:6,nz:2}))
   let burn=-1,clock=0,seen=0,smoke=0;const tint=body.geometry.attributes.instTint,first=tint.array.slice(),tintH=horns.geometry.attributes.instTint
   function shape(t){
+   if(kit.goat.down)return
    // Each bundle has its own hour. It blackens, shrinks and falls apart.
    list.forEach(([a,b,r],i)=>{
     const start=2+(i*.618%1)*7+(i<7?3:0),k=t<0?0:cl((t-start)/9),gone=soft(k);A.set(...a);B.set(...b).sub(A);const l=B.length(),w=r/.47*(1-.96*gone);B.divideScalar(l)
