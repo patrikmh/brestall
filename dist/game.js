@@ -1529,16 +1529,16 @@ if(typeof window!=='undefined'&&typeof fetch==='function')preloadMotor(models[ch
 const place=createAround();let listened=0
 function updateMotor(ignition=false,now){
  if(stage?.leads)return
- place.step(cl(time-listened,0,.1),{x,z,view,speed,night:climate.night.value,storm:climate.storm.value,fire:secrets?.by.goat?.heat??0});listened=time
+ place.step(cl(time-listened,0,.1),{x,z,view,speed,plan,night:climate.night.value,storm:climate.storm.value,fire:secrets?.by.goat?.heat??0});listened=time
  const pop=driveUnit.takePop()
  if(pop){exhaustFlash.fire(pop);bang=pop}
  if(now!==undefined&&!testing&&!unfocused&&!document.hidden)
-  feedback.update(now,chassis,speed,heavy,plough,impact,pop||pat,handbrake(),reverse,footBrake)
+  feedback.update(now,chassis,speed,heavy,plough,impact,pop||pat,handbrake()&&!chassis.engine.electric,reverse,footBrake)
  if(motor&&!muted)motor.set({
-  ...surroundings(chassis,wheels,x,z,view),
+  ...surroundings(chassis,wheels,x,z,view,footing),
   session:trip,model:models[choice],ignition,trim,boost:charged(trim)?driveUnit.spool:0,
-  rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle,grip,slip,plough,heave,
-  brake:footBrake,hand:handbrake(),high,flash:indicatorPhase(),impact,pop,
+  rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle:chassis.engine.electric&&footBrake?0:throttle*(1-chassis.tc),regen:chassis.regen,grip,slip,plough,heave,
+  brake:footBrake,hand:handbrake()&&!chassis.engine.electric,high,flash:indicatorPhase(),impact,pop,
   storm:climate.storm.value,camera:rig.view,inside:rig.inside?1:0,hurt:battered(),chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,air:place.air,calls:place.take()
  })
  impact=chime=pat=wailing=howling=0;noises=[]
@@ -2022,7 +2022,7 @@ else if(!reverse){
  reverse=delayR>=.4
 }
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
-footBrake=!!brake
+footBrake=!!brake||!!(chassis.engine.electric&&hand)
 const open=(gas||reverse)&&!brake
 throttle=approach(throttle,open?(reverse?pressure:opening(pedal,chassis.cruise)):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
@@ -2109,23 +2109,29 @@ function sit(dt,a){
  film.lens.set(0,0,0,0)
  cockpit.enter(body,{color:cars[choice].paint.color.getHex(),boost:charged(trim),diesel:chassis.engine.diesel})
  cockpit.aim(cam,dt,{mode:seat,slide:a-yaw,side:-speed*omega,push:chassis.ax,shake:rig.shake,motion:rig.intensity})
- cockpit.update(dt,{reverse,signal,kmh:speed*3.6,rpm,bar:charged(trim)?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
+ cockpit.update(dt,{reverse,signal,power:chassis.drivePower-chassis.regenPower,assist:chassis.stability,kmh:speed*3.6,rpm,bar:charged(trim)?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
 }
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
+let assistLamp=false
 const spinLamp=$('spinLamp')
 let spinLevel=0
 function gauge(){
  // Three steps with hysteresis so the lamp doesn't flicker between
  // levels. A sideways slide alone never lights it.
- const spin=chassis.powerSlip
- const level=spin>(spinLevel===3?.67:.78)?3:spin>(spinLevel>=2?.34:.46)?2:spin>(spinLevel?.06:.16)?1:0
+ const spin=chassis.powerSlip,assist=chassis.stability>(assistLamp?.045:.10)
+ if(assist!==assistLamp){
+  assistLamp=assist
+  spinLamp.title=assist?'Förarstöd aktivt':'Hjulspinn'
+  spinLamp.setAttribute?.('aria-label',spinLamp.title)
+ }
+ const level=spin>(spinLevel===3?.67:.78)?3:spin>(spinLevel>=2?.34:.46)?2:assist||spin>(spinLevel?.06:.16)?1:0
  if(level!==spinLevel){
   spinLevel=level
   spinLamp.setAttribute?.('data-level',String(level))
  }
  if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake())
  if($('hud').dataset?.size==='2'||shownSeat===1)return
- instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':chassis.engine.electric?'D':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim)?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0)
+ instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':chassis.engine.electric?'D':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim)?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0,Math.round((chassis.drivePower-chassis.regenPower)*chassis.engine.kw))
 }
 const tread=canvas(128,192,(c,w,h)=>{
  let g=c.createLinearGradient(0,0,w,0)

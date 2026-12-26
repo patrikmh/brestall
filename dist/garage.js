@@ -120,7 +120,11 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
   })
   const model=models[choice()],spec=winterModels[model]||classicSpecs[model]||nineties[model]
   select('carList',displayOrder.indexOf(model))
-  $('rwdTip').hidden=!!spec?.fwd
+  $('rwdTip').hidden=!!spec?.fwd||model===2026
+  const handLabel=model===2026?'Nödbroms på alla fyra hjul':'Handbroms'
+  $('brakeKey').textContent=model===2026?'Nödbroms':'Handbroms'
+  $('hand').title=handLabel+' (Mellanslag)'
+  $('hand').setAttribute('aria-label',handLabel)
   choices.forEach((b,i)=>{
    const id=displayOrder[i],tr=trimFor(models.indexOf(id)),car=specification(id,tr)
    const {engine}=car

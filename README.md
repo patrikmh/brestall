@@ -4,6 +4,14 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
+## Körkänsla och ljud i version 58
+
+Prova samma sväng med en 745, en 850 och en Model Y. På 745 kan bakhjulen låsa sig när du drar handbromsen. På 850 kan TRACS bromsa ett spinnande framhjul. I Model Y begränsar antispinn gaspådraget och antisladd hjälper dig när bakvagnen går ut. Släpp pedalen för att återvinna energi. Blått visar drivning och grönt visar återvinning. Kilowattvärdet är beräknad effekt vid hjulen.
+
+De nio nya bilarnas motorljud följer belastning och varvtal. I Trollskogen och på Ämmern blandas befintliga ElevenLabs-inspelningar efter underlag och omgivning. Versionen innehåller inga nya tagningar.
+
+[Utrustning och förarstöd](docs/forarstod.md) · [Drivlinor och accelerationsprov](docs/motorer-v58.md) · [Motorljud](docs/motorljud-v58.md) · [Banljud](docs/banljud.md)
+
 ## Nio nya vinterbilar
 
 Öppna garaget med **G** eller tryck på bilnamnet. BMW 325i E36, Ford Sierra, Volvo 360 GLT, Mercedes-Benz 190 E, Opel Omega 3000, Opel Ascona B, Tesla Model Y Standard, Ford Granada och Volvo 960 står först i listan. Bensinbilarna har tre trimnivåer. 244 och 245 finns även med diesel. Model Y har eldrift med fast utväxling.
@@ -18,7 +26,7 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 ## Starta spelet
 
-Version 57 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och tre banor. Instrumenten har mindre reflexer i dagsljus. Spelet laddar nu samma version av modulerna för [Ämmern](#ämmern-i-version-56) och de andra banorna i både huvudsidan, ljudtråden och reservrenderaren. Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 58 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och tre banor. Instrumenten har mindre reflexer i dagsljus. Spelet laddar nu samma version av modulerna för [Ämmern](#ämmern-i-version-56) och de andra banorna i både huvudsidan, ljudtråden och reservrenderaren. Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -352,7 +360,7 @@ Kör fram till en gul skylt. Högst upp i bild står vad du ska göra, och förs
 
 | Utmaning | Så gör du | Brons | Silver | Guld |
 | --- | --- | ---: | ---: | ---: |
-| Rutan | Kör över linjen, dra handbromsen och stanna baklänges mellan de fyra pinnarna. Den ligger rakt fram från startplatsen. | 50 poäng | 70 poäng | 88 poäng |
+| Rutan | Kör över linjen, bromsa med HAND och stanna baklänges mellan de fyra pinnarna. Den ligger rakt fram från startplatsen. | 50 poäng | 70 poäng | 88 poäng |
 | Runt stolpen | Sladda runt lyktstolpen, innanför ringen på snön. Rätar bilen upp sig är försöket slut. | 1 varv | 2 varv | 3 varv |
 | Portarna | Sladda genom fem portar, från valfritt håll. Nuddar du en pinne räknas inte porten. Tiden skiljer lika resultat åt. | 3 av 5 | 4 av 5 | 5 av 5 |
 | Plogvallen | Håll bakvagnen intill vallen genom kurvan på Hedvägen. | 12 m | 22 m | 34 m |
@@ -421,7 +429,7 @@ Tiderna är mätta i version 37 från startplatsen Parkeringen rakt mot affären
 - **Vänster spak** styr i sidled. Dra från mitten för små korrigeringar eller tryck direkt på en pil för stort utslag. När du släpper återgår spaken till mitten.
 - **Höger spak** ger mer gas ju längre upp du drar och bromsar när du drar nedåt. Håll kvar nedåt i 0,4 sekunder när bilen har stannat för att backa.
 - **På dator** syns inga reglage på skärmen. De kommer fram när du rör en pekskärm och försvinner igen när du använder tangentbord eller mus.
-- **HAND** drar handbromsen. Du kan också glida från gasspaken till HAND med höger tumme och tillbaka igen. Då kan du styra med vänster tumme hela tiden.
+- **HAND** drar handbromsen. På Model Y nödbromsar du med alla fyra hjulen. Du kan också glida från gasspaken till HAND med höger tumme och tillbaka igen. Då kan du styra med vänster tumme hela tiden.
 
 Styrningen blir lugnare nära mitten när farten ökar. När bakänden släpper kan du snabbare styra emot. Kameran följer färdriktningen genom sladden. Öppna inställningarna med V eller väderknappen och välj Av, Normal eller Stark under **Fartkänsla**.
 

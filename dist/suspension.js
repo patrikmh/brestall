@@ -28,7 +28,7 @@ const original={
  1089:{...independent,front:18.5,rear:20,bars:[23,12],damp:.53,wall:.120,cg:.514,hold:.58},
  360:{...two,front:19,rear:21,bars:[21,0],damp:.57,wall:.114,cg:.489,hold:.56},
  1201:{...independent,front:18.5,rear:19.8,bars:[22,13],damp:.59,wall:.120,cg:.506,brakes:'disc'},
- 1300:{...independent,front:27,rear:29,bars:[26,18],damp:.66,wall:.133,cg:.50,brakes:'abs',lock:.35},
+ 1300:{...independent,front:27,rear:29,bars:[26,18],damp:.66,wall:.133,cg:.50,brakes:'abs',lock:.45},
  1079:{...early,front:16.5,rear:18.5,bars:[19,13],damp:.46,wall:.130,cg:.501,hold:.25},
  2026:{...independent,front:36,rear:39,bars:[27,20],damp:.76,wall:.129,cg:.477,hold:1,brakes:'abs'},
  1083:{...independent,front:18,rear:19,bars:[21,0],damp:.47,wall:.137,cg:.533,brakes:'disc',hold:.57},
@@ -134,10 +134,19 @@ export function behaviour(model,trim,{mass,share,base,frontTrack,rearTrack,yaw,f
 
 const swedish=n=>n.toFixed(n<10?2:0).replace('.',',')
 const name={drum:'trumbromsar',disc:'skivbromsar',vented:'ventilerade skivor',abs:'ABS'}
+// Optional equipment fitted to the reference cars. The workshop builds
+// replace the factory differential or traction package. See docs/forarstod.md.
+const driveAid={2026:'esc',850:'tracs',855:'tracs',940:'locker',945:'locker',960:'locker'}
+const aidLabel={esc:'antispinn, antisladd',tracs:'TRACS',locker:'automatisk diffspärr'}
+export function driveSystem(model,trim){
+ if(model===2026)return 'esc'
+ if(trim===2||trim===1&&driveAid[model]==='locker')return null
+ return driveAid[model]??null
+}
 // One line for the garage.
 export function chassisLine(model,trim,base){
- const s=suspension(model,trim)
+ const s=suspension(model,trim),aid=driveSystem(model,trim)
  return `Hjulbas ${swedish(base)} m, fjädrar cirka ${swedish(s.front)}/${swedish(s.rear)} N/mm, `+
   (s.bars[1]?`krängningshämmare ${String(s.bars[0]).replace('.',',')}/${String(s.bars[1]).replace('.',',')} mm`:`krängningshämmare fram ${s.bars[0]} mm`)+
-  `, ${name[s.brakes]}`+(s.lock===1?', svetsad diff':s.lock>=.5?', diffbroms':'')+(s.low>=.02?`, sänkt ${Math.round(s.low*1000)} mm`:'')
+  `, ${name[s.brakes]}`+(aid?', '+aidLabel[aid]:'')+(s.lock===1?', svetsad diff':s.lock===.45?', 45 % diffbroms':s.lock>=.5?', diffbroms':'')+(s.low>=.02?`, sänkt ${Math.round(s.low*1000)} mm`:'')
 }

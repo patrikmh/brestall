@@ -81,7 +81,7 @@ function electricFace(c,{w,h,tx,ty,solo}){
  box(3,3,w-6,h-6,26,'#14191ff7')
  if(!solo){
   stroke([256,38,256,h-38],'#38404b',2)
-  label('km/h',w/2,186,30,muted,1,'Arial,sans-serif',500)
+  label('km/h',w/2,175,24,muted,1,'Arial,sans-serif',500)
   label('km',132,195,21,muted)
  }
  ring(tx,ty,75,-126,126,8,'#454d57')
@@ -93,10 +93,11 @@ function electricFace(c,{w,h,tx,ty,solo}){
  label('× 1000',tx,ty+81,15,muted)
  label('varv/min',tx,ty+34,17,muted)
 }
-function electricUpdate(a,{w,h,tx,ty,solo},speed,rpm,gear,odo,flash,hand,high){
+function electricUpdate(a,{w,h,tx,ty,solo},speed,rpm,gear,odo,flash,hand,high,kw){
  const {label,lamp,ring}=a
  if(!solo){
   label(speed,w/2,100,128,'#fff',.92,'Arial,sans-serif',500)
+  label((kw<0?'−':'')+Math.abs(kw)+' kW',w/2,210,25,kw<0?'#69e7a3':kw>0?'#85c9ff':'#adb8c6')
   label(gear,132,82,66,gear==='R'?'#ffaf73':'#f2f7ff')
   label(odo,132,158,33,'#e1e6ed',1,'monospace')
  }
@@ -349,7 +350,7 @@ export function cluster(canvas){
   if(canvas.style)canvas.style.setProperty?.('--ratio',String(d.w/d.h))
  }
  // red: where the red part of the rev counter begins, if not in the usual place.
- return function update(index,old,kmh,rpm,gear,hand,high,km,flash=0,pressure=null,solo=false,red=0){
+ return function update(index,old,kmh,rpm,gear,hand,high,km,flash=0,pressure=null,solo=false,red=0,kw=0){
   const boost=pressure!==null,bar=boost?Math.round(pressure*250)/250:null
   const id=models[index],classic=!solo&&classicSpecs[id]?id:undefined,electric=id===2026
   if(model?.old!==old||model.solo!==solo||model.boost!==boost||model.classic!==classic||model.red!==red||model.electric!==electric)prepare(old,boost,solo,classic,red,electric)
@@ -374,10 +375,10 @@ export function cluster(canvas){
   const row=h-40,odo=Math.floor(odometers[index]+km)
   if(electric){
    const rev=Math.round(rpm/10)
-   if(painted&&painted.speed===speed&&painted.rev===rev&&painted.gear===gear&&painted.odo===odo&&painted.flash===flash&&painted.hand===hand&&painted.high===high)return
+   if(painted&&painted.speed===speed&&painted.kw===kw&&painted.rev===rev&&painted.gear===gear&&painted.odo===odo&&painted.flash===flash&&painted.hand===hand&&painted.high===high)return
    c.clearRect(0,0,w,h);c.drawImage(base,0,0,w,h)
-   electricUpdate(art,model,speed,rpm,gear,odo,flash,hand,high)
-   painted={speed,rev,gear,odo,flash,hand,high,tenth}
+   electricUpdate(art,model,speed,rpm,gear,odo,flash,hand,high,kw)
+   painted={speed,rev,gear,odo,flash,hand,high,tenth,kw}
    return
   }
   const {bx,by}=model,ba=manifoldAngle(bar)

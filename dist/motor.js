@@ -4,17 +4,17 @@
 import {Band,clip} from './redblock.js?v=42'
 // Worklets have no document import map. Keep these URLs and their
 // nested imports in sync with the pinned URLs in index.html.
-import {Engine,rotor} from './engine.js?v=57'
-import {engines,tapeOf} from './voices.js?v=57'
-import {specification} from './specifications.js?v=57'
-import {Road} from './road-audio.js?v=57'
+import {Engine,rotor} from './engine.js?v=58'
+import {engines,tapeOf} from './voices.js?v=58'
+import {specification} from './specifications.js?v=58'
+import {Road} from './road-audio.js?v=58'
 import {Crash} from './crash-audio.js?v=57'
-import {Around} from './around.js?v=57'
+import {Around} from './around.js?v=58'
 import {Shots,Texture} from './sampler.js?v=42'
 
 const defaults={
  session:0,model:745,trim:0,rpm:850,throttle:0,boost:0,gear:1,hand:false,brake:false,
- speed:0,spin:0,slide:0,slip:0,spinRate:0,grip:.5,plough:0,heave:0,ridgeL:0,ridgeR:0,
+ regen:0,speed:0,spin:0,slide:0,slip:0,spinRate:0,grip:.5,plough:0,heave:0,ridgeL:0,ridgeR:0,
  impact:0,pop:0,chime:0,ignition:false,flash:0,high:false,air:null,wall:0,wallDelay:.08,wallPan:0,roof:0,storm:0,camera:1,inside:0,hurt:0
 }
 // What a browser without Web Audio plays instead, and what everyone hears until
@@ -54,7 +54,7 @@ export class Motor{
   this.around=new Around(rate)
   this.winter=this.wreck=this.cabin=null;this.sowing=0
   // In the driver's seat the doors and the glass keep out the top.
-  this.indoors=this.farL=this.farR=this.dimL=this.dimR=0;this.pane=1-Math.exp(-2*Math.PI*1150/rate)
+  this.cabinGain=1;this.indoors=this.farL=this.farR=this.dimL=this.dimR=0;this.pane=1-Math.exp(-2*Math.PI*1150/rate)
   this.road.update(defaults,defaults,true)
   this.seed=85241
   this.crack=new Band(1790,.72,rate)
@@ -104,7 +104,11 @@ export class Motor{
   // The game may lose count for a moment. Then the last number goes on.
   for(const k in s)if(s[k]!==s[k])s[k]=prev[k]
   s.electric=!!specification(s.model,s.trim).engine.electric
-  if(s.electric)s.pop=0
+  if(s.electric){
+   s.pop=0
+   if(s.hand){s.hand=false;s.brake=true}
+  }
+  if(!s.electric||s.model!==prev.model&&data.regen===undefined)s.regen=0
   this.crash.turn++
   if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
   this.crash.alarm=s.alarm;this.crash.siren=s.siren
@@ -123,6 +127,12 @@ export class Motor{
   const before=data.resume?s:prev
   this.voice=this.winter?10**(loud(s.model,s.trim)/20):1
   this.engine.update(s,before,changed)
+  if(changed){
+   const profile=this.engine.voice.soundProfile
+   this.cabinGain=profile?.cabin??1
+   this.pane=1-Math.exp(-2*Math.PI*(profile?.cutoff??1150)/this.rate)
+   this.farL=this.farR=this.dimL=this.dimR=0
+  }
   this.road.update(s,before,changed)
   if(s.pop>0){this.bang=Math.min(1.1,s.pop);this.popTime=0}
   if(this.winter)this.mechanics(s);this.forget()
@@ -217,7 +227,7 @@ export class Motor{
     const q=this.indoors,p=this.pane
     this.farL+=p*(l-this.farL);this.farR+=p*(r-this.farR);this.dimL+=p*(this.farL-this.dimL);this.dimR+=p*(this.farR-this.dimR)
     // What is left of the top, and the deep end that a closed box brings out.
-    l+=q*(.34*l+1.02*this.dimL-l);r+=q*(.34*r+1.02*this.dimR-r)
+    l+=q*(this.cabinGain*(.34*l+1.02*this.dimL)-l);r+=q*(this.cabinGain*(.34*r+1.02*this.dimR)-r)
     if(this.cabin){const g=q*(.085+.05*Math.min(1,s.speed/18));l+=g*this.cabin[0].step(1);r+=g*this.cabin[1].step(1.01)}
    }
    // The cylinder pulses are not the same up and down. Take the constant part

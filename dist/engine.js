@@ -5,7 +5,7 @@
 // from another is in voices.js. Recordings are woven into it as soon as they
 // have arrived, see weave.js.
 import {Band,clip} from './redblock.js?v=42'
-import {voice,tapeOf} from './voices.js?v=57'
+import {voice,tapeOf} from './voices.js?v=58'
 import {Weave,Start} from './weave.js?v=57'
 
 const tau=Math.PI*2,{abs,exp,max,min,sin}=Math
@@ -33,11 +33,17 @@ class Pipe{
  }
 }
 
-export function rotor(phase,rpm,gas){
+export function rotor(phase,rpm,gas,regen=0){
  const moving=clip(rpm/500)
- const regen=clip(1-3*gas)*clip(rpm/1100)
- return moving*((.011+.045*gas)*sin(4*phase)+(.009+.020*regen+.009*gas)*sin(8*phase)
-   +(.004+.006*gas)*sin(24*phase))
+ return moving*((.011+.045*gas)*sin(4*phase)+(.009+.026*regen+.009*gas)*sin(8*phase)
+   +(.004+.006*gas+.003*regen)*sin(24*phase))
+}
+
+// The pedestrian sound follows road speed rather than rotor rpm. The
+// forward sound fades around 33 km/h, while reverse has its own moving
+// spectrum. These are designed sounds, not a sampled Tesla warning.
+export function pedestrianLevel(speed,reverse){
+ return reverse?.053:clip(speed*3)*(.014+.023*clip(speed/9))*clip((9.6-speed)/.9)
 }
 
 export class Engine{
@@ -59,9 +65,15 @@ export class Engine{
    this.start.stop();this.weave.use(null)
    this.rpm=this.phase=this.gas=this.turbo=this.vent=this.blew=this.lifted=0
    this.turns=this.cold=this.pop=this.cut=0
+   this.warning=this.reverseMix=this.recovery=this.whirr=0
+   this.shaftNoise=new Band(1760,1.4,rate)
    return
   }
-  const {exhaust:X,block:B,valves:C,intake:I}=V
+  const {exhaust:X,block:B,valves:C,intake:I,soundProfile:P}=V
+  if(P){
+   this.inletLow=new Band(P.low,2.1,rate);this.inletHigh=new Band(P.high,3.8,rate)
+   this.throat=this.port=this.runner=0
+  }
   this.front.tune(X.pipe[0],X.sound[0],-X.back[0],X.loss[0])
   this.middle.tune(X.pipe[1],X.sound[1],X.back[1],X.loss[1])
   this.tail.tune(X.pipe[2],X.sound[2],X.back[2],X.loss[2])
@@ -119,6 +131,15 @@ export class Engine{
   const fuel=clip(gas**V.pedal+V.idling*resting*(1-gas))
   const charge=V.diesel?1+.5*this.turbo:V.idling*resting+(1-V.idling*resting)*gas**V.pedal*(1+.55*this.turbo)
   this.load=fuel;this.span=span
+  if(V.soundProfile){
+   const P=V.soundProfile
+   const high=clip((rpm-P.knee+450)/900)
+   // New path under load, trailing pulses after a lift. Never retrigger
+   // these during a shift, idle or pedal noise near zero.
+   this.runner=high*high*(3-2*high)
+   this.throat=P.draw*(.14+.86*span)*(.18+.82*gas)*(1+1.25*bite)*(V.turbo?.76:1)
+   this.port=P.overrun*this.lift*(1-gas)
+  }
   // Pressure left in the cylinder when the valve opens. With the throttle shut
   // it is below that of the pipe, and the gas is sucked back in.
   const after=V.diesel?.30+.70*fuel*(1+.4*this.turbo):charge*1.16-.16*(1-resting)
@@ -136,7 +157,7 @@ export class Engine{
   // The knock of a diesel is hardest when it is cold and slow, and goes away
   // when the pump gives no fuel at all.
   this.strike=B.strike*(V.diesel?(.14+.86*clip(fuel*1.7))*(1.12-.42*span)*(1+.25*gas*(1-span))*(1+.9*this.cold)*(1+.5*bite):(.30+.70*charge)*(.5+.9*span))
-  this.clatter=C.tick*(.62+.75*span)
+  this.clatter=C.tick*(.62+.75*span)*(V.soundProfile?.edge??1)
   // Belts, bearings, tappets and pistons all at once. Nearly all of what is
   // heard of a petrol engine with the bonnet shut is a steady rustle.
   this.rustle=B.bed*(.62+1.15*span+.35*charge);this.whisper=C.bed*(.62+1.1*span)
@@ -187,7 +208,17 @@ export class Engine{
    // softer, higher harmonic on regeneration. Never use the ICE samples.
    this.phase+=tau*this.rpm*dt/60
    if(this.phase>=tau)this.phase-=tau
-   return rotor(this.phase,this.rpm,this.gas)
+   const speed=abs(s.speed??0),back=s.gear===-1
+   this.recovery+=this.gasLag*(clip(s.regen??0)-this.recovery)
+   this.reverseMix+=this.gasLag*(Number(back)-this.reverseMix)
+   this.warning+=this.follow*(pedestrianLevel(speed,back)-this.warning)
+   const r=this.reverseMix
+   this.whirr+=tau*(186+speed*8.6+82*r)*dt
+   if(this.whirr>=tau)this.whirr-=tau
+   const p=this.whirr
+   const warning=this.warning*(sin(p)+.48*sin(2*p+r)+(.14+.24*r)*sin(3*p))
+   const air=this.shaftNoise.step(n)*clip(this.rpm/2400)*(.006+.021*this.gas+.013*this.recovery)
+   return rotor(this.phase,this.rpm,this.gas,this.recovery)+air+warning*(s.inside?.27:1)
   }
   const boost=V.turbo?clip(s.boost):0
   this.turbo+=(boost>this.turbo?this.spinUp:this.spinDown)*(boost-this.turbo)
@@ -229,6 +260,16 @@ export class Engine{
   let motor=(out+body*this.bodyGain)*this.level
   motor+=.034*this.shift*turn+this.airBand.step(v)*.015*(this.load*this.span+this.lift)
   motor=this.weave.step(motor,this.turns+this.phase,this.fires,this.gas,this.burn/V.share[this.slot],this.up)
+  if(V.soundProfile){
+   const P=V.soundProfile
+   // Inlet and valve cover sit in front of the driver, so keep this
+   // path independent from the sampled exhaust and its silencer.
+   const bank=P.banks?(this.slot%2?-P.banks:P.banks):0
+   const impulse=(this.suck+.12*turn+.025*v)*(1+bank)
+   const low=this.inletLow.step(impulse),high=this.inletHigh.step(impulse+.046*v)
+   motor+=(.62*low*(1-.5*this.runner)+high*(.32+.94*this.runner))*this.throat
+   motor+=this.port*(.2*turn+.12*this.hissing)
+  }
   if(V.turbo)motor+=this.charger(n,v)
   return this.start.on?this.start.step(motor,this.weave.bank,this.gas):motor
  }

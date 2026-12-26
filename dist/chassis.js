@@ -1,5 +1,5 @@
-import {specification,crankTorque,charged} from './specifications.js'
-import {behaviour} from './suspension.js'
+import {specification,crankTorque,charged,converterSlipRPM} from './specifications.js'
+import {behaviour,driveSystem} from './suspension.js'
 
 // Estimated yaw radii of gyration (m). All forces below are per kg.
 const yawRadius={144:1.203,145:1.267,544:1.106,244:1.235,245:1.308,
@@ -52,7 +52,7 @@ export class Chassis{
   this.inertia=yawRadius[model]**2
   this.dragArea=airArea[model]??(model===544?.87:model<500?.89:this.fwd?.65:.77)+(model%10===5?.04:0)
   this.base=base;this.frontTrack=frontTrack
-   this.rearTrack=rearTrack
+  this.rearTrack=rearTrack
   this.track=(frontTrack+rearTrack)/2
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
@@ -73,6 +73,9 @@ export class Chassis{
   this.offset=(share-.5)*this.base
   const tune=this.tune=behaviour(this.model,trim,{mass,share,base:this.base,frontTrack:this.frontTrack,rearTrack:this.rearTrack,yaw:yawRadius[this.model],fwd:this.fwd})
   this.cgHeight=tune.cg
+  this.aid=driveSystem(this.model,trim)
+  this.tc=this.esc=this.absActive=this.crossLock=this.stability=0
+  this.regen=this.drivePower=this.regenPower=0
   for(const t of this.contacts)t.arm=(t.front?1:-1)*this.base*.5-this.offset
   this.steeringRatio=steeringRatio
   this.travel=PI*turns
@@ -86,7 +89,7 @@ export class Chassis{
   this.regenLights=false
   this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
-  for(const t of this.contacts){t.alpha=t.velocity=t.angle=t.bank=0;t.grip=t.foot=.5;t.weight=.25}
+  for(const t of this.contacts){t.alpha=t.brakeSlip=t.velocity=t.angle=t.bank=0;t.grip=t.foot=.5;t.weight=.25}
  }
  rack(dt,input,rim,swipe,u){
   // Match a short thumb stroke to the long lock-to-lock travel. At
@@ -144,6 +147,10 @@ export class Chassis{
  step(dt,u,v,x,z,sn,cs,surface,gas,spool,trim,brake,hand,reverse,plough){
   if(trim!==this.trim)this.configure(trim)
   const V=abs(u),speed=Math.hypot(u,v),tune=this.tune,tuned=this.tuned
+  // A held Park request on the Model Y is an emergency stop, not the
+  // mechanical lever of a 740. Feed the brake controller and cut propulsion.
+  const ev=this.engine.electric
+  if(ev&&hand){hand=false;brake=1}
   // The handbrake locks the rear axle, even on a front-drive car.
   // The 850 can still pull and turn on the throttle with the lever up.
   const driveLocked=hand&&!this.fwd,cut=brake||driveLocked
@@ -234,7 +241,7 @@ export class Chassis{
   const coupling=engine.electric?1:clip(V*crank/spec.stall)*clip(1-this.spin/6)*clip(this.roadAccel/1.6)
   const rotatingKg=(3.1+spec.inertia*ratio*ratio*coupling)/(this.rolling*this.rolling)
   const pull=torque*ratio*spec.efficiency*conversion/(this.rolling*(this.mass+rotatingKg))
-  const demand=cut?0:opening*pull*
+  let demand=cut?0:opening*pull*
    (reverse?.61*clip(1-V/8):1)*(1-.5*clip(this.shift/.13))*clip((engine.limit-this.rpm)/240)
   // Excess wheel torque feeds tyre slip, engine speed and snow spray.
   // A tyre already working sideways breaks away earlier under power.
@@ -243,17 +250,47 @@ export class Chassis{
   // Dry ground holds until the car has been thrown out of line. After that the
   // tyres run on their own melt water, and the throttle can keep it there.
   const torn=1-.46*dry*gas*thrownOut
-  const overload=max(0,demand/(hold*torn*(1-.205*cornering))-.88)
+  const traction=hold*torn*(1-.205*cornering)
+  // Wheel torque and selective braking share the same traction budget.
+  // Request corrective yaw only for excess rotation, not ordinary turn-in.
+  // The available lateral acceleration limits what a steering input can ask.
+  const left=this.contacts[this.fwd?0:1],right=this.contacts[this.fwd?2:3]
+  const splitGrip=abs(left.cap-right.cap)/max(.01,left.cap+right.cap)
+  if(ev){
+   const maxRate=9.81*this.mu/max(V,2)
+   const request=clip(u*this.curvature,-maxRate,maxRate)
+   const error=sign(this.omega)*max(0,abs(this.omega)-max(0,request*sign(this.omega)))
+   const oversteer=this.slip*sign(u)+.30*error
+   const apply=clip((abs(oversteer)-.068)*4.3)*clip((V-1.6)/3)
+   this.esc=approach(this.esc,sign(oversteer)*apply,17,dt)
+   // Limit torque near the tyre's peak. Allow a short chirp while the
+   // controller responds. On mixed surfaces prefer the wheel with grip.
+   const corner=clip(abs(this.slip)*3+.6*cornering+abs(this.esc))
+   const safe=traction*(.94-.27*corner)*(1-.16*splitGrip)
+   const reduce=clip(1-safe/max(.001,demand))
+   this.tc=max(.9*(1-driveSnow)*reduce,approach(this.tc,reduce,reduce>this.tc?17:28,dt))
+   demand*=1-this.tc
+  }
+  // An 850 brakes a slipping front wheel below 40 km/h. The 900-series
+  // locker couples its half-shafts at 5–40 km/h, including in reverse.
+  // Neither acts as yaw control or cuts the engine on an even surface.
+  const tracs=this.aid==='tracs',locker=this.aid==='locker'
+  if(tracs||locker){
+   const inRange=V<40/3.6&&(!locker||V>=5/3.6)
+   const excess=clip((.5*demand-min(left.cap,right.cap))/.45)
+   const target=inRange&&!hand?clip((splitGrip-.08)*4)*excess:0
+   this.crossLock=approach(this.crossLock,target,tracs?13:24,dt)
+  }
+  const overload=max(0,demand/traction-.88)
   // With one side on ice the shove would only turn the car round, and glassy
   // ice cannot take much of it. A front-drive car on the handbrake gets none.
-  const [left,right]=this.contacts.filter(t=>t.driven)
   const shove=hand||engine.electric?0:answer.jab*this.jab*(.5+.5*driveSnow)*(1-clip(1.4*abs(left.grip-right.grip)))
   // Wheel overspeed in m/s. Unloading the driven axle onto ice lets
   // it run away faster. The gearing and rev limiter bound that flare.
   const freeSpin=reverse?1.8:(10.1+tuned*2.67)*(1+.17*(1-driveSnow))*(.50+.50*gas)
-  const converterSlip=spec.manual||engine.electric?0:gas*max(0,410-16*V)
+  const converterSlip=converterSlipRPM(spec,reverse?0:this.gear,V,gas)
   const targetSpin=min(max(0,(engine.limit-230-converterSlip)/crank-V),freeSpin*(1-exp(-1.35*overload)))
-  this.spin=approach(this.spin,targetSpin,cut?47:targetSpin>this.spin?answer.spin:14,dt)
+  this.spin=approach(this.spin,targetSpin,cut?47:targetSpin>this.spin?answer.spin:ev?28:14,dt)
   // Use only driven wheel overspeed for the telltale and rooster tails.
   // Neither sideways speed nor a locked axle can switch them on.
   this.powerSlip=cut?0:clip((this.spin-.72)/(5.3+.095*V))
@@ -291,10 +328,18 @@ export class Chassis{
   const dragPedal=clip(1-gas*dragScale)
   // Closed-throttle pumping loss follows the engaged ratio and crank speed.
   const rpmDrag=clip((this.rpm-engine.idle)/3000)
-  const coasting=engine.electric?1.75*clip(V/4)*(.35+.65*driveSnow):(.09+.39*rpmDrag)*coast[this.model]*(ratio/9)*(1400/this.mass)
+  // Lift-off torque is limited by the weaker rear contact and is reduced
+  // in a slide. A low-speed roll-off lets the car settle without reversing.
+  const recovery=ev?min(2.05*clip(V/3.5),(.95+.45*driveSnow)*min(left.cap,right.cap))*(1-.72*abs(this.esc)):0
+  const coasting=ev?recovery:(.09+.39*rpmDrag)*coast[this.model]*(ratio/9)*(1400/this.mass)
   const engineDrag=coasting*dragPedal
   const yaw=this.omega
-  let ax=0,ay=0,moment=0,skid=0,regen=0
+  let ax=0,ay=0,moment=0,skid=0,regen=0,shaftPower=0
+  this.absActive=0
+  const absBrakes=tune.brakes==='abs'
+  const transfer=ev?.92:max(.21+.58*tune.lock,this.crossLock*(tracs?.85:1))
+  const contrast=clip(abs(left.foot-right.foot)*1.5)
+  const weak=min(left.driveCap,right.driveCap)
   for(const t of this.contacts){
    // Ackermann geometry, longitudinal and transverse velocity at each hub.
    const du=u+yaw*t.x,dv=v-yaw*t.arm
@@ -310,8 +355,21 @@ export class Chassis{
    // A friction ellipse keeps the lateral budget tied to the fraction
    // of longitudinal grip in use, even on mixed surfaces.
    const longitudinal=locked?t.cap:brake?t.cap*tune.brake:t.driven?t.driveCap*biteOnIce:t.cap
+   t.brakeSlip=0
    if(locked)fx=-.83*t.cap*clip(along*1.8,-1,1)
-   else if(brake)fx=-(t.front?tune.pads.front:.81)*longitudinal*clip(along*3,-1,1)*this.squeeze
+   else if(brake){
+    // At high pedal pressure an early axle can lock, especially on ice.
+    // ABS meters each patch individually and leaves room to steer. No
+    // extra steering reserve or electronics are added to the old drums.
+    const load=this.squeeze*(t.front?tune.pads.front:.81)
+    const threshold=.68+.12*t.grip+.15*dry
+    const excess=clip((load-threshold)*5)*clip((abs(along)-.65)/1.8)
+    const release=absBrakes?excess*(.05+.19*norm):0
+    if(absBrakes)this.absActive=max(this.absActive,excess)
+    fx=-load*longitudinal*clip(along*3,-1,1)*(1-release)
+    if(!absBrakes)fx*=1-.09*excess
+    t.brakeSlip=excess*(absBrakes?.13:1)
+   }
    else if(t.driven){
     // Let a spinning front tyre scrub off some forward pull at high
     // slip angles. Keep enough side force to steer out of a skid.
@@ -319,11 +377,19 @@ export class Chassis{
     const limit=(.865+.061*breakaway+.015*tuned-scrub+shove)*longitudinal
     // An open axle shares torque. A limited slip or welded one allows the
     // tyre with better grip to take more on a split ice/snow surface.
-    const split=.5+(.21+.58*tune.lock)*(t.driveCap/driveCap-.5)
-    fx=(reverse?-1:1)*min(demand*split,limit)-engineDrag*clip(along,-1,1)*.5
+    const split=.5+transfer*(t.driveCap/driveCap-.5)
+    // An open differential is torque-limited by the unloaded side. Use
+    // road friction here so ordinary lateral weight transfer is unaffected.
+    const coupling=1-contrast*(1-transfer)*(1-weak/t.driveCap)
+    fx=(reverse?-1:1)*min(demand*split,limit*coupling)-engineDrag*clip(along,-1,1)*.5
     fx=clip(fx,-limit,limit)
    }
+   // Braking the outside front wheel creates a real counter-moment.
+   // Its longitudinal force consumes grip from the same ellipse below.
+   if(ev&&t.front&&this.esc*along*t.x>0)
+    fx=-sign(along)*min(longitudinal*.94,abs(fx)+.69*abs(this.esc)*t.cap)
    let budget=t.cap*sqrt(max(0,1-(fx/longitudinal)**2))
+   if(!absBrakes)budget*=1-.78*t.brakeSlip
    if(t.driven&&asked){
     // A spinning tyre mostly slides backwards, so little of its friction is
     // left across the car until the axle itself moves sideways.
@@ -345,11 +411,21 @@ export class Chassis{
    const F=fx*c+fy*s,B=fy*c-fx*s
    const bank=t.bank*min(1.34,.085*speed)
    ax+=F;ay+=B;moment+=F*t.x-B*t.arm-bank*t.x*sign(u)
-   t.velocity=locked?0:along+(t.driven?(reverse?-1:1)*this.spin:0)
+   t.velocity=locked?0:along*(1-t.brakeSlip)+(t.driven&&!cut?(reverse?-1:1)*this.spin:0)
+   if(ev&&t.driven&&!cut)shaftPower+=fx*t.velocity
    skid=max(skid,a*(t.front?.53:1))
+  }
+  // fx is in N/kg. Signed wheel power distinguishes propulsion (including
+  // reverse) from recovery without lighting up for the friction brakes.
+  if(ev){
+   const relative=shaftPower*this.mass/(1000*engine.kw)
+   this.drivePower=clip(relative)
+   this.regenPower=clip(-relative)
   }
   // Model Y lift-off: separate on/off levels in m/s² prevent flicker
   // over patches of ice. These are game tuning, not factory thresholds.
+  this.stability=clip(max(this.tc,abs(this.esc),this.absActive,tracs?this.crossLock:0))
+  this.regen=clip(regen/2.05)
   this.regenLights=regen>(this.regenLights?.75:1.2)
   // Two wheels that must turn at the same speed push the car straight on in a
   // bend. Power that spins them both, or the handbrake, takes that away.
@@ -425,7 +501,7 @@ export class Chassis{
   const coupled=(V+this.spin)*crank
   if(engine.electric){
    // The rotor cannot idle, flare or decouple from the rear axle.
-   this.rpm=driveLocked?0:min(engine.limit,coupled)
+   this.rpm=min(engine.limit,.5*abs(left.velocity+right.velocity)*crank)
    return
   }
   const stall=engine.idle+gas*(spec.stall-engine.idle+130*tuned)
@@ -463,11 +539,11 @@ export class Chassis{
     if((road<1090+gas*617||kick)&&lower<engine.limit-400)g--
    }
    // A change down under power is rev-matched and hardly interrupts the pull.
-   if(g!==this.gear){this.kickTime=0;this.shift=g<this.gear?.05:spec.manual?.15:.11;this.gear=g;this.lockout=.58}
+   if(g!==this.gear){this.kickTime=0;this.shift=g<this.gear?.05:spec.shiftTime;this.gear=g;this.lockout=.58}
   }
   // Unloaded revs rise quickly. Catching grip couples the driveline
   // again faster than an ordinary lift, independent of display FPS.
   const response=converter>this.rpm?answer.rev*(.4+.6*gas)+15*flare:9.5+9*this.driveUtil
-  this.rpm=approach(this.rpm,clip(driveLocked?stall:converter,engine.idle,engine.limit),response,dt)
+  this.rpm=approach(this.rpm,clip(driveLocked?stall:converter,engine.idle,engine.limit),response*spec.rpmResponse,dt)
  }
 }

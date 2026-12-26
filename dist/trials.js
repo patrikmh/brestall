@@ -38,7 +38,7 @@ export const trials=skogen?[
  {id:'rundan',name:'Ulrikarundan',short:'Varv',rule:'Kör ett helt varv på tid, åt vilket håll du vill',medals:lap.map(t=>FULL-t),unit:'',laps:lapGates,at:zones[0].at,
   signs:[1,-1].map(s=>{const g=lapGates[0],p=besideGate(g,s,1.9);return [p.x,p.z,atan2(-g.u*s,-g.v*s)+.12]})}
 ]:[
- {id:'rutan',name:'Rutan',rule:'Dra handbromsen och stanna baklänges i rutan',medals:[50,70,88],unit:'poäng',box,at:[43,24,.16],signs:[[45.4,3.2,.1]]},
+ {id:'rutan',name:'Rutan',rule:'Bromsa med HAND eller mellanslag och stanna baklänges i rutan',medals:[50,70,88],unit:'poäng',box,at:[43,24,.16],signs:[[45.4,3.2,.1]]},
  {id:'stolpen',name:'Runt stolpen',short:'Stolpen',rule:'Sladda så många varv du kan',medals:[1,2,3],unit:'varv',post:{x:post[0],z:post[1],reach:19},at:[29,24,1.56],signs:[[23.4,43.4,PI/2+.35]]},
  {id:'portar',name:'Portarna',rule:'Sladda genom de fem portarna',medals:[3,4,5],unit:'av 5',gates,at:[-34.6,73,.02],signs:[[-26.4,59,-.15],[-26.4,-39.6,PI+.15]]},
  {id:'vallen',name:'Plogvallen',rule:'Håll bakvagnen intill vallen genom kurvan',medals:[12,22,34],unit:'m',bend,at:[56,59.6,-PI/2],signs:[[72.8,54.2,-PI/2+.15]]}
@@ -198,7 +198,7 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
     const skew=abs(wrap(car.yaw-t.box.way-(run.side>0?PI:0)))*180/PI,off=hypot(a*1.25,b*.8)
     const out=max(0,hypot(max(0,abs(a)-t.box.wide/2),max(0,abs(b)-t.box.long/2)))
     if(out>.35)return finish(0,'Utanför rutan',decimal(max(.1,out),1)+' m')
-    if(!run.hand)return finish(0,'Dra handbromsen på vägen in','0 poäng')
+    if(!run.hand)return finish(0,'Tryck på HAND eller mellanslag på vägen in','0 poäng')
     if(abs(run.turned)<1.9)return finish(0,'Vänd bilen helt om','0 poäng')
     const points=max(5,min(100,Math.round(102-13*off-.95*skew-8*run.hit.size)))
     finish(points,`${decimal(hypot(a,b),1)} m fel, ${Math.round(skew)}° snett`)
