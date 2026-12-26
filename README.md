@@ -4,13 +4,23 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 45 är spelklar i `dist/`. Den har olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 46 är spelklar i `dist/`. Den har ett eget chassi för varje bil och trimnivå, olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Chassin i version 46
+
+Varje bil kör nu efter sin egen hjulbas, spårvidd, fjädring, sina däck och bromsar. Trimnivåerna ändrar chassit, inte bara motorn.
+
+- **Original** – mjuk och lutande på de äldre bilarna, stramare på 740, 940 och 850. PV:n har trumbromsar och 940 och 850 har ABS.
+- **Turbo** – lutar mindre, svarar snabbare i ratten och bromsar kortare.
+- **Busbygge** – sänkt och hård med svetsad diff. Den trycker rakt fram på lätt gas och vill ha gas för att vrida. 850 och 855 får en hård bakaxel i stället.
+
+[Se siffrorna för varje bil, före och efter, och vad som är uppskattat](docs/chassin.md).
 
 ## Underlag i version 44
 

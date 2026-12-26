@@ -8,16 +8,23 @@ import {trials} from './trials.js'
 const {max,min,round,PI}=Math
 const drawn=n=>n%10===5?'Kombi':n===544?'Tvådörrars':'Sedan'
 // How it behaves on snow, for the cars that have been driven side by side.
+// One line for each tune: Original, Turbo and Busbygge.
 export const manners={
- 544:'Kvick, med stark motorbroms',144:'Mjuk, livlig när du släpper gasen',145:'Mjuk och lugn i kurvor',
- 244:'Direkt och lätt att ställa ut',245:'Stadig, med bra bakgrepp',
- 744:'Fast och rapp på gasen',745:'Stabil, håller långa sladdar',
- 940:'Vill ha ett kort gaspådrag',945:'Tung bak, vill ha lite fart',
- 850:'Sladdar på handbromsen',855:'Ge bakänden tid att gå ut'
+ 544:['Kort och gungig, svag broms','Svänger in kvickt, skivbroms','Kastar sig när du släpper gasen'],
+ 144:['Mjuk, lutar mycket i kurvor','Stramare, kvick men lätt','Låg och hård, slår ut på gasen'],
+ 145:['Mjuk och lugn i kurvor','Stadigare, svarar tidigare','Lugn, även som busbygge'],
+ 244:['Mjuk fram, lätt att ställa ut','Tjocka hämmare, rapp i ratten','Lättsladdad, kräver motstyrning'],
+ 245:['Trög in, bra bakgrepp','Mindre lutning, villigare bak','Tung bak, långa breda sladdar'],
+ 744:['Stram och följsam','Rapp, går ut på ett gaspådrag','Vrider snabbt när du släpper gasen'],
+ 745:['Stabil, svarar lite senare','Lugn, håller långa sladdar','Styv, vill ha gas för att vrida'],
+ 940:['Stram, styr när du bromsar','Pigg bak när du släpper gasen','Kvick och hård, var beredd'],
+ 945:['Tung bak, vill ha lite fart','Lutar lite, lugn i sladden','Stadig tills du släpper gasen'],
+ 850:['Framhjulsdriven, sladdar på handbroms','Låga däck, skarp i ratten','Hård bak, skarpast i ratten'],
+ 855:['Lugn, ge bakänden tid','Stadig, skarpare i ratten','Hård bak, handbroms i god tid']
 }
 export const trims=['Original','Turbo','Busbygge','Diesel']
 const oily={244:'Trög, och ryker svart när du gasar',245:'Tung och trög, ryker svart när du gasar'}
-export const manner=(model,trim=0)=>trim===DIESEL&&oily[model]||manners[model]
+export const manner=(model,trim=0)=>trim===DIESEL&&oily[model]||manners[model][trim]||manners[model][0]
 export function about(model,trim=0){
  const spec=specification(model,trim),fwd=!!nineties[model]?.fwd
  return `${drawn(model)} från ${spec.year}, ${fwd?'framhjulsdrift':'bakhjulsdrift'}`

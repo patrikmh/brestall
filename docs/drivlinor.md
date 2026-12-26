@@ -1,4 +1,4 @@
-# Drivlinor i Bre’ställ v41
+# Drivlinor i Bre’ställ v46
 
 Varje bil i garaget har en vald förebild. Motorer och växellådor varierade med marknad, årsmodell och utrustning. I tabellen står motorns effekt i metriska hästkrafter och vridmomentet vid vevaxeln. Vikten är spelets körklara massa med en förare på 75 kg. Underlagen för vikt och axellast skiljer sig åt mellan länder. Här används avrundade typvärden.
 
@@ -49,7 +49,7 @@ På PV544, 144, 145, 244 och 245 är Turbo ett tänkt eftermonterat turbokit på
 4. Motorn bromsar mer på låg växel. Automaten väger ihop gaspådrag, fordonets fart och drivhjulens varvtal. Ett kraftigt gaspådrag ger kickdown direkt, också på PV:n. Lådan håller kvar den låga växeln en dryg sekund efter ett gassläpp. Vid jämn fullgas undviker den att pendla mellan två växlar på is.
 5. Vid små rattutslag används styrutväxlingen. Vid fullt rattutslag följer ytterdäcket bilens vänddiameter. Ratten i bilen gör 3,75 varv mellan ändlägena i PV:n, 4 i 140, 3,5 i 240, 740 och 940 samt 3,2 i 850.
 
-Motorernas mellanliggande kurvpunkter, varvtalsgränser, vissa växlingspunkter och utväxlingar för motsvarande lådor, effektiv rullradie, drivlineförluster, tröghet, luftmotstånd, fjädring, bromsar och vintergrepp är uppskattningar. Däckens visuella radie kan skilja sig från rullradien. Sladdhjälp och styrfilter finns kvar för spakar och tangentbord. Laddtrycksmätaren är en spelindikator. Alla 3D-modeller behåller sina tidigare karosser.
+Motorernas mellanliggande kurvpunkter, varvtalsgränser, vissa växlingspunkter och utväxlingar för motsvarande lådor, effektiv rullradie, drivlineförluster, tröghet, luftmotstånd och vintergrepp är uppskattningar. Fjädring och bromsar beskrivs i [chassin.md](chassin.md). Däckens visuella radie kan skilja sig från rullradien. Sladdhjälp och styrfilter finns kvar för spakar och tangentbord. Laddtrycksmätaren är en spelindikator. Alla 3D-modeller behåller sina tidigare karosser.
 
 ## Jämför bilarna
 
@@ -57,19 +57,19 @@ Kör `node tests/specifications.mjs` i projektroten. Testet håller full gas på
 
 | Original | 0–40 km/h | 0–80 km/h | 0–100 km/h |
 | --- | ---: | ---: | ---: |
-| PV544 | 3,58 s | 10,53 s | 17,05 s |
-| 144 | 4,32 s | 12,28 s | 20,29 s |
-| 145 | 4,42 s | 12,76 s | 21,48 s |
-| 244 | 3,93 s | 9,82 s | 14,88 s |
-| 245 | 4,22 s | 10,28 s | 15,88 s |
-| 744 | 3,69 s | 9,66 s | 14,24 s |
-| 745 | 3,94 s | 10,03 s | 14,99 s |
-| 940 | 3,77 s | 9,35 s | 13,49 s |
-| 945 | 3,84 s | 9,54 s | 13,87 s |
-| 850 | 3,30 s | 7,89 s | 11,03 s |
-| 855 | 3,38 s | 8,09 s | 11,38 s |
-| 244 Diesel | 4,10 s | 12,92 s | 21,46 s |
-| 245 Diesel | 4,18 s | 13,32 s | 23,11 s |
+| PV544 | 3,59 s | 10,53 s | 17,06 s |
+| 144 | 4,25 s | 12,21 s | 20,23 s |
+| 145 | 4,39 s | 12,74 s | 21,46 s |
+| 244 | 3,92 s | 9,80 s | 14,85 s |
+| 245 | 4,16 s | 10,18 s | 15,78 s |
+| 744 | 3,78 s | 9,88 s | 14,47 s |
+| 745 | 3,92 s | 9,98 s | 14,93 s |
+| 940 | 3,81 s | 9,47 s | 13,62 s |
+| 945 | 3,86 s | 9,57 s | 13,89 s |
+| 850 | 3,28 s | 7,85 s | 10,98 s |
+| 855 | 3,38 s | 8,07 s | 11,38 s |
+| 244 Diesel | 4,09 s | 12,92 s | 21,46 s |
+| 245 Diesel | 4,20 s | 13,34 s | 23,13 s |
 
 ## Underlag och avgränsningar
 
