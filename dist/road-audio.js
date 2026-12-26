@@ -5,7 +5,7 @@ import {halls,station} from './site.js'
 // Evaluate the four tyre contacts on the game thread, in wheel order
 // LF, LR, RF, RR. Transmit numbers only. The walls of the shop answer and
 // the canopies at the filling station close in the sound, both from the plan.
-const [shopX,shopZ,shopW,shopH]=halls.depot
+const [shopX,shopZ,shopW,shopH]=halls.depot??halls.church
 const under=(x,z,a,b,w,h)=>clip((w-Math.abs(x-a))*.56)*clip((h-Math.abs(z-b))*.56)
 export function surroundings(chassis,wheels,x,z,view){
  const [lf,lr,rf,rr]=chassis.contacts

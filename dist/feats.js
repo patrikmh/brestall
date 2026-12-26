@@ -1,4 +1,6 @@
 import {models} from './classics.js'
+import {skogen} from './bana.js'
+import {snowmen as woodland} from './ulrika.js'
 import {halls,masts,station,streetLamps} from './site.js'
 
 // Badges to win while driving about. Nothing has to be started and nothing can
@@ -47,7 +49,7 @@ export const featNamed=id=>feats.find(f=>f.id===id)
 export const MEN=20,CROWD=26,PINS=10,CARTS=50,SHELTERS=6,CARS=models.length
 // Where the trees are sold, where they are wanted and where the pumps stand,
 // as centre and half size.
-const depot=halls.depot,sale=[50,-66,5.5,4.6],yard=[180,61,32,25]
+const [far]=masts[0],depot=halls.depot??[far,far],sale=skogen?[far,far,0,0]:[50,-66,5.5,4.6],yard=skogen?sale:[180,61,32,25]
 const pumps=[...[-6.6,6.6].map(k=>[station.x,station.z+k,.62,2.1]),...[-3.4,3.4].map(k=>[station.truck[0],station.truck[1]+k,.55,1.3])]
 const lamps=[...masts,...streetLamps]
 const within=([a,b,w,h],x,z)=>abs(x-a)<w&&abs(z-b)<h
@@ -60,7 +62,7 @@ function gap(car,[a,b,w,h,,yaw=0]){
 // What an earlier visit has left behind. Anything that isn't known is dropped.
 function tidy(old){
  const list=(v,ok)=>Array.isArray(v)?[...new Set(v)].filter(ok):[],small=n=>i=>Number.isInteger(i)&&i>=0&&i<n
- return {won:list(old?.won,id=>!!featNamed(id)),cars:list(old?.cars,small(CARS)),men:list(old?.men,small(CROWD))}
+ return {won:list(old?.won,id=>!!featNamed(id)),cars:list(old?.cars,small(CARS)),men:list(old?.men,small(CROWD+woodland.length))}
 }
 
 // things(x,z): what can be hit near a place, as centre and half size. parked:

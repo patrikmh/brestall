@@ -1,7 +1,8 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
 import {hazeGLSL,skyLightGLSL} from './daylight.js'
-import {siteGLSL,lampSites,lampSitesGLSL,shelters,doorways,station,countryGLSL} from './site.js'
+import {skogen} from './bana.js'
+import {site,siteGLSL,lampSites,lampSitesGLSL,shelters,doorways,station,countryGLSL} from './site.js'
 import {noiseGLSL} from './snowtex.js'
 import {groundVertex} from './groundmesh.js'
 import {trackGLSL} from './tracks.js'
@@ -236,7 +237,7 @@ void main(){
  #endif
  vec4 land=texture2D(relief,plot);tilt+=land.yz;
  // Beyond the map only the hills give the snow its shape.
- vec2 rim_=abs(p-vec2(88.,-32.))-vec2(232.,280.);float abroad=smoothstep(-7.,0.,max(rim_.x,rim_.y));
+ vec2 rim_=abs(p-vec2(${(site.x0+site.w/2).toFixed(1)},${(site.z0+site.h/2).toFixed(1)}))-vec2(${site.w/2}.,${site.h/2}.);float abroad=smoothstep(-7.,0.,max(rim_.x,rim_.y));
  if(abroad>0.){land.w*=1.-abroad;float e=country(p);tilt+=vec2(country(p+vec2(1.5,0.))-e,country(p+vec2(0.,1.5))-e)/1.5;}
  float bank=smoothstep(.03,.2,land.x),slabs=0.;
  if(land.w>.02){
@@ -355,7 +356,7 @@ void main(){
  float off=abs(plan.z),half_=way.a*15.94,slab=0.,paint=0.,wetness=0.;
  float trail=way.b*(1.-smoothstep(-.2,.6,plan.x));
  if(lanes>.01){
-  float outer=half_*.54,mid=way.g>way.r?(off<outer?half_*.335:half_*.755):half_*.5;
+  float outer=half_*.54,mid=${skogen?'0.':'way.g>way.r?(off<outer?half_*.335:half_*.755):half_*.5'};
   mid+=.13*sin(plan.w*.071+sign(plan.z)*1.7)+.09*sin(plan.w*.19);
   float r=abs(abs(off-mid)-.79),reach_=1.-smoothstep(half_-1.1,half_-.3,off),isle=way.g*(1.-smoothstep(1.,1.5,off));
   float path=lanes*reach_*(1.-isle)*(1.-smoothstep(.15,.36+pixel*.5,r+fine*.12+(cross_.b-.5)*.14))*(1.-soft*.85);
@@ -370,7 +371,7 @@ void main(){
   wetness=max(wetness,path*.8);
   float dash=way.g>way.r?max(step(off,half_)*step(mod(plan.w,12.),4.)*(1.-smoothstep(.055,.08+pixel*.5,abs(off-outer))),1.-smoothstep(.075,.1+pixel*.5,abs(off-half_+.42)))
    :max(step(mod(plan.w,9.),3.)*(1.-smoothstep(.05,.075+pixel*.5,off)),step(mod(plan.w,3.),1.)*(1.-smoothstep(.05,.075+pixel*.5,abs(off-half_+.35))));
-  paint=dash*lanes*.8;
+  ${skogen?'':'paint=dash*lanes*.8;'}
  }
  if(trail>.01){
   // Snow that tractors and dog walkers have trodden into a track.
@@ -388,7 +389,7 @@ void main(){
   slab*=1.-.6*(1.-smoothstep(.008,.02+pixel,min(joint.x,joint.y)));
  }
  // Bays in front of the shop and long ones for the artics.
- if(p.x>-73.&&p.x<74.&&p.y>-63.&&p.y<104.){
+ if(${skogen?'false&&':''}p.x>-73.&&p.x<74.&&p.y>-63.&&p.y<104.){
   float row=abs(mod(p.x+66.,16.)-8.),line=9.;
   if(p.y<(p.x<30.?-7.:-23.))line=min(max(abs(fract((p.y+62.)/2.6+.5)-.5)*2.6-.05,row-5.),row-.05);
   else if(p.y>72.&&p.y<101.)line=max(abs(fract(p.x/4.6+.5)-.5)*4.6-.06,abs(p.y-86.5)-13.);
@@ -412,8 +413,9 @@ void main(){
  vec2 atStone=p/3.7,atChip=mat2(.8,.6,-.6,.8)*p/1.31,atVein=p/7.,atFilm=mat2(.312,.95,-.95,.312)*p/2.6;
  vec3 ice=vec3(0.);float white=0.,hoar=0.,rough=.9;
  if(s<.995){
-  float stone=texture2D(mixed,atStone).g,chip=texture2D(mixed,atChip).g;
+  float stone=texture2D(mixed,atStone${skogen?',3.5':''}).g,chip=${skogen?'mix(texture2D(mixed,atChip,2.5).g,grain.b,.6*close+.2)':'texture2D(mixed,atChip).g'};
   vec3 road=mix(vec3(.047,.049,.054),vec3(.24,.245,.25),slab)*(.34+1.25*stone+1.1*chip*close+.35*chip);
+  ${skogen?'// Gravel: brown and grey stones with sand in between.\n  road=mix(vec3(.105,.083,.062),vec3(.30,.27,.235),smoothstep(.25,.75,chip*.8+stone*.5+.5*fine))*(.45+.9*stone+.7*chip*close);':''}
   road=mix(road,vec3(.44,.45,.44)*(.55+.9*chip),paint*(.42+.5*smoothstep(.3,.55,stone+chip*.4))*.85);
   road*=1.-.35*wetness;
   float veins=texture2D(mixed,atVein).b,film=texture2D(mixed,atFilm).b;

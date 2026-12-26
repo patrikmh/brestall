@@ -13,7 +13,7 @@ import {windSheets} from './spindrift.js'
 import {createTrials,trials} from './trials.js'
 import {sprayedLines,springPoles} from './courses.js'
 import {scoreboard} from './scoreboard.js'
-import {createFeats} from './feats.js'
+import {createFeats,CROWD} from './feats.js'
 import {openAlbum} from './album.js'
 import {createSnowmen,blotsFor} from './snowmen.js'
 import {createBlots} from './blots.js'
@@ -39,6 +39,9 @@ import {createAbove,makeGrains,landing} from './grains.js'
 import {makeSnowfall} from './snowfall.js'
 import {createCockpit} from './cockpit.js'
 import {testDrive} from './testdrive.js'
+import {createEyes} from './eyes.js'
+import {track,tracks,skogen,moved,go as travel} from './bana.js'
+import {visitors} from './ulrika.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
@@ -55,7 +58,7 @@ import {createStage} from './stage.js'
 import {createMusic} from './music.js'
 import {createMenu,trims} from './menu.js'
 import {DriveFeedback} from './haptics.js'
-import {survey,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,wreck as stranded} from './site.js'
+import {survey,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,station,wreck as stranded} from './site.js'
 import {groundMesh} from './groundmesh.js'
 import {buildWorld} from './scenery.js'
 import {reserveScenery} from './reserve.js'
@@ -1285,17 +1288,17 @@ const glare={lampTint:{value:new V},shopTint:{value:new V},coldTint:{value:new V
 const shared=daylight?{...climate,...daylight.uniforms,...uni,...glare,seconds}:null
 const above=(x,z)=>pack.sample(x,z)+terrain.height(x,z)
 const world=daylight?buildWorld({R,scene,coarse:isTouch,climate,uniforms:shared,textures:surfaces,plan,at:above,trees,surface}):null
-if(world){
+if(world&&!skogen){
  const rail=std(0x1d2534,.49,.5),face=new T.MeshBasicMaterial({color:0xffefc9,fog:false})
  scene.userData.depotSign=face
  letters(scene,'depot',16.65,4.52,.47,20.4,11.42,-74.2,face,rail);letters(scene,'Mantorp',15.8,3.04,.36,37.4,11.06,-74.16,face,rail)
-}else reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees})
+}else if(!world)reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees,plan})
 // Slots in front of the shop: sixteen metres between the columns, cars nose to
 // nose across the line in the middle. Some have stood there since yesterday,
 // some have just been brushed off and a few have only just arrived. The dealer
 // in the south has not touched his cars all week.
 const bay=(column,side,row)=>[-58+16*column+side*2.6,-60.7+2.6*row,side*pi/2]
-const guests=[
+const guests=skogen?visitors:[
  {at:bay(1,1,0),model:'saloon',name:'VIKA|1.8 GLi',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.5,snow:1,cover:'deep',askew:.03},
  {at:bay(1,-1,3),model:'estate',name:'FALKA|2.5 T',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.4,cover:'swept',askew:-.04},
  {at:bay(2,1,1),model:'van',name:'KARGA|320',side:'VINTERHJÄLPEN|SNÖRÖJNING · SANDNING · TAKSKOTTNING',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.7,cover:'deep',askew:.02},
@@ -1320,6 +1323,7 @@ const FOUND='brestall-paskagg-1',hunt=createHunt({saved:(()=>{try{return JSON.pa
  keep:list=>{try{localStorage.setItem(FOUND,JSON.stringify(list))}catch{}}})
 const secrets=world?surprises({scene,kit:world.kit,uniforms:shared,coarse:isTouch,canvas,at:above,plan,trees,obstacles,models:await cast()??{},hunt}):null
 world?.kit.flush()
+const watchers=world&&skogen?createEyes({scene,plan,trees,at:above,coarse:isTouch}):null
 if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
@@ -1329,7 +1333,7 @@ probe.layers.enable(MIRROR)
 
 let captured=false,settled=false
 const photos={snow:snowMap,asphalt:roadMap,ice:iceMap,snowNormal:surface('snow_01_nor_gl'),iceNormal:surface('Ice003_1K-JPG_NormalGL')}
-const loaded=()=>[clouds,firn,scene.userData.atlas,...Object.values(photos)].every(t=>t.image)
+const loaded=()=>[clouds,firn,...skogen?[]:[scene.userData.atlas],...Object.values(photos)].every(t=>t.image)
 // Measure the sky, aim the sun and take the picture that everything mirrors.
 // It is taken once more when the shadows of all the lamps are in place.
 function bake(){
@@ -1386,7 +1390,7 @@ function skyChange(hour,weather){
  Object.assign(climate.day,{value:day});climate.night.value=night;climate.storm.value=storm;climate.cloudCover.value=cloudCover
  climate.raySun.value.set(cos(a),max(.026,.38*sin(a)),-.56).normalize()
  climate.horizon.value.set(.34+.458*day-.259*night,.45+.413*day-.33*night,.61+.291*day-.396*night)
- scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?.0021:.00397)+storm*.0099+cloudCover*(daylight?.0005:.00137)
+ scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?skogen?.0072:.0021:.00397)+storm*.0099+cloudCover*(daylight?.0005:.00137)
  scene.background.copy(scene.fog.color)
  scene.userData.depotSign?.color.setHex(0xffe9bd).multiplyScalar(2.1).lerp(new T.Color(0x273342),T.MathUtils.smoothstep(day,.046,.928))
  hemi.color.set(0xc0d8ff).lerp(new T.Color(0xe4f0ff),day)
@@ -1587,6 +1591,9 @@ function show(on){
  clear();reset();sound(on);stage?.turn(on)
  menu.results();if(!on)menu.sweep()
 }
+// The other place, from the menu or from the settings.
+$('tag').textContent=tracks.find(t=>t.id===track).place
+for(const b of document.querySelectorAll('[data-bana]')){b.setAttribute('aria-pressed',b.dataset.bana===track);b.onclick=()=>{if(travel(b.dataset.bana)){motor?.pause();document.body.classList.add('leaving')}}}
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('view').onclick=()=>{garage?.cycleCamera();document.activeElement?.blur?.()}
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
@@ -1736,7 +1743,7 @@ function followSnow(dt){
  body.position.y=heave
 }
 // The four challenges. They only look at how the car moves.
-const RESULTS='brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
+const RESULTS=skogen?'brestall-skogen-1':'brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
  keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
 const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
 let chime=0,bang=0,pat=0
@@ -1747,7 +1754,7 @@ const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>closeTo(a,b),p
 // They also sit as stickers on the rear window of the car.
 const vinyl=film?rearStickers({scene,coarse:isTouch,material:map=>{const m=std(0xffffff,.42,0,{map,alphaTest:.4,alphaToCoverage:true});shade.attach(m);return m}}):null
 const decorate=()=>vinyl?.apply(body,badges.saved.won)
-const spruce=world?lastTree({woods:world.woods,scene,std,shade,at:above,spot:[199.3,52]}):null
+const spruce=world&&!skogen?lastTree({woods:world.woods,scene,std,shade,at:above,spot:[199.3,52]}):null
 if(badges.got('granen'))spruce?.stand()
 const album=openAlbum({get:$,game:badges,onOpen(b){if($('glass').hidden)rest(b)}})
 // Dents, see damage.js. The paint is cut most finely, the inside not at all.
@@ -1936,7 +1943,7 @@ function judge(dt){
  if(score===snowmen.pins.length&&badges.got('strike'))chime=6
  // Untouched snow in front of the car, off the roads and the yards.
  const ahead=reverse?-3:3,ax=x-sin(yaw)*ahead,az=z-cos(yaw)*ahead
- Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man,score,carts:loose?.tally.carts,torn:loose?.tally.shelters,sides:dented.size,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
+ Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man:man===null||!skogen?man:man+CROWD,score,carts:loose?.tally.carts,torn:loose?.tally.shelters,sides:dented.size,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
   night:climate.night.value>.9,storm:mode===3,clear:mode===0,golds:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
  for(const e of badges.update(dt,me)){
   if(e.kind==='won'){album.won(e.id);chime=7;pat=.8;decorate();if(e.id==='granen'){spruce?.clear();spruce?.stand()}}
@@ -2386,6 +2393,7 @@ function wake(dt){
  if(!secrets)return
  cam.getWorldDirection(aimed);const half=Math.tan(cam.fov*pi/360),{p,energy}=exhaustFlash
  Object.assign(passer.flame,{x:p.x,y:p.y,z:p.z,energy})
+ watchers?.(dt,cam,x,z,climate.night.value)
  secrets.step(dt,Object.assign(passer,{x,z,vx,vz,speed,playing:playing&&!overlay,zoom:max(1,.8/half),tall:.5*R.domElement.height/half,night:climate.night.value,sky:mode}))
 }
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
@@ -2494,7 +2502,7 @@ const demo=testing?testDrive({
 if(testing){skyChange(18,3);high=true;beam=1}
 // The way into the game: the curtain, the title and the camera of the menu.
 stage=createStage({
- cam,film,scene,coarse:isTouch,get:$,beat:()=>music?.time()??null,wake:()=>music?.wake(),uniforms:shared,textures:surfaces,halo,quick:testing,show,
+ cam,film,scene,coarse:isTouch,get:$,beat:()=>music?.time()??null,wake:()=>music?.wake(),uniforms:shared,textures:surfaces,halo,quick:testing||moved,show,
  still:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
  panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},ready:()=>film?yard.ready&&!cold:true
 })
@@ -2547,7 +2555,7 @@ for(const l of lampSites){
  const d=hypot(x-l[0],z-l[2]),e=l[3]*(l[1]>10?1:.5)/(1+d*d*(l[1]>10?.0021:.006))
  if(e>best){runner=first;next=best;first=l;best=e}else if(e>next){runner=l;next=e}
 }
-const eve=(1-.935*climate.day.value),under=cl(1-(hypot(max(0,abs(x-168)-6),max(0,abs(z-63.6)-11))/9),0,1)
+const eve=(1-.935*climate.day.value),under=cl(1-(hypot(max(0,abs(x-station.x)-6),max(0,abs(z-station.z)-11))/9),0,1)
 lamp.position.set(first[0],first[1]+.1,first[2]);fillLamp.position.set(runner[0],runner[1]+.1,runner[2])
 lamp.intensity=(first[1]>10?1032:300)*eve*(1-under);fillLamp.intensity=(runner[1]>10?927:270)*eve*cl(next/max(.001,best)*1.6-.25,0,1)
 if(daylight){
@@ -2555,7 +2563,7 @@ if(daylight){
  const {x:r,y:g,z:b}=glare.lampTint.value
  lamp.color.setRGB(1,g/r,b/r);fillLamp.color.copy(lamp.color);lamp.intensity*=.74;fillLamp.intensity*=.74
 }else{lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)}
-if(under>0){fillLamp.position.set(168,4.3,z<63.6?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
+if(under>0){fillLamp.position.set(station.x,4.3,z<station.z?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
 glare.lampNear.value=cl(best*1.5-.12,0,1)
 if(playing&&!stage.leads)gauge()
 const pattern=body.userData.spec
@@ -2803,7 +2811,7 @@ for(let p of poles){
  c.globalAlpha=1-climate.day.value*.91
  spot(p.x,10.48,p.y,10,'#ff912a32',maskGlare);spot(p.x,15.7,p.y,6,'#ff912adb',maskGlare)}c.globalAlpha=1
 // Soft spill around the entrance, pumps and the closed supermarket.
-if(z<0||abs(z)<30){
+if(!skogen&&(z<0||abs(z)<30)){
  c.globalAlpha=.73*(1.-climate.day.value*.84)
  for(const sx of [-64,30])spot(sx,4.27,-71.66,6.1,'#f8964045',maskGlare)
  for(const sx of [-35,4])spot(sx,1.81,-54.23,3.8,'#ffe7c42e',maskGlare)

@@ -1,11 +1,17 @@
 // The site plan of Depot Mantorp, measured from the air. Metres, with the shop
 // front along x and z growing towards the big road in the south. Physics,
 // snow, light and both renderers read the same plan.
+// There are two of them: this one and the woods by Ulrika, see ulrika.js. The
+// one that has been chosen in bana.js is what everybody else gets to see.
+import {skogen} from './bana.js'
+import * as ulrika from './ulrika.js'
 const {min,max,hypot,abs,floor,ceil,sqrt,sin,cos,atan2,PI}=Math
-export const site={x0:-144,z0:-312,w:464,h:560}
+export const site=skogen?ulrika.site:{x0:-144,z0:-312,w:464,h:560}
+const midX=site.x0+site.w/2,midZ=site.z0+site.h/2
 
-// The track ends here. Everything inside can be driven on.
-export const limit=[[-116,-41],[-111.7,-100],[-111,-130],[-108,-158],[-106,-172],[-98,-190],[-90,-206],[-84,-219],[-68,-230],
+// The track ends here. Everything inside can be driven on. In the woods it is
+// the roads and the glades that are open, see survey().
+export const limit=skogen?null:[[-116,-41],[-111.7,-100],[-111,-130],[-108,-158],[-106,-172],[-98,-190],[-90,-206],[-84,-219],[-68,-230],
  [-50,-243],[-20,-258],[0,-266],[22,-276],[36,-285],[46,-291],[63,-291],[80,-283],[115,-259],[200,-216],[250,-191],[264,-176],
  [274,-151],[287,-111],[298,-81],[290,-50],[272,-20],[268,20],[267,48],[262,70],[248,93],[228,109],[210,120],[197,140],[185,162],
  [166,198],[148,213],[132,229],[109,233],[45,231],[0,223],[-39,216],[-73,207],[-100,193],[-120,183],[-121.5,175],[-118,161],
@@ -14,7 +20,7 @@ export const limit=[[-116,-41],[-111.7,-100],[-111,-130],[-108,-158],[-106,-172]
 // Centre lines as x, z and width. Kinds: main has two lanes each way and a
 // kerbed island, street is an ordinary two-lane road, lane has no markings
 // and a trail is only packed snow.
-export const roads=[
+export const roads=skogen?ulrika.roads:[
  {kind:'street',pts:[[-230,142,7.4],[-60,142,7.4],[6,142,7.6]]},
  {kind:'main',pts:[[6,142,9],[26,140.6,15],[70,138.4,16.6],[103,137.5,17],[240,137,17],[400,135,17]]},
  {name:'Runvägen',kind:'street',pts:[[-85.6,142,7],[-85.6,20,7],[-86.5,-60,7],[-87,-119,7]]},
@@ -44,14 +50,17 @@ export const roads=[
  {kind:'trail',pts:[[111.6,-146,3.8],[124,-153,3.8],[139,-157,4],[157,-160.6,4.6]]}
 ]
 // The lake in the field. Wind and skaters keep most of the ice clear.
-export const lake=Array.from({length:48},(_,i)=>{
+const pond=Array.from({length:48},(_,i)=>{
  const a=i/48*2*PI,r=1+.10*sin(2*a+.6)+.075*sin(3*a-1.1)+.035*sin(5*a+2)
  return [183+46*r*cos(a),-36+33.5*r*sin(a)]
 })
+export const lakes=skogen?ulrika.lakes:[pond],lake=lakes.at(-1)
+const around=lakes.map(l=>[0,1].flatMap(k=>[min(...l.map(p=>p[k])),max(...l.map(p=>p[k]))]))
 // Metres to the shore, negative out on the ice.
-export const shore=(x,z)=>abs(x-183)>66||abs(z+36)>54?20:polygon(lake,x,z)
+export const shore=skogen?(x,z)=>lakes.reduce((d,l,i)=>{const [a,b,c,e]=around[i];return x<a-20||x>b+20||z<c-20||z>e+20?d:min(d,polygon(l,x,z))},20)
+ :(x,z)=>abs(x-183)>66||abs(z+36)>54?20:polygon(lake,x,z)
 // Asphalt that is ploughed as a whole.
-export const yards=[
+export const yards=skogen?[...ulrika.yards,...lakes]:[
  [[-17,-75.4],[84.4,-75.4],[84.4,-66],[-17,-66]],
  [[-75,-70.6],[-14,-70.6],[75.6,-70.6],[84.4,-70.6],[83.4,-62],[76.7,-56],[76.7,32],[70,40],[70,58],[70.8,68],[70.8,126],[66,128],[-70,128],[-75,123],[-75,66],[-82,65],[-82,58],[-75,57]],
  [[-64,-186],[-38,-198],[-22,-203],[-22,-161],[-64,-159]],
@@ -64,19 +73,19 @@ export const yards=[
  lake,[[141,-163.4],[172,-165],[176,-171],[160,-175],[141,-171]]
 ]
 // Solid buildings: centre, half width, half depth, height.
-export const halls={
+export const halls=skogen?ulrika.halls:{
  depot:[29,-135,46,60,8],annex:[-22.6,-138.5,5.6,26.5,5.2],annexFront:[-21,-89,4,11,4.4],kiosk:[38.7,37,3.6,6.8,3.4],
  furniture:[-137,-88,33,11,7],furnitureSouth:[-137,-51,33,14,7],shed:[50.4,-247.6,5,3.6,3],
  cottage:[149,-179.6,5.2,3.7,3.1],barn:[171.6,-181.4,10,5.6,4.6],
  stable:[-83.2,194.8,4.8,10.2,4.4],travel:[-59.5,202,7.5,27,5.6],cars:[165,187.6,35,21.4,7.4],service:[205.5,59.3,4.8,8.2,3.8]
 }
-export const doorways=[-1,60]
-export const masts=[-52,0,52].flatMap(x=>[-34,34,96].map(z=>[x,z]))
-export const shelters=[[-35,-55],[4,-55],[45,-55],[-13,-13],[-61,-30],[66,9]]
-export const station={x:168,z:63.6,truck:[187.4,60],totem:[151.5,46.5]}
-export const flagpoles=Array.from({length:8},(_,i)=>[74.6-.2*i,-50+9.8*i])
+export const doorways=skogen?ulrika.doorways:[-1,60]
+export const masts=skogen?ulrika.masts:[-52,0,52].flatMap(x=>[-34,34,96].map(z=>[x,z]))
+export const shelters=skogen?ulrika.shelters:[[-35,-55],[4,-55],[45,-55],[-13,-13],[-61,-30],[66,9]]
+export const station=skogen?ulrika.station:{x:168,z:63.6,truck:[187.4,60],totem:[151.5,46.5]}
+export const flagpoles=skogen?ulrika.flagpoles:Array.from({length:8},(_,i)=>[74.6-.2*i,-50+9.8*i])
 // Each street lamp stands beside the road and reaches out over it.
-export const streetLamps=[[-101,135.8,0,1],[-59,135.8,0,1],[-17,135.8,0,1],[24,131.4,0,1],[64,128.6,0,1],[140,126.8,0,1],[178,126.8,0,1],
+export const streetLamps=skogen?ulrika.streetLamps:[[-101,135.8,0,1],[-59,135.8,0,1],[-17,135.8,0,1],[24,131.4,0,1],[64,128.6,0,1],[140,126.8,0,1],[178,126.8,0,1],
  [109.6,74,-1,0],[107.6,112,-1,0],[84,31.4,0,1],[122,31.6,0,1],[220,32,0,1],[249.3,-8,1,0],[245,-72,1,0],[241,-150,1,0],
  [-91,104,1,0],[-91,62,1,0],[-91,20,1,0],[-91.6,-22,1,0],[-92,-64,1,0],[-74,-138,1,0],[-66,-203.6,.5,.87],[-6,-238.2,.5,.87],[52,-270,.5,.87],[-38.4,170.4,1,0]]
 // ── The country around ──
@@ -84,33 +93,36 @@ export const streetLamps=[[-101,135.8,0,1],[-59,135.8,0,1],[-17,135.8,0,1],[24,1
 // ridges in the north and open farmland in the east. The big roads lie in
 // cuttings. The same sum is worked out here, for the trees, and on the GPU.
 const ramp=(a,b,t)=>{t=max(0,min(1,(t-a)/(b-a)));return t*t*(3-2*t)}
-const outward={west:[142,-119,-153],east:[136],north:[266],south:[301,-46,114]}
+const leave=(k,test)=>ulrika.stops.filter(test).map(s=>{const t=((s[2+(1-k)]>0?1:0)*(k?site.w:site.h)+(k?site.x0:site.z0)-s[1-k])/s[3-k];return s[k]+s[2+k]*t})
+const outward=skogen?{west:[],east:leave(1,s=>s[2]>.8),north:leave(0,s=>s[3]<-.8),south:leave(0,s=>s[3]>.8)}:{west:[142,-119,-153],east:[136],north:[266],south:[301,-46,114]}
+const rim={west:site.x0+4,east:site.x0+site.w-4,north:site.z0+4,south:site.z0+site.h-4}
 function gaps(x,z,near,far){
  let g=1
- for(const [side,on] of [['west',x<-140],['east',x>316]])if(on)for(const v of outward[side])g=min(g,ramp(near,far,abs(z-v)))
- for(const [side,on] of [['north',z<-308],['south',z>244]])if(on)for(const v of outward[side])g=min(g,ramp(near,far,abs(x-v)))
+ for(const [side,on] of [['west',x<rim.west],['east',x>rim.east]])if(on)for(const v of outward[side])g=min(g,ramp(near,far,abs(z-v)))
+ for(const [side,on] of [['north',z<rim.north],['south',z>rim.south]])if(on)for(const v of outward[side])g=min(g,ramp(near,far,abs(x-v)))
  return g
 }
 export function country(x,z){
- const d=hypot(max(abs(x-88)-226,0),max(abs(z+32)-274,0));if(d<=0)return 0
- const tall=4.5+15*(1-ramp(-180,60,x))*ramp(-330,-140,z)+11*ramp(180,330,z)
+ const d=hypot(max(abs(x-midX)-site.w/2+6,0),max(abs(z-midZ)-site.h/2+6,0));if(d<=0)return 0
+ const tall=skogen?13+7*sin(x*.009+z*.004):4.5+15*(1-ramp(-180,60,x))*ramp(-330,-140,z)+11*ramp(180,330,z)
  const roll=.62+.24*sin(x*.0131+1.7*sin(z*.0083)+.6)+.18*sin(z*.0117-1.1*sin(x*.0071)+2.1)
  return gaps(x,z,9,60)*(ramp(0,190,d)*tall*roll+.55*ramp(0,40,d)*sin(x*.052+2*sin(z*.031))*sin(z*.047+1.3))
 }
 const cut=(v,axis)=>`g=min(g,smoothstep(9.,60.,abs(p.${axis}-(${v.toFixed(1)}))));`
 export const countryGLSL=`
 float country(vec2 p){
- vec2 q=max(abs(p-vec2(88.,-32.))-vec2(226.,274.),0.);float d=length(q);if(d<=0.)return 0.;
+ vec2 q=max(abs(p-vec2(${midX.toFixed(1)},${midZ.toFixed(1)}))-vec2(${site.w/2-6}.,${site.h/2-6}.),0.);float d=length(q);if(d<=0.)return 0.;
  float g=1.;
- if(p.x<-140.){${outward.west.map(v=>cut(v,'y')).join('')}}else if(p.x>316.){${outward.east.map(v=>cut(v,'y')).join('')}}
- if(p.y<-308.){${outward.north.map(v=>cut(v,'x')).join('')}}else if(p.y>244.){${outward.south.map(v=>cut(v,'x')).join('')}}
- float tall=4.5+15.*(1.-smoothstep(-180.,60.,p.x))*smoothstep(-330.,-140.,p.y)+11.*smoothstep(180.,330.,p.y);
+ if(p.x<${rim.west}.){${outward.west.map(v=>cut(v,'y')).join('')}}else if(p.x>${rim.east}.){${outward.east.map(v=>cut(v,'y')).join('')}}
+ if(p.y<${rim.north}.){${outward.north.map(v=>cut(v,'x')).join('')}}else if(p.y>${rim.south}.){${outward.south.map(v=>cut(v,'x')).join('')}}
+ float tall=${skogen?'13.+7.*sin(p.x*.009+p.y*.004)':'4.5+15.*(1.-smoothstep(-180.,60.,p.x))*smoothstep(-330.,-140.,p.y)+11.*smoothstep(180.,330.,p.y)'};
  float roll=.62+.24*sin(p.x*.0131+1.7*sin(p.y*.0083)+.6)+.18*sin(p.y*.0117-1.1*sin(p.x*.0071)+2.1);
  return g*(smoothstep(0.,190.,d)*tall*roll+.55*smoothstep(0.,40.,d)*sin(p.x*.052+2.*sin(p.y*.031))*sin(p.y*.047+1.3));
 }`
 // How thickly the woods stand out there, from open field to closed forest. The
 // view to the church in the north-west is kept free.
 export function wooded(x,z){
+ if(skogen)return gaps(x,z,7,13)
  const way=Math.atan2(x-40,-z),notch=ramp(.07,.17,abs(Math.atan2(sin(way+.652),cos(way+.652)))),d=hypot(max(abs(x-88)-232,0),max(abs(z+32)-280,0))
  const north=ramp(-250,-330,z),east=ramp(300,340,x)*(1-ramp(170,250,z)),wave=.5+.5*sin(x*.019+1.3*sin(z*.013)+z*.011)
  const thick=min(1,mix(mix(1,.30+.8*wave,north),.12+.55*wave+.5*ramp(120,260,d),east))
@@ -120,60 +132,64 @@ const mix=(a,b,t)=>a+(b-a)*t
 // Every lamp that reaches the ground: x, height, z, strength.
 export const lampSites=[...masts.map(([x,z])=>[x,15.5,z,1]),...streetLamps.map(([x,z,u,v])=>[x+u*1.4,7.9,z+v*1.4,.62])]
 // Artics on the south side: middle, half length, turned across, what it pulls.
-export const trucks=[[-68,87.4,8.3,0,'box'],[-62.6,84.4,8.1,0,'curtain'],[-29.5,88.8,12.4,0,'double'],[-1.4,80.6,8.4,0,'reefer'],
+export const trucks=skogen?ulrika.trucks:[[-68,87.4,8.3,0,'box'],[-62.6,84.4,8.1,0,'curtain'],[-29.5,88.8,12.4,0,'double'],[-1.4,80.6,8.4,0,'reefer'],
  [13,81,12.2,0,'double'],[19.6,80.5,8.4,0,'curtain'],[58.4,89.6,8.6,0,'tank'],[31,-204.4,4.4,0,'rigid'],[41.6,-203.8,7.9,0,'box']]
-export const planters=[[-61,6,1.7,4.6],[-45,15,1.7,4.8],[-61,26,1.7,4.6],[-45,35,1.7,4.6],[-61,45,1.7,4.6],[62.5,-49,1.8,3.2],[62.5,-21,1.8,3]]
-export const hedges=[[-78.4,-69,-34],[-78.4,-29,6],[-78.4,12,53],[-78.4,72,86]]
+export const planters=skogen?ulrika.planters:[[-61,6,1.7,4.6],[-45,15,1.7,4.8],[-61,26,1.7,4.6],[-45,35,1.7,4.6],[-61,45,1.7,4.6],[62.5,-49,1.8,3.2],[62.5,-21,1.8,3]]
+export const hedges=skogen?ulrika.hedges:[[-78.4,-69,-34],[-78.4,-29,6],[-78.4,12,53],[-78.4,72,86]]
 // Mountains of ploughed snow: middle, radii, height.
-export const heaps=[[69,121,6.4,5.4,2.9],[-71.5,121,4.6,6,2.3],[73.5,-31,3.4,9,2],[-19,-178,3.4,7,2.2],[85.6,-211,4.6,5.4,2.5],[209.6,83.6,4,5.2,2.2],[-76.4,-166,3,4,1.4],
+export const heaps=skogen?ulrika.heaps:[[69,121,6.4,5.4,2.9],[-71.5,121,4.6,6,2.3],[73.5,-31,3.4,9,2],[-19,-178,3.4,7,2.2],[85.6,-211,4.6,5.4,2.5],[209.6,83.6,4,5.2,2.2],[-76.4,-166,3,4,1.4],
  [133,232,5,3.8,2],[25,59.6,5.6,2.6,1.6]]
 // ── Along the edges ──
 // Places in the woods where the moose may stand, as x, z and heading. The sign
 // that warns for him is the closest thing to a clue.
-export const mooseSpots=[[-107.5,66,1.9],[-108.5,14,1.1],[-96.5,170,2.6],[-76,-215.5,.5],[-106,112,1.5],[-38,-237,.2]]
-export const goat=[35,182,1.28],angler=[197,-47,2.5],gnome=[139.9,-176.4,.5],wreck=[-99.6,-22.5,2.45]
+export const mooseSpots=skogen?ulrika.mooseSpots:[[-107.5,66,1.9],[-108.5,14,1.1],[-96.5,170,2.6],[-76,-215.5,.5],[-106,112,1.5],[-38,-237,.2]]
+export const {goat,angler,gnome,wreck}=skogen?ulrika:{goat:[35,182,1.28],angler:[197,-47,2.5],gnome:[139.9,-176.4,.5],wreck:[-99.6,-22.5,2.45]}
+export const hares=skogen?ulrika.hares:[[176,-150,2.4],[214,-150,.5],[20,-262,2.2],[138,-60,1.2],[60,186,2.6],[226,-24,-2.0],[-100,-12,1.4]]
 // Bales in white plastic: x, z, layer and heading.
-export const bales=[...[0,1].flatMap(j=>Array.from({length:7-j},(_,i)=>[190.2+1.42*(i+j*.5),-176.4,j,0])),...Array.from({length:6},(_,i)=>[190.2+1.42*i,-179.1,0,0]),
+export const bales=skogen?ulrika.bales:[...[0,1].flatMap(j=>Array.from({length:7-j},(_,i)=>[190.2+1.42*(i+j*.5),-176.4,j,0])),...Array.from({length:6},(_,i)=>[190.2+1.42*i,-179.1,0,0]),
  ...Array.from({length:8},(_,i)=>[233.6+.12*sin(i*2.1),-177+1.5*i,0,PI/2]),[229.4,-158.5,0,.6],[118.6,-121.4,0,.3],[119.9,-120.2,0,1.2],[61,205.6,0,.9],[57.8,207.4,0,.2]]
 // Logs in stacks beside Bygdevägen: middle, length along the road and heading.
-export const timber=[[-66.8,-207.6,10.5,.51],[-52.4,-215.7,7.5,.51]]
-export const tower=[-110.6,97.4],jetty=[199.4,-1.2,9]
+export const timber=skogen?ulrika.timber:[[-66.8,-207.6,10.5,.51],[-52.4,-215.7,7.5,.51]]
+export const {tower,jetty}=skogen?ulrika:{tower:[-110.6,97.4],jetty:[199.4,-1.2,9]}
 // Boulders that the ice left behind, each with its size.
-export const rocks=[[127.4,-116.6,2.1],[204.6,-79.4,1.1],[-101.6,86.2,1.2],[-114,43,1.5],[-99.8,-6,1],[-104.6,158.8,1.3],[-83.6,-209.4,1.4],[23.8,-262.5,1.2],[-24,209.6,1.1],[85.6,176.4,1.3],[229,-117,1.2],[132,-31,.9],[216.5,12.4,1.2],[-111,128.6,1],[-90.4,154,.9]]
+export const rocks=skogen?ulrika.rocks:[[127.4,-116.6,2.1],[204.6,-79.4,1.1],[-101.6,86.2,1.2],[-114,43,1.5],[-99.8,-6,1],[-104.6,158.8,1.3],[-83.6,-209.4,1.4],[23.8,-262.5,1.2],[-24,209.6,1.1],[85.6,176.4,1.3],[229,-117,1.2],[132,-31,.9],[216.5,12.4,1.2],[-111,128.6,1],[-90.4,154,.9]]
 // Pole fences and dry stone walls, as runs along x or z.
-export const fences=[[136.4,-191.6,184.6,-191.6],[136.4,-191.4,136.4,-164.6],[184.8,-191.4,184.8,-170],[203,24.6,240,24.6]]
+export const fences=skogen?ulrika.fences:[[136.4,-191.6,184.6,-191.6],[136.4,-191.4,136.4,-164.6],[184.8,-191.4,184.8,-170],[203,24.6,240,24.6]]
 export function stakes([a,b,c,d]){const n=Math.round(hypot(c-a,d-b)/1.55);return Array.from({length:n+1},(_,i)=>[a+(c-a)*i/n,b+(d-b)*i/n])}
-export const walls=[[-20,213.4,24,213.4],[52,219.6,92,219.6],[204,-88.6,204,-112]]
+export const walls=skogen?ulrika.walls:[[-20,213.4,24,213.4],[52,219.6,92,219.6],[204,-88.6,204,-112]]
 // A run cut up into pieces of about that length: the middle and half of each.
 export function pieces(a,b,long){const n=max(1,Math.round(abs(b-a)/long));return Array.from({length:n},(_,i)=>[a+(b-a)*(i+.5)/n,abs(b-a)/n/2])}
-export const shopRails=[[7.5,20.5],[22.5,31],[36,46],[48,53]]
+export const shopRails=skogen?[]:[[7.5,20.5],[22.5,31],[36,46],[48,53]]
 // Poles of the power line along the big road.
-export const poles=[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300].map(x=>[x,152.6])
-export const zones=[{name:'Parkeringen',at:[43,24,.16]},{name:'Lastbilarna',at:[38,112,1.36]},{name:'Macken',at:[152,38,-2.51]},{name:'Baksidan',at:[-58,-202.4,-1.05]}]
+export const poles=skogen?[]:[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300].map(x=>[x,152.6])
+export const zones=skogen?ulrika.zones:[{name:'Parkeringen',at:[43,24,.16]},{name:'Lastbilarna',at:[38,112,1.36]},{name:'Macken',at:[152,38,-2.51]},{name:'Baksidan',at:[-58,-202.4,-1.05]}]
 
-// Everything that can be hit, as centre, half size and what it is.
-export function obstacles(){
- const list=[],add=(kind,...rows)=>{for(const r of rows)list.push([...r,kind])}
- for(const [x,z,w,h] of Object.values(halls))add('wall',[x,z,w,h])
- for(const [x,z] of poles)add('pole',[x,z,.22,.22])
- // Along the shop front: rails, the machines and the posts by the doors.
+// Along the shop front: rails, the machines and the posts by the doors.
+function front(add){
  for(const [a,b] of shopRails){const n=Math.round((b-a)/1.7);for(let i=0;i<n;i++)add('rail',[a+(b-a)*(i+.5)/n,-70.9,(b-a)/n/2,.08])}
  add('machine',[-12.2,-74.4,3.7,.6],[70.5,-74.4,2.5,.6])
  for(const x of doorways)for(const s of [-1,1]){add('wall',[x+s*4.3,-74.2,1.1,.8]);for(const k of [2.7,3.7])add('post',[x+s*k,-70.6,.1,.1])}
  // The stair tower and the waste press at the back.
  add('wall',[-15.2,-197.2,6.3,4.1]);add('machine',[-4.6,-198.7,1.35,2.8])
- for(const [x,z] of masts)add('mast',[x,z,.48,.48])
- for(const [x,z] of shelters)add('shelter',[x,z,2.68,1.44])
+}
+// Everything that can be hit, as centre, half size and what it is.
+export function obstacles(){
+ const list=[],add=(kind,...rows)=>{for(const r of rows)list.push([...r,kind])}
+ for(const [x,z,w,h] of Object.values(halls))add('wall',[x,z,w,h])
+ for(const [x,z] of poles)add('pole',[x,z,.22,.22])
+ if(!skogen)front(add)
+ if(!skogen){for(const [x,z] of masts)add('mast',[x,z,.48,.48])
+ for(const [x,z] of shelters)add('shelter',[x,z,2.68,1.44])}
  for(const [x,z] of streetLamps)add('post',[x,z,.2,.2])
- for(const [x,z] of flagpoles)add('post',[x,z,.2,.2])
+ if(!skogen)for(const [x,z] of flagpoles)add('post',[x,z,.2,.2])
  for(const [x,z,l,turn] of trucks)add('truck',turn?[x,z,l,1.3]:[x,z,1.3,l])
  for(const [x,z,w,h] of planters)add('kerb',[x,z,w,h])
- for(const [x,a,b] of hedges)for(const [z,l] of pieces(a,b,2))add('hedge',[x,z,.7,l])
+ if(!skogen)for(const [x,a,b] of hedges)for(const [z,l] of pieces(a,b,2))add('hedge',[x,z,.7,l])
  for(const [x,z,w,h] of heaps)add('heap',[x,z,w*.7,h*.7])
  const s=station
- for(const k of [-6.6,6.6])add('pump',[s.x,s.z+k,.62,2.1])
+ if(!skogen){for(const k of [-6.6,6.6])add('pump',[s.x,s.z+k,.62,2.1])
  for(const k of [-3.4,3.4])add('pump',[s.truck[0],s.truck[1]+k,.55,1.3])
- add('mast',[...s.totem,1.1,1.1])
+ add('mast',[...s.totem,1.1,1.1])}
  // Along the edges.
  for(const [x,z,layer] of bales)if(!layer)add('bale',[x,z,.62,.62])
  for(const [x,z,l,a] of timber)for(let i=0;i<5;i++){const t=(i/4-.5)*(l-2.4);add('logs',[x+t*cos(a),z-t*sin(a),1.5,1.5])}
@@ -182,7 +198,7 @@ export function obstacles(){
  for(const [a,b,c,d] of walls)for(const [m,l] of a===c?pieces(b,d,2):pieces(a,c,2))add('stones',a===c?[a,m,.2,l]:[m,b,l,.2])
  // A pole fence gives way between one pair of stakes and the next.
  for(const run of fences){const s=stakes(run);for(let i=1;i<s.length;i++){const [a,b]=s[i-1],[c,d]=s[i];add('fence',[(a+c)/2,(b+d)/2,max(.2,abs(c-a)/2),max(.2,abs(d-b)/2)])}}
- add('jetty',[jetty[0],jetty[1]-jetty[2]/2,.8,jetty[2]/2]);add('straw',[goat[0],goat[1],1.8,1.1]);add('angler',[angler[0],angler[1],.45,.45])
+ if(!skogen)add('jetty',[jetty[0],jetty[1]-jetty[2]/2,.8,jetty[2]/2]);add('straw',[goat[0],goat[1],1.8,1.1]);if(!skogen)add('angler',[angler[0],angler[1],.45,.45])
  return list
 }
 // Trees and bushes: x, z, height, kind (0 spruce, 1 birch, 2 bush, 3 pine,
@@ -204,9 +220,9 @@ export function woods(plan){
   return true
  }
  // spruce and pine are shares of the whole, the rest are birches.
- function plant(n,x0,x1,z0,z1,spruce,low,high,gap,clear=3,where=()=>true,pine=0){
+ function plant(n,x0,x1,z0,z1,spruce,low,high,gap,clear=3,where=()=>true,pine=0,pick=()=>[x0+(x1-x0)*rand(),z0+(z1-z0)*rand()]){
   for(let i=0,all=n*7;i<all&&n>0;i++){
-   const x=x0+(x1-x0)*rand(),z=z0+(z1-z0)*rand(),k=rand(),h=low+(high-low)*rand()
+   const [x,z]=pick(),k=rand(),h=low+(high-low)*rand()
    if(!where(x,z)||!free(x,z,gap,clear))continue
    const t=[x,z,h,k<spruce?0:k<spruce+pine?3:1,h>3&&plan.inside(x,z)>-2,gap];out.push(t);n--
    const c=key(x,z);cells.has(c)?cells.get(c).push(t):cells.set(c,[t])
@@ -214,6 +230,42 @@ export function woods(plan){
  }
  // The spruce that the gnome uses to hide behind.
  out.push([gnome[0],gnome[1],5.2,0,true])
+ if(skogen){thicket();return out.map(t=>t.slice(0,5))}
+ // The closed forest by Ulrika. It stands right behind the bank along every
+ // road, thickest in front, where it is seen, and is left out further in.
+ function thicket(){
+  const {x0,z0,w,h}=site,X1=x0+w,Z1=z0+h
+  // Most of the map is of no interest, so pick among the places that are.
+  // The houses can be seen from the road, so nothing tall grows in front.
+  const fronts=Object.values(halls).map(([a,b,c,d])=>{let p=[0,0,1e9];for(const {kind,line} of lines)if(kind!=='trail')for(const [u,v] of line){const q=hypot(u-a,v-b);if(q<p[2])p=[u,v,q]}return {a,b,c,d,u:(p[0]-a)/p[2],v:(p[1]-b)/p[2],l:p[2],w:max(c,d)*.9+1.5}})
+  const hides=(x,z)=>fronts.some(f=>{const dx=x-f.a,dz=z-f.b,s=dx*f.u+dz*f.v;return abs(dx)<f.c+3.4&&abs(dz)<f.d+3.4||s>0&&s<f.l&&abs(dx*f.v-dz*f.u)<f.w})
+  function rows(n,from,to,...rest){const cells=[];for(let k=0;k<plan.W*plan.H;k++){const e=plan.edge[k];if(e<-from&&e>-to)cells.push(k)}plant(n,0,1,0,1,...rest.slice(0,5),rest[2]>5?(x,z)=>!hides(x,z):undefined,rest[5],()=>{const k=cells[floor(rand()*cells.length)];return [x0+(k%plan.W)/2+.5*rand(),z0+floor(k/plan.W)/2+.5*rand()]})}
+  // Old spruces, close together and far taller than any that are planted. In
+  // front of them stand the crooked ones that have died and never fallen.
+  const crooked=(n,low,high,gap,clear,where,pick)=>{const from=out.length;plant(n,x0,X1,z0,Z1,1,low,high,gap,clear,where,0,pick);for(let i=from;i<out.length;i++)out[i][3]=5}
+  const edge_=[];for(let k=0;k<plan.W*plan.H;k++)if(plan.edge[k]<-.9&&plan.edge[k]>-5)edge_.push(k)
+  crooked(230,6,12,8,2.2,undefined,()=>{const k=edge_[floor(rand()*edge_.length)];return [x0+(k%plan.W)/2+.5*rand(),z0+floor(k/plan.W)/2+.5*rand()]})
+  rows(2500,1.1,7,.84,11,23,2.7,2.2,.08);rows(1500,7,22,.86,16,26,4.2,3,.10)
+  // Young spruces fill the gaps down to the snow.
+  rows(700,.9,8,.95,1.2,4.2,1.7,2.1,0)
+  // In the glades old giants stand by themselves, with room for a car between
+  // them. On the bog there are only dead and stunted ones. Fields have neither.
+  const some=k=>ulrika.glades.filter(g=>g.kind===k).map(g=>g.line),on=lists=>(x,z)=>plan.inside(x,z)>3.4&&lists.some(l=>polygon(l,x,z)<-3)
+  const cut=[...some('glanta'),...some('mosse')],open_=on(cut),clear_=(x,z)=>hypot(x-ulrika.ring.x,z-ulrika.ring.z)>17
+  const inner=[];for(let k=0;k<plan.W*plan.H;k++)if(plan.edge[k]>3.4){const x=x0+(k%plan.W)/2,z=z0+floor(k/plan.W)/2;if(plan.ground[k]>2&&cut.some(l=>polygon(l,x,z)<-3))inner.push([x,z])}
+  const spot=()=>{const [x,z]=inner[floor(rand()*inner.length)];return [x+.5*rand(),z+.5*rand()]},glade=on(some('glanta')),bog=(x,z)=>!glade(x,z)&&clear_(x,z)
+  plant(40,0,1,0,1,.86,17,25,8.6,4.4,glade,.1,spot);crooked(18,6,11,8,4.2,glade,spot);crooked(18,4,8,7,4,bog,spot);plant(150,0,1,0,1,.95,.7,1.7,2.2,2.4,(x,z)=>glade(x,z)||bog(x,z),0,spot)
+  for(let i=0;i<2600;i++){const x=x0+w*rand(),z=z0+h*rand(),e=plan.inside(x,z);if(e>-3&&e<9&&(e<1.2||open_(x,z)&&clear_(x,z))&&free(x,z,2.6,1.7)&&rand()<.55)out.push([x,z,.6+1.3*rand()**2,2,false])}
+  // Reeds in dense patches round every tarn.
+  for(const l of lakes)for(let i=0;i<620;i++){
+   const j=floor(rand()*l.length),[a,b]=l[j],[c,d]=l[(j+1)%l.length],t=rand(),o=-2.6+3.6*rand(),k=hypot(c-a,d-b),x=a+(c-a)*t+(d-b)/k*o,z=b+(d-b)*t-(c-a)/k*o
+   if(shore(x,z)>1.2||sin(j*.9+l[0][0])+.6*sin(j*.37)<.05+.3*rand()||plan.kind[(floor((z-site.z0)*2)*plan.W+floor((x-site.x0)*2))*4+2]>8||lines.some(r=>r.kind==='trail'&&r.line.some(p=>hypot(p[0]-x,p[1]-z)<5)))continue
+   if(abs(x-jetty[0])<2.6&&abs(z-jetty[1]+4)<7)continue
+   out.push([x,z,1.1+.8*rand(),4,false])
+  }
+  // Last summer's grass beside the roads.
+  for(let i=0;i<9000;i++){const x=x0+w*rand(),z=z0+h*rand(),d=plan.paved(x,z);if(d<1.5||d>9||plan.inside(x,z)<-1||shore(x,z)<3)continue;if(sin(x*.31+1.9*sin(z*.17))+sin(z*.37+1.3*sin(x*.13))<.55+.10*d+.5*rand()||!free(x,z,.6,1.6))continue;out.push([x,z,.38+.42*rand()**2,4,false])}
+ }
  const beyond=d=>(x,z)=>plan.inside(x,z)<-d
  // The wood west of Runvägen: tall and open where a car can still get through,
  // with a wall of spruce behind the bank.
@@ -303,23 +355,24 @@ function thin(line){
 // Steel rails where the bend is tight and along the big road: points along the
 // line and the side that the car comes from. Each piece is a middle, half its
 // length, its heading and that side.
-export const guards=[[[[263.4,42],[261,60],[252,79],[234,96.4],[210,106.4]],-1],[[[263.8,-170],[267.6,-120],[273.4,-52],[274.6,-22]],1],[[[113,146.8],[150,146.6],[186,146.4]],-1]].flatMap(([pts,s])=>{
+export const guards=skogen?[]:[[[[263.4,42],[261,60],[252,79],[234,96.4],[210,106.4]],-1],[[[263.8,-170],[267.6,-120],[273.4,-52],[274.6,-22]],1],[[[113,146.8],[150,146.6],[186,146.4]],-1]].flatMap(([pts,s])=>{
  const line=follow(pts.map(p=>[...p,0]),2);return line.slice(1).map(([c,d],i)=>{const [a,b]=line[i];return [(a+c)/2,(b+d)/2,hypot(c-a,d-b)/2,atan2(c-a,d-b),s]})
 })
-export const bollards=[8,20,32,44,56].flatMap(x=>[-2.5,2.5].map(k=>[x+k,-196.52]))
+export const bollards=skogen?[]:[8,20,32,44,56].flatMap(x=>[-2.5,2.5].map(k=>[x+k,-196.52]))
 // What stands firm without the trees having to know about it. They have been
 // planted around the rest. The sixth number is how the box is turned.
 export function extras(){
  const list=[],add=(kind,...rows)=>{for(const [x,z,w,l,yaw=0] of rows)list.push([x,z,w,l,kind,yaw])},s=halls.service
  for(const [x,z,l,yaw] of guards)add('guard',[x,z,.11,l+.03,yaw])
  for(const [x,z] of bollards)add('bollard',[x,z,.1,.1])
- add('machine',[s[0]-s[2]-.5,s[1]+8.6,.42,.67])
+ if(!skogen)add('machine',[s[0]-s[2]-.5,s[1]+8.6,.42,.67])
  // The counter of the kiosk and the posts with its string of lights, the columns under the canopy of the shop and the
  // stakes that hold the timber.
- add('wall',[34.75,38.6,.36,3.7]);add('pole',[32.1,50.4,.08,.08],[45.1,50.4,.08,.08]);for(let i=0;i<6;i++)add('post',[5.6+5.44*i,-72.82,.1,.1])
+ if(!skogen){add('wall',[34.75,38.6,.36,3.7]);add('pole',[32.1,50.4,.08,.08],[45.1,50.4,.08,.08]);for(let i=0;i<6;i++)add('post',[5.6+5.44*i,-72.82,.1,.1])}
  for(const [x,z,l,a] of timber)add('logs',[x,z,l/2+.05,2.05,a])
  // The poles of a fence reach out past its last stakes.
  for(const [a,b,c,d] of fences){const l=hypot(c-a,d-b),u=(c-a)/l,v=(d-b)/l;add('fence',[c+u*.85,d+v*.85,max(.15,abs(u)*.7),max(.15,abs(v)*.7)])}
+ if(skogen)return list
  // In the farmyard.
  add('logs',[143.4,-181.6,.4,1.4]);add('heap',[173.2,-175.1,.4,.25],[145.8,-170.5,.25,.25]);add('post',[148,-174.6,.1,.1],[150,-174.6,.1,.1])
  return list
@@ -395,9 +448,29 @@ export function survey(){
   }
  }
  // The ice is marked where the width of a road would be. No road is that wide.
- fill(lake,k=>{if(!kind[k*4]&&!kind[k*4+1])kind[k*4+3]=255})
- rim(limit,edge,far);let inside=new Uint8Array(n);fill(limit,k=>{inside[k]=1})
- for(let k=0;k<n;k++)if(!inside[k])edge[k]=-edge[k]
+ for(const l of lakes)fill(l,k=>{if(!kind[k*4]&&!kind[k*4+1])kind[k*4+3]=255})
+ if(skogen)clearings()
+ else{rim(limit,edge,far);let inside=new Uint8Array(n);fill(limit,k=>{inside[k]=1});for(let k=0;k<n;k++)if(!inside[k])edge[k]=-edge[k]}
+ // In the woods a car gets as far as the roads with their verges and the open
+ // land go. All of them together are one large opening with trees for islands.
+ function clearings(){
+  edge.fill(-far)
+  for(const {line,verge} of lines)for(let i=1;i<line.length;i++){
+   const [ax,az,aw]=line[i-1],[bx,bz,bw]=line[i],ex=bx-ax,ez=bz-az,ll=ex*ex+ez*ez
+   box([ax,bx],[az,bz],far+6,(k,x,z)=>{
+    const wx=x-ax,wz=z-az,t=max(0,min(1,(wx*ex+wz*ez)/ll)),d=(aw+(bw-aw)*t)/2+verge-hypot(wx-ex*t,wz-ez*t)
+    if(d>edge[k])edge[k]=d
+   })
+  }
+  for(const {kind,line} of ulrika.glades){
+   scratch.fill(far);rim(line,scratch,far);fill(line,k=>{scratch[k]=-scratch[k]})
+   const out=kind==='gard'?1.5:0
+   box(line.map(p=>p[0]),line.map(p=>p[1]),far,k=>{if(out-scratch[k]>edge[k])edge[k]=out-scratch[k]})
+  }
+  for(const [a,b,c,d] of ulrika.mouths){const ex=c-a,ez=d-b,ll=ex*ex+ez*ez;box([a,c],[b,d],far,(k,x,z)=>{const t=max(0,min(1,((x-a)*ex+(z-b)*ez)/ll)),q=5.2-hypot(x-a-ex*t,z-b-ez*t);if(q>edge[k])edge[k]=q})}
+  // Beyond a barrier there is only the bank.
+  for(const [sx,sz,u,v] of ulrika.stops)box([sx-12,sx+12+u*50],[sz-12,sz+12+v*50],12,(k,x,z)=>{const d=(sx-x)*u+(sz-z)*v;if(d<far&&abs((x-sx)*v-(z-sz)*u)<24&&d<edge[k])edge[k]=max(-far,d)})
+ }
  function read(map,x,z){
   const u=(x-site.x0)*2,v=(z-site.z0)*2,i=max(0,min(W-2,floor(u))),j=max(0,min(H-2,floor(v))),k=j*W+i
   const f=max(0,min(1,u-i)),g=max(0,min(1,v-j))

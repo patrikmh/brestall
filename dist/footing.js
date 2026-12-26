@@ -1,4 +1,5 @@
-import {site,lake} from './site.js'
+import {skogen} from './bana.js'
+import {site,lake,lines,polygon,yards} from './site.js'
 
 // What lies under the car from place to place. The snow itself is patchy in
 // steps of a few metres, and four wheels even that out. On top of it lie larger
@@ -10,8 +11,9 @@ import {site,lake} from './site.js'
 const {abs,ceil,cos,floor,hypot,max,min,sin}=Math
 const clip=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t)
 export const BARE=1,WORN=.62,HARD=0,GLAZED=-.55,ICE=-1
+const ROUGH=.36
 // Ovals: x, z, half width, half depth, turn, what it is.
-const yard=[
+const yard=skogen?[]:[
  // The car park, from the shop to the lorries.
  [12,-58,74,6.5,0,.95],[66,-14,8,38,.02,1],[7,-21,15,10,.25,ICE],[-19,-41,10,6.5,-.2,ICE],[0,34,23,22,0,GLAZED],
  [-59,8,10,25,.06,1],[-57,92,15,12,.2,ICE],[14,86,27,10,0,1],[50,103,16,13,.3,GLAZED],[-34,-22,13,17,0,GLAZED],[-13,1,14,8,.2,.95],[-60,50,13,13,0,ICE],[-14,70,20,9,-.1,GLAZED],[-63,-33,11,13,0,GLAZED],[60,82,12,8,.2,ICE],[14,63,13,6,.2,.9],[40,58,13,8,-.3,.9],[-30,104,12,9,.1,.9],[35.2,-24,9,11,0,HARD],[41,20,10,20,.1,HARD],
@@ -24,7 +26,7 @@ const yard=[
 // car park. Slippery places are few: in the shade of the woods, where water has
 // run over, and in the bend with the bank, which is one of the challenges.
 // From, to, half width, what it is.
-const stretches=[
+const stretches=skogen?iced():[
  [-85.6,142,-85.6,20,5,WORN],[-85.6,20,-86,-24,5,.9],[-86,-24,-87,-119,5,WORN],[-86.4,-44,-86.6,-62,5,ICE],
  [-128,-163,-50,-207,5,WORN],[-104,-175,-88,-184,5,ICE],[-50,-207,26,-252,5,WORN],[-6,-233,14,-245,5,.9],[26,-252,76,-276,5,WORN],[46,-262,60,-269,5,GLAZED],
  [-68,-119,-69,-174,5,WORN],[-69,-140,-69,-156,5,GLAZED],[-60,-186,42,-240,5,WORN],[80,-70,80,-198,6,WORN],[80,-150,80,-166,6,ICE],
@@ -36,11 +38,31 @@ const stretches=[
  [283,60,277,-110,11,.95],[277,-110,273,-180,11,WORN],
  [-33.4,142,-35,207,6,WORN],[103.4,137,95,172,7,WORN],[95,172,111,236,6,WORN]
 ]
+// The roads in the woods are gravel. Where the sun gets in the wheels have worn
+// two tracks down to it, and in the shade of the spruces melt water has frozen
+// to ice. It goes by how far along the road a place is.
+function iced(){
+ const out=[]
+ for(const {kind,line} of lines){
+  if(kind==='trail')continue
+  let s=0
+  for(let i=1;i<line.length;i++){
+   const [ax,az,aw]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az),n=ceil(l/6)
+   for(let j=0;j<n;j++){
+    const p=j/n,q=(j+1)/n,at=s+l*p,shade=sin(at*.047+.8)+.6*sin(at*.121+1)
+    out.push([ax+(bx-ax)*p,az+(bz-az)*p,ax+(bx-ax)*q,az+(bz-az)*q,aw/2+.4,shade>.95?ICE:shade>.55?GLAZED:WORN])
+   }
+   s+=l
+  }
+ }
+ return out
+}
 // The way everybody takes round the car park: in from Hedvägen, along the shop,
 // down the far side and back past the lorries. It cuts through all the rest.
 export const lap=[[62,36],[60.5,-38],[50,-48.5],[-40,-48.5],[-49,-40],[-49.5,58],[-42,66.5],[48,69],[60,60],[62,36]]
 const round=lap.slice(1).map(([x,z],i)=>[...lap[i],x,z,4,.7])
 
+const span=l=>[min(...l.map(p=>p[0])),min(...l.map(p=>p[1])),max(...l.map(p=>p[0])),max(...l.map(p=>p[1]))]
 export function createFooting(random){
  const W=site.w*2,H=site.h*2,map=new Float32Array(W*H)
  // Every edge wanders, in tongues of a couple of metres.
@@ -53,8 +75,9 @@ export function createFooting(random){
    if(d<1.1){const k=j*W+i;map[k]=mix(map[k],value,ease(clip((1.1-d)/2.2)))}
   }
  }
- const s=lake.flatMap(([x])=>x),t=lake.flatMap(([,z])=>z)
- lay(min(...s),min(...t),max(...s),max(...t),-.8,(x,z)=>-4)
+ // The yards, where people walk and drive.
+ if(skogen){for(const l of yards)lay(...span(l),GLAZED,(x,z)=>polygon(l,x,z),.4)}
+ else{const s=lake.flatMap(([x])=>x),t=lake.flatMap(([,z])=>z);lay(min(...s),min(...t),max(...s),max(...t),-.8,(x,z)=>-4)}
  const along=list=>{for(const [ax,az,bx,bz,half,value] of list){
   const ex=bx-ax,ez=bz-az,l=ex*ex+ez*ez
   lay(min(ax,bx)-half,min(az,bz)-half,max(ax,bx)+half,max(az,bz)+half,value,(x,z)=>{const q=clip(((x-ax)*ex+(z-az)*ez)/l);return hypot(x-ax-ex*q,z-az-ez*q)-half},.35)
@@ -64,7 +87,7 @@ export function createFooting(random){
   const c=cos(a),n=sin(a),r=max(w,h)
   lay(x-r,z-r,x+r,z+r,value,(u,v)=>{const p=((u-x)*c+(v-z)*n)/w,q=((v-z)*c-(u-x)*n)/h;return (hypot(p,q)-1)*min(w,h)})
  }
- along(round)
+ if(!skogen)along(round)
  function at(x,z){
   const u=clip((x-site.x0)*2,0,W-1.001),v=clip((z-site.z0)*2,0,H-1.001),i=floor(u),j=floor(v),k=j*W+i,f=u-i
   return mix(mix(map[k],map[k+1],f),mix(map[k+W],map[k+W+1],f),v-j)
@@ -73,7 +96,11 @@ export function createFooting(random){
   // How a tyre holds, on the scale of chassis.js. snow: how much of it there is
   // here, 0 to 1. lying: how much of that is a drift on top of everything.
   hold(x,z,snow,lying=0){
-   const f=at(x,z),g=f>0?mix(mix(snow,.85,f),1.5,f):snow*(1-min(1,-1.6*f))+.45*f
+   const f=at(x,z)
+   // Loose gravel rolls under the tyres, so it never holds like asphalt. Ice on
+   // gravel is rough, and studs bite in it.
+   if(skogen)return mix(f>0?mix(.42+.12*snow,.66,f):ROUGH+.16*f+.16*snow,.7,.6*lying)
+   const g=f>0?mix(mix(snow,.85,f),1.5,f):snow*(1-min(1,-1.6*f))+.45*f
    return mix(g,.7,.6*lying)
   }
  }

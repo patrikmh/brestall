@@ -1,20 +1,42 @@
-import {lines,masts} from './site.js'
+import {skogen} from './bana.js'
+import {lines,masts,zones} from './site.js'
 
 // Four small challenges out on the site. Each one begins by itself when the
 // car is driven up to it, and nothing ever stops the driver from leaving.
 // Only numbers in and numbers out here, so that the rules can be tested.
+// The woods have one instead: a timed lap of the whole way round.
 const {abs,atan2,cos,floor,hypot,max,min,PI,sign,sin}=Math
 const wrap=a=>atan2(sin(a),cos(a))
 export const SLIDE=.19 // About eleven degrees of slip counts as a slide.
 
-const post=masts.find(([x,z])=>!x&&z===34)
+const post=skogen?masts[0]:masts.find(([x,z])=>!x&&z===34)
 const box={x:35.2,z:-24,way:.16,wide:3.7,long:6.9,run:27}
 const gates=[56,33,10,-13,-36].map((z,i)=>({x:-32+(i%2?3.4:-3.4),z,wide:6.4}))
-const bend=lines.find(l=>l.kind==='street'&&l.line[0][0]===59&&l.line[0][1]===60).line
+const bend=skogen?[[0,0,8],[1,0,8]]:lines.find(l=>l.kind==='street'&&l.line[0][0]===59&&l.line[0][1]===60).line
+// ── The lap in the woods ──
+// Eight gates, evenly spread, which all have to be passed in order. That leaves
+// it to the driver to cut a corner over a clear-cut, but not to take the track
+// across to the other side.
+const around_=skogen?lines.find(l=>l.name==='Ulrikarundan').line:[[0,0,8],[1,0,8]]
+const sum=around_.slice(1).reduce((a,[x,z],i)=>[...a,a.at(-1)+hypot(x-around_[i][0],z-around_[i][1])],[0]),LAP=sum.at(-1)
+function along(s){
+ s=(s%LAP+LAP)%LAP;const i=max(1,sum.findIndex(v=>v>=s)),[a,b,w]=around_[i-1],[c,d,q]=around_[i],l=sum[i]-sum[i-1],t=(s-sum[i-1])/l
+ return {x:a+(c-a)*t,z:b+(d-b)*t,u:(c-a)/l,v:(d-b)/l,wide:w+(q-w)*t}
+}
+const START=(()=>{const [x,z]=zones[0].at;let best=0,d=1e9;for(let s=0;s<LAP;s+=.5){const p=along(s),k=hypot(p.x-x,p.z-z);if(k<d){d=k;best=s}}return best+24})()
+export const GATES=8,lapGates=skogen?Array.from({length:GATES},(_,i)=>along(START+i*LAP/GATES)):[]
+// A lap is worth more the shorter it takes, so the score is what is left of
+// ten minutes.
+const FULL=600,lap=[195,165,145]
+const besideGate=(g,s,o)=>({x:g.x-g.v*s*(g.wide/2+o),z:g.z+g.u*s*(g.wide/2+o)})
+const clock=t=>{const c=Math.round(t*10);return floor(c/600)+':'+String(floor(c/10)%60).padStart(2,'0')+','+c%10}
 // medals: what it takes for bronze, silver and gold. at: where the car is put
 // when the challenge is picked from the menu or tried again. signs: position
 // and heading, where zero faces south.
-export const trials=[
+export const trials=skogen?[
+ {id:'rundan',name:'Ulrikarundan',short:'Varv',rule:'Kör ett helt varv på tid, åt vilket håll du vill',medals:lap.map(t=>FULL-t),unit:'',laps:lapGates,at:zones[0].at,
+  signs:[1,-1].map(s=>{const g=lapGates[0],p=besideGate(g,s,1.9);return [p.x,p.z,atan2(-g.u*s,-g.v*s)+.12]})}
+]:[
  {id:'rutan',name:'Rutan',rule:'Dra handbromsen och stanna baklänges i rutan',medals:[50,70,88],unit:'poäng',box,at:[43,24,.16],signs:[[45.4,3.2,.1]]},
  {id:'stolpen',name:'Runt stolpen',short:'Stolpen',rule:'Sladda så många varv du kan',medals:[1,2,3],unit:'varv',post:{x:post[0],z:post[1],reach:19},at:[29,24,1.56],signs:[[23.4,43.4,PI/2+.35]]},
  {id:'portar',name:'Portarna',rule:'Sladda genom de fem portarna',medals:[3,4,5],unit:'av 5',gates,at:[-34.6,73,.02],signs:[[-26.4,59,-.15],[-26.4,-39.6,PI+.15]]},
@@ -38,20 +60,20 @@ function besideBend(s,out){
 }
 // The bank ends where the road to the filling station joins.
 export const bank={from:12,to:60}
-export const poles=[]
-for(const [i,g] of gates.entries())for(const s of [-1,1])poles.push({x:g.x+s*g.wide/2,z:g.z,trial:'portar',gate:i})
+export const poles=skogen?lapGates.flatMap((g,i)=>[1,-1].map(s=>({...besideGate(g,s,.95),trial:'rundan',gate:i}))):[]
+if(!skogen){for(const [i,g] of gates.entries())for(const s of [-1,1])poles.push({x:g.x+s*g.wide/2,z:g.z,trial:'portar',gate:i})
 for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
  const c=cos(box.way),s=sin(box.way),a=i*box.wide/2,b=j*box.long/2
  poles.push({x:box.x+a*c+b*s,z:box.z-a*s+b*c,trial:'rutan',gate:-1})
 }
 // Markers stand in the bank along the part of the bend that counts.
-for(let q=15;q<=58;q+=7)poles.push({...besideBend(q,.75),trial:'vallen',gate:-1})
+for(let q=15;q<=58;q+=7)poles.push({...besideBend(q,.75),trial:'vallen',gate:-1})}
 // The plough has been here just before you, so no drifts lie in the way.
 // Circles as x, z, radius and, for the lamp post, an inner radius.
-export const cleared=[[post[0],post[1],22,2.4],[box.x,box.z,9],[37.6,-9,6],[39.6,3,6],...gates.map(g=>[g.x,g.z,8]),...gates.slice(1).map((g,i)=>[-32,(g.z+gates[i].z)/2,7])]
+export const cleared=skogen?[]:[[post[0],post[1],22,2.4],[box.x,box.z,9],[37.6,-9,6],[39.6,3,6],...gates.map(g=>[g.x,g.z,8]),...gates.slice(1).map((g,i)=>[-32,(g.z+gates[i].z)/2,7])]
 
 const decimal=(v,n)=>v.toFixed(n).replace('.',',')
-export const shown=(id,score)=>id==='stolpen'?decimal(floor(score*10+1e-6)/10,1)+' varv':id==='portar'?floor(score)+' av 5'+(score%1?', '+decimal(60*(1-score%1/.99),1)+' s':''):id==='vallen'?floor(score)+' m':Math.round(score)+' poäng'
+export const shown=(id,score)=>id==='rundan'?clock(FULL-score):id==='stolpen'?decimal(floor(score*10+1e-6)/10,1)+' varv':id==='portar'?floor(score)+' av 5'+(score%1?', '+decimal(60*(1-score%1/.99),1)+' s':''):id==='vallen'?floor(score)+' m':Math.round(score)+' poäng'
 export const medal=(t,score)=>t.medals.filter(m=>score>=m-1e-9).length
 // What an earlier visit has left behind. Anything else than a result is thrown
 // away, and the medals follow the limits as they are now.
@@ -80,6 +102,24 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
   return abs(a)<.9&&abs(b)<2.3
  }
  const rules={
+  rundan:{
+   distance:(t,car)=>max(0,hypot(car.x-t.laps[0].x,car.z-t.laps[0].z)-32),
+   ready(t,car){const way=through(t.laps[0],car);if(way&&car.speed>2)begin(t,{next:1,step:way})},
+   step(t,car){
+    const gate=k=>t.laps[((run.step*k)%GATES+GATES)%GATES],way=through(gate(run.next),car)
+    if(way===run.step){
+     if(run.next++<GATES)return say('point',{id:t.id})
+     // The next lap starts where this one ends, while the time is still shown.
+     const {step,time}=run;finish(FULL-time,time<lap[2]?'Rekordfart genom skogen':step>0?'Norrut först':'Söderut först');if(FULL-time<=0)return
+     run={t,time:0,loose:0,score:0,best:0,next:1,step,flying:true};return
+    }
+    if(run.next<GATES&&through(gate(run.next+1),car)===run.step)return finish(0,'Du missade en kontroll','Ogiltigt')
+    if(run.time>FULL-10)return drop()
+    run.score=FULL-run.time
+   },
+   live:()=>clock(run.time),
+   note(t){const m=medal(t,FULL-run.time),k=GATES-run.next+1;return `${k>1?k+' kontroller kvar':'Mot mål'}${m?`, ${['','brons','silver','guld'][m]} till ${clock(FULL-t.medals[m-1]).slice(0,-2)}`:''}`}
+  },
   stolpen:{
    distance:(t,car)=>max(0,hypot(car.x-t.post.x,car.z-t.post.z)-t.post.reach-4),
    ready(t,car,dt){
@@ -187,6 +227,12 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
   const x=last.x+(car.x-last.x)*(g.z-last.z)/(car.z-last.z)
   return {inside:abs(x-g.x)<g.wide/2,way:sign(car.z-last.z)}
  }
+ // Which way the car has just gone through a gate on the lap, if it has.
+ function through(g,car){
+  if(!last)return 0
+  const a=(last.x-g.x)*g.u+(last.z-g.z)*g.v,b=(car.x-g.x)*g.u+(car.z-g.z)*g.v
+  return a*b<=0&&a!==b&&hypot(car.x-g.x,car.z-g.z)<g.wide/2+9?sign(b-a):0
+ }
  // Across and along the box, seen from its middle.
  function inBox(b,car){const c=cos(b.way),s=sin(b.way),dx=car.x-b.x,dz=car.z-b.z;return [dx*c-dz*s,dx*s+dz*c]}
  // The rear corner that is nearest the outer bank.
@@ -211,7 +257,7 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
  }
  // What the driver should see just now.
  function view(){
-  if(run){const r=rules[run.t.id];return {state:'run',t:run.t,score:r.live(),bar:r.bar?.(),marks:r.marks?.(),gap:r.gap?.(),medal:medal(run.t,run.score)}}
+  if(run&&!(run.flying&&after)){const r=rules[run.t.id];return {state:'run',t:run.t,score:r.live(),note:r.note?.(run.t),bar:r.bar?.(),marks:r.marks?.(),gap:r.gap?.(),medal:medal(run.t,run.score)}}
   if(after)return {state:'done',...after}
   return near?{state:'near',t:near,best:saved[near.id]}:null
  }
