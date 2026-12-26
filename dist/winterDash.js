@@ -4,7 +4,7 @@ import {winterModels} from './winterModels.js'
 import {winterShapes} from './winterBody.js'
 import {modelYFrame} from './modelY.js'
 import {Sheet,scale} from './fittings.js'
-import {vent,rocker,wing,radio,selector,gaiter,pedals,shift,serif} from './dashboards.js'
+import {cluster,vent,rocker,wing,radio,selector,gaiter,pedals,shift,serif} from './dashboards.js'
 
 const {PI,sin,cos}=Math
 const dark=0x121315,chrome=0xcbd0d3,leather=0x222326,ivory='#f2f0e9'
@@ -118,6 +118,7 @@ const dials={
 }
 function instruments(c,x,y,z){
  const {model:id,k,sheet}=c,spec=dials[id]
+ c.lens(k,354,136,x,y,z)
  const {speed:[u,v,r],rev,aux,limit,rpm,red,angle}=spec
  const bmw=id===1036,benz=id===1201,opel=id===1079,ford=id===1089||id===1083
  const at=(i,j,d=.001)=>[x+(i-177)/1000,y+(68-j)/1000,z+d]
@@ -192,8 +193,11 @@ function surround(c,x,y,z){
  k.skin('soft',upper,[path(.013,-.158),path(.018,.02),path(.014,.029),path(.008,.033),path(0,.029)])
  k.skin('hard',dark,[path(0,.029),path(0,-.038)])
  k.box('hard',dark,x,y,z-.047,w*2+.001,h*2+.005,.014)
- if(wide)c.gauges900(k,z-.038,x)
- else instruments(c,x,y,z-.038)
+ // Keep the entire instrument face inside the view through the wheel.
+ cluster(k,x,y,z-.038,wide?.825:.88,()=>{
+  if(wide)c.gauges900(k,z-.038,x)
+  else instruments(c,x,y,z-.038)
+ })
 }
 
 function timber(k,sheet,x,y,z,w,h){
@@ -271,7 +275,9 @@ function stack(c,Z,Y){
     break
    case 360:
     pair(.043);air(-.034,true);stereo(-.105);shelf(-.184);switches(-.239)
-    for(const [j,r] of [.023,.024].entries())k.at(-.143,.041-j*.065,.02,0,0,0,()=>{k.cyl('hard',dark,0,0,-.014,r+.004,.035);k.at(0,0,.005,0,0,0,()=>j?c.clock(k,r,{plain:true}):c.outside(k,r))})
+    // Pair of accessory gauges in a common housing beside the centre stack.
+    k.box('hard',dark,.14,.0085,-.01,.066,.132,.048,.009)
+    for(const [j,r] of [.023,.024].entries())k.at(.143,.041-j*.065,.02,0,0,0,()=>{k.cyl('hard',dark,0,0,-.014,r+.004,.035);k.at(0,0,.005,0,0,0,()=>j?c.clock(k,r,{plain:true}):c.outside(k,r))})
     break
    case 1201:
     pair(.036,.061,.09);switches(-.037);air(-.095);stereo(-.181);shelf(-.25)
@@ -354,10 +360,13 @@ function analog(c){
  for(const [j,name] of ['park','fog'].entries())rocker(k,sheet,-end+.134+j*.034,Y-.135,Z+.019,.025,.039,name)
  c.under({y:Y-.213,face:Z,colour:lower})
  transmission(c,Z,x)
- const y=Y-.057
- k.at(x,y-.022,Z+.025,-.4,0,0,()=>k.box('hard',leather,0,0,.03,.11,.083,.171,.018))
- if(id===1089)rocker(k,sheet,x,y+.048,Z+.111,.026,.02,'hazard',{tint:'#bf2920'})
- c.column({x,y,z:Z+.139,tilt:-.42,r,stalk:dark,signs:['beam','wiper'],single:id===1201})
+ const y=Y-(id===1089?.048:.036)
+ k.at(x,y-.058,Z+.025,-.4,0,0,()=>k.box('hard',leather,0,0,.03,.11,.083,.171,.018))
+ if(id===1089){
+  k.box('hard',dark,x,y+.012,Z+.117,.039,.043,.027,.005)
+  rocker(k,sheet,x,y+.026,Z+.132,.026,.02,'hazard',{tint:'#bf2920'})
+ }
+ c.column({x,y,z:Z+.243,tilt:-.24,r,stalk:dark,signs:['beam','wiper'],single:id===1201})
  c.wheel=(k,s)=>steering(k,s,id,r)
  c.doors({colour:lower,inlay:cloth,style:id===1079?140:id===360?240:id===960?940:id===1036?850:740,belt:ap.belt,upper})
 }
@@ -366,6 +375,7 @@ function analog(c){
 // speed alone needs frequent changes, so it gets its own small texture.
 function touchscreen(c){
  const {k,sheet}=c
+ c.lens(k,343,204,0,0,-.003)
  k.box('hard',0x08090a,0,0,-.011,.359,.221,.021,.008)
  sheet.plate(k,343,204,5.4,(p,w,h)=>{
   p.fill('#101316',0,0,w,h)

@@ -11,7 +11,7 @@ export const firm={
  mast:{low:0,top:3,hard:1,made:'pole'},post:{low:0,top:3,hard:.95,made:'pole'},pole:{low:0,top:3,hard:1,made:'tree'},tree:{low:0,top:3,hard:.9,made:'tree'},
  rail:{low:.3,top:1,hard:.8,made:'metal'},kerb:{low:0,top:.36,hard:.75,made:'stone'},shelter:{low:0,top:2.4,hard:.7,made:'shed'},
  logs:{low:0,top:2.2,hard:1,made:'wood'},rock:{low:0,top:.9,hard:1,made:'stone'},fence:{low:.1,top:1.1,hard:.55,made:'wood'},jetty:{low:.2,top:.55,hard:.85,made:'wood'},
- guard:{low:.38,top:.84,hard:.66,made:'metal'},bollard:{low:0,top:1.15,hard:.85,made:'pole'},stones:{low:0,top:.9,hard:.9,made:'stone'},
+ guard:{low:.38,top:.84,hard:.66,made:'rail'},bollard:{low:0,top:1.15,hard:.85,made:'pole'},stones:{low:0,top:.9,hard:.9,made:'stone'},
  bale:{low:0,top:1.2,hard:.35,made:'snow'},straw:{low:0,top:2.4,hard:.2,made:'twigs'},angler:{low:0,top:1.2,hard:.1,made:'snow'},
  heap:{low:0,top:1.2,hard:.2,made:'snow'},hedge:{low:0,top:1.1,hard:.14,made:'twigs'},car:{low:.28,top:1.05,hard:.62,made:'metal'}
 }
@@ -21,9 +21,8 @@ export const heft=mass=>sqrt(mass/(mass+420))
 const spring=v=>.07+.25*exp(-v*.42)
 // The size of a car as the crashes see it, from its measures. The nose is as
 // far in front of the middle of the wheels as nose says.
-const noses={544:2.04,144:2.10,145:2.10,244:2.30,245:2.30,744:2.33,745:2.34,940:2.31,945:2.31,850:2.28,855:2.28}
 export function formOf(model,spec,chassis){
- const nose=noses[model]??spec.nose??spec.length/2
+ const nose=spec.nose??spec.length/2
  return {w:spec.width/2,l:spec.length/2,mid:spec.length/2-nose,nose,tail:spec.length-nose,mass:chassis.mass,turn:chassis.inertia,offset:chassis.offset,long:model%10===5}
 }
 // A crushed nose takes up less room, so the car can stand close to the wall

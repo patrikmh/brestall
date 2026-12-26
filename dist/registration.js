@@ -128,7 +128,8 @@ function shoulder(model,x,rearZ){
 }
 function frost(body,model){
  const pv=model===544
- const rearZ=(body.userData.classic?.length??0)-(model<900?2.277:2.305)
+ const spec=body.userData.classic
+ const rearZ=spec?spec.length-spec.nose:0
  // The dark underside and crystalline crest enter the existing matte batch.
  // No transparent decal, additional shadow pass or per-frame geometry.
  const low=[],high=[]

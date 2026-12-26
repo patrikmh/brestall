@@ -34,7 +34,7 @@ export function modelY(ctx){
  const skin=(rows,m=paint)=>loft(body,rows,m)
  const bead=(pts,r=.0026,m=gap,loop=false)=>tube(body,pts,r,m,loop)
  const block=(...a)=>rounded(body,...a)
- const pane=gpu?glass:shade(0x243749,.24,.2)
+ const pane=glass
  const steps=gpu?34:20,join=1.925
  // Side elevation measurements in docs/model-y.md. Coordinates run from
  // front axle to rear axle. The fixed light starts inside the door skin,
@@ -407,14 +407,14 @@ export function modelY(ctx){
  block(0,1.424,-.48,.226,.092,.211,piano,.041,2).rotation.x=-.304
  block(0,1.363,-.391,.227,.064,.032,trim,.014)
  block(0,1.364,-.372,.219,.053,.01,mirror,.005)
- // Place the heater ribbons and centre brake lamp under the WebGL
- // glass. On the fallback the glass is opaque, so trace its exposed face.
+ // Put the ribbons behind the glass on WebGL. In the lower resolution
+ // software pass use a surface print to keep the fine details legible.
  const print=(z,u,d=0)=>{
   const [x,y,v]=rearPane(z,u)
   return [x,y+(gpu?-.0025:.0016)+d,v]
  }
  const wire=shade(gpu?0x483933:0x121923,.47,.14)
- const gridTop=rearTop+.09,gridBottom=rearBase-.032,wireWidth=gpu?.0021:.0085
+ const gridTop=rearTop+.09,gridBottom=rearBase-.032,wireWidth=gpu?.0021:.0048
  for(const s of sides)skin(span(gridTop-.002,gridBottom+wireWidth+.002,16,z=>
   [.641,.649].map(u=>print(z,s*u))),wire)
  for(let j=0;j<14;j++){

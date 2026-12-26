@@ -33,10 +33,13 @@ export function bonnet({body,loft,tube,old,fw,paint,gap}){
 export function lensesAtWing(opts){
  const {old,s,body,loft,gw,main,amber,white,paint,gap,rubber,mould,bright,alloy,chrome,graphite}=opts
  const inner=gw*.5+.021,outer=size(old),w=outer-inner,lx=inner+.5*w
- const bottom=start(old),top=cap(old),divider=old?.642:.641,h=top-bottom,mid=(top+bottom)/2
- const sleeve=corner({...opts,x0:outer,lo:bottom,hi:top,front:true})
+ // TP 2730 p.61 and the MY87 740 GLE brochure p.27. The GLE's
+ // painted sill lifts the headlight but leaves the corner full height.
+ const foot=start(old),top=cap(old),divider=foot+(top-foot)*(old?.47:.5)
+ const bottom=foot+(old?0:.048),h=top-bottom,mid=(top+bottom)/2
+ const sleeve=corner({...opts,x0:outer,lo:foot,hi:top,front:true})
  const {strip,section,pane,flip,returns}=sleeve
- const edgeZ=(y,u)=>-tip(old)+rake(old)*clamp((y-bottom)/h)+.0046-(1-u)*(old?.021:.025)
+ const edgeZ=(y,u)=>-tip(old)+rake(old)*clamp((y-foot)/(top-foot))+.0046-(1-u)*(old?.021:.025)
  // Vertical and horizontal gaskets lean with the glass. The lens face
  // has a shallow crown and the outside edge shares the corner's rake.
  function face(y,u,d=0){
@@ -66,7 +69,7 @@ export function lensesAtWing(opts){
   glassRows.push(line)
  }
  const head=insert(body,loft,glassRows,main,flip,vs)
- const turn=pane(bottom+.001,divider-.0014,amber)
+ const turn=pane(foot+.001,divider-.0014,amber)
  const clear=pane(divider+.0014,top-.002,white)
  if(!opts.gpu){
   softwarePane(head,'head',false,()=>opts.powerBeam.value>.5)
@@ -138,12 +141,16 @@ export function lensesAtWing(opts){
  for(let j=1;j<side.length;j++)weld(9*(4+j)+8,j*5)
  // Bottom strip follows the corner down into the bumper instead of
  // terminating in a squared-off cap next to the indicator.
- const low=[[.463,-.042],[.476,-.014],[bottom-.012,-.007],[bottom-.004,-.004],[bottom-.002,-.012]]
+ const low=[[.463,-.042],[.476,-.014],[foot-.012,-.007],[foot-.004,-.004],[foot-.002,-.012]]
  strip(low,paint);ribbon(low,paint,[-.052,.26,.54,.79,1.018])
- const trim=[[bottom-.014,-.006],[bottom-.011,-.001],[bottom-.006,0],[bottom-.003,-.002]]
+ if(!old){
+  ribbon([[foot-.006,-.004],[foot-.002,.002],[foot+.005,.004],
+   [bottom-.012,.004],[bottom-.007,.002],[bottom-.004,-.004]],paint,[-.041,.25,.5,.75,1])
+ }
+ const trim=[[foot-.014,-.006],[foot-.011,-.001],[foot-.006,0],[foot-.003,-.002]]
  strip(trim,old?alloy:mould)
  ribbon([[bottom-.005,-.004],[bottom-.001,.002],[bottom+.006,.002],[bottom+.012,-.001]],old?bright:alloy)
- strip([[bottom-.003,-.003],[bottom+.001,-.0005]],gap)
+ strip([[foot-.003,-.003],[foot+.001,-.0005]],gap)
  for(const [a,idx] of [[low,0],[[[top,0],[top+.012,-.006]],-1]]){
   const blend=a.map(([y,d],j)=>{
    if(idx===-1&&j===1)return bridge.slice(1)
@@ -152,5 +159,5 @@ export function lensesAtWing(opts){
   })
   insert(body,loft,blend,paint,flip)
  }
- return {lx,mid,bottom,face,section}
+ return {lx,mid,bottom,face,section,divider,foot,top}
 }

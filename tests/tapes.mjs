@@ -21,6 +21,6 @@ export function madeUp(name){
  }else{for(const l of Object.values(t.loops))noise(l,.29);for(const l of Object.values(t.shots).flat())noise(l,.6,6)}
  return x
 }
-export const samples=[...names,'winter','around'].map(n=>bankOf(n,madeUp(n),table.RATE))
+export const samples=[...names,'winter','around','wreck'].map(n=>bankOf(n,madeUp(n),table.RATE))
 // The real files, where there is something that can unpack them.
 export const real=able()?recordings():[]

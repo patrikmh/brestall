@@ -16,6 +16,10 @@ Förarvyn byggs i [winterDash.js](../dist/winterDash.js) när spelaren sätter s
 | Ford Granada Mk II 2.8i, 1983 | [New Old Car, Ghia](https://www.newoldcar.co.uk/index.php/featured-cars/44-featured-cars/ford/514-featured-cars-ford-granada-1983-ford-granada-mk2-2-8i-ghia-ref-290), [Auto Motor und Sport](https://www.auto-motor-und-sport.de/oldtimer/ford-granada-1972-1985-mk1-mk2-mk3/) | Ghia-inspirerad träpanel, fyrekrad ratt, radio över reglagen och lågt placerade utblås. |
 | Volvo 960 3.0, 1996 | [Automoció Pere](https://automocionpere.com/vehiculo/volvo-960-30i-24v-aut-executive), [instrument, 940 och 960](https://www.pixelfehler-hh.de/en/products/volvo-940-960-tacho-reparatur-zeigerausfall-kombiinstrument) | Grå inredning, trä över klimatanläggning och dörrar, bred SRS-ratt samt automatväljare. Instrumenten bygger på spelets 900-serie. |
 
+## Torkare och sikt
+
+I förarvyn har Model Y torkarblad på 650 och 500 mm enligt [Teslas handbok](https://www.tesla.com/ownersmanual/modely/en_eu/GUID-197C481B-B4D4-4973-9772-2AF488442CE1.html). Volvo 360 har två blad på 450 mm enligt [Proparts katalog](https://www.proparts.se/dokument/bibliotek/File/pdfkataloger/2709_VOLVO%20WIPER%20BLADE.pdf). Mercedes 190 E har ett centralt 600 mm-blad enligt [reservdelskatalogen för 190](https://www.2wischer.de/en/wiper-blades-mercedes_benz/190/). Övriga längder, infästningspunkter och svepvinklar är uppskattade. Testet kontrollerar avståndet till förarens ögon i båda förarvyerna. I den första vyn kontrolleras även sikten mot instrument och kontrollampor med rak ratt och grundutrustning.
+
 ## Hur nära originalen ligger vyn?
 
 Alla längder i 3D-scenen är i meter. Instrumentens tryck mäts i millimeter. Fotografierna visar också närliggande årsmodeller, andra marknader, annan extrautrustning och några högerstyrda exemplar. Samtliga spelbilar är vänsterstyrda. Mått på paneler, ögonpunkt och ratt samt färger, radiomodeller, emblem och skalor är uppskattade. En exakt 1:1-kopia av en specifik bil kräver uppmätning eller originalritningar av kupén.

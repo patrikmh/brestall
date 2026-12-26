@@ -1,3 +1,4 @@
+import {wingMirror} from './wingMirror.js'
 import {lensPlaces} from './lampglass.js'
 
 // 900 series. Distances are in metres from the axle midpoint. The 945
@@ -18,7 +19,7 @@ export function series940(ctx){
  const disc=(x,y,z,r,h,m,n=18)=>{
   const o=cyl(body,x,y,z,r,h,m,n);o.rotation.x=pi/2;return o
  }
- const front=-2.305,back=front+spec.length,nose=front+.116,tail=back-.124
+ const front=-spec.nose,back=front+spec.length,nose=front+.116,tail=back-.124
  // Volvo 940 NL, p.21. Scale the two drawings separately to the 2770 mm
  // between hubs. The leading and trailing edges bow in plan, so the
  // centre of the windscreen sits 68 mm ahead of the A-post at its base.
@@ -105,10 +106,12 @@ export function series940(ctx){
   }
   for(const z of [b-.148,c-.166]){
    const h=.803,x=flank(h,z)
-   block(s*(x-.001),h,z,.01,.068,.11,paint,.005,2)
-   block(s*(x+.004),h,z,.009,.048,.095,gap,.004)
-   block(s*(x+.016),h+.006,z,.023,.027,.207,graphite,.01,2)
-   if(gpu)block(s*(x+.027),h+.013,z,.003,.003,.185,alloy,.001)
+   // A shallow finger cup and two shoulders support the pull.
+   block(s*(x-.001),h-.004,z,.012,.069,.118,paint,.006,2)
+   block(s*(x+.004),h-.006,z,.009,.05,.106,gap,.004,2)
+   for(const k of sides)block(s*(x+.005),h+.006,z+k*.087,.021,.022,.03,graphite,.006,2)
+   block(s*(x+.017),h+.006,z,.021,.025,.202,graphite,.009,2)
+   bead(range(7,t=>[s*(x+.027-.004*(2*t-1)**8),h+.011,z+.19*(t-.5)]),.002,alloy)
    if(z===b-.148){
     const barrel=flank(h-.066,z)+.004
     cyl(body,s*barrel,h-.066,z+.081,.019,.011,gap,16).rotation.z=pi/2
@@ -135,7 +138,7 @@ export function series940(ctx){
  // The centre tunnel, sill returns and two dark inner wheel housings
  // close the bottom even from low angles.
  block(0,.325,.075,1.154,.181,4.24,gap,.034)
- for(const [z,d] of [[0,2.019],[2.074,.607],[-1.95,.36]])block(0,.32,z,1.625,.143,d,gap,.036)
+ for(const [z,d] of [[0,2.019],[(1.77+tail-.03)/2,tail-1.80],[-1.95,.36]])block(0,.32,z,1.625,.143,d,gap,.036)
  for(const end of [nose,tail]){
   const h=beltY(end)
   const inset=estate?.034:.029,half=estate?.37:.34
@@ -290,7 +293,7 @@ export function series940(ctx){
   bead(range(9,t=>sideWindow(s,division(t)-.011,t,.005)),.002,alloy)
   // A fixed quarter in the sloping C post. The wagon instead has a
   // long straight cargo aperture.
-  if(estate)pane(C,rear,[.044,.134,.045,.065])
+  if(estate)pane(C,rear,[.044,.080,.045,.065])
   else{
    const edge=t=>1.483-.32*sat((t-.224)/.776)
    pane(C,edge,[.016,.031,.046,.069])
@@ -308,17 +311,16 @@ export function series940(ctx){
   for(const z of [B,C]){
    bead(range(10,t=>sideWindow(s,z(t),t,.003)),.0035)
   }
-  const end=estate?tail-.137:1.477
+  const end=estate?tail-.083:1.477
   bead(range(16,t=>sideWindow(s,mix(fw+.031,end,t),.011,.005)),.011,mould)
   bead(range(16,t=>sideWindow(s,mix(fw+.031,end,t),.01,.015)),.003,chrome)
   skin(range(7,k=>{
    const t=k*.31
    return [sideWindow(s,screen(t),t,.008),sideWindow(s,-.617,t,.008)]
   }),gap)
-  block(s*.837,.922,-.653,.101,.064,.148,gap,.02)
-  block(s*.917,.963,-.643,.194,.116,.136,graphite,.036,3).rotation.y=s*.26
-  block(s*.93,.964,-.584,.176,.102,.016,gap,.008,2).rotation.y=s*.26
-  block(s*.932,.965,-.577,.159,.087,.011,ctx.wing??alloy,.005,2).rotation.y=s*.26
+  block(s*.827,.927,-.665,.104,.073,.161,gap,.02,2)
+  block(s*.86,.946,-.661,.074,.082,.109,graphite,.023,2)
+  wingMirror(ctx,s,graphite,[.938,.966,-.575],[.201,.122,.136],.263,.29,.45)
  }
  windowPanel((u,t,d)=>endWindow(true,u*2-1,t,d),[.042,.042,.046,.059])
  windowPanel((u,t,d)=>endWindow(false,u*2-1,t,d),estate?[.049,.049,.054,.072]:[.057,.057,.05,.067],false,estate)
@@ -330,9 +332,13 @@ export function series940(ctx){
   bead(range(24,k=>sideWindow(s,mix(screen(.975),estate?rear(.975)-.054:C(.975)+.036,k),.975,.002)),.0055,mould)
   bead(range(9,t=>sideWindow(s,screen(t),t,.002)),.005)
   const pivot=s<0?-.134:.783
-  const w=t=>endWindow(true,pivot-.42+t,.082+(s<0?.038:0)-.025*t,.023)
-  bead([endWindow(true,pivot,.01,.004),endWindow(true,pivot-.074,.058,.026),w(.05)],.006,mould)
-  bead(range(8,t=>w((t-.5)*.636)),.007,rubber)
+  const w=(t,d=.013)=>endWindow(true,pivot-.42+t,.099+(s<0?.03:0)-.025*t,d)
+  const hinge=endWindow(true,pivot,.028,.008)
+  disc(...hinge,.014,.026,graphite)
+  bead([hinge,endWindow(true,pivot-.074,.056,.026),w(0,.034)],.007,mould)
+  bead(range(10,t=>w((t-.5)*.636)),.005,rubber)
+  for(const k of sides)bead([w(0,.034),w(k*.147,.027),w(k*.274)],.0038,graphite)
+  block(...w(0,.029),.025,.016,.014,graphite,.004,2)
   if(estate){
    // Slim longitudinal rails with raised centres and three feet.
    const rail=t=>{const [x,y,z]=crown(.839*s,t);return [x,y+.068-.065*abs(2*t-1)**8,z]}
@@ -460,19 +466,38 @@ export function series940(ctx){
  }
  for(const s of sides){
   const light=(ctx.signals??indicators)[s>0?1:0]
-  block(s*.536,.679,nose-.007,.415,.206,.033,gap,.009)
-  block(s*.536,.679,nose-.019,.405,.193,.018,chrome,.007)
-  // The E-code lamp has one continuous glass face over three bowls.
-  // Shape the join between the two H3 inserts and the main H4 reflector.
-  for(const [x,w,y,h,m] of [[.411,.14,.721,.089,ctx.driving],[.413,.144,.632,.082,ctx.fog??clear],[.611,.247,.676,.176,headlamp]]){
-   block(s*x,y,nose-.026,w,h,.011,m,.005)
+  // The 1994 GL/GLE and FTT photos show a broad lower fog chamber.
+  // Three separately switched reflectors share one bowed E-code lens.
+  // The main reflector curves around the outboard shoulder of the fog lens.
+  const pane=(x,y,d=0)=>[s*x,y,nose-.034+.007*((x-.495)/.25)**2+.004*((y-.673)/.101)**2-d]
+  const bevel=y=>.006*sat((abs(y-.674)-.081)/.011)**2
+  const seam=y=>.471+.055*(1-sat((y-.638)/.048)**2)
+  const inner=y=>.339-.005*(y-.584)/.18+bevel(y),outer=y=>.736-.004*(y-.584)/.18-bevel(y)
+  const face=(lo,hi,left,right,m,d=0)=>{
+   const rows=[lo,...[.59,.625,.638,.648,.656,.665,.669,.674,.68,.686,.717,.758].filter(y=>lo<y&&y<hi),hi]
+   // Keep the lens origin on its side for the mirrored optics UV projection.
+   const x0=s*.535
+   const light=skin(rows.map(y=>range(gpu?9:5,t=>{
+    const p=pane(mix(left(y),right(y),s>0?1-t:t),y,d)
+    p[0]-=x0
+    return p
+   })),m)
+   light.position.x=x0
   }
-  bead([[s*.343,.676,nose-.032],[s*.451,.676,nose-.032],[s*.479,.669,nose-.032],
-   [s*.497,.652,nose-.032]],.0024,bright)
-  for(const x of [.371,.602,.682])box(body,s*x,.581,nose-.035,.013,.008,.01,alloy)
+  block(s*.535,.675,nose-.006,.418,.205,.03,gap,.009)
+  face(.577,.772,y=>inner(y)-.005,y=>outer(y)+.005,chrome,-.004)
+  face(.583,.67,inner,y=>seam(y)-.002,ctx.fog??clear)
+  face(.674,.766,inner,y=>seam(y)-.002,ctx.driving)
+  face(.583,.766,y=>seam(y)+.002,outer,headlamp)
+  const edge=[.583,.638,.648,.656,.665,.67,.674,.68,.686,.766]
+  bead(edge.map(y=>pane(seam(y),y,.001)),.0018,bright)
+  bead(range(5,t=>pane(mix(inner(.672),seam(.672),t),.672,.001)),.0019,alloy)
+  for(const x of [.371,.602,.682])box(body,x*s,.581,nose-.034,.014,.008,.012,alloy)
   corner(s,-1,.569,.778,.735,.012,gap)
   corner(s,-1,.575,.663,.741,.021,light)
   corner(s,-1,.665,.773,.741,.021,ctx.parking??clear)
+  // The amber and clear chambers butt against a single vertical rubber seal.
+  bead(range(6,t=>[s*(.739-.003*t),.576+.195*t,nose-.025+.003*t]),.003,rubber)
   block(s*.542,.549,nose-.012,.423,.047,.039,paint,.011)
   // Beam wiper pivots are in the painted strip below the glass.
   disc(s*.489,.547,nose-.035,.013,.028,rubber,12)
@@ -504,15 +529,21 @@ export function series940(ctx){
  const py=estate?.704:.753,pz=tail-(estate?.024:.018)
  block(0,py,pz-.004,.512,.129,.012,gap,.005)
  plate(0,py,pz)
- block(0,py+.088,tail+.009,estate?.733:.627,estate?.049:.029,.057,estate?graphite:paint,.013,2)
+ block(0,py+.088,tail+.009,estate?.439:.627,estate?.049:.029,.057,estate?graphite:paint,.013,2)
  if(estate){
-  block(.116,py+.087,tail+.038,.039,.037,.006,gap,.003)
-  block(.116,py+.087,tail+.042,.032,.031,.004,graphite,.002)
+  // Short lift handle with bright end caps and the lock to the right.
+  for(const s of sides)block(s*.17,py+.088,tail+.038,.086,.037,.007,chrome,.004)
+  block(.003,py+.07,tail+.034,.136,.013,.018,rubber,.004)
+  disc(.106,py+.086,tail+.04,.014,.008,alloy)
+  disc(.106,py+.086,tail+.045,.009,.004,graphite)
+  box(body,.106,py+.086,tail+.048,.002,.012,.002,gap)
  }
  const dormant=ctx.unlitRed||std(0x921118,.23,.09,{side:T.DoubleSide})
  // Volvo 940 owner's manual 6:7–6:8, lamp numbers read from the
  // outside in. On the sedan the moving seam is inclined in rear view.
- const divide=y=>.571+.208*(y-.64)
+ // The white row belongs to the lid. The shorter amber outer row stays
+ // on the quarter panel. Set the split from the straight-on GLE photo.
+ const divide=y=>.624+.292*(y-.64)
  for(const s of sides){
   block(s*.146,py+.072,tail+.008,.088,.009,.038,clear,.004)
   const signal=indicators[s>0?1:0]
@@ -520,9 +551,9 @@ export function series940(ctx){
    // Fog, reverse, indicator and a dual filament 21/5 W lamp at
    // the bottom. Its brighter centre sits within the same red cell.
    corner(s,1,.578,.89,.728,.009,gap)
-   corner(s,1,.581,.602,.734,.018,dormant)
-   corner(s,1,.603,.68,.734,.019,red)
-   corner(s,1,.624,.665,.754,.024,brakeChamber)
+   corner(s,1,.581,.617,.734,.018,dormant)
+   corner(s,1,.619,.68,.734,.019,red)
+   corner(s,1,.636,.666,.754,.024,brakeChamber)
    corner(s,1,.683,.749,.734,.019,signal)
    corner(s,1,.752,.808,.734,.019,backChamber)
    corner(s,1,.811,.887,.734,.019,dormant)
@@ -546,19 +577,21 @@ export function series940(ctx){
     pane(a-.002,d+.002,0,.013,gap)
     pane(a,d,.006,.022,inner)
    }
-   bead([[s*.559,.585,tail+.003],[s*.569,.641,tail+.006],
-    [s*divide(.871),.871,tail+.006],[s*.651,beltY(tail),tail]])
+   bead([[s*.604,.585,tail+.003],[s*divide(.641),.641,tail+.006],
+    [s*divide(.871),.871,tail+.006],[s*.73,beltY(tail),tail]])
   }
  }
  if(estate){
   bead([[-.661,.581,tail+.002],[0,.579,tail+.002],[.661,.581,tail+.002]],.004)
   disc(0,.93,tail+.014,.021,.044,graphite)
-  bead([[0,.93,tail+.038],[-.046,.933,tail+.028],[-.298,.914,tail+.016]],.009,mould)
-  bead(range(9,t=>endWindow(false,-.639+t*.583,.055,.018)),.009,rubber)
+  const blade=(t,d=.012)=>endWindow(false,-.639+t*.583,.089,d)
+  bead([[0,.93,tail+.038],[-.046,.933,tail+.028],blade(.5,.033)],.009,mould)
+  bead(range(10,t=>blade(t)),.006,rubber)
+  bead([blade(.09),blade(.5,.033),blade(.91)],.004,graphite)
   const [x,y,z]=crown(0,.999)
   disc(x,y-.012,z,.012,.026,graphite)
  }else{
-  bead([[-.559,.585,tail+.003],[0,.582,tail+.003],[.559,.585,tail+.003]],.003)
+  bead([[-.604,.585,tail+.003],[0,.582,tail+.003],[.604,.585,tail+.003]],.003)
   disc(.296,.752,tail-.01,.018,.031,chrome)
   disc(.296,.752,tail+.006,.012,.005,graphite)
   box(body,.296,.752,tail+.009,.003,.014,.003,alloy)
@@ -586,8 +619,8 @@ export function series940(ctx){
  body.userData.classicLights={
   front:[.592,.676,nose-.032],
   high:[.411,.721,nose-.032],
-  rear:[estate?.779:.586,estate?.616:.832,tail+.024],
-  brake:[estate?.779:.703,estate?.644:.686,tail+.024],
+  rear:[estate?.779:.53,estate?.627:.832,tail+.024],
+  brake:[estate?.779:.745,estate?.651:.686,tail+.024],
   reverse:[estate?.779:.47,estate?.78:.76,tail+.024]
  }
 
@@ -617,7 +650,7 @@ export function series940(ctx){
  block(0,1.336,-.186,.018,.093,.017,gap,.006).rotation.x=-.36
  block(0,.573,.799,1.298,.159,.504,cloth,.054,2)
  block(0,.777,1.128,1.328,.442,.152,cloth,.045,2).rotation.x=.212
- block(0,.84,estate?1.796:1.442,1.47,.098,estate?1.212:.718,vinyl,.024)
+ block(0,.84,estate?(1.19+tail-.046)/2:1.442,1.47,.098,estate?tail-1.236:.718,vinyl,.024)
  for(const s of sides){
   const x=s*.387
   block(x,.541,-.062,.528,.163,.531,cloth,.052,2)

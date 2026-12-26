@@ -122,6 +122,7 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
    assert.ok(Number.isFinite(p.x+p.y+p.z),tag+' nonfinite vertex in '+o.geometry.type)
    box.expandByPoint(p)
    assert.ok(p.y>.015,tag+' body part reaches ground at '+p.toArray())
+   if(model===144||model===145)assert.ok(p.y>.08,tag+' wheel well below mudflaps')
    if(p.y>.32&&p.y<.53&&(model!==544||Math.abs(p.x)>.25))blades.expandByPoint(p)
    if(o.material!==paint)continue
    skin.expandByPoint(p)
@@ -150,9 +151,10 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
  for(const x of [paintedWidth.min.x,paintedWidth.max.x])near(Math.abs(x),spec.width/2,.002,'painted half-width')
  // Approximate overhang split from period profile drawings. Include the
  // PV overriders rather than measuring its centre-mounted plates.
- const front=nineties[model]?(spec.fwd?-2.277:-2.305):model===544?-2.045:-2.10
- near(blades.min.z,front,.045,'front bumper')
- near(blades.max.z,front+spec.length,.045,'rear bumper')
+ const front=-({544:2040,144:2100,145:2100,940:2378,945:2377,850:2314,855:2314}[model])/1000
+ near(spec.nose,-front,.0001,'axle midpoint to bumper')
+ near(blades.min.z,front,.003,'front bumper')
+ near(blades.max.z,front+spec.length,.003,'rear bumper')
  near(blades.max.z-blades.min.z,spec.length,.003,'length')
  for(const a of arches){
   near(a.radius,spec.rolling+.03,.035,'arch radius at '+a.z)
@@ -201,7 +203,7 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
    const [low,high]=sample(lights.high,spec.fwd?ctx.headlamp:ctx.driving,'high')
    assert.ok(high>low+30,tag+' inner reflector does not brighten')
    assert.ok(sample(lights.front,ctx.headlamp,'low')[0]>210,tag+' dark low beam')
-   const [a,b]=spec.fwd?sample([.731,.275,-2.231],ctx.driving,'fog'):
+   const [a,b]=spec.fwd?sample([.731,.275,front+.046],ctx.driving,'fog'):
     sample([.413,.632,lights.high[2]],ctx.fog,'fog')
    assert.equal(a,b,tag+' fog lamp on high beam circuit')
    powerBeam.value=0
@@ -218,10 +220,33 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
     optics[+gpu].update(direction)
     assert.equal(getTurn(),+(direction===s),tag+' wrong front indicator')
    }
+  }else{
+   // Look through the PV's clear and ruby covers to the actual circuits.
+   // A bounding box alone would pass even if chrome hid the bulb.
+   const visible=([x,y,z])=>{
+    const end=Math.sign(z)
+    const ray=new T.Raycaster(new T.Vector3(s*x,y,3*end),new T.Vector3(0,0,-end))
+    return ray.intersectObject(body,true).find(hit=>!hit.object.material.transparent)?.object.material
+   }
+   const lights=body.userData.classicLights,turn=ctx.indicators[s<0?0:1]
+   const check=(point,mat,name)=>assert.ok(point&&visible(point)===mat,tag+' hidden '+name+' on '+s)
+   check(lights.front,ctx.headlamp,'headlamp')
+   check(lights.reverse,ctx.backChamber,'reversing lamp')
+   check(lights.rear,ctx.red,'running lamp')
+   check(rearLens(body,ctx.brakeChamber),ctx.brakeChamber,'brake lamp')
+   check(rearLens(body,ctx.indicators[1]),turn,'rear indicator')
+   check(model===544?[.68,.469,-1]:[.775,.499,-1],turn,'front indicator')
+   if(model!==544){
+    const [x,y]=lights.rear
+    check([x+.025,y,1],ctx.unlitRed,'reflex panel')
+    // The parking lens curves around the headlamp bezel.
+    const parking=visible([.72,.668,-1])
+    assert.ok(parking?.emissive?.r>0&&visible([.705,.668,-1])!==parking,tag+' parking cutout on '+s)
+    check([.705,.72,-1],parking,'upper parking lens')
+   }
   }
-  const lamps=[['front',ctx.headlamp],['reverse',ctx.backChamber]]
-  if(nineties[model])lamps.push(['rear',ctx.red],['brake',ctx.brakeChamber])
-  else lamps.push(['rear',ctx.brakeChamber])
+  const lamps=[['front',ctx.headlamp],['reverse',ctx.backChamber],['rear',ctx.red]]
+  if(nineties[model])lamps.push(['brake',ctx.brakeChamber])
   for(const [name,material] of lamps){
    const [x,y,z]=body.userData.classicLights[name]
    p.set(s*x,y,z)
@@ -254,11 +279,11 @@ for(const id of [940,850]){
 console.log('PASS 940/945/850/855 side openings, A/B/C and rear edge angles, symmetry, side UVs')
 console.log('PASS 144/145/PV544/940/945/850/855 · CPU and GPU shell dimensions, arches, plates and lamp positions')
 
-// Independent millimetre targets from Volvo Section 0 (see docs). Don't
+// Independent millimetre targets from Volvo Section 0 and FIA 5534/5512. Don't
 // rely solely on comparing a generated body against its own input values.
 const drawings={
  940:[4871,1750,1410,2770,1471,1460],945:[4844,1750,1435,2770,1471,1460],
- 850:[4660,1760,1415,2665,1520,1470],855:[4710,1760,1445,2665,1520,1470]
+ 850:[4672,1761,1415,2664,1520,1470],855:[4720,1761,1445,2664,1520,1470]
 }
 for(const model of [940,945,850,855]){
  const ctx=build(model,true),{spec,body}=ctx

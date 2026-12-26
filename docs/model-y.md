@@ -65,4 +65,4 @@ Ljusledarens sidoväggar går in i det mörka lykthuset så att ljuset sitter ih
 
 I Caradisiacs bakvy är glaset omkring 220 pixlar brett. Bakrutan sitter längre från kameran än stötfångaren, så bredden är uppskattad. I modellen är det synliga glaset 1 134 mm brett upptill och smalnar av till 1 034 mm mellan de rundade nederhörnen. Tätningen följer samma kontur som glaset och bakluckans lackerade sidor.
 
-Det höga bromsljuset följer bakrutans välvning nära överkanten. Under det löper 14 värmetrådar mellan två lodräta ledare. Antal och tjocklek är visuella modellval. WebGL visar trådarna och bromsljuset genom glaset. CPU-versionen ritar dem på den synliga sidan av den ogenomskinliga rutan.
+Det höga bromsljuset följer bakrutans välvning nära överkanten. Under det löper 14 värmetrådar mellan två lodräta ledare. Antal och tjocklek är visuella modellval. WebGL visar trådarna och bromsljuset genom glaset. CPU-versionen har också transparent glas. Där ritas trådarna och bromsljuset på glasets utsida för att synas vid låg upplösning.

@@ -62,6 +62,30 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
+// Software equivalent of the round reflector above. The three fields
+// have offset flutes, two horizontal cuts and a clear ground edge.
+function sealedBeam(aux,high){
+ const {hypot,cos,sin,exp,abs,PI}=Math,n=128,data=new Uint8ClampedArray(n*n*4)
+ const power=aux?(high?1.18:0):high?1.34:.76
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const u=(i+.5)/n,v=1-(j+.5)/n,x=2*u-1,y=2*v-1,r=hypot(x,y)
+  const rib=2*PI*(u*33+(y>.16?.5:0)),flute=sin(rib)
+  const edge=r>.98?.52:r>.94?.77:r>.906?1.12:1
+  const seam=r<.85&&(abs(y-.16)<.011||abs(y+.49)<.011)
+  const bowl=r+.021*flute
+  const silver=132+27*y+23*cos(bowl*9)+37*exp(-abs(bowl-.65)*23)
+   +48*exp(-abs(y-.64+.22*x*x)*28)-32*exp(-abs(bowl-.24)*35)
+  const ribs=r<.89?17*flute+9*cos(rib*2)+7*cos(22*PI*v):0
+  const metal=edge*(silver+ribs)*(seam?.63:1)
+  const light=power*(22+exp(-bowl*bowl*3.1)*(139+flute*32)+118*exp(-r*r*39))
+  const k=4*(i+n*j)
+  data[k]=metal-9+light*1.35
+  data[k+1]=metal+light*.91
+  data[k+2]=metal+9+light*.49
+  data[k+3]=255
+ }
+ return {width:n,height:n,data}
+}
 export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day,around}){
  const gpu=R.isWebGLRenderer, powerBeam={value:0},pi=Math.PI
  // A round sealed-beam unit. Project each curved lens onto its own
@@ -71,13 +95,21 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  const driving=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...around?.uniforms,day,powerBeam,
   kind:{value:1},early:{value:1},turnSignal:{value:0}},side:T.DoubleSide}):flat(0x92979c)
  round.userData.shared=driving.userData.shared=true
+ const beams=[]
  function addRound(body,[x,y,z],aux){
-  if(gpu)for(const lens of body.children){
+  if(gpu||[544,144,145].includes(body.userData.model))for(const lens of body.children){
    if(lens.material!==round&&lens.material!==driving&&lens.material!==rectangular)continue
    // From here on its own directions are those of the car.
    lens.updateMatrix();lens.geometry.applyMatrix4(lens.matrix)
    lens.position.set(0,0,0);lens.rotation.set(0,0,0);lens.scale.set(1,1,1)
    lensPlaces(lens)
+   // Project the sphere on the PV and the cylinder caps on the 140
+   // into the same frontal plane. Keep auxiliary glass dark on low beam.
+   if(!gpu){
+    const spot=lens.material===driving
+    const pair=beams[+spot]??=[sealedBeam(spot,false),sealedBeam(spot,true)]
+    lens.userData.lens=()=>pair[powerBeam.value>.5?1:0]
+   }
   }
   for(const s of [-1,1]){
    hot.push([lensFlare(body,s*x,y,z-.063,.7,.42,0xffe1ad,0),false])
@@ -145,9 +177,11 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
   const old=model<500,gw=old?.734:.641,hh=old?.276:.28,cy=.671
   const [main,spot]=lenses[old?1:0],grilleStart=body.children.length
   if(gpu){
-   const gl=mesh(body,badgeGeometry('GL',.067,.029),old?silver:chrome,-gw*.32,.598,-2.4595)
-   gl.rotation.y=pi
-   rounded(body,-gw*.32,.598,-2.457,.077,.037,.006,shadowTrim,.003)
+   if(old){
+    const gl=mesh(body,badgeGeometry('GL',.067,.029),silver,-gw*.32,.598,-2.4595)
+    gl.rotation.y=pi
+    rounded(body,-gw*.32,.598,-2.457,.077,.037,.006,shadowTrim,.003)
+   }
    for(let j=0;j<4;j++)box(body,0,.578+j*.071,-2.445,gw-.011,.004,.006,rubber)
   }
   // Painted leading return, gasket, chrome surround and deep recess.
@@ -161,8 +195,8 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
   for(let i=0;i<count;i++){
    let x=(i-(count-1)*.5)*gw/count
    box(body,x,cy,-2.449,.0083,hh-.002,.013,smoked)
-   box(body,x,cy,-2.456,old?.0031:.0021,hh-.004,.003,old?alloy:graphite)
-   if(gpu)box(body,x-.0027,cy+.001,-2.457,old?.00113:.00083,hh-.008,.002,old?silver:alloy)
+   box(body,x,cy,-2.456,.0031,hh-.004,.003,alloy)
+   if(gpu)box(body,x-.0027,cy+.001,-2.457,.00113,hh-.008,.002,silver)
   }
   for(let s of [-1,1]){
    rounded(body,s*(gw*.5+.011),cy,-2.445,.012,hh+.024,.022,silver,.005)
@@ -171,10 +205,12 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
   rounded(body,0,.51,-2.396,gw+.058,.035,.038,old?alloy:mould,.006)
   let ang=-Math.atan2(hh-.012,gw-.016),span=Math.hypot(gw-.016,hh-.012)
   rounded(body,0,cy,-2.46,span,.028,.008,smoked,.003).rotation.z=ang
-  rounded(body,0,cy,-2.466,span,.022,.009,silver,.003).rotation.z=ang
-  rounded(body,0,cy+.007,-2.471,span-.005,.003,.004,silver,.001).rotation.z=ang
+  rounded(body,0,cy,-2.466,span,.022,.009,old?silver:graphite,.003).rotation.z=ang
+  for(const y of old?[.007]:[-.008,.008]){
+   rounded(body,0,cy+y,-2.471,span-.005,old?.003:.005,.004,silver,.001).rotation.z=ang
+  }
   // Square iron mark. The ring and arrow stand proud of the enamel.
-  let badge=old?.084:.079
+  let badge=old?.084:.071
   rounded(body,0,cy,-2.477,badge+.009,badge+.012,.016,mould,.006,2)
   rounded(body,0,cy,-2.484,badge+.003,badge+.005,.008,bright,.003,2)
   let cap=mesh(body,new T.PlaneGeometry(badge,badge),new T.MeshBasicMaterial({map:shield}),0,cy,-2.489)
@@ -198,16 +234,18 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
   }
   for(const s of [-1,1]){
    const id=s===-1?0:1,amber=lenses[old?1:0][2+2*id],white=lenses[old?1:0][3+2*id]
-   const {lx,mid,bottom,face,section}=lensesAtWing({body,loft,old,fw,s,gw,main,amber,white,gpu,powerBeam,blink:turns[id],
+   const {lx,mid,bottom,face,section,divider,foot,top}=lensesAtWing({body,loft,old,fw,s,gw,main,amber,white,gpu,powerBeam,blink:turns[id],
     paint,gap:shadowTrim,rubber,mould,bright,alloy,chrome,graphite})
    const hotSpot=lensFlare(body,s*lx,mid,-2.511,.93,.42,0xffdeb7,.244)
    if(s>0)body.userData.rear.head=hotSpot.position
    hot.push([hotSpot,false])
    if(gpu){
-    const mount=section(old?.776:.774,.001)[2]
-    const bolt=cyl(body,...mount,.0045,.004,alloy,9)
-    bolt.rotation.x=pi*.5
-    cyl(body,mount[0],mount[1],mount[2]-.002,.0017,.002,mould,6).rotation.x=.5*pi
+    // Three fasteners on the two-colour 240 corner lens.
+    for(const [y,i] of old?[[foot+.023,0],[divider,3],[top-.023,0]]:[[.774,2]]){
+     const [x,,z]=section(y,.0015)[i],cx=x+(i===0?s*.014:0)
+     cyl(body,cx,y,z,.0045,.004,alloy,9).rotation.x=pi*.5
+     cyl(body,cx,y,z-.002,.0017,.002,mould,6).rotation.x=pi*.5
+    }
    }
    // The blade lies against the raked glass on both ends.
    const point=(u,y,depth)=>face(bottom+y,u,depth)
@@ -224,7 +262,7 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
     for(let d=-3;d<=3;d++)box(body,s*(x+.016),h,z+.008*d,.001,.026,.0011,0x96400b)
     box(body,s*(x+.016),h+.013,z,.001,.0016,.055,0xffcb71)
    }
-   repeaters.push([lensFlare(body,s*.797,old?.59:.583,-2.467,.406,.297,0xff7211,0,s*.47,-1),s])
+   repeaters.push([lensFlare(body,s*.797,(foot+divider)*.5,-2.467,.406,.297,0xff7211,0,s*.47,-1),s])
    repeaters.push([lensFlare(body,s*(x+.043),h,z,.34,.211,0xff7111,0,s,0),s])
    if(!gpu&&model===745){
     const x=s*.278

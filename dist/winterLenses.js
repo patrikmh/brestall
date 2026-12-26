@@ -93,27 +93,6 @@ export function fitGuideLenses({gpu,body,red,brakeChamber,backChamber,indicators
  }
 }
 
-// The rear screen in the fallback is opaque. Put the heater print in
-// the same depth-tested pane instead of drawing thin tubes over the car.
-// The stations of the side glass are irregular, so v must be its height.
-let screen
-export function heatedScreen(o,rows){
- const {attributes:{uv},userData:{grid:[,n]}}=o.geometry
- for(let i=0;i<uv.count;i++)uv.setY(i,rows[Math.floor(i/n)])
- if(!screen){
-  const width=320,height=192,data=new Uint8ClampedArray(width*height*4)
-  for(let i=0;i<width*height;i++){
-   const x=abs(2*(i%width+.5)/width-1),y=1-(Math.floor(i/width)+.5)/height
-   const frame=min(1,(1-x)*18,y*14,(1-y)*15)
-   const conductor=abs(x-.93)<.006||(x<.93&&y>.06&&y<.94&&abs(y*12-Math.round(y*12))<.075)
-   const shade=frame*(.7+.3*y-.16*x*x+.19*exp(-16*(y-.66+.15*x*x)**2))
-   data.set([8+18*shade+(conductor?4:0),13+31*shade,21+39*shade-(conductor?8:0),255],4*i)
-  }
-  screen={width,height,data}
- }
- o.userData.lens=()=>screen
-}
-
 export function fitHighStop(o){
  const uv=o.geometry.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getY(i),uv.getX(i))

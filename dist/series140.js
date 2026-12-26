@@ -1,3 +1,4 @@
+import {wingMirror} from './wingMirror.js'
 import {lensPlaces} from './lampglass.js'
 
 // Swedish 140 De Luxe, model year 1971. All dimensions in metres.
@@ -20,7 +21,7 @@ export function series140(ctx){
  const ax=(ctx.spec?.base||2.62)/2,sides=[-1,1],axles=[-ax,ax]
  // The factory side elevations put the front axle substantially nearer
  // the bumper than the rear. The blade projects 105.5 mm at its centre.
- const nose=-2.10+.1055,tail=2.54-.1055
+ const nose=-ctx.spec.nose+.1055,tail=ctx.spec.length-ctx.spec.nose-.1055
  const ease=t=>{t=clamp(t);return t*t*(3-2*t)}
 
  const chrome=std(0xdce1df,.2,.79,{side:T.DoubleSide})
@@ -85,8 +86,10 @@ export function series140(ctx){
    const rim=(angle,r,d)=>side(s,.316+sin(angle)*(r+(z>0?-.022:.003)),z+r*cos(angle),d)
    skin(range(arcN,t=>[[.359,-.02],[.359,.003],[.362,.0076],[.366,.0085],[.375,.007],[.4,.001],[.41,-.004]]
     .map(([r,d])=>rim(t*pi,r,d))))
-   skin(range(arcN,t=>[rim(t*pi,.359,.002),rim(t*pi,.358,-.077),rim(t*pi,.358,-.342)]),gap)
-   cyl(body,s*.52,.334,z,.317,.048,gap,28).rotation.z=pi/2
+   skin(range(arcN,t=>{
+    const [x,y,q]=rim(t*pi,.358,-.342)
+    return [rim(t*pi,.359,.002),rim(t*pi,.358,-.077),[x,y,q],[s*.49,y,q],[s*.49,.245,q]]
+   }),gap)
    block(s*.697,.227,z+.387,.219,.246,.013,rubber,.005).rotation.x=-.19
    if(z>0&&apron)mesh(body,new T.PlaneGeometry(.2,.033),apron,s*.697,.133,z+.412).rotation.x=-.19
   }
@@ -121,7 +124,7 @@ export function series140(ctx){
   box(body,s*.868,.713,b-.05,.002,.013,.003,gap)
   block(s*.859,.7,-.898,.01,.031,.147,bright,.004)
   block(s*.865,.7,-.898,.004,.026,.141,gap,.002)
-  if(gpu){
+  {
    const badge=ctx.canvas(360,80,(g,w,h)=>{
     g.fillStyle='#15171a';g.fillRect(0,0,w,h);g.fillStyle='#e6e5de'
     g.font='bold 59px Georgia';g.textAlign='center';g.fillText('VOLVO '+model,w/2,61,w-10)
@@ -252,7 +255,9 @@ export function series140(ctx){
   const divider=(t,d)=>sidePoint(s,-.416+.084*t,t,d)
   bead([.07,.26,.54,.839].map(t=>divider(t,.001)),.012,gap)
   bead([.07,.26,.54,.839].map(t=>divider(t,.01)),.006,bright)
-  block(s*.812,.979,-.421,.018,.016,.042,alloy,.004)
+  const pivot=divider(.137,.012)
+  block(...pivot,.018,.018,.044,alloy,.004,2)
+  cyl(body,pivot[0]+s*.011,pivot[1],pivot[2],.006,.005,bright,12).rotation.z=pi/2
   const jamb=t=>sidePoint(s,B(t),t,.002)
   bead([0,.31,.62,.97].map(jamb),.0033,gap)
   bead([0,.3,.62,.97].map(t=>sidePoint(s,C(t),t,.002)),.003,gap)
@@ -264,14 +269,13 @@ export function series140(ctx){
    block(s*.862,.846,v,.006,.056,.156,gap,.003)
    for(let i=-6;i<=6;i++)box(body,s*.867,.846,v+i*.011,.005,.053,.0024,mould)
   }
-  block(s*.843,.913,-.511,.043,.019,.081,gap,.009)
-  block(s*.844,.925,-.511,.042,.016,.071,bright,.007)
-  bead([[s*.844,.93,-.515],[s*.873,.954,-.511],[s*.911,.994,-.506]],.009,bright)
-  const back=mesh(body,new T.SphereGeometry(1,16,10),bright,s*.936,1.022,-.51)
-  back.scale.set(.075,.046,.026);back.rotation.y=.19*s
-  block(s*.938,1.022,-.498,.151,.093,.027,bright,.013,2).rotation.y=.19*s
-  block(s*.941,1.022,-.488,.141,.082,.011,gap,.005).rotation.y=.19*s
-  block(s*.943,1.022,-.478,.135,.076,.009,ctx.wing??alloy,.004).rotation.y=.19*s
+  // The foot straddles the rolled shoulder, under the quarter light.
+  const foot=flank(.911,-.511)
+  block(s*foot,.911,-.511,.043,.019,.081,gap,.009,2)
+  block(s*foot,.923,-.511,.042,.016,.071,bright,.007,2)
+  bead([[s*foot,.927,-.515],[s*.866,.952,-.511],[s*.911,.994,-.506]],.009,bright)
+  disc(s*.911,.996,-.508,.013,.024,chrome)
+  wingMirror(ctx,s,chrome,[.942,1.022,-.475],[.151,.095,.052],.23,.46)
  }
  const paneEnd=(front,u,t,d=0)=>{
   const z=front?screen(t):rear(t),y=lerp(front?belt:beltY(rear(0)),roof,t)
@@ -291,9 +295,14 @@ export function series140(ctx){
   const edge=range(21,t=>crown(s,.012+.976*t))
   bead(edge.map(([x,y,z])=>[x+s*.001,y-.007,z]),.007,paint);bead(edge.map(([x,y,z])=>[x+s*.006,y-.012,z]),.005,bright)
   bead(range(10,t=>sidePoint(s,screen(t*.988),t*.988,.002)),.007,bright)
+  // Park the arms on the centre clips. The spring bridges give the
+  // ends of each blade the same curvature as the bottom of the glass.
   const hinge=paneEnd(true,s*.46,.059,.009)
-  bead([hinge,paneEnd(true,s*.46-.23,.113,.024),paneEnd(true,s*.46-.36,.133,.031)],.006,alloy)
-  bead(range(7,t=>paneEnd(true,s*.46-.41+.6*t,.133,.029)),.006,rubber)
+  const blade=(u,d=.013)=>paneEnd(true,s*.46-.412+.62*u,.135-.015*u,d)
+  disc(...hinge,.013,.022,nickel)
+  bead([hinge,paneEnd(true,s*.46-.061,.08,.029),blade(.5,.034)],.006,nickel)
+  bead(range(12,t=>blade(t)),.005,rubber)
+  bead([blade(.08),blade(.28,.023),blade(.5,.034),blade(.72,.023),blade(.92)],.0035,nickel)
   for(let i=0;i<12;i++){
    const [x,y,z]=deck(s*(.125+i*.037),-.906,true)
    box(body,x,y+.002,z,.014,.004,.058,gap)
@@ -323,17 +332,24 @@ export function series140(ctx){
  }
  // Die-cast surrounds and pressed glass meet on a radiused perimeter.
  // Radius values can differ between the four corners, starting top right.
- const perimeter=(w,h,r,fn)=>{
+ const perimeter=(w,h,r,fn,steps=1)=>{
   const points=[]
   for(let j=0;j<4;j++){
    const k=Array.isArray(r)?r[j]:r
    const x=(j===0||j===3?1:-1)*(w/2-k),y=(j<2?1:-1)*(h/2-k)
    for(let i=0;i<5;i++){
     const a=pi*.5*(j+i/4)
-    points.push(fn(x+k*cos(a),y+k*sin(a)))
+    points.push([x+k*cos(a),y+k*sin(a)])
    }
   }
-  return [...points,points[0]]
+  const path=[]
+  for(let i=0;i<points.length;i++){
+   const [x,y]=points[i],[u,v]=points[(i+1)%points.length]
+   path.push(fn(x,y))
+   // Sample long edges before bending a frame around a crowned lens.
+   if(i%5===4)for(let j=1;j<steps;j++)path.push(fn(lerp(x,u,j/steps),lerp(y,v,j/steps)))
+  }
+  return [...path,path[0]]
  }
  const surround=(x,y,z,w,h,r,profile,m=chrome)=>{
   const rows=profile.map(([extra,depth])=>perimeter(w+2*extra,h+2*extra,
@@ -346,6 +362,27 @@ export function series140(ctx){
  const beamY=.668,aux=estate?null:[.334,.648,nose-.088]
  const border=[[-.013,-.009],[-.011,-.023],[-.009,-.028],[-.003,-.03],[.002,-.027],[.004,.003]]
  const corners=[.022,.022,.028,.028]
+ // The parking lights have horizontal flutes above and below a small
+ // vertically ribbed window. TP 756 p.54 and TP 764 p.51 show both ends.
+ const parkingGlass=gpu?std(0xf6f1e4,.21,.16,{emissive:0xffe6bc,emissiveIntensity:.24,
+  map:ctx.canvas(96,240,(g,w,h)=>{
+   g.fillStyle='#efefed';g.fillRect(0,0,w,h)
+   for(let i=0;i<h;i+=5){
+    if(i>=90&&i<150)continue
+    g.fillStyle='#aaa9a4';g.fillRect(0,i,w,2)
+    g.fillStyle='#fff';g.fillRect(0,i+2,w,1)
+   }
+   for(let i=0;i<w;i+=10){
+    g.fillStyle='#939597';g.fillRect(i,90,3,60)
+    g.fillStyle='#fff';g.fillRect(i+3,90,3,60)
+   }
+  })}):lampWhite
+ const lensScrew=([x,y,z],dir)=>{
+  disc(x,y,z,.0055,.003,gap,12)
+  disc(x,y,z+dir*.0015,.004,.003,bright,12)
+  if(gpu)for(const a of [-.41,1.16])
+   box(body,x,y,z+dir*.0031,.0056,.0011,.0004,mould).rotation.z=a
+ }
  block(0,beamY,nose-.006,.927,.254,.026,gap,.012,2)
  surround(0,beamY,nose,.921,.25,corners,border)
  for(let i=-25;i<=25;i++)box(body,i*.0173,beamY,nose-.022,.0042,.221,.01,mould)
@@ -375,10 +412,19 @@ export function series140(ctx){
    mesh(body,new T.TorusGeometry(.109,.004,5,36),bright,l,h,z-.003)
    for(const k of sides)disc(l+k*.105,h,z-.005,.003,.004,mould,8)
   }
-  const parking=s*.715
-  block(parking,beamY,nose-.018,.049,.159,.025,alloy,.01)
-  block(parking,beamY,nose-.03,.031,.102,.008,lampWhite,.004)
-  for(const k of sides)disc(parking,beamY+k*.064,nose-.032,.004,.005,gap,8)
+  // The inboard cutout is concentric with the headlamp. The outer edge
+  // bows with the chrome frame and narrows towards the lower screw.
+  const crescent=(inset,d,mat)=>skin(range(16,t=>{
+   const q=2*t-1,v=(.068-inset)*q
+   const inner=.603+sqrt((.106+inset)**2-v*v)
+   const outer=.732-inset+.004*q-.007*q*q
+   return [0,.08,.33,.67,.92,1].map(f=>[
+    s*lerp(inner,outer,s>0?1-f:f),beamY+v,nose-d+.004*(2*f-1)**4+.003*q**12])
+  }),mat)
+  crescent(0,.021,gap)
+  crescent(.0015,.026,chrome)
+  crescent(.0045,.031,parkingGlass)
+  for(const k of sides)lensScrew([s*(.714+.002*k),beamY+k*.05,nose-.031],-1)
   disc(x,beamY,nose-.021,.105,.017,mould,36)
   disc(x,beamY,nose-.033,.101,.017,bright,36)
   disc(x,beamY,nose-.041,.094,.009,gap,36)
@@ -400,10 +446,12 @@ export function series140(ctx){
  for(let j=-4;j<=4;j++)box(body,j*.059,.348,nose-.001,.041,.033,.009,gap)
  for(const s of sides)block(.167*s,.342,nose-.056,.031,.083,.024,mould,.004)
  plate(0,.304,nose-.073,0,true)
- // The early three-colour lamp has a slim reversing band and a large
- // red double-filament lens. A polished surround rolls into the body.
+ // Separate bulbs for indicator, reversing, brake and running light.
+ // Fractions of housing height from the manual photos, top at +.5.
  const xLamp=estate?.759:.721,hLamp=estate?.72:.697
  const lampW=estate?.111:.134,lampH=estate?.365:.274
+ const split=estate?.058:.166,clearBand=estate?.12:.148,stopBase=estate?-.21:-.245
+ const running=(stopBase-.483)/2
  for(const s of sides){
   const x=s*xLamp,y=hLamp,sign=indicators[s>0?1:0]
   // The sedan's outer lower edge turns in to meet the rear panel.
@@ -411,12 +459,13 @@ export function series140(ctx){
   // proud of a flat carrier. Keep a separate reverse band and two circuits.
   const lamp=(u,v,d)=>{
    const q=2*v/lampH,k=2*u/lampW
-   return [x+s*(u*(1-.073*q*q)-.006*q*q),y+v,
+   const offset=estate?-.006*q*q:.004*q*q
+   return [x+s*(u*(1-(estate?.17:.106)*q*q)+offset),y+v,
     tail+tuck(tail,y+v)+d-.008*k*k-.005*q*q]
   }
   const cornerR=[.025,.023,.02,estate?.031:.044]
   const moulding=(dims,mat)=>skin(dims.map(([dr,d])=>
-   perimeter(lampW+2*dr,lampH+2*dr,cornerR.map(v=>v+dr),(u,v)=>lamp(u,v,d))),mat)
+   perimeter(lampW+2*dr,lampH+2*dr,cornerR.map(v=>v+dr),(u,v)=>lamp(u,v,d),6)),mat)
   moulding([[.007,-.009],[.008,.003],[.005,.009],[-.005,.009]],gap)
   moulding([[.004,.005],[.005,.011],[.002,.016],[-.003,.016],[-.006,.009]],chrome)
   const glowBand=(lo,hi,mat)=>{
@@ -435,15 +484,25 @@ export function series140(ctx){
    for(let i=0;i<ys.length;i++)for(let j=0;j<9;j++)
     uv.setXY(9*i+j,[0,.025,.08,.23,.5,.77,.92,.975,1][j],(ys[i]-lo)/(hi-lo))
   }
-  const split=estate?.058:.158
   glowBand(split,.483,sign)
-  glowBand(split-.127,split,backChamber)
-  glowBand(-.249,split-.127,brakeChamber)
-  glowBand(-.483,-.249,red)
-  if(gpu)for(const h of [split+.093,split-.176]){
-   const [u,v,w]=lamp(-lampW*.346,h*lampH,.025)
-   disc(u,v,w,.0036,.003,bright,8)
-  }
+  glowBand(split-clearBand,split,backChamber)
+  glowBand(stopBase,split-clearBand,brakeChamber)
+  glowBand(-.483,stopBase,red)
+  // Raised red reflex panel with a clear path for the running lamp.
+  // The estate's third screw sits in its tapered lower tip.
+  const centre=lampH*running,refH=lampH*(estate?.246:.194)
+  const outline=perimeter(lampW-.029,refH,[.006,.006,.01,estate?.011:.031],
+   (u,v)=>[u*(1-(estate?.19:.055)*(.5-v/refH)),v],6)
+  const reflex=[[0,.024],[.03,.033],[.1,.032],[.54,.031],[1,.031],[1,.026]].map(([t,d])=>{
+   const row=outline.map(([u,v])=>{
+    const k=lerp(1,.013/Math.hypot(u,v),t)
+    return lamp(k*u,centre+k*v,d)
+   })
+   return s>0?row:row.reverse()
+  })
+  lensPlaces(skin(reflex,ctx.unlitRed))
+  const screws=estate?[.444,.087,-.452]:[.218,-.226]
+  for(const f of screws)lensScrew(lamp(0,f*lampH,f<-.4?.034:.03),1)
   if(estate){
    // A narrow painted strip down each side of the glass continues
    // directly into the opening line alongside the lamp carrier.
@@ -471,8 +530,10 @@ export function series140(ctx){
   disc(.194,.577,tail+.014,.013,.026,bright,16)
   bead([[-.614,.529,tail+tuck(tail,.529)+.003],[0,.529,tail+tuck(tail,.529)+.003],[.614,.529,tail+tuck(tail,.529)+.003]],.0033,gap)
   disc(0,.929,tail+.023,.015,.044,mould,14)
-  bead([[0,.929,tail+.048],[-.06,.964,tail+.038],[-.261,.984,tail+.006]],.006,alloy)
-  bead(range(8,t=>paneEnd(false,-.723+.671*t,.121,.021)),.006,mould)
+  const blade=(t,d=.012)=>paneEnd(false,-.723+.671*t,.121,d)
+  bead([[0,.929,tail+.048],[-.06,.964,tail+.038],blade(.5,.033)],.006,alloy)
+  bead(range(10,t=>blade(t)),.006,mould)
+  bead([blade(.12),blade(.5,.033),blade(.88)],.0035,nickel)
  }else{
   bead(range(17,t=>[(t-.5)*1.336,.843+.009*bow(2*t-1),tail+.003]),.007,gap)
   bead(range(17,t=>[(t-.5)*1.343,.855+.009*bow(2*t-1),tail+.001]),.011,paint)
@@ -485,13 +546,20 @@ export function series140(ctx){
   skin([ledge(.748,0,.201),ledge(.748,.014,.209),ledge(.744,.023,.214),ledge(.721,.058,.232),
    ledge(.716,.059,.233),ledge(.711,.044,.23),ledge(.71,0,.221)],chrome)
   skin([ledge(.706,.006,.228),ledge(.707,.056,.231)],gap)
-  block(.445,.752,pz+.005,.195,.037,.011,brushed,.005)
-  emblem('Automatic',.445,.75,pz+.012,.174,.022)
  }
- const ex=estate?-.491:-.453,ey=estate?.612:.755,ez=estate?tail:pz
- emblem('VOLVO',ex,ey,ez+.006,.208,.028)
- block(ex,ey-.045,ez+.006,.186,.035,.01,brushed,.004)
- emblem('de Luxe',ex,ey-.045,ez+.012,.151,.02)
+ // The 145 lettering sits low on the curved tailgate. On the 144 both
+ // badges sit on the straight part of the recessed licence panel.
+ const ex=estate?-.482:-.453,ey=estate?.645:.753
+ const panelZ=h=>estate?tail+tuck(tail,h):pz+lerp(tuck(tail,.55),0,(h-.55)/.253)
+ const plaque=(text,x,h,width)=>{
+  const z=panelZ(h),angle=estate?.12:.066
+  block(x,h,z+.002,width,.031,.006,mould,.003).rotation.x=angle
+  block(x,h,z+.004,width-.004,.027,.005,brushed,.0025).rotation.x=angle
+  emblem(text,x,h,z+.006,text==='Automatic'?.136:.11,.024,false,angle)
+ }
+ emblem('VOLVO',ex,ey,panelZ(ey)+.002,estate?.214:.223,.024,false,estate?.093:.066)
+ plaque('de Luxe',ex,ey-.043,estate?.192:.202)
+ if(!estate)plaque('Automatic',.445,ey,.195)
  // Parcel shelf, bench seat, vinyl front seats with pleating and open
  // head restraints, door cards, ribbon speedometer and two-spoke wheel.
  block(0,.524,.116,1.491,.149,2.69,cabinFloor,.028)
@@ -534,6 +602,7 @@ export function series140(ctx){
  disc(tip[0]-.003,tip[1],tip[2]+.007,.024,.004,gap,22).rotation.y=-.347
  body.userData.outlet=new T.Vector3(...tip)
  body.userData.classicLights={
-  aux,front:[.603,beamY,nose-.056],rear:[xLamp,hLamp-.29*lampH,tail+.034],reverse:[xLamp,hLamp+(estate?0:.094)*lampH,tail+.034]
+  aux,front:[.603,beamY,nose-.056],rear:[xLamp,hLamp+running*lampH,tail+.034],
+  reverse:[xLamp,hLamp+(split-clearBand/2)*lampH,tail+.034]
  }
 }

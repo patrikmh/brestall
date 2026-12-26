@@ -104,17 +104,16 @@ export function roofRails({body,rail,old,fw,front,top,loft,tube,paint,mould,brig
 }
 
 export function estateGlass(ctx){
- const {body,old,roof,back,loft,tube,box,cyl,rounded,paint,mould,rubber,bright,glass,gap,alloy,gpu,software}=ctx
+ const {body,old,roof,back,loft,tube,box,cyl,rounded,paint,mould,rubber,bright,glass,gap,alloy,gpu}=ctx
  const {seam,point,edge,lo,hi}=roof.door
  const joins=[]
  const ts=(gpu?[0,.003,.01,.024,.047,.079,.12,.17,.27,.46,.66,.82,.88,.92,.952,.977,.99,.997,1]:[0,.01,.05,.12,.22,.52,.78,.9,.95,.99,1]).map(t=>mix(lo,hi,t))
  const levels=[-.015,0,...ts,1],screen=(t,u,d=0)=>point(t,u*edge(t),d)
- const p=loft(body,ts.map(t=>xs.map(u=>screen(t,u))),glass)
+ loft(body,ts.map(t=>xs.map(u=>screen(t,u))),glass)
  const contact=t=>edge(t)-(old?.031:.032+.047*t)
  // Copper is printed directly on the glass. Use the same camber and
  // an inset strip instead of a round tube standing proud of the pane.
  const trace=(t,x)=>point(t,x,-.0013)
- if(!gpu)software(p,ts,xs,lo,hi)
  for(const s of [-1,1]){
   // The door skin ends at the joint. The D-post rounds away from
   // the glass into the body side, independently of the door taper.

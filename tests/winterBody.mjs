@@ -170,6 +170,14 @@ function checkBody(ctx,tag){
  // clear. Sample across the full tyre width before the wheels are mounted.
  for(const {s,z,track,radius} of arches){
   near(radius,spec.arch,.005,'arch '+[s,z])
+  // Look horizontally in at the crown. Before fitting the wheels we
+  // should see the liner, never daylight or the sides of the rear seat.
+  if(model!==2026&&!gpu)for(let i=-5;i<=5;i++)for(let j=0;j<=5;j++){
+   const h=spec.rolling+Math.sqrt(spec.arch**2-(i*.03)**2)-.009-j*.005
+   const from=new T.Vector3(s*1.04,h,z+i*.03)
+   const hit=new T.Raycaster(from,new T.Vector3(-s,0,0),0,.65).intersectObject(body,true)[0]
+   assert.ok(hit?.object.material===ctx.gap,tag+' exposed arch at '+from.toArray())
+  }
   for(const h of sides)for(const offset of sides){
    const from=new T.Vector3(s*(track+spec.tyre/2),spec.rolling*(1+.4*h),z+.4*spec.rolling*offset)
    const line=new T.Raycaster(from,new T.Vector3(-s,0,0),0,spec.tyre)
@@ -180,9 +188,8 @@ function checkBody(ctx,tag){
  const ray=(x,y,z,dx,dz)=>new T.Raycaster(new T.Vector3(x,y,z),new T.Vector3(dx,0,dz)).intersectObject(body,true)[0]
  const end=(s,x,y)=>ray(x,y,s*3,0,-s)
  const [sill,header]=spec.opening,windowY=sill+.47*(header-sill)
- // On the software renderer the Model Y substitutes a single opaque
- // reflection material for all windows. Check that it spans every aperture.
- const pane=model===2026&&!gpu?end(-1,.237,windowY)?.object.material:ctx.glass
+ // The fallback now draws the same transparent glazing as WebGL.
+ const pane=ctx.glass
  assert.ok(pane&&pane!==ctx.paint&&pane!==ctx.gap,tag+' painted-over windshield')
  for(const s of sides){
   checkPillars(ctx,pane,s,tag)

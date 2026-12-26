@@ -51,7 +51,7 @@ export function corner({body,loft,old,wagon=false,s,front=false,x0,lo,hi,paint,r
   const begin=front?x0:wagon?gateLine(old,y)+.006:x0
   const r0=front?.006:sedan?.006:.012
   const l=begin+fillet(Math.min(y-lo,hi-y),r0)
-  const edges=sedan?(old?[l,.512,.667]:[l,.451,.579]):[l]
+  const edges=sedan?(old?[l,.486,.641]:[l,.487,.659]):[l]
   const pts=edges.map(a=>[s*a,y,dir*(tip+d-.008*sq(a))])
   // All points are offset along the local outward normal, not scaled
   // radially from the car. A seal stays the same width around a bend.
@@ -98,6 +98,15 @@ export function corner({body,loft,old,wagon=false,s,front=false,x0,lo,hi,paint,r
     if(delta>.009){let v=.00115/delta;p[0]=mix(p[0],q[0],v);p[2]=mix(p[2],q[2],v)}
    }
    inset(0,1);inset(piece.length-1,-1)
+   if(!front){
+    // Bow the flat part of each lens up to the quarter's tangent.
+    // Leave the corner radius and all seal coordinates alone.
+    const [a,b]=piece
+    const crown=(sedan?.0038:.0026)*Math.sin(Math.PI*h/dh)
+    const fractions=gpu?[.035,.22,.5,.78,.965]:[.5]
+    piece.splice(1,0,...fractions.map(u=>[mix(a[0],b[0],u),a[1],
+     mix(a[2],b[2],u)+crown*4*u*(1-u)]))
+   }
    return piece
   })
   return insert(body,loft,rows,m,flip,cuts.map(t=>t/dh))

@@ -7,6 +7,9 @@ import {halls,station} from './site.js'
 // the canopies at the filling station close in the sound, both from the plan.
 const [shopX,shopZ,shopW,shopH]=halls.depot
 const under=(x,z,a,b,w,h)=>clip((w-Math.abs(x-a))*.56)*clip((h-Math.abs(z-b))*.56)
+// How much of the ground under two tyres is asphalt: 0 on snow and ice, 1 where
+// it lies bare. See footing.js.
+const bare=(a,b)=>clip(((a.foot??0)+(b.foot??0)-1.9)/1.1)
 export function surroundings(chassis,wheels,x,z,view){
  const [lf,lr,rf,rr]=chassis.contacts
  const wallX=Math.max(shopX-shopW,Math.min(shopX+shopW,x))-x,wallZ=Math.max(shopZ-shopH,Math.min(shopZ+shopH,z))-z
@@ -21,6 +24,7 @@ export function surroundings(chassis,wheels,x,z,view){
   ridgeR:Math.max(wheels[2].bank,wheels[3].bank),
   wall:clip(1-wallDist/34),wallDelay:2*Math.min(34,wallDist)/337,
   wallPan:(Math.cos(view)*wallX-Math.sin(view)*wallZ)/Math.max(wallDist,1),
+  bareL:bare(lf,lr),bareR:bare(rf,rr),
   roof:Math.max(under(x,z,station.x,station.z,5.5,10.9),under(x,z,...station.truck,2.7,7.5))
  }
 }
@@ -45,7 +49,7 @@ class Track{
   this.lock=1-Math.exp(-265/rate)
   this.dt=1/rate
   this.rate=rate
-  this.textures=null;this.heard=0
+  this.textures=this.asphalt=null;this.heard=this.dry=this.dryTarget=this.wet=this.squeal=this.paceWet=this.paceSqueal=0
   this.gain=new Float32Array(kinds.length);this.pace=new Float32Array(kinds.length).fill(1);this.wait=0
   this.resetSpin()
  }
@@ -53,6 +57,8 @@ class Track{
   // The two sides start in different places and never go quite as fast.
   this.textures=bank?kinds.map((k,i)=>new Texture(bank,k,this.rate,this.side?.53+.03*i:.02*i)):null;this.heard=0
  }
+ // Asphalt, from the file that is fetched last.
+ more(bank){this.asphalt=bank?['wet','squeal'].map((k,i)=>new Texture(bank,k,this.rate,this.side?.51+.07*i:.03*i)):null}
  resetSpin(){
   this.drive=this.pack=this.pulse=this.travel=0
   this.spacing=this.side?.039:.044
@@ -76,6 +82,7 @@ class Track{
   const turning=Math.max(s.slide,Math.abs(s.slip)*1.13)
   const slip=clip(turning+(s.hand?.8:0)+.18*Number(s.brake))*movement
   this.iceTarget=clip(1-grip)
+  this.dryTarget=((right?s.bareR:s.bareL)??0)*(1-clip(powder*1.4))
   this.rollTarget=clip(speed/18+spin*.036)**.72
   this.scrapeTarget=slip
   this.snowTarget=clip(.43*grip*this.rollTarget+
@@ -124,6 +131,10 @@ class Track{
    if(--this.wait<=0){this.wait=16;this.blend()}
    let real=0;const g=this.gain,p=this.pace
    for(let i=0;i<g.length;i++)if(g[i]>.0015)real+=g[i]*this.textures[i].step(p[i])
+   if(this.asphalt){
+    if(this.wet>.0015)real+=this.wet*this.asphalt[0].step(this.paceWet)
+    if(this.squeal>.0015)real+=this.squeal*this.asphalt[1].step(this.paceSqueal)
+   }
    // The noise that is worked out only keeps the edge, which a phone needs.
    sound=sound*(1-.60*this.heard)+1.28*real*this.heard
   }
@@ -143,6 +154,15 @@ class Track{
   gain[6]=drive*(1-pack)*.40
   pace[0]=(.74+.46*quick)*side;pace[1]=(.70+.055*Math.min(ground,9))*side;pace[2]=(.72+.62*quick)*side
   pace[3]=(.80+.38*quick)*side;pace[4]=(.82+.40*quick)*side
+  // On asphalt the studs rattle, the water hisses, and a slide makes the rubber
+  // sing. There is no snow left there to crunch.
+  this.dry+=.0022*(this.dryTarget-this.dry);const dry=this.asphalt?this.dry:0
+  if(dry>.002){
+   const less=1-.80*dry;gain[0]*=less;gain[1]*=less;gain[3]*=1-.72*dry;gain[5]*=1-.75*dry;gain[2]+=dry*rolls*(.06+.30*quick)
+   const push=clip((scrape-.20)*1.5)*clip(ground/5),burn=drive*(1-.5*quick)
+   this.wet=dry*roll*(.10+.62*quick);this.squeal=dry*Math.max(.62*push,.48*burn)
+   this.paceWet=(.78+.42*quick)*side;this.paceSqueal=(.80+.16*quick+.10*scrape+.03*this.pulse)*side
+  }else this.wet=this.squeal=0
   const turning=clip(spun/12);pace[5]=(.74+.58*turning+.05*this.pulse)*side;pace[6]=(.80+.66*turning)*side
  }
 }
@@ -164,8 +184,10 @@ export class Road{
   this.gust=this.windMix=this.squall=this.speed=this.pan=0
   this.reverse=this.gearAngle=this.braking=0
   this.l=this.r=0;this.reset()
-  this.rate=rate;this.air=null
+  this.rate=rate;this.air=this.rattle=null;this.shaken=this.shakes=0
  }
+ // The rest of it: asphalt, and loose metal on a car that has been in a crash.
+ more(bank){this.left.more(bank);this.right.more(bank);this.rattle=bank?new Texture(bank,'rattle',this.rate):null}
  use(bank){this.left.use(bank);this.right.use(bank);this.air=bank?[new Texture(bank,'wind',this.rate,0),new Texture(bank,'wind',this.rate,.47)]:null}
  reset(){
   // What happened just now, for the sounds that Motor plays.
@@ -208,6 +230,9 @@ export class Road{
   // Air passing the body follows ground speed, even when the rear tyres
   // spin in place. Most of the rush is there at 40 km/h, where the slides
   // are, and the rest comes on the open road.
+  // A dented car rattles, most of all where the ground is rough.
+  const hurt=clip(s.hurt??0),rough=clip(Math.abs(s.heave-prev.heave)*6)+.6*clip(s.plough)+.5*this.hit
+  this.shakes=hurt<.05?0:hurt*clip(s.speed/9)*(.20+.26*clip(s.speed/18)+.55*Math.min(1,rough))
   const air=clip(s.speed/18)
   this.windTarget=air*(.48+.52*air)
   // Voicing by silhouette. A square tail has more low wake. The older
@@ -261,5 +286,9 @@ export class Road{
   const near=this.air?.44+.36*clip(this.speed/10)-.28*clip((this.speed-12)/6)+Math.min(1,.7*(this.left.scrape+this.right.scrape))*(.04+.24*clip(this.speed/14)):1
   this.l=near*(common+cross+.67*l-side+airL)
   this.r=near*(common+cross+.67*r+side+airR)
+  if(this.rattle){
+   this.shaken+=a*(this.shakes-this.shaken)
+   if(this.shaken>.002){const q=this.shaken*this.rattle.step(.90+.22*clip(this.speed/18));this.l+=q;this.r+=.86*q}
+  }
  }
 }

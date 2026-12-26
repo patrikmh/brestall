@@ -44,9 +44,10 @@ export function makeLampRig(){
   const blink=flash.value=filamentBulb?filament(flash.value,signal,dt):signal
   r.bus.stopLamp.value=stop;r.bus.reverseLamp.value=back;r.bus.signalSide.value=blink
   body.userData.residue.value.z=stop;body.userData.residue.value.w=back
-  // Winter cars have an explicit bulb layout. Only a combined filament
-  // brightens the running light. Older cars retain their existing wiring.
-  const combined=body.userData.classicLights?.combined??(model!==2026&&model!==940&&model!==850&&model!==855)
+  // The added models declare whether the two filaments share a lens.
+  // Keep the original Volvo wiring when a model uses the earlier system.
+  const combined=body.userData.classicLights?.combined??(
+   model===245||model===744||model===745||model===945||model===544)
   const sharedStop=combined?stop:0
   r.red.emissiveIntensity=1.06+4.74*sharedStop
   r.brakeChamber.emissiveIntensity=.037+7.163*stop

@@ -1,6 +1,6 @@
+import {winterMirror} from './wingMirror.js'
 import {frontProfiles,fitFront} from './winterFront.js'
 import {fitRear,rearProfiles} from './winterRear.js'
-import {heatedScreen} from './winterLenses.js'
 
 // Side elevations fitted to wheelbase-scaled drawings and photographs.
 // +z aft, metres from axle midpoint. See docs/stolpar.md for the landmarks.
@@ -13,35 +13,35 @@ const shapes={
  1036:{pillars:[-.81,-.19,1.205,1.76,.64],frontGlass:[-.623,-.076],bFrame:[.438,.141,.095],
   tail:[[0,1.252],[.07,1.292],[.17,1.328],[.24,1.325],[.31,1.309],[.91,1.088],[.97,1.059],[1,1.008]],
   bars:[[.98,1.007,.023]],door:1.291,ends:[.736,.947],belt:.056,rise:.062,round:.078,
-  stripe:.489,wheel:[10,5]},
+  stripe:.489,lugs:5},
  1089:{pillars:[-.78,-.20,1.22,1.96,.66],frontGlass:[-.68,-.125],bFrame:[.342,.105,.071],
   tail:[[0,1.693],[.04,1.715],[.1,1.697],[.82,1.105],[.93,.998],[1,.884]],
   bars:[[1.015,1.01,.021],[1.21,.882,.146]],door:1.21,ends:[.712,.904],belt:.059,rise:.035,round:.105,
-  stripe:.464,wheel:[8,4]},
+  stripe:.464,lugs:4},
  360:{pillars:[-.75,-.216,1.235,1.845,.634],frontGlass:[-.62,-.11],bFrame:[.458,.082,.073],
   tail:[[0,1.13],[.05,1.199],[.16,1.257],[.22,1.26],[.28,1.243],[.9,1.002],[.97,.958],[1,.9]],
   bars:[],door:0,ends:[.754,.873],belt:.025,rise:.065,round:.043,
-  stripe:.492,wheel:[6,4]},
+  stripe:.492,lugs:4},
  1201:{pillars:[-.79,-.205,1.165,1.68,.655],frontGlass:[-.64,-.117],bFrame:[.375,.122,.073],
   tail:[[0,1.216],[.045,1.23],[.1,1.218],[.9,.922],[.97,.886],[1,.84]],
   bars:[[.89,.887,.021]],door:1.294,ends:[.76,.902],belt:.057,rise:.06,round:.065,
-  stripe:.514,wheel:[15,5]},
+  stripe:.514,lugs:5},
  1300:{pillars:[-.79,-.205,1.135,1.76,.679],frontGlass:[-.672,-.092],bFrame:[.385,.102,.069],
   tail:[[0,1.599],[.035,1.623],[.09,1.615],[.68,1.219],[.89,1.077],[.965,1.009],[1,.926]],
   bars:[[.934,.93,.022],[1.234,1.195,.065]],door:1.234,ends:[.703,.951],belt:.031,rise:.087,round:.108,
-  stripe:.511,wheel:[10,5]},
+  stripe:.511,lugs:5},
  1079:{pillars:[-.625,-.13,1.075,1.57,.642],frontGlass:[-.52,-.065],bFrame:[.575,.066,.059],
   tail:[[0,1.12],[.04,1.163],[.12,1.183],[.2,1.18],[.88,.983],[.97,.943],[1,.896]],
   bars:[],door:0,ends:[.772,.84],belt:.011,rise:.032,round:.045,
-  stripe:.476,wheel:[4,4]},
+  stripe:.476,lugs:4},
  1083:{pillars:[-.755,-.16,1.10,1.60,.714],frontGlass:[-.636,-.098],bFrame:[.318,.078,.068],
   tail:[[0,1.291],[.045,1.301],[.12,1.284],[.92,1.036],[.98,1.009],[1,.971]],
   bars:[[.924,.901,.025]],door:1.33,ends:[.776,.898],belt:.018,rise:.035,round:.044,
-  stripe:.501,wheel:[14,5]},
+  stripe:.501,lugs:5},
  960:{pillars:[-.82,-.263,1.285,1.755,.666],frontGlass:[-.726,-.167],bFrame:[.341,.102,.082],
   tail:[[0,1.411],[.055,1.437],[.18,1.433],[.275,1.416],[.92,1.23],[.975,1.205],[1,1.164]],
   bars:[[.932,.95,.021],[1.176,1.119,.047]],door:1.176,ends:[.778,.974],belt:.028,rise:.114,round:.066,
-  stripe:.503,wheel:[12,5]}
+  stripe:.503,lugs:5}
 }
 export {shapes as winterShapes}
 const {PI,abs,cos,sin,max,min,sqrt}=Math
@@ -86,21 +86,57 @@ export function winterBody(ctx){
  const cap=(z,u)=>[half(z)*u,top(z)+.024*(1-u*u),z]
  const q=z=>abs(abs(z)-ax),floor=z=>q(z)<=arch+1e-6?rolling+sqrt(max(0,arch*arch-q(z)**2)):
   mix(.185,tail.apron,unit((z-ax-arch-.038)/(r-ax-arch-.038))**1.25)
- const segments=gpu?30:16,stations=[f,r,A,...span(kick,C,9),...span(f,r,73)]
- for(const a of [-ax,ax])stations.push(a-arch-.001,...span(0,PI,segments,t=>a-arch*cos(t)),a+arch+.001)
+ const segments=gpu?36:24,stations=[f,r,A,...span(kick,C,9),...span(f,r,73)]
+ for(const a of [-ax,ax]){
+  stations.push(a-arch-.001,...span(0,PI,segments,t=>a-arch*cos(t)),a+arch+.001)
+  for(const d of [.037,.061,.092,.146])stations.push(a+Math.sign(a)*(arch+d))
+ }
  const cuts=[...new Set(stations)].sort((a,b)=>a-b)
+ const inside=(min(spec.frontTrack,spec.rearTrack)-spec.tyre)*.5-.017
  for(const s of sides){
-  strip(cuts.map(z=>[...[0,.055,.12,.28,.55,.73,.84,.91,.97].map(t=>side(s,z,mix(floor(z),top(z),t))),cap(z,s)]))
+  // The bumper returns wrap over the wings. Turn the sheet metal
+  // under their top edges to keep the sill from cutting through them.
+  strip(cuts.map(z=>{
+   const high=top(z),low=floor(z),end=z<0?f:r
+   const reach=unit((abs(z)-ax-arch-.035)/.064)*unit(abs(z-end)/.065)
+   const [base,level]=z<0?nose.bumper:tail.bar
+   const hem=mix(mix(low,high,.46),level,reach)
+   const ys=[low,mix(low,hem,.12),mix(low,hem,.28),mix(low,hem,.54),
+    ...[.074,.032,.012,0].map(d=>hem-d*min(1,(hem-low)/.205)),
+    ...[.28,.53,.73,.86,.956].map(t=>mix(hem,high,t))]
+   return [...ys.map(h=>{
+    const lip=unit((level-h)/.056)
+    const inset=old&&z>0?.017*unit((h-base+.03)/.035):.057
+    return side(s,z,h,-reach*lip*inset)
+   }),cap(z,s)]
+  }))
   for(const a of [-ax,ax]){
-   const lip=(t,e,o)=>side(s,a-(arch+e)*cos(t),rolling+(arch+e)*sin(t),o)
-   strip(span(0,PI,segments,t=>[lip(t,0,-.035),lip(t,0,.005),lip(t,.009,.012),lip(t,.025,.006),lip(t,.036,-.003)]),glt||omega?charcoal:paint)
-   strip(span(0,PI,segments,t=>[lip(t,0,-.014),lip(t,.002,-.233)]),gap)
-   const inside=(min(spec.frontTrack,spec.rearTrack)-spec.tyre)*.5-.017
-   strip(span(0,PI,segments,t=>[[s*inside,.2,a-arch*cos(t)],[s*inside,rolling+arch*sin(t),a-arch*cos(t)]]),gap)
-   for(const k of sides)strip([[.185,rolling].map(y=>side(s,a+k*arch,y,.003)),[.185,rolling].map(y=>side(s,a+k*(arch+.026),y))],glt||omega?charcoal:paint)
+   // Use every wing station, including the bonnet and quarter samples
+   // between the regular arc stations. Continue both ends to the sill.
+   const lip=cuts.filter(z=>abs(z-a)<=arch+1e-6).map(z=>{
+    const v=(z-a)/arch
+    return [z,floor(z),v,sqrt(max(0,1-v*v))]
+   })
+   for(const y of span(rolling,.185,4).slice(1)){
+    lip.unshift([a-arch,y,-1,0])
+    lip.push([a+arch,y,1,0])
+   }
+   const fold=(e,d)=>lip.map(([z,y,u,v])=>side(s,z+e*u,y+e*v,d))
+   strip([fold(0,-.004),fold(0,.005),fold(.006,.011),fold(.014,.012),
+    fold(.026,.006),fold(.036,-.003)],glt||omega?charcoal:paint)
+   // The liner and its inboard wall meet along a single edge. Fixed
+   // liner depths leave a view of the opposite wing above some tyres.
+   const wall=lip.map(([z,y])=>[s*inside,y,z])
+   strip([fold(0,-.004),wall],gap)
+   strip([wall.slice(4,-4),wall.slice(4,-4).map(([x,,z])=>[x,.185,z])],gap)
   }
-  const moulding=(start,end,y,h,m,out)=>strip(span(start,end,22,z=>[
-   side(s,z,y-h,0),side(s,z,y-h*.68,out),side(s,z,y+h*.69,out),side(s,z,y+h,0)]),m)
+  const moulding=(start,end,y,h,m,out)=>{
+   const section=(z,d)=>[side(s,z,y-h,0),side(s,z,y-h*.68,d),
+    side(s,z,y+h*.69,d),side(s,z,y+h,0)]
+   strip([section(start,-.004),section(start+.004,out*.6),
+    ...span(start+.012,end-.012,22,z=>section(z,out)),
+    section(end-.004,out*.6),section(end,-.004)],m)
+  }
   const d=ax-arch-.032
   moulding(-d,d,.239,omega||benz?.062:.038,cladding,.02)
   if(benz||sierra)moulding(-d,d,.379,sierra?.113:.137,cladding,.014)
@@ -110,14 +146,20 @@ export function winterBody(ctx){
   // The crease continues above the wheel openings, independently of the trim.
   strip(span(f,r-.03,52,z=>[.049,.059,.063,.078].map((d,i)=>side(s,z,min(top(z),band(z))-d,[0,.006,.006,0][i]))))
   const mark=(z,y)=>side(s,z,y,.003)
+  // Follow the waist pressing instead of cutting through the shoulder.
+  const upper=(z,end,h)=>[0,.014,.026,.041,.049,.059,.063,.078,.099].map((dy,i)=>{
+   const t=mix(z,end,dy/(band(z)-h))
+   return side(s,t,band(t)-dy,i===5||i===6?.009:.003)
+  })
+  const jamb=(z,h,x,y)=>span(0,1,7,t=>mark(mix(z,x,t),mix(h,y,t)))
   const start=max(A+.037,-d+.045)
-  seal([mark(start,band(start)),mark(start-.038,.706),mark(start-.027,.32),mark(start+.005,.235)])
-  seal([mark(b,band(b)),mark(b-.012,.673),mark(b-.023,.27),mark(b-.049,.228)])
+  seal([...upper(start,start-.038,.706),...jamb(start-.038,.706,start-.027,.32),mark(start+.005,.235)])
+  seal([...upper(b,b-.012,.673),...jamb(b-.012,.673,b-.023,.27),mark(b-.049,.228)])
   if(door){
    // The door return wraps the front half of the lip. A straight line
    // from the quarter light to the rocker would run through the tyre.
    const corner=arch+.054,angle=Math.acos(unit((ax-door+.045)/corner))
-   seal([mark(door,band(door)),mark(door-.012,band(door)-.13),
+   seal([...upper(door,door-.012,band(door)-.13),mark(door-.012,band(door)-.13),
     ...span(angle,0,9,a=>mark(ax-corner*cos(a),rolling+corner*sin(a))),mark(d-.052,.235)])
   }
   for(const z of door?[b-.134,door-.147]:[b-.135]){
@@ -136,13 +178,12 @@ export function winterBody(ctx){
     pipe(corners,.0024,gap,true)
    }else pipe(span(0,2*PI,24,t=>mark(z+.082*cos(t),y+.074*sin(t))),.0026)
   }
-  // Hinge and door mirror. The glass is set into the back of the cowl.
-  const mz=p.frontGlass[0]+.067,ym=band(mz)+.065,mw=benz&&s===1?.135:.176
-  block(s*(w-.023),ym-.027,mz,.152,.064,.118,mould,.025)
-  block(s*(w+.065),ym,mz,mw,.108,.111,old||glt||sierra?mould:paint,.038)
-  block(s*(w+.065),ym,mz+.046,mw-.013,.091,.021,mould,.009)
-  block(s*(w+.065),ym,mz+.056,mw-.027,.078,.008,wing||alloy,.003)
-  if(!old)block(...side(s,-ax+arch+.105,.693,.008),.012,.032,.073,amber,.006)
+  winterMirror(ctx,s,{start:p.frontGlass[0],sill:band,half,rail,block,strip,pipe,charcoal})
+  if(!old){
+   const z=min(-ax+arch+.105,start-.102)
+   block(...side(s,z,.693,.003),.011,.038,.079,rubber,.005)
+   block(...side(s,z,.693,.01),.01,.03,.069,amber,.005)
+  }
  }
  box(body,0,.253,(rear+front)/2,min(spec.frontTrack,spec.rearTrack)-spec.tyre-.015,.109,spec.length-.78,gap)
  // Bonnet and deck, with raised swages and independent seams.
@@ -267,8 +308,7 @@ export function winterBody(ctx){
  }
  for(const d of sides){
   const P=(u,t)=>windshield(d,u,t)
-  const pane=strip(rows.map(t=>span(-1,1,24,u=>P(u,t))),glass)
-  if(d>0&&!gpu)heatedScreen(pane,rows)
+  strip(rows.map(t=>span(-1,1,24,u=>P(u,t))),glass)
   for(const s of sides){
    pipe(rows.map(t=>P(s,t)),.011,mould)
    pipe(span(-1,1,24,u=>P(u,(s+1)/2)),.009,mould)
@@ -305,13 +345,13 @@ export function winterBody(ctx){
  const headlights=fitFront(ctx,{side,cap,half,top,f,archStart:-ax-arch-.035,cladding,charcoal,silver,steel})
  const coords=fitRear(ctx,{r,side,cap,half,top,windshield,strip,block,pipe,seal,cladding,steel,charcoal})
  body.userData.classicLights={...headlights,...coords}
- if(gpu){
+ {
   const interior=group(body),cloth=std(ascona?0x684231:benz?0x554534:0x2c3036,.94,0)
   interior.userData.cabin=true
   const pad=(x,y,z,l,h,d,m=cloth)=>rounded(interior,x,y,z,l,h,d,m,.048,2)
   pad(0,.469,0,width-.226,.204,2*(ax-arch-.035),gap)
   pad(0,belt-.079,A+.202,width-.235,.195,.438,mould)
-  pad(0,.668,.849,glt?1.145:width-.302,.263,.53)
+  pad(0,.668,.849,2*inside-.01,.263,.53)
   pad(0,shoulder(C)-.08,(1.02+C)/2,width-.254,.116,C-.933,mould)
   for(const s of sides){
    const x=s*(w-.49)
@@ -334,28 +374,118 @@ export function winterBody(ctx){
 
 // Wheel-local coordinates precede tyre scaling. Preserve the real bead seat.
 // Individual spokes curve from the bolt circle into the rolled outer flange.
-export function winterWheel({T,spec,model,wheel,loft,tor,rim,bright,mould,std,mesh,cyl,s,alloy,rubber}){
- const [n,lugs]=shapes[model]?.wheel??[7,5],ev=model===2026,steel=model===1079
- const radius=spec.inches*.0127*.323/spec.rolling,lip=radius+.012
- const brushed=std(steel?0x606068:ev?0x414551:0xb3b7bb,.31,.59,{side:T.DoubleSide})
- const iron=std(0x353641,.38,.57,{side:T.DoubleSide})
- rim(lip,.182,iron);rim(radius-.013,.014,mould,.092)
- rim(radius-.038,.013,alloy,.096);tor(radius-.06,.002,iron,.104)
- tor(lip,.006,bright,.109);tor(radius,.007,brushed,.108)
- const fill=steel?.37:ev?.79:n>=12?.645:.48
+export function winterWheel({T,spec,model,wheel,loft,rim,bright,mould,std,mesh,cyl,s,rubber}){
+ const ev=model===2026,steel=model===1079,merc=model===1201,granada=model===1083
+ const radius=spec.inches*.0127*.323/spec.rolling,lip=radius+.018
+ const metal=std(ev?0x383c46:0xc2c5c7,ev?.44:.32,ev?.28:.59,{side:T.DoubleSide})
+ const recess=std(steel?0x161820:0x23252c,.46,.39,{side:T.DoubleSide})
+ // Spoke count, stud circle (mm), disc and throat radii as fractions
+ // of the bead seat, then angular coverage at root and tip of a spoke.
+ const [n,pcd,base,edge,root,tip]={
+  1036:[18,120,.53,.87,.43,.38],
+  1089:[7,108,.49,.93,.74,.34],
+  360: [8,100,.54,.83,.44,.32],
+  1201:[15,112,.72,.92,.29,.26],
+  1300:[5,110,.53,.88,.87,.49],
+  1079:[4,100,.47,.74,.26,.15],
+  2026:[7,0,.37,1.02,.76,.83],
+  1083:[16,112,.63,.94,.33,.23],
+  960: [18,108,.62,.94,.54,.36]
+ }[model]
+ const a=base*radius,b=edge*radius,step=2*PI/n
+ // All sections run from the centre out. Reverse the angular winding
+ // on the left so that the exterior normals agree on the two wheels.
+ const point=(r,d,t)=>[s*d,r*sin(t),r*cos(t)]
+ const ring=(profile,m=metal,count=36)=>loft(wheel,
+  profile.map(([r,d])=>span(0,2*PI,count,t=>point(r,d,s*t))),m)
+ // The 13-inch rim meets the common tyre carcass at its innermost edge.
+ rim(max(.2,lip-.003),.2,recess)
+ if(ev){
+  // Seven deep grooves cut into an almost closed black aero cover.
+  // The cover hides all fasteners, including the individual bolt recesses.
+  rim(lip-.003,.014,mould,.107)
+  ring([[b-.002,.113],[lip-.006,.116],[lip,.109],[lip-.002,.098]],recess)
+ }else{
+  // Rolled lip, inner well and stepped shoulder around the openings.
+  ring([[b-.003,.1],[b,.116],[b+.004,.116],[radius-.003,.105],
+   [radius+.004,.107],[lip-.007,.115],[lip,.11],[lip-.003,.099]])
+  ring([[lip-.01,.113],[lip-.006,.117],[lip-.003,.114]],bright)
+  if(!merc&&!granada){
+   // A dim annular swept surface behind the openings, inside the barrel.
+   ring([[.075,.101],[.76*radius,.101],[.77*radius,.1]],std(0x515359,.4,.55),28)
+  }
+ }
+ const centre=ev?.129:steel?.108:granada?.124:.119
+ const dish=steel?recess:metal,boss=min(.079,a-.01)
+ // The dish already closes the perimeter. Omit the buried back face.
+ mesh(wheel,new T.CircleGeometry(boss,24),dish,s*centre,0,0).rotation.y=s*PI/2
+ ring([[boss-.002,centre],[boss+.003,centre],[a-.004,ev?.129:steel?.108:.118],
+  [a+.002,ev?.127:steel?.107:.115],[a+.003,.1]],dish)
+ // Fold both edges into the pocket. A spoke joins the dish and the
+ // flange even in the spaces between the circular profile's vertices.
+ function spoke(angle,profile,m=metal){
+  loft(wheel,profile.map(([r,w,d,turn=0])=>{
+   const crown=d-(ev?.005:.003),floor=ev?.112:.099
+   return [[-w-.045,floor],[-w,crown],[-.76*w,d],[0,d+.001],
+    [.76*w,d],[w,crown],[w+.045,floor]].map(([u,x])=>point(r,x,angle+(turn+s*u)*step/2))
+  }),m)
+ }
  for(let j=0;j<n;j++){
-  const a=j*PI*2/n
-  const fan=(r,k,d,shift)=>span(-1,1,5,u=>{
-   const t=a+PI/n*(u*k+shift)
-   return [s*(d-.012*abs(u)**4),r*sin(t),r*cos(t)]
-  })
-  loft(wheel,[fan(.05,.98,.126,0),fan(.082,.96,.123,0),fan(.108,fill+.053,.123,.015),
-   fan(radius-.023,fill,.118,ev?.32:0),fan(radius,fill+.17,.109,ev?.406:0)],brushed)
+  const t=j*step
+  if(ev){
+   spoke(t,[[a-.006,root,.129],[a+.027,.79,.131],[b-.028,.85,.126],[b+.002,tip,.115]])
+  }else if(steel){
+   // Two vents between each pair of bright cross arms on stamped steel.
+   spoke(t,[[.032,.36,.119],[.073,root,.12],[b-.012,tip,.116],[b+.006,.19,.114]])
+   spoke(t+step/2,[[a-.006,.29,.107],[a+.004,.18,.11],[b-.009,.12,.111],[b+.005,.19,.11]],recess)
+  }else{
+   // The 360 uses paired, dog-legged arms. The Omega has very wide
+   // roots and triangular openings. The two saloons use short bridges.
+   const kink=model===360?(j%2?-.22:.22):0
+   spoke(t,[[a-.005,min(1,root+.31),.117,kink],[mix(a,b,.2),root,.12,kink],
+    [mix(a,b,.82),tip,.119],[b+.004,tip+.14,.114]])
+  }
  }
- rim(.077,.022,brushed,.119);rim(.037,.01,iron,.133);tor(.037,.0025,bright,.14)
- for(let i=0;i<lugs;i++){
-  const t=i*2*PI/lugs
-  for(const [d,r,m] of [[.131,.013,iron],[.136,.008,bright]])cyl(wheel,s*d,.056*sin(t),.056*cos(t),r,.008,m,6).rotation.z=PI/2
+ // Cast details on the centre caps. Simple raised strips follow the
+ // axle, avoiding texture lookups and alpha blending at low resolutions.
+ const stroke=(angle,start,end,w,h,d,m=metal,offset=0)=>{
+  const y=sin(angle),z=cos(angle)
+  loft(wheel,[[start,w],[end,h]].map(([r,v])=>[-v,v].map(u=>
+   [s*d,r*y+s*u*z+offset,r*z-s*u*y])),m)
  }
- cyl(wheel,s*.117,radius-.015,0,.004,.026,rubber,8).rotation.z=PI/2
+ if(ev){
+  ring([[.033,.129],[.039,.134],[.046,.134],[.05,.128]],recess,7)
+  cyl(wheel,s*.132,0,0,.04,.007,metal,7).rotation.z=PI/2
+  stroke(PI/2,-.019,.012,.0006,.004,.1365,recess)
+  stroke(PI/2,.01,.015,.017,.02,.1365,recess)
+  return
+ }
+ const lugs=shapes[model].lugs,bolt=pcd*.0005*.323/spec.rolling
+ const boltAt=(t,r,d,h,m,k)=>cyl(wheel,s*d,bolt*sin(t),bolt*cos(t),r,h,m,k).rotation.z=PI/2
+ for(let j=0;j<lugs;j++){
+  const t=(j+.5)*2*PI/lugs
+  boltAt(t,.015,centre,.005,recess,8)
+  boltAt(t,.0095,centre+.004,.007,bright,6)
+  if(merc)boltAt(t+PI/lugs,.004,centre,.004,recess,8)
+ }
+ const cap=steel?.034:granada?.041:.032,face=centre+.011
+ ring([[cap-.005,centre+.009],[cap,centre+.01],[cap+.003,centre+.004],[cap+.004,centre]],bright,20)
+ mesh(wheel,new T.CircleGeometry(cap-.001,20),granada||model===1089?metal:mould,s*(centre+.01),0,0).rotation.y=s*PI/2
+ if(merc){
+  for(let j=0;j<3;j++)stroke(PI/2+2*j*PI/3,0,.032,.004,.0006,face)
+ }else if(model===1036){
+  const blue=std(0x397dba,.37,.31)
+  for(let j=0;j<4;j++)loft(wheel,[.0001,.022].map(r=>
+   span(0,PI/2,4,u=>point(r,face,s*(u+j*PI/2)))),j%2?blue:metal)
+ }else if(model===360||model===960){
+  for(const a of [-.44,.44])stroke(PI/2+a,0,.034,.0028,.004,face,metal,-.016)
+ }else if(steel||model===1300){
+  ring([[.016,face],[.019,face+.001],[.021,face]],metal,20)
+  stroke(.09*s,-.028,.028,.0025,.0025,face+.002)
+ }else{
+  const blue=std(0x1b3754,.37,.3,{side:T.DoubleSide})
+  loft(wheel,[.0001,.025].map(r=>span(0,2*PI,20,t=>[s*face,.43*r*sin(t),r*cos(t)])),blue)
+ }
+ const t=step*.5,r=radius+.001
+ cyl(wheel,s*.116,r*sin(t),r*cos(t),.004,.022,rubber,8).rotation.z=PI/2
 }

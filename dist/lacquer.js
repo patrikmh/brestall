@@ -428,7 +428,17 @@ export function glazing(material,options){
  material.customProgramCacheKey=()=>'glazing'
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,own);varyings(shader)
-  shader.fragmentShader='uniform vec4 rearGrid;\n'+declare+shader.fragmentShader
+  // The screens have been calibrated and fitted by the first compile.
+  // Keep the original optically bowed heater grid on the Volvo shells.
+  const id=body.userData.model,fit=material.userData.screenBounds
+  const screen=fit?.front??[sill,header,.76,.66]
+  const rear=fit?.rear??[sill,header,.76,.65]
+  const winter=winterModels[id],single=id===1201,rearBlade=wagon||id===360||id===1089
+  if(winter&&fit?.rear)own.wireGrid.value=[rear[0],rear[1]-rear[0],0,0]
+  shader.uniforms.frontBounds={value:screen}
+  shader.uniforms.rearBounds={value:rear}
+  shader.uniforms.wipeFit={value:[+single,+!!rearBlade,winter?(id===2026?15:12):14,id===2026?1:0]}
+  shader.fragmentShader='uniform vec4 rearGrid,frontBounds,rearBounds,wipeFit;\n'+declare+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
  float h=localPos.y,along=localPos.z*noseSign,across=abs(localPos.x);
@@ -437,36 +447,44 @@ export function glazing(material,options){
  vec3 fineCrust=texture2D(crustMap,co*4.3).rgb;
  float grain=texture2D(spray,co*1.9).g;
  float speck=texture2D(flecks,co*vec2(1.47,2.9)+.4).r;
- float ends=smoothstep(.3,.5,abs(localNor.z)),rearPane=ends*step(.5,along),windscreen=ends*step(along,.5);
+ // Compare the horizontal components so a shallow hatch still registers
+ // as a rear screen while its tapering quarter windows stay side glass.
+ float ends=smoothstep(.39,.75,abs(localNor.z)/(.0001+abs(localNor.x)+abs(localNor.z)));
+ float rearPane=ends*step(.5,along),windscreen=ends-rearPane;
+ vec4 bounds=mix(frontBounds,rearBounds,step(.5,along));
+ float paneT=clamp((h-bounds.x)/max(.001,bounds.y-bounds.x),0.,1.);
  float edgeBase=mix(.916,.9,stationWagon)-panelDrop;
- float sill=mix(opening.x,mix(.905,.914,earlyCar),rearPane*stationWagon*glassFeatures.y)-panelDrop;
- float top=min(h-sill,opening.y-h);
- float side=mix(1.,mix(.79-.1*clamp((h-.92)*2.2,0.,1.),.76-.11*clamp((h-.92)*2.2,0.,1.),rearPane)-across,ends);
+ float sill=mix(opening.x-panelDrop,bounds.x,ends);
+ float top=min(h-sill,mix(opening.y,bounds.y,ends)-h);
+ float side=mix(1.,mix(bounds.z,bounds.w,paneT)-across,ends);
  float rim=min(top,side);
  // Ice grows in from the seals and thins out over the heated middle.
  float lace=.62*crust.b+.5*fineCrust.b;
  float ice=smoothstep(.0,1.,clamp((.021+.115*(lace-.36)-rim)*17.,0.,1.));
  float haze=.05+.16*smoothstep(.5,.75,lace)*(1.-smoothstep(0.,.27,rim));
- // Two overlapping sweeps on the windscreen, one on the tailgate.
- vec2 a=vec2(localPos.x*noseSign+.12,h-.94)*vec2(1.,1.16),b=vec2(localPos.x*noseSign-.55,h-.94)*vec2(1.,1.16);
- vec2 blade=vec2(localPos.x-.014*earlyCar,(h-edgeBase-mix(.045,-.016,earlyCar))*1.047);
- float sweep=windscreen*min(length(a),length(b))+(1.-windscreen)*length(blade)-mix(mix(.49,.54,earlyCar),.545,windscreen);
- float wiped=max(windscreen,rearPane*stationWagon)*step(sill,h);
+ // Scale the cleared arcs to each screen. The 190 E has a central
+ // blade. The Sierra and 360 also wipe their hatch glass.
+ vec2 uv=vec2(localPos.x*noseSign/bounds.z,paneT*.67);
+ float pairArc=min(length(uv+vec2(.15,.018))-.704,length(uv-vec2(.66,-.018))-.69);
+ float frontArc=mix(pairArc,length(uv+vec2(.012,.036))-.871,wipeFit.x);
+ float backArc=length(uv-vec2(.018*earlyCar,.04))-.72;
+ float sweep=mix(frontArc,backArc,step(.5,along))*bounds.z;
+ float wiped=max(windscreen,rearPane*wipeFit.y)*step(sill,h);
  float line=wiped*(1.-smoothstep(.003,.017,abs(sweep)))*(.35+.65*grain);
  float clean=wiped*(1.-smoothstep(-.012,.004,sweep));
  float dried=(.09+.34*smoothstep(.12,.7,speck)*(1.-.6*rearPane)+.2*(grain-.33))*(1.-.93*clean);
- // The thirteen clear bands grow outward from the heater wires. Average
+ // The clear bands grow outward from the heater wires. Average
  // them when their spacing gets close to a pixel to avoid moire in motion.
  float rise=(h-wireGrid.x)/wireGrid.y;
  float bow=mix(wireGrid.z,wireGrid.w,rise)*across*across*1.72;
  float bend=.034*rise*(1.-rise)*(1.-rise)*(1.-stationWagon)*(1.-earlyCar)*glassFeatures.y;
- float heater=(rise+(bend-bow)/wireGrid.y)*14.;
+ float heater=(rise+(bend-bow)/wireGrid.y)*wipeFit.z;
  float widthAA=fwidth(heater);
  float distanceToWire=abs(fract(heater+.5)-.5);
  float widthHot=patina.z*(.54+.12*grain);
  float blur=.05+.44*widthAA;
  float stripe=1.-smoothstep(widthHot-blur,widthHot+blur,distanceToWire);
- float heatGrid=glassFeatures.x*rearPane*smoothstep(.22,.85,min(heater,14.-heater))*smoothstep(.004,.045,side);
+ float heatGrid=glassFeatures.x*rearPane*smoothstep(.22,.85,min(heater,wipeFit.z-heater))*smoothstep(.004,.045,side);
  float cleared=heatGrid*min(1.,7.*patina.z)*mix(stripe,min(1.,2.*widthHot),smoothstep(.25,.78,widthAA));
  // A rim of crystalline ice survives beside the seals. Snow on sloped
  // screens is heaviest outside the wiper arcs and along the lower edge.
@@ -501,13 +519,13 @@ export function glazing(material,options){
  crystals+=vec3(.248,.003,.001)*glassFeatures.y*rearPane*residue.z*exp(-across*8.-abs(h-mix(.979,edgeBase+.083,stationWagon))*31.);
  float traceWidth=max(.021,fwidth(heater));
  float copper=rearGrid.w*rearPane*(1.-smoothstep(.0,.032+.46*traceWidth,abs(fract(heater+.5)-.5)));
- copper*=step(.5,heater)*step(heater,13.5)*min(1.,.07/traceWidth)*(1.-smoothstep(.43,1.,traceWidth));
+ copper*=step(.5,heater)*step(heater,wipeFit.z-.5)*min(1.,.07/traceWidth)*(1.-smoothstep(.43,1.,traceWidth));
  crystals+=vec3(.23,.005,.002)*rearGrid.w*rearPane*residue.z*exp(-across*10.-abs(h-rearGrid.z)*32.);
  crystals+=copper*vec3(.091,.042,.016);
  cover+=copper*.36*(1.-cover);
  // Darker glass around the load space. Keep the centre brake light visible
  // through the heated pane.
- float cargo=stationWagon*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
+ float cargo=max(stationWagon,wipeFit.w)*max(rearPane,(1.-ends)*smoothstep(.59,1.24,along));
  float tint=mix(.2,.27,rearPane)+.05*(1.-ends)+cargo*(.122+.085*smoothstep(.86,1.28,h));
  gl_FragColor=vec4(crystals+gloss+min(reflectedLight.directSpecular*mix(.13,.4,noon),vec3(.5))*(1.-cover),1.-(1.-tint)*(1.-cover)*(1.-mirror));`)
    .replace('#include <fog_fragment>',`

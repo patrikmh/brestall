@@ -190,6 +190,12 @@ export function cabin({body,group,mesh,loft,tube,rounded,box,cyl,std,canvas,shad
 
  // Merge. Colour is kept per vertex, the weave comes from the material.
  function mergeInterior(inside,into,woven,mesh,std,shade){
+ // The software path batches by material later, preserving seat fabric,
+ // skin and clothing colours without a separate vertex-colour shader.
+ if(!shade){
+  for(const o of [...inside.children])into.add(o)
+  return
+ }
  for(const kind of [true,false]){
   const list=[]
   for(const o of inside.children){
