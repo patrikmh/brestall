@@ -12,7 +12,7 @@ const close=(a,b,name)=>assert.ok(Math.abs(a-b)<.01, name+' '+a+' vs '+b)
 const full=[],warn=console.warn;console.warn=(...a)=>full.push(a.join(' '))
 const attach=m=>m,seat={}
 for(const coarse of [false,true]){
- const cockpit=createCockpit({shade:{attach},around:{attach},climate:{day:{value:1}},coarse})
+ const day={value:1},cockpit=createCockpit({shade:{attach},around:{attach},climate:{day},coarse})
  const cam=new T.PerspectiveCamera(54,16/9,.16,900)
  for(const model of models)for(const [boost,diesel] of [[false,false],[true,false],...model===244||model===245?[[false,true]]:[]]){
   const body=new T.Group();body.userData.model=model;body.userData.spec={}
@@ -24,7 +24,9 @@ for(const coarse of [false,true]){
   const nose=part(-1.6),tail=part(1.6);tail.layers.mask=4
   const name=model+(boost?' turbo':diesel?' diesel':'');words.length=0
   cockpit.enter(body,{color:0x803020,boost,diesel})
-  const {root,needles,slides,lamps,rs,odo,screen,selector,lcd,stalks}=cockpit.current
+  const {root,needles,slides,lamps,rs,odo,screen,selector,lcd,stalks,glass,spill,glow}=cockpit.current
+  assert.ok(glass.material.transparent&&!glass.material.depthWrite&&glass.material.opacity<.1)
+  assert.equal(glass.parent,root)
   assert.equal(nose.layers.mask,0);assert.equal(tail.layers.mask,0)
   assert.equal(body.children.filter(o=>o.userData.source).length,1,name+': only the bonnet is seen through the glass')
   // Nothing may be broken, and the head must have room.
@@ -54,7 +56,8 @@ for(const coarse of [false,true]){
     const clear=(point,label)=>{
      const dir=point.clone().sub(cam.position)
      ray.far=dir.length()-.002;ray.set(cam.position,dir.normalize())
-     const hit=ray.intersectObject(root,true)[0]
+     // Only the new transparent instrument cover may lie in this path.
+     const hit=ray.intersectObject(root,true).find(hit=>hit.object!==glass)
      assert.ok(!hit,name+' '+aspect+' seat view obscures '+label)
     }
     for(const l of lamps.filter(l=>['left','right','blink','high','hand'].includes(l.on))){
@@ -91,6 +94,14 @@ for(const coarse of [false,true]){
    assert.equal(words.includes(radio),modelsWithRadio.includes(model),name+' '+radio)
   }
   cockpit.update(0,state)
+  const daylight=glow.map(m=>m.emissiveIntensity),reflection=glass.material.opacity
+  assert.equal(spill.value.getHex(),0)
+  day.value=0;cockpit.update(0,state)
+  assert.ok(glow.every((m,i)=>m.emissiveIntensity>daylight[i]))
+  assert.ok(spill.value.getHex()>0&&glass.material.opacity<reflection)
+  day.value=1;cockpit.update(0,state)
+  assert.equal(spill.value.getHex(),0)
+  assert.equal(glass.material.opacity,reflection)
   const still=hand('kmh'),band=slides.find(q=>q.read==='kmh'&&q.shape==='band')
   assert.equal(!!band,[544,144,145].includes(model))
   if(band){
@@ -148,3 +159,54 @@ for(const coarse of [false,true]){
 }
 console.warn=warn;assert.deepEqual(full,[],'All that is printed has room on its sheet')
 console.log(`PASS driver's seat in ${models.length} cars, ${Object.values(seat).reduce((a,b)=>Math.min(a,b)).toFixed(2)} m free round the eyes`)
+
+// Revisit one car out of order, then park another long enough for eviction.
+for(const coarse of [true,false]){
+ const cockpit=createCockpit({shade:{attach},around:{attach},climate:{day:{value:1}},coarse})
+ const options={color:0x803020,boost:false,diesel:false}
+ const enter=body=>{cockpit.enter(body,options);return cockpit.current}
+ const [a,b,c,d]=[144,745,850,940].map(model=>{
+  const body=new T.Group();body.userData.model=model
+  if(model===745)body.scale.x=1.75/1.825
+  return body
+ })
+ const nose=new T.Mesh(new T.PlaneGeometry(1,.6).rotateX(-Math.PI/2).translate(0,.8,-1.6),new T.MeshStandardMaterial())
+ b.add(nose)
+ for(const resource of [nose.geometry,nose.material])resource.addEventListener('dispose',()=>assert.fail('The body owns the bonnet'))
+ const first=enter(a),second=enter(b)
+ const cut=b.children.find(o=>o.userData.source===nose)
+ assert.equal(cut.geometry.attributes.position,nose.geometry.attributes.position)
+ let removed=0
+ cut.geometry.addEventListener('dispose',()=>{
+  assert.ok(cut.geometry.index,'Release the private index')
+  assert.deepEqual(Object.keys(cut.geometry.attributes),[],'Leave shared buffers on the body')
+  removed++
+ })
+ const disposals=new Map()
+ second.root.traverse(o=>{
+  for(const item of [o.geometry,o.material,o.material?.map,o.material?.emissiveMap]){
+   if(!item||disposals.has(item))continue
+   disposals.set(item,0)
+   item.addEventListener('dispose',()=>disposals.set(item,disposals.get(item)+1))
+  }
+ })
+ cockpit.update(.25,{kmh:45,rpm:2000,hour:12,wheel:0,km:50,trip:5,cold:-6,snowing:2})
+ assert.equal(enter(a),first)
+ assert.equal(removed,1)
+ if(!coarse)enter(c)
+ assert.equal(second.root.parent,b)
+ enter(d)
+ assert.equal(first.root.parent,a,'Revisiting a car keeps it cached')
+ assert.equal(second.root.parent,null,'The least recently used car gets evicted')
+ for(const count of disposals.values())assert.equal(count,1,'Dispose shared resources once')
+ const back=enter(b)
+ assert.notEqual(back.root,second.root)
+ assert.equal(back.warm,second.warm)
+ assert.equal(back.screen.sweep,second.screen.sweep)
+ cockpit.enter(b,{...options,boost:true})
+ assert.equal(back.root.parent,null)
+ assert.equal(cockpit.current.boost,true)
+ assert.equal(cockpit.current.warm,back.warm)
+ cockpit.leave()
+}
+console.log('PASS cabin cache limits, resource ownership, trim changes and wiper position after eviction')

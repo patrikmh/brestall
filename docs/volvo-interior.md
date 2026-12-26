@@ -1,6 +1,6 @@
 # Förarplatsen i Bre’ställ
 
-[Alla elva kupéer i samma bild](volvo-forarplats.webp) · [Närbilder av instrument och mittpaneler](volvo-reglage.webp) · [Karosser och yttermått](volvo-karosser.md) · [Tidigare underlag för förarplatsen](forarplats.md)
+[Alla elva kupéer i samma bild](volvo-forarplats.webp) · [Närbilder av instrument och mittpaneler](volvo-reglage.webp) · [Dag- och kvällsljus](volvo-instrument.webp) · [Karosser och yttermått](volvo-karosser.md) · [Tidigare underlag för förarplatsen](forarplats.md)
 
 Tryck på **C** eller kameraknappen tills **Förarplats** visas. Nästa läge, **Vid rutan**, flyttar ögonen närmare glaset. Jämför i dagsljus med ratten rakt fram och växla sedan till kväll för att se instrumentbelysningen. Bildbladen bygger på spelets geometri med förenklat ljus och en neutral bakgrund. De återger inte speglar, väder eller väg i realtid.
 
@@ -101,6 +101,16 @@ Sedan och kombi har samma grundpanel inom respektive modellserie. Kombin har ett
 | 940 | [CR-814 i instruktionsboken](https://manuals.plus/m/5453708c51371dc2f5d11c2a7957416177329a3f498c8560ea3e60da6add65d8.pdf#page=20). Knapprader och display skiljer sig från 740. |
 | 850 | [SC-710 i avsnitt 1:25–26](https://volvotips.com/brochures/850/Volvo-850-MY95-US-Canada-owners-manual.pdf) och [närbild av fronten](https://i.ebayimg.com/images/g/w9oAAOSwBh1mTQip/s-l1200.jpg). Dubbel höjd med kassett och display ovanför knapparna. |
 
+## Ratt, instrumentglas och ljus
+
+[Jämför mätarna i dag- och kvällsljus](volvo-instrument.webp). Båda kolumnerna visar 63 km/h. Till höger är helljuset och vänster blinkers tända. Stillbilderna använder en förenklad ljussättning. Reflexerna från parkeringen och det svaga ljuset från mätarna på ratten beräknas i spelet.
+
+**Rattar.** [Originalratten på PV544](https://www.tomsclassics.nl/EN/steering-wheel-with-horn-ring-and-volvo-button-pv544-and-p210-duett-second-hand) visar hur kromet slutar före de svarta fästena i kransen. [144 de Luxe från 1971](https://twopineclassics.nl/images/cars/volvo-144-de-luxe/gallery/resize_IMG_9612.jpg) visar den smala blanka kransen runt den breda mittdynan. Jämför [240 DL från 1986](https://s1.cdn.autoevolution.com/images/news/gallery/this-beige-1986-volvo-240-dl-wagon-shows-just-49k-miles_13.jpg) och [740 GLE från 1988](https://classiccardb.com/uploads/postfotos/1988-volvo-740-gle-wagon-8.jpg). Mittdynorna blir bredare nedtill. Signalplattorna på 240 följer dynans sidor medan knapparna på 740 ligger längs de övre ekrarna. Bilderna från intilliggande årsmodeller ger stöd för formen. 940 och 850 utgår från de redan angivna SRS-bilderna. Tjocklek, tumstöd, skarvar och ekrarnas profil är uppskattade från foton.
+
+**Skalor och visare.** PV och 140 har egna ritade skalsiffror. De höga, smala siffrorna på PV utgår från 1964-fotot. På 140 följer de bredare siffrorna illustrationen i TP 756 på sidan 8. PV har ett mörkrött fält för trippmätarens tiondelar. På de nyare bilarna ligger visaren över en skuggad tavla med en markerad kant runt varje räkneverk. Klockans två visare delar nav. Det svagt välvda instrumentglaset följer samma placering och skala som tavla och visare.
+
+**Färger.** På 240 är de orange visarna hämtade från [ett löst instrument](https://www.ebay.ca/itm/125962103567). Det exemplaret har mph-skala och stor klocka. Spelets mätaruppsättning följer den svenska instruktionsboken. Se [740 GLE](https://collectingcars.com/for-sale/1988-volvo-740-gle) för de röda visarna och [740-broschyren](https://autocatalogarchive.com/wp-content/uploads/2021/06/Volvo-740-1987-NL.pdf#page=12) för belysningen. På 940 kommer den gulgröna tonen från [en kvällsbild](https://sprzedajemy.pl/volvo-940-przemysl-4-6bea9f-nr70017271) och [ett foto av ett upplyst instrument](https://volvoforums.com/forum/volvo-240-740-940-12/lambda-sensor-not-fitted-does-cause-other-sensor-issues-99739/). Jämför [850 med metrisk skala](https://commons.wikimedia.org/wiki/File%3AVolvo850-dashboard.jpg) för visarnas färg i dagsljus. Ljusets styrka, glasets välvning och färgtoner är uppskattade. Varmt ljus i PV och 140 är ett gestaltningsval.
+
 ## Kontroll i spelet
 
 - Kör långsamt från stillastående i PV och 140. Det röda bandet ska börja vid noll. På PV ska märket vid 50 ligga kvar när bandet passerar.
@@ -110,5 +120,7 @@ Sedan och kombi har samma grundpanel inom respektive modellserie. Kombin har ett
 - Tänd helljuset, blinka och dra åt handbromsen. På 140-serien och PV används en gemensam blinkerslampa. Nyare bilar har separata pilar.
 - Byt mellan 244 och 245 och sedan mellan 744 och 745. Rattens diameter ska vara densamma inom varje par även när panelhöjd och klädsel skiljer sig.
 - Välj 850 eller 855 och ändra tiden på dygnet. Klockan under hastighetsmätaren följer tiden. Växla mellan snö och klart väder och kontrollera att torkarna stannar i vila efter sista slaget.
+- Växla mellan dag och kväll. Kontrollera att belysningen på skalorna ökar och att reflexen i täckglaset avtar. Vrid ratten och kontrollera att nav och ekrar följer rattstångens axel.
+- Provkör minst fyra olika bilar. När du återvänder till den första ska temperatur och torkarläge finnas kvar. Spelet behåller högst två kompletta kupéer med mobilinställningen och tre med datorinställningen.
 
 Kör `node tests/cockpit.mjs` för att kontrollera mått, siktlinjer, mätare, klockor, växellägen, torkare och kamerornas frigång. Testet använder verklig modellgeometri och en förenklad rityta. För slutlig kontroll av färg, reflexer och bildfrekvens behövs en körning på målenheten.

@@ -1,4 +1,4 @@
-import {Group} from './three.module.js'
+import {BufferGeometry,Float32BufferAttribute,Group} from './three.module.js'
 import {Kit,scale} from './fittings.js'
 
 // What the driver has in front of him in each of the cars, measured from
@@ -224,31 +224,67 @@ function pedals(k,{y=.44,z,manual=false,metal=false,x=-.37}){
 }
 
 // ── Steering wheels ──
-// The four-legged one of the 240 and the 740: a large pad that is wider at the
-// top, two horn keys and two legs at the bottom.
+// Keep the section and the circumference welded for continuous highlights.
+// Thicken only the inside of the grip near the spokes. The outside diameter
+// and the view through the top of the wheel stay the same as it turns.
+function wheelRim(k,r,grip,{thumb=0,pv=false}={}){
+ const n=pv&&!k.coarse?288:k.coarse?64:112,m=k.coarse?8:12,p=[],faces=[]
+ for(let i=0;i<n;i++){
+  const a=i*2*PI/n,x=cos(a),y=sin(a)
+  const rest=thumb?max(0,1-((y-thumb)/.22)**2)**2:0
+  // Finger grips on the back of the lower half of the PV's hard rim.
+  const finger=pv&&!k.coarse?.0015*(1+cos(72*a))*min(1,max(0,(-y-.2)*10)):0
+  for(let j=0;j<m;j++){
+   const b=j*2*PI/m,u=cos(b),v=sin(b)
+   const radius=r+grip*u-.005*rest*(1-u)
+   p.push(x*radius,y*radius,grip*(1.09+.18*rest)*v-finger*max(0,-v)**3)
+   const h=i*m,l=(i+1)%n*m,t=(j+1)%m
+   faces.push(h+j,l+j,l+t,h+j,l+t,h+t)
+  }
+ }
+ const g=new BufferGeometry()
+ g.setAttribute('position',new Float32BufferAttribute(p,3));g.setIndex(faces);g.computeVertexNormals()
+ k.add(thumb?'soft':'gloss',thumb?0x18191b:0x0a0a0b,g)
+ // The boss stays with the wheel, enclosing the end of the column.
+ if(thumb)k.cyl('hard',0x101214,0,0,-.013,.042,.04,'z',.05)
+}
+
+// A spoke flares into the rim. Each section gives its centre, a vector
+// across it in the wheel plane and its half-depth towards the driver.
+function spoke(k,side,sections,{hard=false,joint}={}){
+ const n=k.coarse?8:12
+ const rows=sections.map(([x,y,z,dx,dy,d])=>range(n+1,i=>{
+  const a=i/n*2*PI
+  return [side*(x+dx*cos(a)),y+dy*cos(a),z+d*sin(a)]
+ }))
+ k.skin(hard?'gloss':'soft',hard?0x0a0a0b:0x191b1d,rows)
+ if(joint!==undefined)k.tube('hard',0x090b0c,rows[joint].slice(0,n/2+1),.001,false,6)
+}
+
+// Four spokes, with separate horn switches on the 240, 740 and 940.
 function padWheel(k,sheet,{r=.187,grip=.0158,badge='VOLVO',airbag=false,verticalKeys=false}){
- k.ring('soft',0x18191b,0,0,0,r,grip)
- // Below the thumbs the rim has a soft swelling on both sides.
- for(const s of [-1,1])k.box('soft',0x18191b,s*(r-.006),.018,0,.02,.052,.026,.009)
- const w=airbag?.089:.084,top=airbag?.062:.056,low=airbag?-.066:-.062
- k.slab('soft',0x191a1d,[[-w,top-.014],[-w+.014,top],[w-.014,top],[w,top-.014],[w-.006,low+.02],[w-.02,low],[-w+.02,low],[-w+.006,low+.02]],.006,.026,.007)
- if(airbag){k.box('hard',0x060708,0,-.012,.0402,2*w-.012,.0016,.0016);k.slab('soft',0x202225,[[-.026,.041],[.026,.041],[.026,.004],[-.026,.004]],.0392,.0012,.0012)
-  sheet.plate(k,40,9,8,p=>{p.fill('#1f2124',0,0,40,9);p.text('VOLVO',20,4.7,6.6,'#3b3e43',{font:serif,weight:700,wide:1.25,dark:true})},0,.0225,.0419)
-  sheet.plate(k,26,6,8,p=>{p.fill('#191a1d',0,0,26,6);p.text('S R S',13,3.2,4.4,'#36393d',{dark:true})},0,-.034,.0398)
+ wheelRim(k,r,grip,{thumb:.23})
+ const w=airbag?.089:verticalKeys?.077:.082,top=airbag?.062:.056,low=airbag?-.066:-.062
+ const outline=[[-w,top-.009],[-w+.009,top],[w-.009,top],[w,top-.009],[w+.012,low+.01],[w+.005,low],[-w-.005,low],[-w-.012,low+.01]]
+ k.slab('soft',0x202124,outline,.006,.026,.007)
+ if(airbag){
+  k.box('hard',0x060708,0,-.012,.0392,2*w+.009,.0016,.0016)
+  k.box('hard',0x101213,0,.0225,.039,.059,.04,.003,.0014)
+  k.box('soft',0x26282a,0,.0225,.04,.056,.037,.003,.0014)
+  sheet.plate(k,40,9,8,p=>p.text('VOLVO',20,4.7,6.6,'#515558',{font:serif,weight:700,wide:1.25,dark:true}),0,.0225,.0419)
+  sheet.plate(k,26,6,8,p=>p.text('S R S',13,3.2,4.4,'#43464a',{dark:true}),0,-.034,.0398)
  }else{
   // TP 2730, drawing 57663. The 240 has full-height horn push
   // strips. On the 740 the push buttons run along the upper spokes.
   for(const s of [-1,1]){
    if(verticalKeys){
-    k.at(s*.079,-.004,.012,0,0,s*.044,()=>{
-     k.box('hard',0x090b0d,0,0,.013,.028,.115,.029,.005)
-     k.box('soft',0x24262a,0,0,.021,.023,.109,.024,.004)
+    k.at(s*.087,-.004,.012,0,0,s*.105,()=>{
+     k.box('hard',0x090b0d,0,0,.013,.031,.123,.029,.005)
+     k.box('soft',0x24262a,0,0,.021,.025,.117,.024,.004)
      k.box('hard',0x33363a,s*.0108,0,.033,.0008,.098,.0008)
     })
    }else{
-    k.tube('hard',0x090a0d,[[s*.069,.053,.036],[s*.066,.048,.0395],[s*.067,-.01,.0395],[s*.068,-.052,.037]],.0016)
-    k.box('hard',0x0b0c0e,s*.119,.041,.016,.051,.028,.018,.004,0,.19*s)
-    k.box('hard',0x282b2e,s*.119,.041,.021,.046,.025,.014,.003,0,.19*s)
+    k.tube('hard',0x090a0d,[[s*.067,.056,.037],[s*.071,.05,.0395],[s*.076,-.01,.0395],[s*.081,-.059,.038]],.0016)
    }
   }
   // The enamel badge sits in a shallow pocket on the lower right.
@@ -257,11 +293,25 @@ function padWheel(k,sheet,{r=.187,grip=.0158,badge='VOLVO',airbag=false,vertical
   else sheet.plate(k,30,9,9,p=>{p.fill('#0a0b0c',0,0,30,9,.8);p.edge('#5a5d60',.5,.5,29,8,.7,.4);p.text('VOLVO',15,4.7,6.4,'#f1f2ee',{font:serif,weight:700,wide:1.2})},.034,-.027,.0409)
  }
  for(const s of [-1,1]){
-  // The horn keys sit in the two upper arms.
-  k.skin('soft',0x18191b,[[s*.078,.05,.026],[s*.112,.044,.018],[s*.15,.043,.006],[s*(r-.004),.05,0]].map(([x,y,z],i)=>range(9,j=>{const a=j/8*2*PI,h=[.02,.0165,.0165,.024][i],d=[.012,.0095,.009,.012][i];return [x,y-.004+h*cos(a),z+d*sin(a)]})))
-  if(airbag)k.box('hard',0x25282c,s*.118,.041,.0215,.04,.027,.012,.004)
-  if(airbag)sheet.plate(k,15,10,8,p=>{p.fill('#25282c',0,0,15,10);p.sign('horn',7.5,5,1.4)},s*.118,.041,.0282)
-  k.skin('soft',0x18191b,[[s*.07,-.045,.02],[s*.072,-.085,.014],[s*.074,-.125,.006],[s*.078,-.168,0]].map(([x,y,z],i)=>range(9,j=>{const a=j/8*2*PI,w=[.024,.019,.021,.03][i];return [x+w*cos(a),y,z+.0105*sin(a)]})))
+  spoke(k,s,[
+   [.076,.04,.021,0,.02,.014],[.099,.04,.016,0,.017,.011],
+   [.145,.04,.006,0,.016,.01],[.158,.04,.004,-.001,.018,.012],
+   [r-.008,.04,.001,-.006,.028,.014]
+  ])
+  if(!verticalKeys){
+   // The bezel, key and relief all follow the slope of the spoke.
+   k.at(s*.124,.04,.011,0,.214*s,0,()=>{
+    k.box('hard',0x090a0c,0,0,.004,.05,.031,.019,.004)
+    k.box('hard',0x292c30,0,0,.011,.044,.025,.011,.003)
+    sheet.plate(k,15,10,8,p=>{if(!p.lit)p.sign('horn',7.5,5,1.35,airbag?'#a1a5a9':'#54575a')},0,0,.0168)
+   })
+  }
+  const x=airbag?.092:verticalKeys?.084:.079
+  spoke(k,s,[
+   [x-.005,-.05,.017,.024,0,.013],[x,-.085,.014,.019,0,.012],
+   [x+.004,-.125,.006,.018,.002,.011],[x+.006,-.144,.003,.021,.007,.012],
+   [x+.007,airbag?-.157:-.163,0,.029,.016,.013]
+  ])
  }
 }
 
@@ -627,14 +677,10 @@ function nine(c){
  k.at(-.365,.79,Z+.05,-.4,0,0,()=>k.box('hard',0x1a1c20,0,-.014,.03,.11,.08,.13,.02))
  c.column({x:-.365,y:.862,z:-.22,tilt:-.24,r:.188,stalk:0x1b1e22,flat:true})
  c.wheel=(q,s)=>{
-  q.slab('soft',0x181a1d,[[-.077,.052],[.077,.052],[.094,-.054],[.086,-.072],[-.086,-.072],[-.094,-.054]],.005,.023,.005)
   padWheel(q,s,{r:.188,airbag:true})
-  q.box('hard',0x0d0e10,0,-.067,.033,.146,.002,.003,.0008)
-  // Lower struts meet the outer ring in a moulded, nearly vertical return.
+  q.box('hard',0x0d0e10,0,-.067,.033,.178,.002,.003,.0008)
   for(const sign of [-1,1]){
-   q.tube('hard',0x111315,[[sign*.079,.049,.035],[sign*.078,.005,.039],[sign*.073,-.048,.037],[sign*.069,-.067,.024]],.00105)
-   q.box('hard',0x101114,sign*.118,.057,.02,.039,.002,.008,.0009)
-   q.box('hard',0x242629,sign*.157,.042,.008,.008,.038,.025,.003,0,0,sign*.21)
+   q.tube('hard',0x111315,[[sign*.084,.054,.035],[sign*.091,.005,.039],[sign*.097,-.048,.037],[sign*.094,-.067,.024]],.00105)
   }
  }
  c.doors({colour:lower,inlay:cloth,style:940,belt:ap.belt,upper:lower})
@@ -729,23 +775,26 @@ function eight(c){
  c.column({x:-.365,y:.838,z:-.22,tilt:-.26,r:.187,stalk:0x15171a})
  c.wheel=(q,s)=>{
   // The SRS pad flares into the four spokes on both sides.
-  q.ring('soft',0x18191b,0,0,0,.187,.0165)
-  // Reinforced thumb rests and the narrow leather joint around the hub.
+  wheelRim(q,.187,.0165,{thumb:.3})
+  // The leather joints follow the flared sections in the moulding.
   for(const sign of [-1,1]){
-   q.ball('soft',0x18191b,sign*.174,.053,0,.016,1.34,1.72,1.04)
-   q.skin('soft',0x1b1d20,[[.061,.012,.021,.038,.012],[.086,.008,.017,.031,.013],[.122,.013,.008,.018,.012],[.164,.018,.004,.014,.013],[.184,.018,0,.022,.014]].map(([x,y,z,h,d])=>range(13,i=>{
-    const a=i/12*PI*2
-    return [sign*x,y+h*cos(a),z+d*sin(a)]
-   })))
-   q.skin('soft',0x1b1d20,[[.057,-.054,.02,.026],[.073,-.089,.013,.018],[.096,-.131,.004,.017],[.11,-.15,0,.023]].map(([x,y,z,w])=>range(13,i=>{
-    const a=i/12*PI*2
-    return [sign*(x+w*cos(a)),y+w*.52*cos(a),z+.012*sin(a)]
-   })))
-   q.tube('hard',0x0e1011,[[sign*.112,.032,.01],[sign*.112,.013,.023],[sign*.112,-.007,.01]],.001)
-   q.tube('hard',0x0e1011,[[sign*.076,-.131,.007],[sign*.092,-.123,.018],[sign*.109,-.114,.008]],.001)
+   spoke(q,sign,[
+    [.068,.01,.021,0,.038,.012],[.099,.008,.017,0,.03,.013],
+    [.122,.013,.008,0,.018,.012],[.15,.016,.005,0,.015,.013],
+    [.164,.017,.003,-.002,.018,.014],[.183,.018,0,-.003,.033,.016]
+   ],{joint:2})
+   spoke(q,sign,[
+    [.064,-.054,.02,.028,.012,.014],[.081,-.089,.013,.022,.01,.013],
+    [.095,-.12,.006,.019,.009,.012],[.105,-.142,.002,.023,.014,.014],
+    [.112,-.147,0,.03,.021,.015]
+   ],{joint:2})
   }
-  q.slab('soft',0x202225,[[-.081,.036],[-.074,.048],[-.05,.053],[0,.055],[.05,.053],[.074,.048],[.081,.036],[.075,-.021],[.079,-.069],[.061,-.085],[.046,-.072],[.023,-.067],[-.023,-.067],[-.046,-.072],[-.061,-.085],[-.079,-.069],[-.075,-.021]],.004,.026,.008)
-  q.box('hard',0x0c0d0e,0,.001,.038,.155,.0015,.0014,.0005)
+  q.slab('soft',0x222528,[
+   [-.095,.032],[-.077,.046],[-.05,.053],[0,.055],[.05,.053],[.077,.046],[.095,.032],
+   [.086,-.021],[.088,-.078],[.068,-.095],[.048,-.079],[.023,-.074],
+   [-.023,-.074],[-.048,-.079],[-.068,-.095],[-.088,-.078],[-.086,-.021]
+  ],.004,.026,.008)
+  q.box('hard',0x0c0d0e,0,-.006,.038,.176,.0015,.0014,.0005)
   q.box('hard',0x101112,0,.026,.039,.056,.021,.005,.002)
   s.plate(q,48,15,8,p=>{
    p.fill('#101112',0,0,48,15);p.edge('#8d9193',.7,.7,46.6,13.6,1.7,.74)
@@ -893,9 +942,12 @@ function early(c){
  c.column({x:-.37,y:.838,z:-.295,tilt:-.55,r:.205,none:true})
  c.wheel=(q,s)=>{
   // Padded two-spoke wheel with a broad, fluted centre and a separate horn ring.
-  q.ring('gloss',0x0a0a0b,0,0,0,.205,.0112)
+  wheelRim(q,.205,.0112)
   const outline=[[-.17,.004],[-.125,.019],[-.055,.03],[0,.033],[.055,.03],[.125,.019],[.17,.004],[.17,-.009],[.12,-.022],[0,-.038],[-.12,-.022],[-.17,-.009]]
-  for(const u of [-1,1])q.tube('gloss',0x0a0a0b,[[u*.13,0,-.009],[u*.166,0,-.004],[u*.204,.008,0]],.014)
+  for(const u of [-1,1])spoke(q,u,[
+   [.13,0,-.007,0,.014,.012],[.166,-.002,-.004,0,.012,.011],
+   [.185,-.003,-.002,0,.011,.01],[.203,.002,0,0,.018,.01]
+  ],{hard:true})
   q.slab('soft',0x191a1c,outline,-.016,.031,.003)
   // Fluted edges wrap the narrowing ends. Set them in front of the
   // bevel of the wheel pad, leaving one uninterrupted cushion inside.
@@ -992,14 +1044,20 @@ function pv(c){
  })
  c.column({x:X,y:.905,z:-.25,tilt:-.50,r:.205,none:true})
  c.wheel=(q,s)=>{
-  q.ring('gloss',0x0a0a0b,0,0,0,.205,.0108);for(let i=0;i<36;i++){const a=PI+.25+i/35*(PI-.5);q.ball('gloss',0x0a0a0b,cos(a)*.205,sin(a)*.205,-.004,.0098,1,1,1)}
+  wheelRim(q,.205,.0108,{pv:true})
   // The upper horn bar follows the sloping sides of the binnacle.
   // Only the lower half of the horn ring is circular.
   for(const u of [-1,1]){
-   const arm=[[.028,.018],[.074,.003],[.15,-.025],[.2,-.038],[.2,-.053],[.148,-.044],[.07,-.026],[.028,-.02]]
+   // The polished facing stops short of the black moulded root.
+   spoke(q,u,[
+    [.031,-.001,-.005,0,.021,.011],[.112,-.028,-.005,0,.014,.011],
+    [.172,-.046,-.002,0,.01,.009],[.185,-.049,-.001,0,.012,.01],
+    [.196,-.05,0,.006,.023,.01]
+   ],{hard:true})
+   const arm=[[.028,.018],[.074,.003],[.15,-.025],[.174,-.033],[.174,-.05],[.148,-.044],[.07,-.026],[.028,-.02]]
    q.slab('metal',0xbfc5c8,arm.map(([x,y])=>[u*x,y]),-.009,.015,.002)
-   q.tube('metal',CHROME,[[u*.041,.012,.008],[u*.111,-.012,.008],[u*.191,-.034,.008]],.00135)
-   q.tube('dull',0x5b6063,[[u*.04,-.003,.007],[u*.111,-.024,.007],[u*.192,-.045,.007]],.0021)
+   q.tube('metal',CHROME,[[u*.041,.012,.008],[u*.111,-.012,.008],[u*.174,-.033,.008]],.00135)
+   q.tube('dull',0x5b6063,[[u*.04,-.003,.007],[u*.111,-.024,.007],[u*.174,-.041,.008]],.0021)
   }
   const arch=[[-.147,-.028,.011],[-.147,.034,.012],[-.14,.056,.012],[-.06,.098,.011],[-.022,.112,.011],[.022,.112,.011],[.06,.098,.011],[.14,.056,.012],[.147,.034,.012],[.147,-.028,.011]]
   q.tube('metal',CHROME,[...arch,...range(15,i=>{

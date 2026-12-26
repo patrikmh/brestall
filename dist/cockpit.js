@@ -1,5 +1,6 @@
 import * as T from './three.module.js'
 import {Kit,Sheet,scale} from './fittings.js'
+import {mergeGeometries} from './geometry.js'
 import {nineties} from './nineties.js'
 import {boards,square,serif} from './dashboards.js'
 
@@ -64,17 +65,33 @@ function aperture(ap,sx){
 export function createCockpit({shade,around,climate,coarse=false}){
  const built=new Map()
  let on=null,near=0,look=0,leanX=0,leanZ=0,nod=0,hiddenParts=[],outside=[]
- // Light comes in through all the windows and bounces about between the seats.
- // The measure for the outside of the car finds it darker here than it is.
- const dress=m=>{
-  shade.attach(m);const compile=m.onBeforeCompile,key=m.customProgramCacheKey.call(m)
-  m.onBeforeCompile=(s,r)=>{compile.call(m,s,r);s.fragmentShader=s.fragmentShader
-   .replace('reflectedLight.indirectDiffuse*=fillIn;','reflectedLight.indirectDiffuse*=mix(fillIn,vec3(1.),.52+.12*fieldNormal.y);')
-   .replace('reflectedLight.indirectSpecular*=openRay;','reflectedLight.indirectSpecular*=mix(openRay,1.,.22);')}
-  m.customProgramCacheKey=()=>'cockpit-'+key
- }
-
  function make(model,body,{color,boost,diesel}){
+  // Incandescent bulbs behind filters. The tint is a visual approximation,
+  // not a colour measurement. Keep the indicator and high-beam lenses separate.
+  const early=model<200||model===544,two=model===244||model===245,eight=model===850||model===855
+  const filter=new T.Color(model===544?0xffdaa1:early?0xffe6ba:two?0xd4eee2:eight?0xc1ebcb:model>=940?0xeaf0c6:0xcbefd9)
+  const spill={value:new T.Color()},centre={value:new T.Vector3()}
+  function dress(m){
+   shade.attach(m)
+   const compile=m.onBeforeCompile,key=m.customProgramCacheKey.call(m)
+   m.onBeforeCompile=(s,r)=>{
+    compile.call(m,s,r)
+    Object.assign(s.uniforms,{dialLight:spill,dialCentre:centre})
+    // The occlusion pass already knows the surface point and normal in
+    // body space. The narrow patch of reflected light stays with the wheel
+    // in a slide, and only touches surfaces facing the instruments.
+    s.fragmentShader='uniform vec3 dialLight,dialCentre;\n'+s.fragmentShader
+     .replace('reflectedLight.indirectDiffuse*=fillIn;',`
+      reflectedLight.indirectDiffuse*=mix(fillIn,vec3(1.),.52+.12*fieldNormal.y);
+      vec3 toDials=dialCentre-(intoField*vec4(shadeWorld,1.)).xyz;
+      vec3 d=toDials*vec3(3.8,6.6,4.1);
+      float falloff=max(0.,1.-.21*dot(d,d));
+      float toward=max(dot(fieldNormal,toDials)*inversesqrt(.005+dot(toDials,toDials)),0.);
+      reflectedLight.indirectDiffuse+=dialLight*diffuseColor.rgb*(falloff*falloff)*(.1+toward);`)
+     .replace('reflectedLight.indirectSpecular*=openRay;','reflectedLight.indirectSpecular*=mix(openRay,1.,.22);')
+   }
+   m.customProgramCacheKey=()=>'cockpit-'+key
+  }
   const root=new T.Group(),kit=new Kit({coarse,dress}),sheet=coarse?new Sheet(1536,1536,.75):new Sheet(2048,2048),sx=body.scale.x,ap=aperture(openings[model],sx),trim=trims[model]
   const needles=[],lamps=[],slides=[],glow=[],[w0,y0,zs0,zc0]=ap.low,[w1,y1,zs1,zc1]=ap.high
   root.userData.cockpit=true
@@ -94,9 +111,61 @@ export function createCockpit({shade,around,climate,coarse=false}){
    lamps.push({on:on_,g:small.plates.pop()})
   }
   const needle=(k,o)=>needles.push({color:ORANGE,wide:.0017,tail:.006,hub:.006,z:.0022,...o,at:k.frame.clone().multiply(new T.Matrix4().makeTranslation(o.x??0,o.y??0,o.z??.0022))})
-  const counter=(k,read,digits,w,h,x,y,z,o={})=>{odo.list??=[];odo.list.push({read,digits,w,h,o,last:null,room:odo.plate(k,w,h,5,p=>drums(p,0,digits,w,h,o),x,y,z)})}
+  const counter=(k,read,digits,w,h,x,y,z,o={})=>{o.red=model===544&&o.tenths;odo.list??=[];odo.list.push({read,digits,w,h,o,last:null,room:odo.plate(k,w,h,5,p=>drums(p,0,digits,w,h,o),x,y,z)})}
+  // Form the clear cover in the plate's coordinate system so that it
+  // follows the instrument binnacle, including its non-unit scale.
+  let glass
+  const lens=(k,w,h,x,y,z)=>{
+   const pv=model===544
+   centre.value.set(x,y,z).applyMatrix4(k.frame)
+   const g=new T.PlaneGeometry(w/1000,h/1000,coarse?10:20,6),p=g.attributes.position
+   for(let i=0;i<p.count;i++){
+    const u=p.getX(i)*2000/w,v=p.getY(i)*2000/h
+    const inset=pv?.065*(v+1):.015*abs(v)**6
+    const arch=eight?.016*abs(u)**6:model>=940?.021*abs(u)**4:0
+    const crown=(early?.0007:.0025)*(1-u*u)+.0007*(1-v*v)
+    p.setXYZ(i,x+p.getX(i)*(1-inset),y+p.getY(i)-arch*(v+1)*.5,z+(pv?.003:early?.0045:.007)+crown)
+   }
+   g.computeVertexNormals();g.applyMatrix4(k.frame)
+   // Sample the same surroundings as the side mirrors. The glass is
+   // recessed under a hood, so its reflection must remain very faint.
+   const m=around.attach(new T.MeshStandardMaterial({color:0xb2c2d1,metalness:.91,
+    roughness:early?.17:.235,envMapIntensity:.46,transparent:true,opacity:.08,depthWrite:false}))
+   glass=new T.Mesh(g,m);glass.layers.set(1);glass.userData.noBatch=true
+   root.add(glass)
+  }
   const face=(p,x,y,r,tone='#17191c')=>{p.disc('#050607',x,y,r+.8);p.disc(tone,x,y,r)}
   const lit='#f1f2ec'
+  // Light from the windscreen catches the bottom of the moulded lip.
+  // Bake its shadow into the daytime face, outside the luminous print.
+  function dial(p,x,y,r,tone){
+   face(p,x,y,r,tone)
+   if(p.lit)return
+   const shadow=p.c.createLinearGradient(0,y-r,0,y+r)
+   shadow.addColorStop(0,'rgba(0,0,0,.46)')
+   shadow.addColorStop(.55,'rgba(0,0,0,.15)')
+   shadow.addColorStop(1,'rgba(0,0,0,.02)')
+   const width=r*.026
+   p.c.save()
+   for(let i=0;i<5;i++){
+    p.c.globalAlpha=(1-i/5)**2
+    p.rim(shadow,x,y,r-(i+.5)*width,width+.14)
+   }
+   p.c.restore()
+   const lip=p.c.createLinearGradient(0,y-r,0,y+r)
+   lip.addColorStop(0,'#08090a')
+   lip.addColorStop(.62,'#25272a')
+   lip.addColorStop(1,'#515355')
+   p.rim(lip,x,y,r-.8,.58)
+  }
+  // The number wheels run behind a stamped opening, with a bright
+  // lower bevel and a narrow shadow gap all the way around the drums.
+  function windowRim(p,x,y,w,h,bright=false){
+   const u=x-w/2,v=y-h/2
+   p.fall(bright?'#232321':'#060708',bright?'#b4b1a3':'#515457',u-.8,v-.8,w+1.6,h+1.6,1)
+   p.fill('#030405',u,v,w,h,.55)
+   p.line(bright?'#e1ddc8':'#616468',[u+.8,v+h+.24,u+w-.8,v+h+.24],.36)
+  }
   // Soft shadow from the hood and a faint reflection along the upper
   // edge. Bake these into the day plate, leaving the lamp mask alone.
   function cover(p,w,h){
@@ -108,6 +177,25 @@ export function createCockpit({shade,around,climate,coarse=false}){
    g.addColorStop(.53,'rgba(166,202,219,0)')
    g.addColorStop(1,'rgba(0,0,0,.12)')
    c.fillStyle=g;c.fillRect(0,0,w,h)
+  }
+
+  // Both band instruments use rectangular numerals. Keep the broad
+  // TP 756 lettering and tall PV lettering independent of system fonts.
+  function bandNumber(p,value,x,y,pv=false){
+   const stroke=pv?1.29:1.12,w=pv?3.7:4.15,h=pv?8.2:3.85,pitch=pv?6.25:6.17
+   const digits=String(value),ink=pv?'#f3efdc':lit
+   const shapes={
+    0:[0,0,1,0,1,1,0,1,0,0],
+    1:[.26,.17,.73,0,.73,1],
+    2:pv?[0,.22,0,0,1,0,1,.34,0,.76,0,1,1,1]:[0,0,1,0,1,.49,0,.49,0,1,1,1],
+    4:[.8,1,.8,0,.62,0,0,.62,0,.69,1.14,.69],
+    6:[1,0,0,0,0,1,1,1,1,.47,0,.47],
+    8:[0,.48,1,.48,1,1,0,1,0,0,1,0,1,.48]
+   }
+   for(let i=0;i<digits.length;i++){
+    const u=x+(i-(digits.length-1)/2)*pitch-w/2
+    p.ink(ink,shapes[digits[i]].map((v,j)=>j%2?y+(v-.5)*h:u+v*w),stroke)
+   }
   }
 
   const c={k:kit,sheet,ap,charged:boost,diesel,model,cloth:trim.cloth,lower:trim.lower,upper:trim.upper,vinyl:trim.vinyl,carpet:trim.carpet,paint:color,paintHex:new T.Color(color).getHexString(),
@@ -133,15 +221,15 @@ export function createCockpit({shade,around,climate,coarse=false}){
     kit.box('hard',0x08090a,0,.7,Z-.09,1.3,.42,.06)
    },
    clock(k,r,{plain}){
-    const R=r*1000;sheet.plate(k,2*R,2*R,9,p=>{face(p,R,R,R);scale(p,R,R,R,{from:0,to:360,low:0,high:12,step:1,every:3,say:v=>v===0?'':v,ink:lit,size:R*.23,number:.74,skip:v=>v===0,thick:.7,thin:.6,long:.12,short:.17});p.text('12',R,R-R*.74,R*.23,lit);if(!plain)p.text('VDO',R,R*1.42,R*.1,'#b8bab4')},0,0,0)
+    const R=r*1000;sheet.plate(k,2*R,2*R,9,p=>{dial(p,R,R,R);scale(p,R,R,R,{from:0,to:360,low:0,high:12,step:1,every:3,say:v=>v===0?'':v,ink:lit,size:R*.23,number:.74,skip:v=>v===0,thick:.7,thin:.6,long:.12,short:.17});p.text('12',R,R-R*.74,R*.23,lit);if(!plain)p.text('VDO',R,R*1.42,R*.1,'#b8bab4')},0,0,0)
     needle(k,{read:'hours',from:0,to:360,low:0,high:12,len:r*.55,wide:.0022});needle(k,{read:'minutes',from:0,to:360,low:0,high:60,len:r*.86,z:.0032})
    },
    boost(k,r){
-    const R=r*1000;sheet.plate(k,2*R,2*R,9,p=>{face(p,R,R,R,'#121416');p.arc('#7d8a90',R,R,R*.84,-125,-40,R*.1);p.arc('#f0a03c',R,R,R*.84,-40,62,R*.1);p.arc('#ef3b2a',R,R,R*.84,62,125,R*.1);scale(p,R,R,R,{from:-125,to:125,low:-.5,high:1.5,step:.25,every:.5,say:v=>v===.5?'0,5':v===1.5?'1,5':v===-.5?'-0,5':String(v),ink:lit,size:R*.19,number:.5,out:.78,long:.12,short:.07});p.text('TURBO',R,R*1.5,R*.17,lit);p.text('bar',R,R*1.72,R*.14,'#b9bcb6')},0,0,0)
+    const R=r*1000;sheet.plate(k,2*R,2*R,9,p=>{dial(p,R,R,R,'#121416');p.arc('#7d8a90',R,R,R*.84,-125,-40,R*.1);p.arc('#f0a03c',R,R,R*.84,-40,62,R*.1);p.arc('#ef3b2a',R,R,R*.84,62,125,R*.1);scale(p,R,R,R,{from:-125,to:125,low:-.5,high:1.5,step:.25,every:.5,say:v=>v===.5?'0,5':v===1.5?'1,5':v===-.5?'-0,5':String(v),ink:lit,size:R*.19,number:.5,out:.78,long:.12,short:.07});p.text('TURBO',R,R*1.5,R*.17,lit);p.text('bar',R,R*1.72,R*.14,'#b9bcb6')},0,0,0)
     needle(k,{read:'bar',from:-125,to:125,low:-.5,high:1.5,len:r*.8})
    },
    outside(k,r){
-    const R=r*1000;sheet.plate(k,2*R,2*R,9,p=>{face(p,R,R,R,'#121416');scale(p,R,R,R,{from:-120,to:120,low:-30,high:50,step:5,every:20,mid:10,say:v=>v+10===0?'':v,ink:lit,size:R*.24,number:.62,long:.15});p.text('°C',R,R*1.55,R*.24,lit)},0,0,0)
+    const R=r*1000;sheet.plate(k,2*R,2*R,9,p=>{dial(p,R,R,R,'#121416');scale(p,R,R,R,{from:-120,to:120,low:-30,high:50,step:5,every:20,mid:10,say:v=>v+10===0?'':v,ink:lit,size:R*.24,number:.62,long:.15});p.text('°C',R,R*1.55,R*.24,lit)},0,0,0)
     needle(k,{read:'cold',from:-120,to:120,low:-30,high:50,len:r*.78})
    },
    // One arrow per aperture, on a dark mask when the bulb is off.
@@ -159,6 +247,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
     // TP 2730 pp. 6–8. The tachometer and the auxiliary clock are the
     // paired option. Speed and distance are on the central instrument.
     const X=-.3615,Y=.893,x=163,y=65,d=94
+    lens(k,320,131,-.365,.895,z)
     const at=(u,v)=>[X+(u-167)/1000,Y+(71-v)/1000,z+.0008]
     const put=(o,u,v)=>{const [x,y]=at(u,v);needle(k,{...o,x,y,z:z+.0035})}
     const windows=[-106,-85,-64,-43,-22,0,22,47,78,104,125]
@@ -167,29 +256,28 @@ export function createCockpit({shade,around,climate,coarse=false}){
      p.edge('#070809',2,2,w-4,h-4,2,2)
      p.fill('#101214',7,6,w-14,10,1)
      for(const [a,r] of [[x-d,40],[x,50],[x+d,40]]){
-      face(p,a,y,r,'#141619')
-      p.rim('#313437',a,y,r-.75,.4)
-      for(const s of [-1,1])p.disc('#08090a',a+13*s,y,1.5).disc('#333538',a+13*s,y,1)
+      dial(p,a,y,r,'#141619')
+      for(const s of [-1,1]){
+       const u=a+13*s
+       p.disc('#08090a',u,y,1.55).disc('#36383c',u,y,1.12)
+       p.line('#0a0b0c',[u-.66,y+.49,u+.66,y-.49],.38)
+      }
      }
      const red=diesel?5000:6000,lo=-126,hi=115,start=mix(lo,hi,red/7000)
-     p.arc(lit,x-d,y,29.2,start,hi,5.6)
-     p.arc('#db4021',x-d,y,29.2,start+1,hi-1,4.3)
-     p.ink(lit,[...p.spot(x-d,y,27,(start+hi)/2),...p.spot(x-d,y,32,(start+hi)/2)],.5)
-     scale(p,x-d,y,40,{from:lo,to:hi,low:0,high:7000,step:500,every:1000,say:v=>v/1000,ink:lit,size:7.4,number:.86,out:.76,long:.14,short:.094,skip:v=>v>=red})
+     p.arc('#e44526',x-d,y,27.7,start,hi,5.5)
+     scale(p,x-d,y,40,{from:lo,to:hi,low:0,high:7000,step:500,every:1000,say:v=>v/1000,ink:lit,size:7.9,number:.854,out:.759,long:.14,short:.094,wide:.88,thick:1.04,thin:.65,skip:v=>v>=red})
      p.text('1/min x 1000',x-d,y+27,3.6,lit)
-     scale(p,x,y,50,{from:-137,to:137,low:20,high:200,step:10,every:20,ink:lit,size:7.8,number:.865,out:.765,long:.128,short:.084,wide:.92})
+     scale(p,x,y,50,{from:-137,to:137,low:20,high:200,step:10,every:20,ink:lit,size:8.45,number:.865,out:.756,long:.128,short:.084,wide:.8,thick:1.05,thin:.67})
      p.text('K 6091',x,y+34,3.7,lit)
      p.text('km/h',x,y+40,5.1,lit)
-     for(const [v,width] of [[y-12,46],[y+14,33]]){
-      p.fill('#050606',x-width/2,v-5,width,10,.6)
-      p.line('#494b4c',[x-width/2,v+5,x+width/2,v+5],.65)
-     }
+     windowRim(p,x,y-12,46,9.7)
+     windowRim(p,x,y+14,32,8.9)
      const cx=x+d
      for(const s of [-1,1]){
       const a=s*90-26,b=s*90+26
       p.arc(lit,cx,y,33,a,b,6.2)
       p.arc('#090b0c',cx,y,33,a+1,b-1,4.8)
-      p.arc('#ef431e',cx,y,33,b-(s<0?9:8),b-1,4.8)
+      p.arc('#ef431e',cx,y,33,b-(s<0?11:10),b-1,4.8)
       p.sign(s<0?'temp':'pump',cx+s*16,y-20,1.25,lit)
       p.solid(p.lit?'#000':'#25282a',[x+s*48,23,x+s*54,23,x+s*54,21,x+s*60,25,x+s*54,29,x+s*54,27,x+s*48,27])
      }
@@ -236,6 +324,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
    },
    gauges700(k,z){
     const X=-.362,Y=.888
+    lens(k,408,132,X,Y,z)
     sheet.plate(k,412,136,4.9,(p,w,h)=>{
      p.fall('#1d2024','#111315',0,0,w,h,2)
      p.edge('#090a0c',1,1,w-2,h-2,2,1.6)
@@ -244,26 +333,27 @@ export function createCockpit({shade,around,climate,coarse=false}){
      // MY87 GLE in the Volvo sales brochure, p.14. The clock has
      // only four numerals and the tachometer sits on the right.
      for(const [u,r] of [[-86,38],[0,45],[86,38]]){
-      face(p,x+u,y,r,'#15181b')
-      p.rim('#34363a',x+u,y,r-.7,.6)
+      dial(p,x+u,y,r,'#15181b')
      }
      const ivory=p.lit?'#a5ebce':lit
      scale(p,x-86,y,37,{from:30,to:360,low:1,high:12,step:1,every:3,say:v=>v||12,skip:v=>v%3===0,ink:ivory,size:7.4,number:.795,short:.15,thin:.8,wide:1.1})
-     scale(p,x,y,45,{from:-134,to:136,low:20,high:220,step:10,every:20,ink:ivory,size:7.35,number:.855,out:.73,long:.14,short:.1,thick:.8,thin:.6,wide:1.12});p.ink('#ff3a2c',[...p.spot(x,y,32.8,-134+30*1.35),...p.spot(x,y,28,-134+30*1.35)],1)
-     p.text('km/h',x,y+36.5,5.5,ivory,t);p.fill('#060708',x-18.5,y-16,37,7.4,.6);p.fill('#060708',x-11,y+8.5,29,7.4,.6)
+     scale(p,x,y,45,{from:-134,to:136,low:20,high:220,step:10,every:20,ink:ivory,size:7.65,number:.85,out:.704,long:.13,short:.085,thick:1,thin:.6,wide:.94});p.ink('#ff3a2c',[...p.spot(x,y,31.7,-134+30*1.35),...p.spot(x,y,27.5,-134+30*1.35)],1)
+     p.text('km/h',x,y+36.5,5.5,ivory,t)
+     windowRim(p,x,y-12.3,37,7.4)
+     windowRim(p,x+3.5,y+12.2,29,7.4)
      p.arc('#e63729',x+86,y,26,mix(-120.5,121.5,6/7),121.5,4.4)
      scale(p,x+86,y,38,{from:-120.5,to:121.5,low:0,high:7,step:.5,every:1,ink:ivory,size:7.2,number:.85,out:.68,long:.15,short:.12,wide:1.12});p.text('1/min×1000',x+86,y+26,4,ivory,t)
      // Fuel below on the left, coolant on the right; the air outside, or boost, above.
      for(const [u,name] of [[31,'pump'],[w-31,'temp']]){
-      face(p,u,91,27,'#181b1e')
-      p.rim('#303236',u,91,26.6,.6)
+      dial(p,u,91,27,'#181b1e')
       p.arc(ivory,u,105,24,-52,52,1)
       for(const a of [-52,0,52])p.ink(ivory,[...p.spot(u,105,26,a),...p.spot(u,105,22.3,a)],1)
       p.arc('#ff3a2c',u,105,24,name==='pump'?-52:43,name==='pump'?-43:52,3.6)
       p.sign(name,u+(name==='pump'?12:-12),104,1.12,ivory)
      }
      if(!boost){
-      p.fill('#0e1215',9,18,44,23,2).edge('#393d40',10,19,42,21,2)
+      windowRim(p,31,29,44,23)
+      p.fall('#060b08','#17251b',10,19,42,21,1)
       p.text('-6 °C',31,29,9.2,'#86ce91',{font:square,weight:700})
      }
      p.fill('#17191b',w-54,8,46,44,2)
@@ -306,12 +396,15 @@ export function createCockpit({shade,around,climate,coarse=false}){
     // MY95 instrument drawing 1:2. The two small gauges sit lower than
     // the clock and tach, both of which share the speedometer centreline.
     const Y=.893,at=(u,v)=>[X+(u-206)/1000,Y+(71-v)/1000,z+.0006]
+    lens(k,408,138,X,Y,z)
     const put=(o,u,v)=>{const [x,y]=at(u,v);needle(k,{...o,x,y,z:z+.0035})}
+    const cells=[[0,'start','engine','#ffa02e'],[6,'start','battery','#ff3b2c'],[7,'start','oil','#ff3b2c'],
+     [8,'high','beam','#4aa2ff'],[10,'hand','hand','#ff3b2c'],[15,'belt','belt','#ff3b2c']]
     sheet.plate(k,412,142,4.9,(p,w,h)=>{
      const lit=p.lit?'#d7e8ad':'#f1f2ec'
      p.fall('#151619','#27292b',0,0,w,h,2)
      for(const [u,v,r] of [[30,88,18.5],[94,68,41],[206,68,55],[318,68,41],[382,88,18.5]]){
-      face(p,u,v,r,'#202225');p.rim('#34373a',u,v,r-1,.45)
+      dial(p,u,v,r,'#202225')
      }
      // A flat chord at the foot of the speedometer leaves the warning strip clear.
      p.fall('#222426','#252729',166,109,80,14.5)
@@ -321,13 +414,12 @@ export function createCockpit({shade,around,climate,coarse=false}){
       if(i%3)p.ink(lit,[...p.spot(94,68,37,i*30),...p.spot(94,68,30,i*30)],.86)
       else p.text(String(i),...p.spot(94,68,34,i*30),8.4,lit,{weight:500})
      }
-     scale(p,206,68,55,{from:-133,to:133,low:0,high:240,step:10,every:20,mid:10,ink:lit,size:7.6,number:.847,out:.715,long:.15,short:.065,thick:1,thin:.55,weight:500})
+     scale(p,206,68,55,{from:-133,to:133,low:0,high:240,step:10,every:20,mid:10,ink:lit,size:8.05,number:.847,out:.71,long:.15,short:.065,thick:1,thin:.66,weight:500,wide:.95})
      const fifty=mix(-133,133,50/240)
      p.ink('#fa4433',[...p.spot(206,68,40,fifty),...p.spot(206,68,33,fifty)],1.1)
      p.text('km/h',206,101,5.3,lit,{weight:500})
-     for(const [v,width] of [[49,37],[86,32]]){
-      p.edge('#424449',206-width/2,v-4,width,8,.6,.55);p.fill('#050607',206-width/2,v-4,width,8,.6)
-     }
+     windowRim(p,206,49,37,8)
+     windowRim(p,206,86,32,8)
      p.arc('#ee372b',318,68,28,mix(-120,120,6/7),120,2.6)
      scale(p,318,68,41,{from:-120,to:120,low:0,high:7,step:.5,every:1,ink:lit,size:8.1,number:.84,out:.68,long:.16,short:.09,wide:1.05,weight:500})
      p.text('×1000 r/min',318,91,4.3,lit)
@@ -338,7 +430,9 @@ export function createCockpit({shade,around,climate,coarse=false}){
       p.sign(name,u+(name==='pump'?11:-11),94,1.05,lit)
      }
      p.fall('#0c0d0f','#191b1c',39,122,334,16,1)
-     for(let i=0;i<16;i++)p.fill('#191b1d',40+i*20.8,123,19.9,14,1)
+     for(let i=0;i<16;i++)p.fall('#131417','#1e2022',40+i*20.8,123,19.9,14,1)
+     if(!p.lit)for(const [i,,name] of cells)
+      p.sign(name,50+i*20.8,130,1.5,'#404246')
      for(const s of [-1,1])p.solid(p.lit?'#000':'#13181a',[206+s*56,24,206+s*63,24,206+s*63,20,206+s*70,27,206+s*63,34,206+s*63,30,206+s*56,30])
      cover(p,w,h)
     },X,Y,z)
@@ -361,23 +455,25 @@ export function createCockpit({shade,around,climate,coarse=false}){
      k.cyl('hard',0x24272a,0,0,.012,.0042,.004)
      k.cyl('dull',0x8a8f92,0,0,.014,.0017,.001)
     })
-    const cell=(i,on_,name,color)=>lamp(k,on_,name,color,...at(50+i*20.8,130),18,12)
-    cell(0,'start','engine','#ffa02e');cell(6,'start','battery','#ff3b2c');cell(7,'start','oil','#ff3b2c')
-    cell(8,'high','beam','#4aa2ff');cell(10,'hand','hand','#ff3b2c');cell(15,'belt','belt','#ff3b2c')
+    for(const [i,on_,name,color] of cells)lamp(k,on_,name,color,...at(50+i*20.8,130),18,12)
     for(const s of [-1,1])lamp(k,s<0?'left':'right','turn','#42e07c',...at(206+s*63,27),14,12)
    },
    gauges850(k,z,X){
     // VDO metric cluster. The upper distance drum and the eight on the
     // tach distinguish this unit from the contemporary Yazaki version.
     const Y=.866,at=(u,v)=>[X+(u-178)/1000,Y-.015+(81-v)/1000,z+.0006]
+    lens(k,352,152,X,Y-.015,z)
     const put=(o,u,v)=>{const [x,y]=at(u,v);needle(k,{...o,x,y,z:z+.0035})}
     const hood=[[-.18,-.073],[-.18,.01],[-.175,.031],[-.147,.059],[-.132,.066],[-.105,.069],[0,.07],[.105,.069],[.132,.066],[.147,.059],[.175,.031],[.18,.01],[.18,-.073]]
     k.skin('hard',0x101215,[[0,0],[.014,.006],[.023,.009],[.027,.013]].map(([d,h])=>
      hood.map(([u,v])=>[X+u*(1+d),Y+v+h,z+d])))
+    const cells=[[18,125.5,'start','oil','#ff3b2c'],[34,125.5,'start','battery','#ff3b2c'],
+     [18,137.5,'hand','hand','#ff3b2c'],[50,137.5,'belt','belt','#ff3b2c'],
+     [274,125.5,'high','beam','#4aa2ff'],[306,137.5,'start','engine','#ffa02e']]
     sheet.plate(k,356,162,4.9,(p,w,h)=>{
      p.fall('#16181a','#232529',0,0,w,h,3);const x=178
      for(const [u,v,r] of [[81,72,40],[178,64,52],[278,72,40]]){
-      face(p,u,v,r,'#1e2023');p.rim('#35383a',u,v,r-1,.4)
+      dial(p,u,v,r,'#1e2023')
      }
      // The three apertures in the VDO mask have level, flat lower edges.
      for(const [u,v,r] of [[81,72,40],[178,64,52],[278,72,40]]){
@@ -385,24 +481,23 @@ export function createCockpit({shade,around,climate,coarse=false}){
       p.fall('#1e2023','#202226',u-span-1,104,2*span+2,13)
       p.line('#0a0c0e',[u-span,104,u+span,104],1.1)
      }
-     scale(p,x,64,52,{from:-131,to:130,low:0,high:240,step:10,every:20,ink:lit,size:7.2,number:.74,out:.966,long:.103,short:.086,thick:1,thin:.66,weight:500})
+     scale(p,x,64,52,{from:-131,to:130,low:0,high:240,step:10,every:20,ink:lit,size:7.6,number:.731,out:.96,long:.111,short:.078,thick:1.08,thin:.65,weight:500,wide:.92})
      p.text('km/h',x,96,4.7,lit)
-     for(const [v,d] of [[51,31],[78,27]]){
-      p.edge('#484a4c',x-d/2,v-3.5,d,7,.45,.54);p.fill('#050607',x-d/2,v-3.5,d,7,.45)
-     }
+     windowRim(p,x,51,31,7)
+     windowRim(p,x,78,27,7)
      const a=v=>mix(-122,121,v/8)
      for(let v=6.3;v<7;v+=.18)p.arc('#ff3a24',278,72,36.5,a(v),a(v+.1),3.7)
      p.arc('#ff3a24',278,72,36.5,a(7),a(8),3.7)
      scale(p,278,72,40,{from:-122,to:121,low:0,high:8,step:.5,every:1,ink:lit,size:7.8,number:.74,out:.965,long:.125,short:.094,weight:500})
      p.text('×1000 r/min',278,96,4.1,lit)
      // These pointers swing outwards. Normal temperature is at 3 o'clock.
-     p.arc(lit,68,73,19.5,-130,-60,.8)
+     p.arc(lit,68,73,18.75,-130,-60,.8)
      for(const [i,v] of [10,30,50,70].entries()){
       const b=-130+i*70/3
-      p.ink(lit,[...p.spot(68,73,21.5,b),...p.spot(68,73,18.3,b)],.8)
-      p.text(String(v),...p.spot(68,73,24.1,b),5.3,lit)
+      p.ink(lit,[...p.spot(68,73,20.15,b),...p.spot(68,73,17.4,b)],.8)
+      p.text(String(v),...p.spot(68,73,22.95,b),5.1,lit,{wide:.81,weight:500})
      }
-     p.arc('#f43f29',68,73,19.5,-130,-124,2.1)
+     p.arc('#f43f29',68,73,18.75,-130,-124,2.1)
      p.arc(lit,94,73,22,55,125,.8)
      for(const a of [55,125])p.ink(lit,[...p.spot(94,73,24,a),...p.spot(94,73,20,a)],.9)
      p.arc('#ff3a24',94,73,22,55,64,2.6)
@@ -412,11 +507,14 @@ export function createCockpit({shade,around,climate,coarse=false}){
      p.edge('#0b0c0d',x-69,118,148,26,3,.8)
      p.fill('#191c1e',x-40,121,82,17,1.3);p.edge('#0a0b0c',x-40,121,82,17,1.3,.65)
      p.sign('sun',x+51,130,.92,lit);p.disc('#73342d',x+58,130,1.75)
-     p.fill('#10120c',x-15,122,32,15,1);p.text('h',x-54,127,5.4,lit);p.text('m',x-54,136,5.4,lit);for(const v of [127,136])p.disc('#08090a',x-61,v,2.2)
+     windowRim(p,x+1,129.5,32,15)
+     p.text('h',x-54,127,5.4,lit);p.text('m',x-54,136,5.4,lit);for(const v of [127,136])p.disc('#08090a',x-61,v,2.2)
      for(const u of [10,266]){
       p.fill('#111214',u,119,80,25,1.6)
-      for(let j=0;j<10;j++)p.fill('#191a1d',u+.8+(j%5)*15.8,j<5?120:132,15,11.1,1)
+      for(let j=0;j<10;j++)p.fall('#141618','#1d1f22',u+.8+(j%5)*15.8,j<5?120:132,15,11.1,1)
      }
+     if(!p.lit)for(const [u,v,,name] of cells)
+      p.sign(name,u,v,1.24,'#383a3d')
      for(const s of [-1,1])p.solid(p.lit?'#000':'#121619',[x+s*49,32,x+s*55,32,x+s*55,29,x+s*61,35,x+s*55,41,x+s*55,38,x+s*49,38])
      cover(p,w,h)
     },X,Y-.015,z)
@@ -439,38 +537,38 @@ export function createCockpit({shade,around,climate,coarse=false}){
     put({read:'fuel',from:-130,to:-60,low:0,high:1,len:.0195,hub:.005},68,73)
     put({read:'temp',from:125,to:55,low:0,high:1,len:.0215,hub:.005},94,73)
     counter(k,'km',6,29,5.8,...at(178,51));counter(k,'trip',4,25,5.8,...at(178,78),{tenths:true})
-    const cell=(u,v,on_,name,color)=>lamp(k,on_,name,color,...at(u,v),15,10)
-    cell(18,125.5,'start','oil','#ff3b2c');cell(34,125.5,'start','battery','#ff3b2c')
-    cell(18,137.5,'hand','hand','#ff3b2c');cell(50,137.5,'belt','belt','#ff3b2c')
-    cell(274,125.5,'high','beam','#4aa2ff');cell(306,137.5,'start','engine','#ffa02e')
+    for(const [u,v,on_,name,color] of cells)lamp(k,on_,name,color,...at(u,v),15,10)
     for(const s of [-1,1])lamp(k,s<0?'left':'right','turn','#42e07c',...at(178+s*55,35),12,10)
    },
    // Both generations use a band. The separate white arrow on the 140
    // marks a speed chosen by the driver, not the car's current speed.
    ribbon140(k,X){
     const at=(u,v)=>[X+(u-144)/1000,.004+(48-v)/1000,.002]
-    const u=v=>15+v*1.18,warning=u(110)
+    const u=v=>19+v*1.12,warning=u(110)
+    lens(k,282,93,X,.004,.0014)
     k.box('hard',0x090a0b,X,.004,-.004,.294,.1,.01,.004)
     k.box('metal',0xb6b7b4,X,.046,.002,.285,.0015,.002)
     sheet.plate(k,288,96,7,(p,w,h)=>{
      p.fall('#242526','#0c0d0f',0,0,w,h,3)
      p.fall('#060708','#2c2e31',12,12,264,30,1)
-     p.fill('#08090a',14,32,241,10)
+     p.fall('#040506','#16171a',18,32,228,10)
+     p.line('#666865',[18,42,246,42],.42)
      p.edge('#343538',12,12,264,30,1,.55)
      p.fill('#0a0a0a',15,89,258,4)
      p.line('#929595',[14,91,274,91],1.2)
      for(let v=20;v<=200;v+=10){
       p.ink(lit,[u(v),26,u(v),v%20?29.6:31],v%20?.72:1.28)
-      if(v%20===0)p.text(String(v),u(v),20.4,8.3,lit,{font:square,wide:1.35,weight:800})
+      if(v%20===0)bandNumber(p,v,u(v),20.4)
      }
      p.text('KM/H',265,37,4.3,lit,{font:square,wide:1.2})
      p.fall('#070809','#222427',13,43,262,10)
      for(let j=0;j<5;j++)p.line('#363739',[14,44+j*1.8,274,44+j*1.8],.45)
      for(const [x,t] of [[21,'TANK'],[65,'TEMP']]){
       const fuel=t==='TANK'
-      p.fill('#060708',x,56,36,16,1)
+      windowRim(p,x+18,64,36,16)
       p.ink('#287950',[x+3,63,x+33,63],3.6)
       p.ink('#b2382b',fuel?[x+3,63,x+9,63]:[x+28,63,x+33,63],3.6)
+      if(!fuel)for(let j=28;j<=31;j+=1.3)p.ink('#eeb8a1',[x+j,64.7,x+j+1.9,61.3],.38)
       p.ink(lit,[x+3,61,x+33,61,x+33,65,x+3,65],.38,true)
       for(const j of fuel?[9,21]:[9,28])p.ink(lit,[x+j,61,x+j,65],.46)
       p.text(t,x+18,68.7,4.3,lit,{font:square,wide:1.22})
@@ -478,8 +576,9 @@ export function createCockpit({shade,around,climate,coarse=false}){
      }
      p.fall('#4e4e4c','#161819',189,55,81,17,1)
      p.edge('#07080a',189,55,81,17,1,.8)
-     p.fill('#030405',111,76,66,13,1)
-     p.edge('#444649',111,76,66,13,1,.45)
+     windowRim(p,211,63.5,40.5,10.6)
+     windowRim(p,252,63.5,29.5,10.6)
+     windowRim(p,144,82.5,66,13)
      ;[...'PRNDL'].forEach((t,i)=>p.text(t,118+i*13,82.5,7.1,lit,{font:square}))
      cover(p,w,h)
     },X,.004,.0014)
@@ -505,34 +604,40 @@ export function createCockpit({shade,around,climate,coarse=false}){
    },
    // PV544, chromed surround and cast shelf between the two levels.
    ribbonPV(k,X,Y){
-    const at=(u,v)=>[X+(u-144)/1000,Y+(38-v)/1000,.0017],u=v=>35+v*1.09
+    const at=(u,v)=>[X+(u-144)/1000,Y+(38-v)/1000,.0017],u=v=>45+v*1.05
+    lens(k,235,29,X,Y+.0205,.0008)
     sheet.plate(k,288,76,7,p=>{
      const metal=[35,0,253,0,282,76,6,76],glass=[40,3,248,3,262,32,26,32]
      p.solid(p.lit?'#000':'#72716b',metal)
      p.solid(p.lit?'#000':'#101114',glass)
      p.line('#393934',[...glass,40,3],1.4)
      p.line('#bbbcb6',[26,33,262,33],.8)
-     p.fill('#050607',34,23,208,8)
-     p.text('VDO',44,19,4.2,lit,{wide:1.2,font:square});p.text('km/h',248,26,5,lit,{font:square})
+     p.fall('#030405','#1c1b19',44,23,193,8)
+     const ivory='#f3efdc'
+     p.text('VDO',38,26.5,3.8,ivory,{wide:1.18,font:square})
+     p.text('km/h',248,26.5,4.9,ivory,{font:square})
      // The red triangle stays between 40 and 60 even at rest. Only the
      // horizontal ribbon moves (1964 Swedish cluster close-up).
      const limit=u(50)
      p.solid('#e35436',[limit-3.5,4,limit+3.5,4,limit,15])
      for(let v=20;v<=180;v+=10){
-      p.ink(lit,[u(v),17,u(v),v%20?20.3:21.8],v%20?1:1.9)
-      if(v%20===0)p.text(String(v),u(v),10.6,12.2,'#f3efdc',{wide:.83,weight:700,font:square})
+      p.ink(ivory,[u(v),17,u(v),v%20?20.3:21.8],v%20?1:1.9)
+      if(v%20===0)bandNumber(p,v,u(v),10.6,true)
      }
      for(const [x,t] of [[16,'TEMP'],[234,'BENSIN']]){
       const temp=t==='TEMP'
-      p.solid(p.lit?'#000':'#101214',temp?[x+4,49,x+38,49,x+36,66,x-2,66]:[x,49,x+34,49,x+40,66,x+2,66])
+      const bezel=temp?[x+4,49,x+38,49,x+36,66,x-2,66]:[x,49,x+34,49,x+40,66,x+2,66]
+      p.line('#ccc8b7',bezel,1.5,true)
+      p.solid(p.lit?'#000':'#101214',bezel)
+      p.line('#34332e',bezel.slice(0,4),1.1)
       p.text(t,x+19,62.7,4.4,lit)
       for(const [j,label] of temp?[[7,'K'],[31,'V']]:[[6,'T'],[19,'½'],[32,'F']])
        p.text(label,x+j,51.9,3.6,lit,{font:square})
-      p.ink('#328153',[x+6,56.5,x+32,56.5],3.7)
+      p.ink('#669665',[x+6,56.5,x+32,56.5],3.7)
       p.ink('#c6c19d',temp?[x+26,56.5,x+32,56.5]:[x+6,56.5,x+12,56.5],3.7)
       for(const j of [12,19,26])p.ink(lit,[x+j,54.8,x+j,58.2],.55)
      }
-     for(const x of [104,184]){p.fill('#08090a',x-19,50,38,15,1);p.edge('#444441',x-19,50,38,15,1,.7)}
+     for(const x of [104,184])windowRim(p,x,57.5,37,14,true)
      if(!p.lit){
       p.solid('rgba(158,183,196,.09)',[40,3,248,3,253,13,35,13])
       p.line('#cdcabc',[26,33,262,33],.8)
@@ -774,7 +879,9 @@ export function createCockpit({shade,around,climate,coarse=false}){
    const o=new T.Mesh(g,print.material)
    o.layers.set(1);o.userData.noBatch=true;lever.add(o)
   }
-  odo.build(root,glow,dress)
+  const drumsPanel=odo.build(root,glow,dress)
+  for(const panel of [print,drumsPanel])panel.material.emissive.copy(filter)
+  drumsPanel.material.userData.drum=true
   if(kit.selector){
    const {frame,handle}=kit.selector,base=new T.Group()
    frame.decompose(base.position,base.quaternion,base.scale)
@@ -791,15 +898,36 @@ export function createCockpit({shade,around,climate,coarse=false}){
   const diameter=sizes(model)[0]/1000
   const bounds=new T.Box3().setFromObject(rs,true)
   rs.scale.setScalar(diameter/(bounds.max.x-bounds.min.x))
-  // Hands and pointers.
-  const bright=new T.MeshStandardMaterial({color:ORANGE,emissive:ORANGE,emissiveIntensity:.3,roughness:.5});glow.push(bright);bright.userData.hand=true
-  const black=new T.MeshStandardMaterial({color:0x1a1c1e,roughness:.5}),band=new T.MeshStandardMaterial({color:0xb3201a,emissive:0xb3201a,emissiveIntensity:.2,roughness:.6});glow.push(band);band.userData.hand=true
+  // A translucent pointer with a bright spine and a dark counterweight.
+  // Bake both and the hub into one mesh per hand to keep draw counts low.
+  const paint=early?0xf9e6c6:two?0xff5225:eight?0xff6952:0xff4025
+  const bright=new T.MeshStandardMaterial({color:paint,emissive:paint,roughness:.48})
+  const band=new T.MeshStandardMaterial({color:0xba271d,emissive:0xb92316,roughness:.62,vertexColors:true})
+  const hands=new T.MeshStandardMaterial({vertexColors:true,roughness:.42})
+  hands.emissive.set(0xffffff)
+  // Use the vertex colours for the lamp mask too. Black hubs and
+  // counterweights must not glow when only the blade is illuminated.
+  hands.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',
+   '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vColor.rgb*smoothstep(.04,.5,vColor.r);')}
+  for(const m of [bright,band,hands]){m.userData.hand=true;glow.push(m)}
   const add=(g,m,p)=>{const o=new T.Mesh(g,m);o.layers.set(1);o.userData.noBatch=true;p.add(o);return o}
   for(const n of needles){
    n.group=new T.Group();n.at.decompose(n.group.position,n.group.quaternion,n.group.scale);n.arm=new T.Group();n.group.add(n.arm);root.add(n.group)
-   const s=new T.Shape([new T.Vector2(-n.wide*.62,-n.tail),new T.Vector2(n.wide*.62,-n.tail),new T.Vector2(n.wide*.3,n.len),new T.Vector2(-n.wide*.3,n.len)])
-   add(new T.ExtrudeGeometry(s,{depth:.0007,bevelEnabled:false}),bright,n.arm)
-   if(n.hub)add(new T.CylinderGeometry(n.hub*.9,n.hub,.0034,20).rotateX(PI/2),black,n.group).position.z=-.0006
+   const hand=n.read==='hours',minute=n.read==='minutes'
+   // Two clock hands, one central cap. Put the minute hand above the hour.
+   if(minute)n.arm.position.z=.001
+   const q=new Kit({coarse}),w=n.wide,L=n.len,b=max(-n.tail,0)
+   q.slab('hard',paint,[[-w*.57,b],[w*.57,b],[w*.29,L],[-w*.29,L]],0,.00048,.00012)
+   q.slab('hard',eight?0xff9f86:0xff8a59,[[-w*.18,b],[w*.18,b],[w*.09,L-.0008],[-w*.09,L-.0008]],.0006,.00008,0)
+   if(n.tail>0)q.box('hard',0x222326,0,-n.tail*.5,0,w*1.52,n.tail,.0012)
+   if(n.hub&&!hand){
+    const r=n.hub
+    q.cyl('hard',0x0b0c0d,0,0,-.00015,r,.0021,'z',r*.98,24)
+    q.cyl('hard',0x393a3a,0,0,.00115,r*.98,.0005,'z',r*.85,24)
+    q.cyl('hard',0x181a1b,0,0,.00152,r*.85,.00025,'z',r*.79,24)
+    if(!two)q.cyl('hard',0x343737,0,0,.00175,r*.19,.00024,'z',r*.15,12)
+   }
+   add(mergeGeometries(q.parts.get('hard')),hands,n.arm)
   }
   for(const s of slides){
    s.group=new T.Group();s.at.decompose(s.group.position,s.group.quaternion,s.group.scale);root.add(s.group)
@@ -807,15 +935,18 @@ export function createCockpit({shade,around,climate,coarse=false}){
     s.mesh=add(new T.PlaneGeometry(.0014,.011),bright,s.group)
     s.mesh.position.set(0,s.y,.0034)
    }else{
-    s.mesh=add(new T.PlaneGeometry(1,.0075),band,s.group)
+    const g=new T.PlaneGeometry(1,.0075,1,5),colors=[]
+    for(const light of [.49,1.28,1.1,.98,.85,.39])for(let i=0;i<2;i++)colors.push(light,light,light)
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    s.mesh=add(g,band,s.group)
     s.mesh.position.set(0,s.y-.0095,.0026)
    }
   }
   small.settle();const shine=new T.MeshBasicMaterial({map:small.maps[0],color:0xffffff,alphaTest:.5,toneMapped:false})
   for(const l of lamps){l.mesh=add(l.g,shine,root);l.mesh.position.set(0,0,0);l.mesh.visible=false}
-  const screen=glazing(root,model,ap,c)
+  const screen=glazing(root,model,ap,c,dress)
   root.visible=false;body.add(root)
-  return {root,rs,stalks,warm:.02,needles,slides,lamps,odo,lcd,glow,screen,ap,body,model,color,boost,diesel,selector:kit.selector}
+  return {root,rs,stalks,filter,spill,glass,warm:.02,needles,slides,lamps,odo,lcd,glow,screen,ap,body,model,color,boost,diesel,selector:kit.selector}
  }
 
  // ── What surrounds the driver ──
@@ -888,7 +1019,7 @@ export function createCockpit({shade,around,climate,coarse=false}){
  }
 
  // ── The glass: snow that the wipers don't reach, and the tinted strip ──
- function glazing(root,model,ap,c){
+ function glazing(root,model,ap,c,dress){
   const [w0,y0,zs0,zc0]=ap.low,[w1,y1,zs1,zc1]=ap.high,nx=24,ny=10,p=[],uv=[],f=[]
   const point=(u,v,lift=0)=>{const w=mix(w0,w1,v),bow=sin(v*PI)*.012;return [u*w,mix(y0,y1,v)+lift*.6,mix(mix(zc0,zc1,v),mix(zs0,zs1,v),u*u)-.012-bow-lift]}
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){p.push(...point(i/nx*2-1,j/ny));uv.push(i/nx,j/ny);if(i&&j){const a=j*(nx+1)+i;f.push(a-nx-2,a-nx-1,a,a-nx-2,a,a-1)}}
@@ -968,13 +1099,50 @@ export function createCockpit({shade,around,climate,coarse=false}){
   o.geometry.setIndex(new T.BufferAttribute(at.count>65535?new Uint32Array(keep):new Uint16Array(keep),1));o.frustumCulled=false
   return o
  }
- const follow=o=>{const g=o.userData.source.geometry;if(o.userData.last===g)return;o.userData.last=g;for(const [k,a] of Object.entries(g.attributes))o.geometry.setAttribute(k,a)}
+ const detachShared=g=>{for(const name of Object.keys(g.attributes))g.deleteAttribute(name)}
+ function follow(o){
+  const g=o.userData.source.geometry
+  if(o.userData.last===g)return
+  detachShared(o.geometry)
+  o.userData.last=g
+  for(const [k,a] of Object.entries(g.attributes))o.geometry.setAttribute(k,a)
+ }
+ // Keep a few recent cabins. The full day and night atlases alone take
+ // tens of MiB per car. Only the two readings need to outlive a cabin.
+ const capacity=coarse?2:3,parked=new WeakMap()
+ function evict(it){
+  built.delete(it.body.uuid)
+  parked.set(it.body,{warm:it.warm,sweep:it.screen.sweep})
+  it.root.removeFromParent()
+  // The stalks share the dashboard material. The tint and snow use one
+  // windscreen mesh. The environment and its textures belong to the scene.
+  const owned=new Set()
+  it.root.traverse(o=>{
+   if(o.geometry)owned.add(o.geometry)
+   if(o.material){
+    owned.add(o.material)
+    if(o.material.map)owned.add(o.material.map)
+    if(o.material.emissiveMap)owned.add(o.material.emissiveMap)
+   }
+  })
+  for(const resource of owned)resource.dispose()
+ }
  function enter(body,options){
   const model=body.userData.model,key=body.uuid;let it=built.get(key)
-  if(it&&(it.color!==options.color&&model===544||it.boost!==options.boost||it.diesel!==options.diesel)){leave();it.root.removeFromParent();it.root.traverse(o=>{o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.emissiveMap?.dispose();o.material.dispose()}});built.delete(key);it=null}
-  if(on&&on!==it)leave()
-  if(!it){it=make(model,body,options);built.set(key,it)}
-  if(on===it)return
+  if(it&&(it.color!==options.color&&model===544||it.boost!==options.boost||it.diesel!==options.diesel)){
+   if(on===it)leave()
+   evict(it);it=null
+  }
+  if(it&&on===it)return
+  if(on)leave()
+  if(it)built.delete(key) // Move to the end of the access order.
+  else{
+   if(built.size>=capacity)evict(built.values().next().value)
+   it=make(model,body,options)
+   const state=parked.get(body)
+   if(state){it.warm=state.warm;it.screen.sweep=state.sweep}
+  }
+  built.set(key,it)
   on=it;look=leanX=leanZ=nod=0;it.root.visible=true
   const raw=openings[model],half=raw.side[0]+.004
   for(const o of [...body.children]){
@@ -987,7 +1155,9 @@ export function createCockpit({shade,around,climate,coarse=false}){
  function leave(){
   if(!on)return
   on.root.visible=false;for(const [o,mask] of hiddenParts)o.layers.mask=mask
-  for(const o of outside){o.removeFromParent();o.geometry.index=null}
+  // Trimmed geometry owns its index and GPU bindings only. Detach the
+  // body's vertex buffers first so Three.js won't free those as well.
+  for(const o of outside){o.removeFromParent();detachShared(o.geometry);o.geometry.dispose()}
   hiddenParts=[];outside=[];on=null
  }
 
@@ -1031,7 +1201,10 @@ export function createCockpit({shade,around,climate,coarse=false}){
   const flags={hand:s.hand,high:s.high,left:s.flash<0,right:s.flash>0,blink:!!s.flash,start:s.rpm<350,belt:false}
   for(const l of on.lamps)l.mesh.visible=!!flags[l.on]
   for(const d of on.odo.list)d.write(d.read==='km'?floor(s.km):floor(s.trip*10))
-  const dark=1-climate.day.value;for(const m of on.glow)m.emissiveIntensity=m.userData.hand?.22+.75*dark:.04+.92*dark
+  const dark=1-clamp(climate.day.value)
+  on.glass.material.opacity=mix(.086,.033,dark)
+  on.spill.value.copy(on.filter).multiplyScalar(.34*dark)
+  for(const m of on.glow)m.emissiveIntensity=m.userData.hand?.13+.61*dark:m.userData.drum?.025+.51*dark:.015+.7*dark
   on.screen.snow.material.opacity=s.snowing?1:.72
   // The wipers go for as long as it snows, and always finish the stroke.
   const screen=on.screen
@@ -1078,7 +1251,18 @@ function digitalTime(p,minute){
  p.c.fillStyle=ink;for(const y of [4.1,7.8])p.c.fillRect(14.5,y,1.1,1.1)
 }
 // Drums with digits, the last one light on dark when it counts tenths.
-function drums(p,value,digits,w,h,{tenths}={}){
+function drums(p,value,digits,w,h,{tenths,red}={}){
  const t=String(max(0,value)%10**digits).padStart(digits,'0'),d=w/digits;p.fill('#040506',0,0,w,h)
- for(let i=0;i<digits;i++){const last=tenths&&i===digits-1;p.fall(last?'#c9cbc4':'#17181a',last?'#8f918b':'#060708',i*d+.25,.3,d-.5,h-.6,.3);p.text(t[i],(i+.5)*d,h/2,h*.82,last?'#17181a':'#f0f1ea',{weight:600})}
+ for(let i=0;i<digits;i++){
+  const last=tenths&&i===digits-1,pale=last&&!red,x=i*d+.25
+  const ink=pale?'#17181a':'#f0f1ea'
+  if(p.lit&&last){
+   p.c.fillStyle=red?'#64211a':'#cacbc3';p.c.fillRect(x,.3,d-.5,h-.6)
+  }
+  p.fall(pale?'#dddcd5':last?'#93362d':'#1f2224',pale?'#aaa99e':last?'#5c160e':'#07080a',x,.3,d-.5,h-.6,.3)
+  p.text(t[i],(i+.5)*d,h*.5,h*.78,ink,{weight:600})
+  // Narrow lips of the cutout cast a shadow across the curved drums.
+  p.fall('#0009','#0000',x,.3,d-.5,h*.27)
+  p.fall('#0000','#000a',x,h*.72,d-.5,h*.27)
+ }
 }
