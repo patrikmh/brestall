@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 46 är spelklar i `dist/`. Den har ett eget chassi för varje bil och trimnivå, olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 47 är spelklar i `dist/`. Den samlar tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -21,6 +21,17 @@ Varje bil kör nu efter sin egen hjulbas, spårvidd, fjädring, sina däck och b
 - **Busbygge** – sänkt och hård med svetsad diff. Den trycker rakt fram på lätt gas och vill ha gas för att vrida. 850 och 855 får en hård bakaxel i stället.
 
 [Se siffrorna för varje bil, före och efter, och vad som är uppskattat](docs/chassin.md).
+
+## Förarplatsen i version 46
+
+[Se alla elva förarplatser](docs/forarplats-v46.webp) och [vilka bilder de bygger på](docs/forarplats.md). Tryck på C eller kameraknappen för att byta vinkel.
+
+- **Förarplats** – hela instrumentbrädan, ratten, dörren och backspegeln.
+- **Vid rutan** – nära vindrutan, med mer av vägen. Spelets egna instrument visas också.
+- **Instrumenten** – hastighet, varv, klocka, vägmätare, laddtryck och lampor följer bilen. De lyser i mörker.
+- **Ratten och torkarna** – ratten följer styrningen. Torkarna går när det snöar.
+
+Förarplatsen kräver WebGL 2.
 
 ## Underlag i version 44
 
@@ -144,6 +155,20 @@ Bilarna har kvar sina mått och märken men har fått nya ytor och lyktor:
 
 Speglingarna och lyktorna kräver WebGL 2. Värdena för gasen finns i `answer` i `chassis.js`. Kör `node tests/throttle.mjs` när du har ändrat något där, och `node tests/finish.mjs` efter ändringar i ytor, skarvar eller speglingar.
 
+## Skador på omgivningen i version 46
+
+[Se skadorna](docs/skador-v46.webp). Bilderna är tagna i spelet efter en krock i runt 50 km/h.
+
+- **Inget att flyta igenom** – vägräcken, pollare vid lastkajen, båten vid sjön, soptunnorna vid macken, kioskens disk, timmerstöden och staketens ändar syntes men saknade hinder. Nu stoppar de bilen. I ett hörn mellan två saker trycks bilen ut från båda.
+- **Lyktstolpar, pollare och flaggstänger** – lutar mer ju hårdare du kör på dem. Gatlyktan blinkar till, och efter en hård smäll slocknar den och marken under blir mörk. De höga masterna rör sig bara lite.
+- **Hus, lastbilar och maskiner** – plåt veckas, sten spricker och flisas och trä splittras. Lacken från din bil sitter kvar, och skrapar du längs en vägg blir det en lång rand.
+- **Räcken** – bågnar där du träffar och står kvar böjda.
+- **Staket** – knäcks mellan två störar i mer än cirka 12 km/h. Slanorna flyger och lägger sig i snön.
+- **Träd** – tunna träd faller åt sidan. De höga skakar, tappar snön och får barken avriven. Buskar och småträd böjer sig under bilen, bromsar den lite och reser sig aldrig helt.
+- **Helljuset** – når längre, är starkare och tänder reflexer på längre håll.
+
+Startar du om blir allt helt igen.
+
 ## Krockar, snögubbar och kägelbana i version 36
 
 [Se krockarna, kägelbanan och bucklorna](docs/krockar-v36.webp). Bilderna är tagna i spelets mobilläge.
@@ -152,7 +177,7 @@ Nästan allt löst på banan går nu att köra sönder, och bilen får märken a
 
 - **Bilen** – plåten bucklas där den träffas. En stolpe lämnar en djup grop och en vägg trycker in hela fronten. Lyktor går sönder och slocknar, stötfångare och backspeglar kan lossna och kylaren kan börja koka. Står du still efter en krock går kameran runt och visar skadan.
 - **Studs och snurr** – en smäll på hörnet snurrar bilen, och tar den bara i en stolpe med kanten glider den förbi med sladd. Väggar tar emot hårt, snöhögar och häckar mjukt.
-- **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Kameran går då över taket, så att du ser bilen. Hus, lastbilar, lyktstolpar och träd står kvar, men träden tappar snön.
+- **Löst på banan** – kundvagnar, skyltar, snöpinnar, bänkar, bord, lastpallar och avspärrningar välter eller flyger i väg. Väderskydden för kundvagnar rasar om du kör in i dem i mer än 18 km/h. Kameran går då över taket, så att du ser bilen. Hus, lastbilar och höga träd står kvar, men får märken.
 - **Parkerade bilar** – knuffas undan, får bucklor och tappar sin snö. Några har larm.
 - **Snögubbar** – 26 stycken står utspridda, även bakom affären och ute på fälten.
 - **Kägelbanan** – tio snögubbar står uppställda som käglor vid startplatsen Lastbilarna. Kör eller sladda in i dem och försök ta alla i ett svep. De reser sig igen när du har kört därifrån.
@@ -384,7 +409,7 @@ Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-place
 | G | Öppna listan över bilar i startvyn |
 | W A S D eller piltangenter | Gas, styrning, broms och back |
 | Mellanslag | Handbroms |
-| C | Byt mellan Nära, Följ och Överblick |
+| C | Byt mellan Nära, Följ, Överblick, Förarplats och Vid rutan |
 | H | Helljus |
 | Q och E | Blinkers |
 | V | Väder, tid, kamera, instrument, utmaningar och startplats |
@@ -453,6 +478,7 @@ Omgivningen byggs av de här modulerna.
 | `tracks.js` | Hjulspår |
 | `air.js` | Allt som hänger i luften, ritat i halv storlek: ljuskäglor, snörök, avgaser och snödrev |
 | `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, avgaser och klumpar i snön, snö som vinden lyfter, och ljuset på den |
+| `cockpit.js`, `dashboards.js`, `fittings.js` | Förarplatsen: kameror och kupé, instrumentbräda för varje serie och delarna de byggs av |
 | `snowfall.js`, `grains.js` | Snöfall och snökorn från däcken, ritade sist och närmast kameran |
 | `daylight.js`, `yardlight.js` | Himmel och dis, lampor och skuggor |
 | `film.js`, `optics.js` | Exponering och glöd, kamera, rörelseoskärpa och ljuskäglor |
@@ -464,6 +490,7 @@ Omgivningen byggs av de här modulerna.
 | `feats.js`, `stickers.js`, `album.js` | Märkena: regler, bilder, meddelandet i bild och sidan med alla |
 | `snowmen.js`, `spruce.js`, `decals.js` | Snögubbarna, julgranen på taket och klistermärkena på bakrutan |
 | `crash.js`, `collide.js`, `damage.js` | Krockarna: vad bilen kör in i, hur den studsar och hur plåten böjs |
+| `ruin.js` | Skadorna på det som står kvar: bucklor, skrap, lutande stolpar, släckta lampor, staket och träd |
 | `breakables.js`, `bodies.js` | Allt som går att köra loss och hur det flyger, välter och lägger sig |
 | `shards.js`, `blots.js`, `crash-audio.js` | Skärvor, mjuka skuggor under det som rör sig och ljudet av krockar |
 | `boot.js`, `stage.js`, `marquee.js`, `logotype.js` | Laddningsbilden, titeln, kameran i menyn och vägen därifrån, bokstäverna över parkeringen och loggans kurvor |

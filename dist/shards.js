@@ -4,9 +4,9 @@ import {paint} from './yardkit.js'
 // Splinters: glass from lamps and shelters, chips of plastic and paint, bits of
 // wood. They fly, bounce and stay on the snow until newer ones need their place.
 const {cos,exp,hypot,max,min,PI,sin}=Math
-export const tones={glass:[.52,.64,.70],lens:[.80,.86,.90],amber:[1,.30,.015],red:[.62,.012,.006],black:[.022,.024,.028],wood:[.30,.17,.08],zinc:[.45,.48,.50],snow:[.9,.93,.97]}
+export const tones={glass:[.52,.64,.70],lens:[.80,.86,.90],amber:[1,.30,.015],red:[.62,.012,.006],black:[.022,.024,.028],wood:[.30,.17,.08],zinc:[.45,.48,.50],snow:[.9,.93,.97],stone:[.44,.42,.39]}
 // Half size across, how thin and how long compared to that.
-const forms={glass:[.034,1,1],lens:[.022,1,1],amber:[.020,1,1.1],red:[.022,1,1.1],black:[.026,1.6,1.7],wood:[.022,1.8,4.2],zinc:[.020,1,1.5],paint:[.012,.5,1.2]}
+const forms={glass:[.034,1,1],lens:[.022,1,1],amber:[.020,1,1.1],red:[.022,1,1.1],black:[.026,1.6,1.7],wood:[.022,1.8,4.2],zinc:[.020,1,1.5],paint:[.012,.5,1.2],stone:[.024,2.6,1.2]}
 
 export function createShards({kit,at,coarse,near=()=>true}){
  const n=coarse?120:240,plate=new T.BufferGeometry,rim=[.95,.62,1.05,.78,.9],p=[]

@@ -9,13 +9,14 @@ import {snowRadiance,chunkGLSL} from './snowlight.js'
 // behind them. Each one is stretched along the way it has moved while the
 // shutter was open, seen from a camera that moves as well.
 const above=`
-uniform vec4 glide;uniform float focal,shutterTime,softness;uniform vec2 screen;${depthGLSL}${gradeGLSL}
+uniform vec4 glide;uniform float focal,shutterTime,softness,cabin;uniform vec2 screen;${depthGLSL}${gradeGLSL}
 varying vec4 tone,shape;
 // Puts a point on the screen. Gives back false when nothing can be seen of it.
 bool put(vec3 p,vec3 speed,float width,float least,out float wide,out float away){
  vec4 a=projectionMatrix*viewMatrix*vec4(p,1.);away=a.w;wide=0.;
  gl_Position=vec4(0.,2.,0.,1.);gl_PointSize=1.;tone=shape=vec4(0.);
- if(a.w<.3||any(greaterThan(abs(a.xy),vec2(a.w*1.08))))return false;
+ // Seen from the driver's seat it never snows inside the glass.
+ if(a.w<mix(.3,1.05,cabin)||any(greaterThan(abs(a.xy),vec2(a.w*1.08))))return false;
  // Where it was a moment ago, for a camera that has also turned since then.
  vec3 q=p-(speed-glide.xyz)*shutterTime-cameraPosition;float turn=glide.w*shutterTime,c=cos(turn),s=sin(turn);
  vec4 b=projectionMatrix*viewMatrix*vec4(cameraPosition+vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s),1.);
@@ -41,7 +42,7 @@ float edge(out vec2 q,out float ends){vec2 c=(gl_PointCoord-.5)*shape.z;float k=
 // What all of them need to know about the camera.
 export function createAbove({R,cam,depth,rig}){
  const scene=new T.Scene(),before=new T.Vector3(),look=new T.Vector3();let heading=null
- const uniforms={sceneDepth:depth,glide:{value:new T.Vector4()},focal:{value:700},shutterTime:{value:.018},screen:{value:new T.Vector2(1,1)},softness:rig.U.softness}
+ const uniforms={sceneDepth:depth,glide:{value:new T.Vector4()},focal:{value:700},shutterTime:{value:.018},screen:{value:new T.Vector2(1,1)},softness:rig.U.softness,cabin:rig.U.cabin}
  function render(dt){
   cam.getWorldDirection(look);const turn=Math.atan2(-look.x,-look.z),g=uniforms.glide.value,far=before.distanceTo(cam.position)
   if(heading===null||dt<.001||far>4)g.set(0,0,0,0)

@@ -69,7 +69,7 @@ function hide({bones,uniforms,own,coarse}){
     vec3 r=reflect(-V,N);col=skyLight(r)*skyGain*(.05+.30*rim)+vec3(.010,.008,.006);
     // Eyes send the headlamps straight back to the driver.
     vec3 toCar=normalize(vec3(pos.x,.75,pos.y)-at);vec2 off=at.xz-pos;float away=length(off);
-    col+=vec3(1.1,1.5,.95)*smoothstep(.93,.998,dot(toCar,V))*smoothstep(.30,.75,dot(N,toCar))*smoothstep(.55,.9,dot(off/max(.01,away),dir))*(1.4+4.*mainBeam)*(1.-.92*day)/(1.+away*away*.0009);
+    col+=vec3(1.1,1.5,.95)*smoothstep(.93,.998,dot(toCar,V))*smoothstep(.30,.75,dot(N,toCar))*smoothstep(.55,.9,dot(off/max(.01,away),dir))*(1.4+5.4*mainBeam)*(1.-.92*day)/(1.+away*away*.0009);
    }
    if(lamp)col=vec3(7.,3.6,1.1)*glowing;
    vec3 ray=at-cameraPosition;float f=length(ray)*fogDensity;

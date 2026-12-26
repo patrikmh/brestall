@@ -12,8 +12,8 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  let k=8123;const rand=()=>((k=(k*9301+49297)%233280)/233280)
  const parking=(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1a63ad');g.addColorStop(1,'#0d3f85');c.fillStyle='#eef2f2';c.fillRect(0,0,w,h);c.fillStyle=g;c.fillRect(9,9,w-18,h-18);c.font='900 268px Arial';c.fillStyle='#fbfdff';c.textAlign='center';c.fillText('P',w/2+3,h/2+96)}
  // ── High masts with four floodlights ──
- masts.forEach(([x,z],i)=>{
-  const m=kit.at(x,0,z),f=m.at(0,0,0).fine()
+ masts.forEach(([x,z],i)=>kit.at(x,0,z).pliant({id:'mast'},m=>{
+  const f=m.at(0,0,0).fine()
   m.cyl(0,.24,0,.46,.62,P.concrete,{r2:.4,n:18});m.cyl(0,.585,0,.25,.045,P.zinc,{n:16});m.cyl(0,8.2,0,.135,15.2,P.zinc,{r2:.07,n:12,caps:0})
   for(let b=0;b<8;b++){const a=b*PI/4;f.cyl(.205*sin(a),.63,.205*cos(a),.017,.1,P.zinc,{n:6});f.cyl(.205*sin(a),.62,.205*cos(a),.03,.028,P.zinc,{n:6})}
   f.box(0,1.12,.128,.13,.46,.03,P.zinc);f.cyl(0,1.3,.147,.013,.012,P.black,{rx:PI/2,n:8});f.cyl(.05,.98,.144,.008,.02,P.steel,{rx:PI/2,n:6})
@@ -31,14 +31,14 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
    const h=a.at(0,-.02,1.06,0,.24);h.box(0,.03,0,.74,.17,.52,P.iron,{r:.03});for(let c=-3;c<=3;c++)h.box(c*.1,.13,0,.018,.09,.46,P.iron,{r:0})
    h.box(0,-.07,0,.68,.03,.46,P.lamp,{r:0});h.box(0,-.05,.25,.74,.08,.02,P.iron);h.cap(0,.17,0,.72,.5,.13,{cell:.2,over:.02})
   }
- })
+ }))
  // ── Street lamps ──
  const post=kit.prototype(p=>{
   p.cyl(0,.35,0,.14,.9,P.concrete,{n:12});p.cyl(0,4.2,0,.075,7.4,P.zinc,{r2:.05,n:10,caps:0});p.box(0,1.15,.07,.09,.32,.03,P.zinc)
   p.tube([[0,7.7,0],[0,8.05,.12],[0,8.16,.55],[0,8.17,1.15]],.034,P.zinc,{n:7})
   p.box(0,8.15,1.42,.27,.13,.66,P.dull,{r:.04});p.box(0,8.075,1.45,.21,.03,.5,P.lamp,{r:0});p.cap(0,8.2,1.42,.26,.62,.09,{nx:4,nz:7,over:.02})
  })
- kit.repeat(post,streetLamps.map(([x,z,u,v])=>[x,at(x,z)*.3,z,Math.atan2(u,v)]))
+ kit.lampPosts=kit.repeat(post,streetLamps.map(([x,z,u,v])=>[x,at(x,z)*.3,z,Math.atan2(u,v)]))
  // ── Trolleys ──
  const wire=paint(0xd3d9dd,.3,.55,'steel'),mark=paint(0x154d92,.4),grip=paint(0xffcd21,.42),seat=paint(0x164987,.5,0,'plastic')
  const plate=kit.ink(384,98,cityGross)
@@ -320,7 +320,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   p.cyl(0,5.55,0,.052,10,white,{r2:.03,n:10,caps:0});p.cyl(0,10.6,0,.05,.09,P.zinc,{n:10});p.cyl(0,10.72,0,.058,.12,paint(0xd9a63c,.18,.9,'steel'),{r2:.03,n:12})
   p.bar([.042,1.3,.03],[.03,10.5,.02],.0045,P.white,4);p.box(.05,1.35,.03,.03,.17,.03,P.zinc);p.bar([0,10.28,0],[1.52,10.28,0],.015,P.zinc,6);p.cyl(0,6.15,0,.075,.05,P.zinc,{n:10})
  })
- kit.repeat(pole,flagpoles.map(([x,z])=>[x,at(x,z)*.2,z,-.5]))
+ kit.flagPosts=kit.repeat(pole,flagpoles.map(([x,z])=>[x,at(x,z)*.2,z,-.5]))
  const sheetArt=pennants.map(draw=>kit.ink(192,512,draw))
  const cloth=new T.InstancedBufferGeometry,plane=new T.PlaneGeometry(1.46,3.7,coarse?8:14,coarse?12:26)
  cloth.index=plane.index;cloth.setAttribute('position',plane.attributes.position);cloth.setAttribute('uv',plane.attributes.uv);cloth.instanceCount=flagpoles.length

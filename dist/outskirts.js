@@ -110,10 +110,10 @@ export function outskirts({kit,coarse,at,plan}){
   const pole=kit.prototype(p=>p.cyl(0,0,0,.031,1,grey,{r2:.021,n:6,caps:2,rz:PI/2})),poles=[]
   for(const [a,b,c,d] of fences){
    const l=hypot(c-a,d-b),ux=(c-a)/l,uz=(d-b)/l,turn=atan2(-uz,ux),n=Math.round(l/1.55)
-   for(let i=0;i<=n;i++){const x=a+ux*l*i/n,z=b+uz*l*i/n,g=kit.at(x,at(x,z)*.4,z,turn).fine();for(const s of [-1,1])g.bar([.03*rand(),-.1,s*.09],[.05*rand(),1.28+.12*rand(),s*.07],.024,grey,5);for(const y of [.55,.95])g.cyl(0,y,0,.11,.025,wood,{n:7,caps:0});for(const s of [-1,1])g.cap(.03,1.31,s*.07,.06,.06,.05,{nx:2,nz:2,over:.012})}
+   for(let i=0;i<=n;i++){const x=a+ux*l*i/n,z=b+uz*l*i/n,ground=kit.at(x,at(x,z)*.4,z,turn).fine();ground.pliant({id:'stake'},g=>{for(const s of [-1,1])g.bar([.03*rand(),-.1,s*.09],[.05*rand(),1.28+.12*rand(),s*.07],.024,grey,5);for(const y of [.55,.95])g.cyl(0,y,0,.11,.025,wood,{n:7,caps:0});for(const s of [-1,1])g.cap(.03,1.31,s*.07,.06,.06,.05,{nx:2,nz:2,over:.012})})}
    for(let t=-1;t<l-.4;t+=.31){const u=t+1.7,x=a+ux*u,z=b+uz*u;if(u>l+.6)break;poles.push([x,at(x,z)*.4+.62+.03*rand(),z,turn,1,0,.36+.04*(rand()-.5)])}
   }
-  const m=kit.repeat(pole,poles,{fine:true}),M=new T.Matrix4,S=new T.Matrix4().makeScale(3.5,1,1);poles.forEach((_,i)=>{m.getMatrixAt(i,M);m.setMatrixAt(i,M.multiply(S))})
+  const m=kit.poles=kit.repeat(pole,poles,{fine:true}),M=new T.Matrix4,S=new T.Matrix4().makeScale(3.5,1,1);poles.forEach((_,i)=>{m.getMatrixAt(i,M);m.setMatrixAt(i,M.multiply(S))})
  }
  // ── The jetty, and a rowing boat that waits for spring ──
  {

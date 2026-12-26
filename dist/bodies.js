@@ -121,9 +121,9 @@ export function createBodies({ground,walls=()=>[]}){
  // Walls and other bodies are met as balls, which is close enough.
  function block(b){
   const q=b.form.round
-  for(const [x,z,w,l] of walls(b.x,b.z)){
-   const u=b.x-max(x-w,min(x+w,b.x)),v=b.z-max(z-l,min(z+l,b.z)),d=hypot(u,v);if(d>=q||d<1e-4)continue
-   const nx=u/d,nz=v/d;b.x+=nx*(q-d);b.z+=nz*(q-d)
+  for(const [x,z,w,l,,yaw=0] of walls(b.x,b.z)){
+   const c=cos(yaw),s=sin(yaw),X=b.x-x,Z=b.z-z,p=X*c-Z*s,r=X*s+Z*c,u=p-max(-w,min(w,p)),v=r-max(-l,min(l,r)),d=hypot(u,v);if(d>=q||d<1e-4)continue
+   const nx=(u*c+v*s)/d,nz=(v*c-u*s)/d;b.x+=nx*(q-d);b.z+=nz*(q-d)
    const into=b.vx*nx+b.vz*nz;if(into<0){b.vx-=1.3*into*nx;b.vz-=1.3*into*nz;b.wy*=.8;b.thud=max(b.thud,-into)}
   }
  }

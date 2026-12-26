@@ -21,8 +21,8 @@
 @keyframes featIn{from{opacity:0;transform:translateY(-10px)}}
 @keyframes slap{0%{opacity:0;transform:scale(2.1) rotate(24deg)}55%{opacity:1;transform:scale(.9) rotate(-11deg)}100%{transform:scale(1) rotate(-7deg)}}
 #trial:not([hidden])~#feat{top:calc(max(env(safe-area-inset-top),12px) + 66px)}
-@media (max-width:1040px) and (min-aspect-ratio:5/4){#feat{--from:calc(max(12px,env(safe-area-inset-left)) + 4px);--to:calc(max(18px,env(safe-area-inset-right)) + 228px)}}
-@media (max-width:1040px) and (min-aspect-ratio:5/4) and (min-height:501px){#feat{--to:calc(max(18px,env(safe-area-inset-right)) + 248px)}}
+@media (max-width:1040px) and (min-aspect-ratio:5/4){#feat{--from:calc(max(12px,env(safe-area-inset-left)) + 4px);--to:calc(max(18px,env(safe-area-inset-right)) + 272px)}}
+@media (max-width:1040px) and (min-aspect-ratio:5/4) and (min-height:501px){#feat{--to:calc(max(18px,env(safe-area-inset-right)) + 296px)}}
 @media (min-aspect-ratio:5/4){
  #retrySound:not([hidden])~#feat{top:calc(max(env(safe-area-inset-top),15px) + 50px)}
  #retrySound:not([hidden])~#trial:not([hidden])~#feat{top:calc(max(env(safe-area-inset-top),15px) + 112px)}
