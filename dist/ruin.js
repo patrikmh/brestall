@@ -13,8 +13,13 @@ const clamp=(v,a,b)=>max(a,min(b,v))
 // force above that. most: the farthest. kick, stiff and calm: how it swings.
 export const give={
  lamp:{from:2.2,per:.026,most:.46,kick:.20,stiff:9,calm:2},mast:{from:5,per:.0034,most:.05,kick:.022,stiff:7,calm:1.2},
- flag:{from:2.4,per:.017,most:.30,kick:.16,stiff:8,calm:1.6},bollard:{from:1.6,per:.055,most:.8,kick:.5,stiff:24,calm:9}
+ flag:{from:2.4,per:.017,most:.30,kick:.16,stiff:8,calm:1.6},bollard:{from:1.6,per:.055,most:.8,kick:.5,stiff:24,calm:9},
+ totem:{from:3,per:.012,most:.2,kick:.05,stiff:8,calm:1.6}
 }
+// How fast a post has to be hit to snap, the push that it costs the car, and how
+// tall it is. Every blow that it stands makes the next one easier.
+export const snaps={lamp:{give:9.2,take:4200,h:8.2},mast:{give:15.5,take:9500,h:15.9},flag:{give:7.2,take:1800,h:10.8},bollard:{give:11,take:2600,h:1.1}}
+export const weaker=(now,full,force)=>max(full*.5,now-force*.3)
 // How far a post is left leaning after a blow, given how far it leant before.
 export function leanAfter(kind,force,before=0){const g=give[kind];return force<=g.from?before:min(g.most,before+(force-g.from)*g.per)}
 // A tree gives way when it is thin. The tall ones only shake and lean a little.
@@ -56,7 +61,7 @@ export function scarArt(kit){
 // world: from scenery.js. obstacles: what the car can hit. trees: from site.js.
 // at: the height of the snow. burst, chips and hear: throw snow and splinters
 // about, and make a noise.
-export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},chips=()=>{},hear=()=>{}}){
+export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},chips=()=>{},hear=()=>{},fallen=()=>{}}){
  const {kit,woods}=world,V=T.Vector3,rnd=Math.random,near=(a,b,x,z,r=.3)=>abs(a-x)<r&&abs(b-z)<r
  let changed=false,urgent=false,calm=0
  // ---- Patches that lie on the surface of whatever was hit.
@@ -192,34 +197,44 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
  }
  const posts=new Map,own=(kind,x,z,m)=>{const o=obstacles.find(o=>near(o[0],o[1],x,z));if(o)posts.set(o,m);m.o=o;return m}
  streetLamps.forEach(([x,z],i)=>{if(!kit.lampPosts)return;const m=own('post',x,z,mover('lamp',x,at(x,z)*.3,z,instanced(kit.lampPosts,i)));m.lamp={n:masts.length+i,i,power:lampSites[masts.length+i][3],off:0,dead:false}})
- const spots=world.cloth?.attributes.spot
+ const spots=world.cloth?.attributes.lean
  flagpoles.forEach(([x,z],i)=>{
   if(!kit.flagPosts)return
   const pole=instanced(kit.flagPosts,i),y=at(x,z)*.2
-  own('post',x,z,mover('flag',x,y,z,m=>{pole(m);if(spots){spots.array[i*4]=x+sin(m.lx)*8.4;spots.array[i*4+2]=z+sin(m.lz)*8.4;spots.needsUpdate=true}}))
+  own('post',x,z,mover('flag',x,y,z,m=>{pole(m);if(spots){spots.array[i*2]=m.lx;spots.array[i*2+1]=m.lz;spots.needsUpdate=true}}))
  })
- for(const t of kit.pliants)if(t.id==='mast'||t.id==='bollard')own(t.id,t.x,t.z,mover(t.id,t.x,t.y,t.z,m=>write(t,m.M)))
+ const single=new Set(['mast','bollard','totem'])
+ for(const t of kit.pliants)if(single.has(t.id)){
+  const m=own(t.id,t.x,t.z,mover(t.id,t.x,t.y,t.z,m=>write(t,m.M)));m.thing=t
+  if(t.id==='mast'){const i=masts.findIndex(([x,z])=>near(x,z,t.x,t.z,.1));m.lamp={n:i,i,power:lampSites[i][3],off:0,dead:false,tall:true,thing:t}}
+ }
+ for(const [o,m] of posts){const s=snaps[m.kind];if(s){Object.assign(o,{give:s.give,take:s.take});m.h=s.h;m.full=s.give}}
+ // Whatever shines on a thing that is built into the large meshes.
+ function glow(t,on){
+  for(const {b,from,to} of t.spans){const g=b.mesh.geometry.attributes;for(let i=from;i<to;i++)if(g.trait.array[i*4+2]>0)g.lamp.array[i*4+3]=on*255;dirty(g.lamp,from,to-from)}
+ }
  function knock(m,h){
   const dx=-h.wx,dz=-h.wz,was=hypot(m.tx,m.tz),to=leanAfter(m.kind,h.force,was)
   if(to>was){m.tx=m.tx+dx*(to-was);m.tz=m.tz+dz*(to-was);const l=hypot(m.tx,m.tz);if(l>m.most){m.tx*=m.most/l;m.tz*=m.most/l}}
   m.vx+=dx*m.kick*h.force*.5;m.vz+=dz*m.kick*h.force*.5;live.add(m);m.still=false
-  if(m.lamp&&!m.lamp.dead&&h.force>3.4){m.lamp.dead=true;m.lamp.off=1e-3;if(h.force>8)for(let i=0;i<(coarse?6:14);i++)chips('lens',m.x+dx,7.9,m.z+dz,(rnd()-.5)*3+dx*2,rnd(),(rnd()-.5)*3+dz*2);if(h.force>8)hear('glass',6,m.x,m.z)}
+  if(m.full)m.o.give=weaker(m.o.give,m.full,h.force)
+  if(m.lamp&&!m.lamp.dead&&!m.lamp.tall&&h.force>3.4){m.lamp.dead=true;m.lamp.off=1e-3;if(h.force>8)for(let i=0;i<(coarse?6:14);i++)chips('lens',m.x+dx,7.9,m.z+dz,(rnd()-.5)*3+dx*2,rnd(),(rnd()-.5)*3+dz*2);if(h.force>8)hear('glass',6,m.x,m.z)}
   else if(m.lamp&&!m.lamp.dead&&h.force>1.4)m.lamp.off=max(m.lamp.off,.7)
  }
  // The lamp of a post that was hit flickers. After a hard blow it dies.
  const shine=(l,on)=>{
-  const a=kit.lampPosts.geometry.attributes.instLamp;a.array[l.i*4+3]=on*255;dirty(a,l.i,1)
+  if(l.tall)glow(l.thing,on);else{const a=kit.lampPosts.geometry.attributes.instLamp;a.array[l.i*4+3]=on*255;dirty(a,l.i,1)}
   lampField.value[l.n].w=l.power*on
  }
  function flicker(m,dt){
   const l=m.lamp;if(!l?.off||l.out)return false
   l.off+=dt;const end=l.dead?1.5:1.35
-  if(l.off>end){shine(l,l.dead?0:1);l.off=0;if(l.dead){l.out=true;lampSites[l.n][3]=0;for(const s of kit.lights)if(near(s[0],s[2],lampSites[l.n][0],lampSites[l.n][2],.1)&&abs(s[1]-7.9)<.2){l.kept??=[s,s[3]];s[3]=0}urgent=true}return true}
+  if(l.off>end){shine(l,l.dead?0:1);l.off=0;if(l.dead){l.out=true;lampSites[l.n][3]=0;for(const s of kit.lights)if(near(s[0],s[2],lampSites[l.n][0],lampSites[l.n][2],.1)&&abs(s[1]-(l.tall?15.5:7.9))<.2){l.kept??=[s,s[3]];s[3]=0}urgent=true}return true}
   shine(l,sin(l.off*47)+sin(l.off*83+1)>(l.dead?l.off*.9:-.4)?1:.06);return true
  }
 
  // ---- Rails and stakes that bend where they were hit.
- const byPlace=kit.pliants.filter(t=>t.id!=='mast'&&t.id!=='bollard'),bent=new Set,shifted=new Map
+ const byPlace=kit.pliants.filter(t=>!single.has(t.id)),bent=new Set,shifted=new Map
  const guards=new Map(byPlace.filter(t=>t.id.startsWith('guard')).map(t=>[t,obstacles.find(o=>o[4]==='guard'&&near(o[0],o[1],t.x,t.z,.02))]))
  function crush(h){
   const amount=clamp((h.force-1)*.045,0,.42);if(amount<=0)return
@@ -237,6 +252,55 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
   }
  }
 
+ // ---- Pieces that fly: logs, stones, clods of snow and the poles of a fence.
+ // long: which way the piece is long, so that it can come to rest lying down.
+ // rest: how high its middle lies then.
+ const aloft=new Map,handles=new Map
+ function launch(mesh_,i,{vx,vy,vz,spin,long=null,rest=.1}){
+  const id=mesh_.uuid+i;let f=aloft.get(id)
+  if(!f){const h=kit.piece(mesh_,i),M=new T.Matrix4;h.get(M);f={h,i,M,p:new V,r:new T.Quaternion,s:new V};M.decompose(f.p,f.r,f.s);aloft.set(id,f);flying.push(f)}
+  Object.assign(f,{vx,vy,vz,spin,long,rest,axis:new V(rnd()-.5,rnd()-.5,rnd()-.5).normalize(),age:0,done:false});return f
+ }
+ // Which copies of some meshes stand near a place.
+ function pieces(meshes,x,z,r,each){
+  for(const m of meshes??[]){
+   if(!handles.has(m)){const M=new T.Matrix4,cells=new Map,n=m.userData.copies??m.count;for(let i=0;i<n;i++){const e=kit.piece(m,i).get(M).elements,k=floor(e[12]/4)*4096+floor(e[14]/4);cells.has(k)?cells.get(k).push(i):cells.set(k,[i])}handles.set(m,cells)}
+   const M=new T.Matrix4,cells=handles.get(m),q=Math.ceil(r/4),a=floor(x/4),b=floor(z/4)
+   for(let i=-q;i<=q;i++)for(let j=-q;j<=q;j++)for(const n of cells.get((a+i)*4096+b+j)??[]){const e=kit.piece(m,n).get(M).elements,d=hypot(e[12]-x,e[14]-z);if(d<r)each(m,n,e[12],e[13],e[14],d)}
+  }
+ }
+ // Clods of snow along the way are thrown aside.
+ function scatterClods(x,z,r,vx,vz){pieces(kit.clods,x,z,r,(m,i,a,y,b,d)=>{const f=aloft.get(m.uuid+i);if(f&&!f.done)return;const k=1/max(.3,d);launch(m,i,{vx:vx*(.3+.6*rnd())+(a-x)*k*2*rnd(),vy:1.2+2.4*rnd(),vz:vz*(.3+.6*rnd())+(b-z)*k*2*rnd(),spin:3+7*rnd(),rest:.08})})}
+ function breakWall(h,car){
+  const o=h.o,mid=hypot(o[2],o[3])+.2
+  pieces(kit.stones,o[0],o[1],mid,(m,i,a,y,b)=>launch(m,i,{vx:car.vx*(.2+.5*rnd())+(rnd()-.5)*3,vy:1+3*rnd(),vz:car.vz*(.2+.5*rnd())+(rnd()-.5)*3,spin:2+6*rnd(),rest:.10}))
+  for(const t of byPlace)if(t.id==='wallcap'&&hypot(t.x-o[0],t.z-o[1])<mid+.35){sink(t);burst(t.x,.7,t.z,.5,{vx:car.vx*.6,vz:car.vz*.6,speed:hypot(car.vx,car.vz)*.6})}
+  for(let i=0;i<(coarse?10:26);i++)chips('stone',h.x+(rnd()-.5)*1.4,.3+.5*rnd(),h.z+(rnd()-.5)*1.4,car.vx*.5*rnd()+(rnd()-.5)*4,1+3*rnd(),car.vz*.5*rnd()+(rnd()-.5)*4)
+ }
+ function sink(t){for(const r of hold(t))for(let i=0;i<r.n;i++)r.own[i*3+1]=-60;write(t);bent.add(t)}
+ // The hedge is flattened where the car went.
+ function flatten(h,car){
+  const o=h.o,v=hypot(car.vx,car.vz)||1
+  for(const t of byPlace)if(t.id==='hedge'&&abs(t.x-o[0])<1){for(const r of hold(t))for(let i=0;i<r.n;i++){const k=clamp(1.25-abs(r.pos[i*3+2]-o[1])/(o[3]+.35),0,1);if(!k)continue;const y=r.pos[i*3+1];r.own[i*3+1]=min(r.own[i*3+1],y*(1-.8*k));r.own[i*3]=r.pos[i*3]+car.vx/v*.5*k*max(0,y);r.own[i*3+2]=r.pos[i*3+2]+car.vz/v*.3*k*max(0,y)}write(t);bent.add(t)}
+  burst(o[0],.8,o[1],.5,{vx:car.vx*.5,vz:car.vz*.5,speed:v*.5});for(let i=0;i<(coarse?8:20);i++)chips('wood',o[0]+(rnd()-.5),.3+.7*rnd(),o[1]+(rnd()-.5)*1.6,car.vx*.5*rnd()+(rnd()-.5)*3,1+2.5*rnd(),car.vz*.5*rnd()+(rnd()-.5)*3)
+ }
+ // A few pieces of rail lie down. angle: how far.
+ function layDown(list,car,angle){const l=hypot(car.vx,car.vz)||1;for(const t of list){t.mover??=mover('bollard',t.x,t.y,t.z,m=>write(t,m.M));const m=t.mover,a=min(1.45,angle);m.tx=car.vx/l*a;m.tz=car.vz/l*a;m.stiff=11;m.calm=8;m.still=false;live.add(m)}}
+ function breakRail(h,car){const o=h.o;layDown(byPlace.filter(t=>t.id==='rail'&&abs(t.x-o[0])<o[2]+.32&&abs(t.z-o[1])<.6),car,1.2+.2*rnd());for(let i=0;i<(coarse?5:12);i++)chips('zinc',h.x+(rnd()-.5),.5+.5*rnd(),h.z,car.vx*.4*rnd()+(rnd()-.5)*4,1+2*rnd(),car.vz*.4*rnd()+(rnd()-.5)*4)}
+ // Logs roll out of the stack where it was hit.
+ function spill(h){
+  if(!kit.logs||h.force<5)return
+  const list=[];pieces([kit.logs],h.x,h.z,3.2,(m,i,x,y,z)=>{const dx=x-h.x,dz=z-h.z,side=abs(dx*h.wz-dz*h.wx),in_=-(dx*h.wx+dz*h.wz);if(side<.35+h.force*.05&&in_<2.4&&!aloft.has(m.uuid+i))list.push({i,y,in_})})
+  list.sort((a,b)=>a.in_-b.in_-(a.y-b.y)*.4);for(const {i} of list.slice(0,round(min(coarse?7:12,h.force*.8))))launch(kit.logs,i,{vx:h.wx*(1.5+3*rnd())+(rnd()-.5)*2,vy:.8+2*rnd(),vz:h.wz*(1.5+3*rnd())+(rnd()-.5)*2,spin:1+2.5*rnd(),long:[0,0,1],rest:.15})
+ }
+ // A fuel pump that is hit hard enough comes off its bolts and goes dark.
+ const pumps=byPlace.filter(t=>t.id==='pump')
+ function breakPump(h,car){
+  const t=pumps.reduce((a,b)=>hypot(b.x-h.x,b.z-h.z)<hypot(a.x-h.x,a.z-h.z)?b:a,pumps[0]);if(!t||h.force<6||hypot(t.x-h.x,t.z-h.z)>1.9||t.mover?.fall)return
+  t.mover??=mover('bollard',t.x,t.y,t.z,m=>write(t,m.M));const m=t.mover;m.h=2;m.thing=t;tip(m,atan2(-h.wx,-h.wz)+(rnd()-.5)*.5,1.2+h.force*.07);m.rest=1.38;m.pump=true;glow(t,0);hear('glass',8,t.x,t.z);hear('metal',11,t.x,t.z)
+  for(let i=0;i<(coarse?12:34);i++)chips(i%3?'zinc':'glass',t.x+(rnd()-.5)*.8,.6+1.1*rnd(),t.z+(rnd()-.5)*.6,-h.wx*3*rnd()+(rnd()-.5)*5,1.5+3*rnd(),-h.wz*3*rnd()+(rnd()-.5)*5)
+ }
+
  // ---- Fences come down piece by piece.
  const stakes=byPlace.filter(t=>t.id==='stake'),flying=[],broken=new Set
  function breakFence(h,car){
@@ -247,8 +311,7 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
   const e=kit.poles?.instanceMatrix.array;if(!e)return
   for(let i=0;i<kit.poles.count;i++){
    const x=e[i*16+12],z=e[i*16+14];if(broken.has(i)||abs(x-o[0])>max(o[2],.5)+.45||abs(z-o[1])>max(o[3],.5)+.45)continue
-   const M=new T.Matrix4().fromArray(e,i*16),p=new V,r=new T.Quaternion,s=new V;M.decompose(p,r,s);broken.add(i)
-   flying.push({i,M,p,r,s,vx:car.vx*(.35+.5*rnd())+(rnd()-.5)*2,vy:1+2.6*rnd()+l*.09,vz:car.vz*(.35+.5*rnd())+(rnd()-.5)*2,axis:new V(rnd()-.5,rnd()-.5,rnd()-.5).normalize(),spin:(1.5+4*rnd()),age:0,done:false})
+   broken.add(i);launch(kit.poles,i,{vx:car.vx*(.35+.5*rnd())+(rnd()-.5)*2,vy:1+2.6*rnd()+l*.09,vz:car.vz*(.35+.5*rnd())+(rnd()-.5)*2,spin:1.5+4*rnd(),long:[1,0,0],rest:.04})
   }
   for(let i=0;i<(coarse?8:18);i++)chips('wood',h.x+(rnd()-.5)*.8,.5+.5*rnd(),h.z+(rnd()-.5)*.8,car.vx*.5*rnd()+(rnd()-.5)*4,1+2.5*rnd(),car.vz*.5*rnd()+(rnd()-.5)*4)
  }
@@ -257,12 +320,12 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
   let any=false
   for(const f of flying){
    if(f.done)continue
-   any=true;f.age+=dt;f.vy-=9.81*dt;f.p.x+=f.vx*dt;f.p.y+=f.vy*dt;f.p.z+=f.vz*dt;const floor_=at(f.p.x,f.p.z)+.04
+   any=true;f.age+=dt;f.vy-=9.81*dt;f.p.x+=f.vx*dt;f.p.y+=f.vy*dt;f.p.z+=f.vz*dt;const floor_=at(f.p.x,f.p.z)+f.rest
    if(f.p.y<floor_){f.p.y=floor_;f.vy=f.vy<-2?-f.vy*.2:0;const k=exp(-dt*7);f.vx*=k;f.vz*=k;f.spin*=k
     // It comes to rest lying down.
-    along.set(1,0,0).applyQuaternion(f.r);const up=along.clone();up.y=0;if(up.lengthSq()<.01)up.x=1;d.setFromUnitVectors(along,up.normalize());flat.copy(d).multiply(f.r);f.r.slerp(flat,min(1,dt*9));if(hypot(f.vx,f.vz)<.08||f.age>5){f.r.copy(flat);f.done=true;changed=true;calm=0}}
+    if(f.long){along.set(...f.long).applyQuaternion(f.r);const up=along.clone();up.y=0;if(up.lengthSq()<.01)up.x=1;d.setFromUnitVectors(along,up.normalize());flat.copy(d).multiply(f.r);f.r.slerp(flat,min(1,dt*9))}else flat.copy(f.r);if(hypot(f.vx,f.vz)<.08||f.age>5){f.r.copy(flat);f.done=true;changed=true;calm=0}}
    else f.r.premultiply(d.setFromAxisAngle(f.axis,f.spin*dt))
-   kit.poles.setMatrixAt(f.i,m4.compose(f.p,f.r,f.s));dirty(kit.poles.instanceMatrix,f.i,1)
+   f.h.put(m4.compose(f.p,f.r,f.s))
   }
   return any
  }
@@ -283,13 +346,35 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
  function fell(h,car){
   const t=woodAt(h.o);if(!t)return
   const m=treeOf(t),a=atan2(car.vx,car.vz)+(h.u<0?1:-1)*1.05,v=hypot(car.vx,car.vz)
-  m.fall=[sin(a),cos(a)];m.angle=max(.05,hypot(m.lx,m.lz));m.rate=.5+.05*v;live.add(m);m.still=false
+  tip(m,a,.5+.05*v)
   for(let i=0;i<(coarse?8:20);i++)chips('wood',h.x+(rnd()-.5)*.4,.3+.5*rnd(),h.z+(rnd()-.5)*.4,car.vx*.4*rnd()+(rnd()-.5)*4,1+3*rnd(),car.vz*.4*rnd()+(rnd()-.5)*4)
+ }
+ function tip(m,a,rate){m.fall=[sin(a),cos(a)];m.angle=max(.05,hypot(m.lx,m.lz));m.rate=rate;m.rest=1.47;m.landed=false;live.add(m);m.still=false}
+ // A post snaps at its foot. The car is through before the top comes down.
+ function snap(m,h,car){
+  const v=hypot(car.vx,car.vz),tall=m.kind==='mast'
+  tip(m,atan2(car.vx,car.vz)+(h.u<0?1:-1)*(m.kind==='bollard'?.4:.95),(m.kind==='bollard'?3:.42)+.03*v);m.rest=tall?1.495:1.53
+  if(m.lamp&&!m.lamp.dead){m.lamp.dead=true;m.lamp.off=1e-3}
+  hear('pole',min(15,9+v*.25),h.x,h.z)
+  for(let i=0;i<(coarse?8:20);i++)chips(i%3?'zinc':'stone',h.x+(rnd()-.5)*.5,.2+.4*rnd(),h.z+(rnd()-.5)*.5,car.vx*.4*rnd()+(rnd()-.5)*5,1+3*rnd(),car.vz*.4*rnd()+(rnd()-.5)*5)
+  burst(h.x,.4,h.z,.35,{vx:car.vx*.5,vz:car.vz*.5,speed:v*.6},.8)
+ }
+ // What it does when it hits the ground.
+ const lying=[]
+ function land(m){
+  const [dx,dz]=m.fall,end=m.h*sin(m.rest),x1=m.x+dx*end,z1=m.z+dz*end,big=m.kind==='mast'
+  if(m.h>4)lying.push({x0:m.x+dx*.6,z0:m.z+dz*.6,x1,z1,side:0,tree:m.kind==='tree'})
+  if(m.kind==='tree')return hear('tree',5+m.h*.6,m.x+dx*m.h*.5,m.z+dz*m.h*.5)
+  if(m.kind==='bollard')return hear('pole',4,m.x,m.z)
+  hear('pole',big?15:11,x1,z1);hear('metal',big?14:8,x1,z1)
+  if(m.lamp){hear('glass',big?11:8,x1,z1);for(let i=0;i<(coarse?12:big?46:24);i++)chips(i%4?'glass':'lens',x1+(rnd()-.5)*1.6,.3+.3*rnd(),z1+(rnd()-.5)*1.6,dx*2*rnd()+(rnd()-.5)*5,1+2.5*rnd(),dz*2*rnd()+(rnd()-.5)*5)}
+  fallen(m.x,m.z,x1,z1,big?9:6)
  }
  function topple(m,dt){
   m.rate+=(9.81*1.5/m.h*sin(m.angle)+.3)*dt;m.angle+=m.rate*dt;let done=false
-  if(m.angle>1.47){
-   m.angle=1.47;if(m.rate>.9){hear('tree',5+m.h*.6,m.x+m.fall[0]*m.h*.5,m.z+m.fall[1]*m.h*.5);for(let i=1;i<=(coarse?3:6);i++){const r=m.h*i/(coarse?4:7);burst(m.x+m.fall[0]*r,at(m.x,m.z)+.3,m.z+m.fall[1]*r,.4,{vx:m.fall[0]*2,vz:m.fall[1]*2,speed:3})}m.rate*=-.16}else{m.rate=0;done=true}
+  if(m.angle>m.rest){
+   m.angle=m.rest;if(!m.landed){m.landed=true;land(m)}
+   if(m.rate>.9){for(let i=1;i<=(coarse?3:6);i++){const r=m.h*i/(coarse?4:7);burst(m.x+m.fall[0]*r,at(m.x,m.z)+.3,m.z+m.fall[1]*r,.4,{vx:m.fall[0]*2,vz:m.fall[1]*2,speed:3})}m.rate*=-.16}else{m.rate=0;done=true}
   }
   m.lx=m.fall[0]*m.angle;m.lz=m.fall[1]*m.angle;return done
  }
@@ -313,16 +398,30 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
   }
   for(const t of under)if(!now.has(t)){const m=treeOf(t),a=min(1.1,.35+.055*(m.last??0)),l=hypot(m.tx,m.tz)||1;m.tx*=a/l;m.tz*=a/l;m.stiff=7;m.calm=3;live.add(m);m.still=false}
   under.clear();for(const t of now)under.add(t)
+  // Something that lies across the way is felt when the wheels go over it.
+  for(const l of lying){
+   const ex=l.x1-l.x0,ez=l.z1-l.z0,q=((car.x-l.x0)*ex+(car.z-l.z0)*ez)/(ex*ex+ez*ez),side=Math.sign((car.x-l.x0)*ez-(car.z-l.z0)*ex);if(q>0&&q<1&&l.side&&side!==l.side&&v>1){left*=.93;bumped=l;hear(l.tree?'twigs':'pole',min(8,2+v*.3),car.x,car.z)}l.side=side
+  }
   return left
  }
+ let bumped=null
+
+ // Work that the first crash would otherwise have to wait for.
+ for(const m of kit.meshes)if(!m.isInstancedMesh)boundsOf(m)
+ pieces(kit.clods,0,0,1,()=>{})
 
  // ---- One blow. h: a note from crash.js. colour: the paint of the car. car:
  // how it moves.
  const streaks=new Map
  function strike(h,colour,car){
-  if(h.broke){h.kind==='fence'?breakFence(h,car):h.kind==='tree'?fell(h,car):0;changed=true;calm=0;return h.kind}
+  if(h.broke){
+   const post=posts.get(h.o)
+   if(post){if(h.speed>3)scar({...h,force:h.speed*.7},colour,post);snap(post,h,car)}
+   else ({fence:breakFence,tree:fell,stones:breakWall,hedge:flatten,rail:breakRail})[h.kind]?.(h,car)
+   changed=true;calm=0;return h.kind}
   const m=posts.get(h.o)??(h.kind==='tree'?shake(h):null)
   if(h.kind==='guard'||h.kind==='rail')crush(h)
+  if(h.kind==='logs')spill(h)
   let what=null
   if(h.force>1.3&&!/heap|hedge|bale|straw|angler|shelter|car/.test(h.kind)){
    what=scar(h,colour,m)
@@ -332,6 +431,7 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
     if(h.force>3&&what!=='wood')burst(h.x+h.wx*.2,1.1,h.z+h.wz*.2,.2,{vx:h.wx,vz:h.wz,speed:h.force*.4},.45)
    }
   }
+  if(h.kind==='pump')breakPump(h,car)
   // Last, so that the marks have been laid on the post as it stood.
   if(m&&m.kind!=='tree')knock(m,h)
   if(h.force>1.3){changed=true;calm=0}
@@ -364,26 +464,27 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
   const out=[],add=(x,z,r)=>out.push({x0:x-r,z0:z-r,x1:x+r,z1:z+r})
   for(const m of [...movers,...grown.values()]){
    const out_=!!m.lamp?.out,key=out_?m.lamp:m,big=hypot(m.lx,m.lz);if(told.has(key)||!out_&&(big<.05||m.kind==='tree'&&m.h<3.3))continue
-   told.add(key);add(m.x,m.z,out_?26:m.fall?m.h+2:5)
+   told.add(key);add(m.x,m.z,out_?m.lamp.tall?48:26:m.fall?min(12,(m.h??1)+2):5)
   }
-  for(const f of flying)if(f.done&&!told.has(f)){told.add(f);if(f.i%5===0)add(f.M.elements[12],f.M.elements[14],4)}
+  for(const f of flying)if(f.done&&!told.has(f)){told.add(f);if(f.i%5===0&&f.rest>.05||f.i%5===0&&f.long)add(f.M.elements[12],f.M.elements[14],4)}
   return out
  }
- const dark=(x,z)=>movers.some(m=>m.lamp?.out&&near(lampSites[m.lamp.n][0],lampSites[m.lamp.n][2],x,z,.2))
+ const dark=(x,z)=>movers.some(m=>m.lamp?.out&&near(lampSites[m.lamp.n][0],lampSites[m.lamp.n][2],x,z,m.lamp.tall?1.2:.2))
  function reset(){
   for(const m of movers){
    if(m.lamp){const l=m.lamp;lampSites[l.n][3]=l.power;if(l.off||l.dead)shine(l,1);if(l.kept){l.kept[0][3]=l.kept[1];l.kept=null}l.off=0;l.dead=l.out=false}
+   if(m.full)m.o.give=m.full;m.fall=null;if(m.pump){glow(m.thing,1);m.pump=false}
    if(m.lx||m.lz||m.tx||m.tz){m.lx=m.lz=m.vx=m.vz=m.tx=m.tz=0;m.M.identity();m.draw(m)}
   }
   for(const m of grown.values()){m.lx=m.lz=m.vx=m.vz=m.tx=m.tz=0;m.fall=null;m.draw(m)}grown.clear()
   for(const t of bent){for(const r of t.rest)r.own.set(r.pos);write(t)}bent.clear()
   for(const [o,[x,z]] of shifted){o[0]=x;o[1]=z}shifted.clear()
-  for(const f of flying){kit.poles.setMatrixAt(f.i,f.M);dirty(kit.poles.instanceMatrix,f.i,1)}flying.length=0;broken.clear()
+  for(const f of flying)f.h.put(f.M);flying.length=lying.length=0;aloft.clear();broken.clear()
   for(const o of obstacles)if(o.give)o.off=false
   patches.fill(null);if(mesh.visible){data.position.array.fill(0);dirty(data.position,0,total)}mesh.visible=false
   live.clear();under.clear();streaks.clear();told.clear();turn=0;changed=urgent=false
  }
- return {strike,graze,brush,update,scars,dark,reset,movers,patches,mesh,live,
+ return {strike,graze,brush,scatterClods,get bumped(){const b=bumped;bumped=null;return b},update,scars,dark,reset,movers,patches,mesh,live,
   // True once, when what was hit has come to rest or a lamp has gone out.
   news(){if(urgent){urgent=false;return true}if(!changed||calm<.5)return false;changed=false;return true}}
 }

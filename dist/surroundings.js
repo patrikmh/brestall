@@ -108,7 +108,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   const j=1+floor(rand()*(line.length-1)),[ax,az,w]=line[j-1],[bx,bz]=line[j],t=rand(),l=hypot(bx-ax,bz-az),s=rand()<.5?-1:1,o=w/2+.1+1.1*rand(),x=ax+(bx-ax)*t-(bz-az)/l*s*o,z=az+(bz-az)*t+(bx-ax)/l*s*o
   if(plan.paved(x,z)>-.3&&inside(x,z)>-20)drop(x,z,.06+.26*rand()**2)
  }
- piles.forEach((list,i)=>kit.repeat(shapes[i],list,{tones:[0xf0f3f6,0xe2e6ea,0xf6f8fa,0xe7e8e6],cast:false,fine:true,near:coarse?42:75,most:coarse?70:200}))
+ kit.clods=piles.map((list,i)=>kit.repeat(shapes[i],list,{tones:[0xf0f3f6,0xe2e6ea,0xf6f8fa,0xe7e8e6],cast:false,fine:true,near:coarse?42:75,most:coarse?70:200}))
  // ── Neighbours ──
  const render=paint(0xdcd3bd,.85,0,'render'),tile=paint(0x8c3b26,.8,0,'tiles'),trim=paint(0xe9e6dc,.6),grey=paint(0x9aa2a6,.5,.3,'cladding'),dark=paint(0x3a4249,.45,.3),falu=paint(0x7c1f18,.85,0,'wood')
  // A gabled hall. The ridge runs along x.

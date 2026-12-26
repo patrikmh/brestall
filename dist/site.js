@@ -144,6 +144,9 @@ export const rocks=[[127.4,-116.6,2.1],[204.6,-79.4,1.1],[-101.6,86.2,1.2],[-114
 export const fences=[[136.4,-191.6,184.6,-191.6],[136.4,-191.4,136.4,-164.6],[184.8,-191.4,184.8,-170],[203,24.6,240,24.6]]
 export function stakes([a,b,c,d]){const n=Math.round(hypot(c-a,d-b)/1.55);return Array.from({length:n+1},(_,i)=>[a+(c-a)*i/n,b+(d-b)*i/n])}
 export const walls=[[-20,213.4,24,213.4],[52,219.6,92,219.6],[204,-88.6,204,-112]]
+// A run cut up into pieces of about that length: the middle and half of each.
+export function pieces(a,b,long){const n=max(1,Math.round(abs(b-a)/long));return Array.from({length:n},(_,i)=>[a+(b-a)*(i+.5)/n,abs(b-a)/n/2])}
+export const shopRails=[[7.5,20.5],[22.5,31],[36,46],[48,53]]
 // Poles of the power line along the big road.
 export const poles=[-150,-118,-84,-52,-18,14,46,78,132,164,196,228,262,300].map(x=>[x,152.6])
 export const zones=[{name:'Parkeringen',at:[43,24,.16]},{name:'Lastbilarna',at:[38,112,1.36]},{name:'Macken',at:[152,38,-2.51]},{name:'Baksidan',at:[-58,-202.4,-1.05]}]
@@ -154,7 +157,7 @@ export function obstacles(){
  for(const [x,z,w,h] of Object.values(halls))add('wall',[x,z,w,h])
  for(const [x,z] of poles)add('pole',[x,z,.22,.22])
  // Along the shop front: rails, the machines and the posts by the doors.
- for(const [a,b] of [[7.5,20.5],[22.5,31],[36,46],[48,53]])add('rail',[(a+b)/2,-70.9,(b-a)/2,.08])
+ for(const [a,b] of shopRails){const n=Math.round((b-a)/1.7);for(let i=0;i<n;i++)add('rail',[a+(b-a)*(i+.5)/n,-70.9,(b-a)/n/2,.08])}
  add('machine',[-12.2,-74.4,3.7,.6],[70.5,-74.4,2.5,.6])
  for(const x of doorways)for(const s of [-1,1]){add('wall',[x+s*4.3,-74.2,1.1,.8]);for(const k of [2.7,3.7])add('post',[x+s*k,-70.6,.1,.1])}
  // The stair tower and the waste press at the back.
@@ -165,7 +168,7 @@ export function obstacles(){
  for(const [x,z] of flagpoles)add('post',[x,z,.2,.2])
  for(const [x,z,l,turn] of trucks)add('truck',turn?[x,z,l,1.3]:[x,z,1.3,l])
  for(const [x,z,w,h] of planters)add('kerb',[x,z,w,h])
- for(const [x,a,b] of hedges)add('hedge',[x,(a+b)/2,.7,(b-a)/2])
+ for(const [x,a,b] of hedges)for(const [z,l] of pieces(a,b,2))add('hedge',[x,z,.7,l])
  for(const [x,z,w,h] of heaps)add('heap',[x,z,w*.7,h*.7])
  const s=station
  for(const k of [-6.6,6.6])add('pump',[s.x,s.z+k,.62,2.1])
@@ -176,7 +179,7 @@ export function obstacles(){
  for(const [x,z,l,a] of timber)for(let i=0;i<5;i++){const t=(i/4-.5)*(l-2.4);add('logs',[x+t*cos(a),z-t*sin(a),1.5,1.5])}
  for(const k of [-1,1])for(const q of [-1,1])add('pole',[tower[0]+k*.95,tower[1]+q*.95,.14,.14])
  for(const [x,z,r] of rocks)add('rock',[x,z,r*.78,r*.72])
- for(const [a,b,c,d] of walls)add('rock',[(a+c)/2,(b+d)/2,max(.2,abs(c-a)/2),max(.2,abs(d-b)/2)])
+ for(const [a,b,c,d] of walls)for(const [m,l] of a===c?pieces(b,d,2):pieces(a,c,2))add('stones',a===c?[a,m,.2,l]:[m,b,l,.2])
  // A pole fence gives way between one pair of stakes and the next.
  for(const run of fences){const s=stakes(run);for(let i=1;i<s.length;i++){const [a,b]=s[i-1],[c,d]=s[i];add('fence',[(a+c)/2,(b+d)/2,max(.2,abs(c-a)/2),max(.2,abs(d-b)/2)])}}
  add('jetty',[jetty[0],jetty[1]-jetty[2]/2,.8,jetty[2]/2]);add('straw',[goat[0],goat[1],1.8,1.1]);add('angler',[angler[0],angler[1],.45,.45])
@@ -307,10 +310,9 @@ export const bollards=[8,20,32,44,56].flatMap(x=>[-2.5,2.5].map(k=>[x+k,-196.52]
 // What stands firm without the trees having to know about it. They have been
 // planted around the rest. The sixth number is how the box is turned.
 export function extras(){
- const list=[],add=(kind,...rows)=>{for(const [x,z,w,l,yaw=0] of rows)list.push([x,z,w,l,kind,yaw])},[jx,jz]=jetty,s=halls.service
+ const list=[],add=(kind,...rows)=>{for(const [x,z,w,l,yaw=0] of rows)list.push([x,z,w,l,kind,yaw])},s=halls.service
  for(const [x,z,l,yaw] of guards)add('guard',[x,z,.11,l+.03,yaw])
  for(const [x,z] of bollards)add('bollard',[x,z,.1,.1])
- add('boat',[jx+4.6,jz+2.4,.58,1.92,.5])
  add('machine',[s[0]-s[2]-.5,s[1]+8.6,.42,.67])
  // The counter of the kiosk and the posts with its string of lights, the columns under the canopy of the shop and the
  // stakes that hold the timber.
