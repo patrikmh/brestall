@@ -226,7 +226,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   const own=survey(body);prepare(body)
   const field=dentField(hit,size);field.broken=[];if(field.deep<.004)return field
   own.hurt=true;own.hits++;own.most=max(own.most,field.deep);now=own
-  for(const p of own.parts){const step=bend(p,{...hit},size,field);if(later&&!p.lamps.length)waiting.push({own,step});else while(!step.next().done);}
+  for(const p of own.parts){const step=bend(p,{...hit},{...size},field);if(later&&!p.lamps.length)waiting.push({own,step});else while(!step.next().done);}
   return field
  }
  // One part of the car, with a pause now and then.

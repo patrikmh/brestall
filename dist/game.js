@@ -1848,6 +1848,8 @@ function wreck(p){
  if(p.struck>3.2)p.shed(true,(a,b,e,r)=>burstSnow(a,b,e,r,{vx:p.vx,vz:p.vz,speed:p.struck*.5}))
  if(p.alarmed&&p.struck>1.2&&!(p.alarm>0))p.alarm=24
  if(p.struck<1.6)return
+ // Also one that was hit where it stood has to be mended afterwards.
+ p.moved=true
  const d=damage.dent(c.group,{u:dx*k-dz*s,v:dx*s+dz*k,nu:h.nx*k-h.nz*s,nv:h.nx*s+h.nz*k,wide:h.wide,low:.28,top:1.05,force:p.struck*.72},p.size,true)
  if(d.deep>.03)for(let i=0;i<(isTouch?8:16);i++)shards.fling(i%3?'red':'lens',h.x+(rnd()-.5)*.8,.55+.3*rnd(),h.z+(rnd()-.5)*.8,(rnd()-.5)*4,1+2*rnd(),(rnd()-.5)*4)
 }

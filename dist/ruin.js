@@ -508,7 +508,7 @@ export function createRuin({world,scene,obstacles,trees,at,coarse,burst=()=>{},c
    const out_=!!m.lamp?.out,key=out_?m.lamp:m,big=hypot(m.lx,m.lz);if(told.has(key)||!out_&&(big<.05||m.kind==='tree'&&m.h<3.3))continue
    told.add(key);add(m.x,m.z,out_?m.lamp.tall?48:26:m.fall?min(12,(m.h??1)+2):5)
   }
-  for(const f of flying)if(f.done&&!told.has(f)){told.add(f);if(f.i%5===0&&f.rest>.05||f.i%5===0&&f.long)add(f.M.elements[12],f.M.elements[14],4)}
+  for(const f of flying)if(f.done&&!told.has(f)){told.add(f);if(f.i%5===0&&f.long)add(f.M.elements[12],f.M.elements[14],4)}
   return out
  }
  const dark=(x,z)=>movers.some(m=>m.lamp?.out&&near(lampSites[m.lamp.n][0],lampSites[m.lamp.n][2],x,z,m.lamp.tall?1.2:.2))

@@ -54,7 +54,7 @@ for(const [a,b] of shopRails){const p=pieces(a,b,1.7);assert(abs(p.reduce((s,q)=
 {
  const car=()=>{const b=new T.Group;for(const [w,h,l,z] of [[1.7,.6,4.4,0],[1.5,.2,.4,-2]]){const m=new T.Mesh(new T.BoxGeometry(w,h,l,6,3,12),new T.MeshBasicMaterial);m.position.set(0,.6,z);b.add(m)}return b}
  const size={w:.86,nose:2.2,tail:2.2},hit={u:.2,v:-2.2,nu:0,nv:1,low:0,top:3,wide:1.4,force:14},shape=b=>b.children.map(m=>[...m.geometry.attributes.position.array])
- const A=createDamage(),a=car(),b=car(),whole=shape(b);A.dent(a,hit,size);A.dent(b,hit,size,true);assert.deepEqual(shape(b),whole,'nothing yet');let n=0;while(A.work(0)&&n++<999);assert(n>0,'all at once');assert.deepEqual(shape(b),shape(a))
+ const A=createDamage(),a=car(),b=car(),whole=shape(b);A.dent(a,hit,size);const lent={...size};A.dent(b,hit,lent,true);Object.assign(lent,{w:.2,nose:9,tail:9});assert.deepEqual(shape(b),whole,'nothing yet');let n=0;while(A.work(0)&&n++<999);assert(n>0,'all at once');assert.deepEqual(shape(b),shape(a))
  A.dent(b,{...hit,force:22},size,true);A.work(0);A.repair(b);assert.equal(A.work(5),0);assert.deepEqual(shape(b),whole)
 }
 console.log('PASS heaps are ploughed, trenches stay, posts snap, windows break and dents take their time')
