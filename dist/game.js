@@ -80,6 +80,7 @@ import {series940} from './series940.js'
 import {series850} from './series850.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
 import {trimsOf,charged,DIESEL} from './specifications.js'
+import {fitTyres} from './tyreChoice.js'
 import {Chassis,pedalRate} from './chassis.js'
 import {createCrash,formOf,crumpled,heft} from './crash.js'
 import {createBreakables} from './breakables.js'
@@ -1587,6 +1588,7 @@ if(testing){
  if(!['ArrowLeft','ArrowRight','KeyT'].includes(k))return
 }
 if(overlay){if(album.shown){if(k==='Escape'||k==='KeyB')album.close()}else if(k==='Escape'||k==='KeyV'||k==='KeyF')garage.close();return}
+if(!playing&&e.target===$('tyreQuick')&&(k==='Space'||k==='Enter'))return
 if(k==='KeyB'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){album.open();return}
 if(!playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(k==='KeyG'||(e.target===$('carName')&&(k==='Space'||k==='Enter')))){
  e.preventDefault();garage?.openCars();return
@@ -1623,6 +1625,8 @@ if(typeof window!=='undefined'){
  fingers({root:document.documentElement,touch:isTouch,busy:()=>sticks.held,listen:(type,f)=>window.addEventListener(type,f,{capture:true,passive:true})})
 }
 const chassisSet=models.map(m=>new Chassis(m,winterModels[m]||classicSpecs[m]||nineties[m]||variants[m]))
+fitTyres({track,cars:chassisSet,get:$,buttons:document.querySelectorAll('[data-tyre]'),testing})
+$('tyreQuick').onclick=()=>garage.open(false)
 let chassis
 let high=false,beam=0,signal=0,signalStart=0,flash=0
 function indicate(s){
