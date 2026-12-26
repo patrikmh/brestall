@@ -48,3 +48,15 @@ Både B och C lutar svagt bakåt. Avståndet i längdled mellan dem minskar frå
 ## Front
 
 Fronten har ett indraget luftintag under skylten. Tre vågräta lameller löper mellan de täckta hörnen. Vid överkanten sitter ett litet kamerahus, en visuell detalj som motsvarar utförandet med [främre kamera i Teslas instruktionsbok](https://www.tesla.com/ownersmanual/modely/en_gb/GUID-682FF4A7-D083-4C95-925A-5EE3752F4865.html). Skyltens framsida ligger 3 mm framför stötfångarens mitt.
+
+## Bakparti och bakljus
+
+[Caradisiacs bakvy](https://images.caradisiac.com/images/9/1/1/4/219114/S1-que-vaut-le-moins-cher-des-tesla-model-y-865052.jpg) visar Standard med tända ljus. Den mörka listens höjd i mitten är ungefär 17 pixlar, och avståndet från överkanten till bakljusens nedre spetsar är omkring 33 pixlar. I samma bild är bilen ungefär 390 pixlar bred. Med 1 920 mm som referensbredd motsvarar detta cirka 84 respektive 162 mm. I modellen är mittlisten 81 mm hög. Perspektivet gör att enskilda mått från bilden är ungefärliga.
+
+| Underlag | Detaljer i modellen |
+| --- | --- |
+| [Top Gear, yttre hörnet](https://www.topgear.com/sites/default/files/2026/01/UK_Press_YS-31.jpg) | En böjd ljusledare på varje sida. Den vågräta armen är smalare än det nedåtgående fältet. En tonad kil fortsätter ut mot bakskärmen. |
+| [Vit Standard snett bakifrån](https://uploads.tff-forum.de/original/4X/0/b/b/0bb28df12c8eab0d68843b2ae5fc476d245d718d.jpeg) | Bakluckans övre kant, vecket under lyktorna och de smala ljusfönstren under den röda armen. |
+| [Caradisiac, släckta lampor](https://images.caradisiac.com/images/9/7/8/2/219782/S0-la-tesla-model-y-standard-presentee-au-salon-de-bruxelles-2026-868073.jpg) | Infälld EU-skylt, reflexer, lock till bogserögla och nedre stötfångarens välvda kant. |
+
+Spelet tänder bromsljuset i ljusledarens yttre del och i det höga mittfältet. Backljus och blinkers har egna fönster nedanför den vågräta armen. Fördelningen mellan funktionerna är en uppskattning eftersom bilderna inte visar varje ljusfunktion separat. Mittlisten är mörk även när positionsljusen lyser. Det lilla kamerahuset under listen är en detalj i karossen.

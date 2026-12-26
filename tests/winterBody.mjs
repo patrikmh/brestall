@@ -1,6 +1,7 @@
 // Run with node tests/winterBody.mjs. Exercise the same loft, folded seams
 // and normal pass as game.js, without a WebGL context or a browser canvas.
 import assert from 'node:assert/strict'
+import {makeLampRig} from '../dist/lamps.js'
 import {sectionAt,sidePanes} from './pillarProfile.mjs'
 import * as T from '../dist/three.module.js'
 import {RoundedBoxGeometry} from '../dist/rounded.js'
@@ -195,9 +196,9 @@ function checkBody(ctx,tag){
    assert.ok(end(s,x,windowY)?.object.material===pane,tag+' obscured screen '+[s,x])
   for(const z of [spec.bPost-.295,spec.bPost+.235])
    assert.ok(ray(s*2,windowY,z,-s,0)?.object.material===pane,tag+' obscured side glass '+[s,z])
-  const lamps={front:ctx.headlamp,high:ctx.driving,rear:ctx.red,brake:ctx.brakeChamber,reverse:ctx.backChamber}
+  const lamps={front:ctx.headlamp,high:ctx.driving}
   for(const [name,material] of Object.entries(lamps)){
-   const [x,y,z]=body.userData.classicLights[name],d=name==='front'||name==='high'?-1:1
+   const [x,y,z]=body.userData.classicLights[name],d=-1
    assert.ok(x>.2&&z*d>ax,tag+' wrong location for '+name)
    const hit=end(d,s*x,y)
    assert.ok(hit?.object.material===material,tag+' hidden '+name+' lamp on side '+s)
@@ -205,6 +206,62 @@ function checkBody(ctx,tag){
   }
  }
  if(gpu)assert.ok(body.userData.rs?.isGroup,tag+' missing steering pivot')
+}
+
+// Confirm actual bulb placement from behind and across the rear corner.
+// Test the material that faces the camera, not just the lamp's bounds.
+function checkRear(ctx,tag){
+ const {body,model,red,brakeChamber,backChamber,indicators,gpu,spec}=ctx
+ const lights=body.userData.classicLights
+ const combined=model===1079||model===1083
+ assert.equal(!!lights.combined,combined,tag+' shared stop filament')
+ if(combined)assert.deepEqual(lights.brake,lights.rear)
+ else assert.notDeepEqual(lights.brake,lights.rear)
+ const {rear,brake,reverse,turn}=lights
+ if(model===960){
+  assert.ok(rear[1]>turn[1]&&turn[1]>brake[1],tag+' tail above signal above brake')
+  assert.ok(reverse[0]<turn[0]&&Math.abs(reverse[1]-turn[1])<.003,tag+' clear centre strip')
+ }
+ if(model===1300)assert.ok(reverse[1]<rear[1]&&rear[1]<turn[1]&&turn[1]<brake[1],tag+' Omega row order')
+ if(model===1201||model===1089)assert.ok(turn[0]>rear[0]&&rear[0]>reverse[0],tag+' flasher at outer edge')
+ for(const s of sides){
+  const turnMaterial=indicators[s>0?1:0]
+  assert.equal(body.children.filter(o=>o.material===turnMaterial&&new T.Box3().setFromObject(o).min.z>0).length,
+   1,tag+' continuous indicator '+s)
+  const lamps={rear:red,brake:combined?red:brakeChamber,reverse:backChamber,turn:turnMaterial}
+  for(const [name,material] of Object.entries(lamps)){
+   const [x,y,z]=lights[name],point=new T.Vector3(s*x,y,z)
+   assert.ok(x>.25&&x<spec.width/2&&z>spec.base/2,tag+' rear bulb position '+name)
+   for(const slope of [-.3,0,.4,.9]){
+    const dir=new T.Vector3(-s*slope,0,-1).normalize()
+    const hits=new T.Raycaster(point.clone().addScaledVector(dir,-2),dir).intersectObject(body,true)
+    const what=tag+' '+name+' side '+s+' slope '+slope
+    assert.ok(hits[0]?.object.material===material,what+' obscured')
+    assert.ok(Math.abs(hits[0].distance-2)<.001,what+' glow off lens')
+    const backing=hits.find(h=>h.object!==hits[0].object)
+    const depth=backing?.distance-hits[0].distance
+    assert.ok(depth>.0003&&depth<.035,what+' missing or intersecting backing '+depth)
+   }
+  }
+ }
+ // Exercise the same lamp controller used for the ice, snow and brake halos.
+ const pair=at=>sides.map(s=>({position:new T.Vector3(at[0]*s,at[1],at[2]),material:{},userData:{}}))
+ const tails=pair(rear),stops=pair(brake),backs=pair(reverse),turns=pair(turn)
+ Object.assign(body.userData,{spec,model,residue:{value:new T.Vector4()},
+  rear:{red,brakeChamber,backChamber,stops,backs,turns,head:new T.Vector3(...lights.front),
+   bus:{stopLamp:{},reverseLamp:{},signalSide:{}}}})
+ const rig=makeLampRig(),eye=new T.Vector3(0,1.4,6)
+ const set=(stop,back,flash)=>rig.update(body,tails,0,0,0,1,eye,1,stop,back,flash,gpu)
+ set(false,false,0)
+ const idle=red.emissiveIntensity
+ set(true,false,-1)
+ assert.equal(red.emissiveIntensity>idle,combined,tag+' position circuit')
+ assert.ok(brakeChamber.emissiveIntensity>6&&backChamber.emissiveIntensity<.1,tag+' brake circuit')
+ assert.ok(turns[0].visible&&!turns[1].visible&&stops.every(o=>o.visible),tag+' brake and left')
+ set(false,true,1)
+ assert.ok(backs.every(o=>o.visible)&&turns[1].visible&&!turns[0].visible,tag+' reverse and right')
+ assert.ok(backChamber.emissiveIntensity>4&&!stops.some(o=>o.visible),tag+' reverse circuit')
+ if(body.userData.stop)assert.ok(body.userData.stop.material.emissiveIntensity<.1,tag+' high stop stuck on')
 }
 
 function checkFront(ctx,tag){
@@ -285,6 +342,7 @@ for(const model of winterOrder)for(const gpu of [false,true]){
  const ctx=build(model,gpu),tag=ctx.spec.name+(gpu?' GPU':' CPU')
  checkBody(ctx,tag)
  checkFront(ctx,tag)
+ checkRear(ctx,tag)
  if(gpu)checkWheels(ctx,tag)
 }
 console.log('PASS nine winter cars · CPU/GPU geometry, pillar sections, belt anchors, lamp fit and circuits, plates, wheel clearance and dimensions')

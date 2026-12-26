@@ -44,14 +44,23 @@ export function makeLampRig(){
   const blink=flash.value=filamentBulb?filament(flash.value,signal,dt):signal
   r.bus.stopLamp.value=stop;r.bus.reverseLamp.value=back;r.bus.signalSide.value=blink
   body.userData.residue.value.z=stop;body.userData.residue.value.w=back
-  const sharedStop=model!==2026&&model!==940&&model!==850&&model!==855?stop:0
+  // Winter cars have an explicit bulb layout. Only a combined filament
+  // brightens the running light. Older cars retain their existing wiring.
+  const combined=body.userData.classicLights?.combined??(model!==2026&&model!==940&&model!==850&&model!==855)
+  const sharedStop=combined?stop:0
   r.red.emissiveIntensity=1.06+4.74*sharedStop
   r.brakeChamber.emissiveIntensity=.037+7.163*stop
+  if(model===1036){
+   const centre=body.userData.stop.material
+   centre.emissiveIntensity=r.brakeChamber.emissiveIntensity
+   r.brakeChamber.emissiveIntensity=.92+6.28*stop
+   if(!gpu)centre.color.set(braking?0xff3722:0x760611)
+  }
   r.backChamber.emissiveIntensity=.048+4.752*back
   if(!gpu){
    r.red.color.set(sharedStop?0xff5843:0xf7231b)
    r.backChamber.color.set(reverse?0xfffced:0x9f9e9c)
-   r.brakeChamber.color.set(braking?0xff3722:0x760611)
+   r.brakeChamber.color.set(braking?0xff3722:model===1036?0xdf1713:0x760611)
   }
   // Body already includes suspension pitch, roll, heave and calibration.
   // Average the height of the front pair so roll cannot tilt both beams.

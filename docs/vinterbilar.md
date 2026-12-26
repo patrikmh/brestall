@@ -20,7 +20,7 @@ En längdenhet i spelet motsvarar en meter. Origo ligger på marken mitt mellan 
 | Ford Granada Mk II 2.8i sedan | 1983 | 4767 × 1800 × 1416 | 2769 | 1515 / 1532 | 195/70 R14 |
 | Volvo 960 3.0 sedan | 1996 | 4870 × 1750 × 1420 | 2770 | 1500 / 1520 | 195/65 R15 |
 
-[Stolpar och sidorutor före och efter](stolpar.md) · [Fronterna före och efter](fronter.md) · [Modellmått](../dist/winterModels.js) · [Karosser och hjul](../dist/winterBody.js) · [Model Y](../dist/modelY.js) · [Förarplatser med bildkällor](nya-interiorer.md) · [Motorer, växellådor och chassin med specifikationer](nya-drivlinor.md)
+[Bakpartier och bakljus](bakpartier.md) · [Stolpar och sidorutor före och efter](stolpar.md) · [Fronterna före och efter](fronter.md) · [Modellmått](../dist/winterModels.js) · [Karosser och hjul](../dist/winterBody.js) · [Model Y](../dist/modelY.js) · [Förarplatser med bildkällor](nya-interiorer.md) · [Motorer, växellådor och chassin med specifikationer](nya-drivlinor.md)
 
 ## Ritningar, fotografier och modellval
 

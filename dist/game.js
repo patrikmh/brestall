@@ -397,7 +397,7 @@ function build(model,color){
   body.userData.rear.bus={stopLamp:{value:0},reverseLamp:{value:0},signalSide:{value:0}}
   const {front,rear,brake,reverse}=body.userData.classicLights
   const stop=brake||rearLens(body,brakeChamber)||rear
-  const turn=rearLens(body,rearIndicators[1])||rear
+  const turn=body.userData.classicLights.turn||rearLens(body,rearIndicators[1])||rear
   body.userData.rear.head=new V(...front)
   if(modern||winter)optics90.fit(body,lamps)
   frontUnit.addRound(body,front,body.userData.classicLights.high??body.userData.classicLights.aux)
@@ -1672,8 +1672,9 @@ function updateBeams(dt){
   const m=rearIndicators[i],lit=max(0,blink*(i*2-1))
   // Older amber glass is dark when the filament is cold.
   const vintage=!!classicSpecs[models[choice]]
-  m.emissiveIntensity=mix(vintage?.022:.166,3.65,lit)
-  m.color.set(!R.isWebGLRenderer&&lit?0xffe379:vintage?0xb54b09:R.isWebGLRenderer?0xff7108:0xdd6e09)
+  const clear=models[choice]===960||models[choice]===2026
+  m.emissiveIntensity=mix(clear?.008:vintage?.022:.166,3.65,lit)
+  m.color.set(!R.isWebGLRenderer&&lit?0xffe379:clear?0xc1c5c6:vintage?0xb54b09:R.isWebGLRenderer?0xff7108:0xdd6e09)
  }
  frontUnit.update(beam,blink)
  optics90.update(blink)

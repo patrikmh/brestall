@@ -1,4 +1,5 @@
 import {frontProfiles,fitFront} from './winterFront.js'
+import {fitRear,rearProfiles} from './winterRear.js'
 
 // Side elevations fitted to wheelbase-scaled drawings and photographs.
 // +z aft, metres from axle midpoint. See docs/stolpar.md for the landmarks.
@@ -11,35 +12,35 @@ const shapes={
  1036:{pillars:[-.81,-.19,1.205,1.76,.64],frontGlass:[-.623,-.076],bFrame:[.438,.141,.095],
   tail:[[0,1.252],[.07,1.292],[.17,1.328],[.24,1.325],[.31,1.309],[.91,1.088],[.97,1.059],[1,1.008]],
   bars:[[.98,1.007,.023]],door:1.291,ends:[.736,.947],belt:.056,rise:.062,round:.078,
-  rear:[.716,.191,.405],stripe:.489,marks:['','325i'],wheel:[10,5]},
+  stripe:.489,wheel:[10,5]},
  1089:{pillars:[-.78,-.20,1.22,1.96,.66],frontGlass:[-.68,-.125],bFrame:[.342,.105,.071],
   tail:[[0,1.693],[.04,1.715],[.1,1.697],[.82,1.105],[.93,.998],[1,.884]],
   bars:[[1.015,1.01,.021],[1.21,.882,.146]],door:1.21,ends:[.712,.904],belt:.059,rise:.035,round:.105,
-  rear:[.682,.179,.356],stripe:.464,marks:['SIERRA','2.0i'],wheel:[8,4]},
+  stripe:.464,wheel:[8,4]},
  360:{pillars:[-.75,-.216,1.235,1.845,.634],frontGlass:[-.62,-.11],bFrame:[.458,.082,.073],
   tail:[[0,1.13],[.05,1.199],[.16,1.257],[.22,1.26],[.28,1.243],[.9,1.002],[.97,.958],[1,.9]],
   bars:[],door:0,ends:[.754,.873],belt:.025,rise:.065,round:.043,
-  rear:[.643,.163,.307],stripe:.492,marks:['VOLVO','360 GLT'],wheel:[6,4]},
+  stripe:.492,wheel:[6,4]},
  1201:{pillars:[-.79,-.205,1.165,1.68,.655],frontGlass:[-.64,-.117],bFrame:[.375,.122,.073],
   tail:[[0,1.216],[.045,1.23],[.1,1.218],[.9,.922],[.97,.886],[1,.84]],
   bars:[[.89,.887,.021]],door:1.294,ends:[.76,.902],belt:.057,rise:.06,round:.065,
-  rear:[.649,.167,.349],stripe:.514,marks:['190 E','2.0'],wheel:[15,5]},
+  stripe:.514,wheel:[15,5]},
  1300:{pillars:[-.79,-.205,1.135,1.76,.679],frontGlass:[-.672,-.092],bFrame:[.385,.102,.069],
   tail:[[0,1.599],[.035,1.623],[.09,1.615],[.68,1.219],[.89,1.077],[.965,1.009],[1,.926]],
   bars:[[.934,.93,.022],[1.234,1.195,.065]],door:1.234,ends:[.703,.951],belt:.031,rise:.087,round:.108,
-  rear:[.746,.215,.457],stripe:.511,marks:['OPEL','OMEGA 3000'],wheel:[10,5]},
+  stripe:.511,wheel:[10,5]},
  1079:{pillars:[-.625,-.13,1.075,1.57,.642],frontGlass:[-.52,-.065],bFrame:[.575,.066,.059],
   tail:[[0,1.12],[.04,1.163],[.12,1.183],[.2,1.18],[.88,.983],[.97,.943],[1,.896]],
   bars:[],door:0,ends:[.772,.84],belt:.011,rise:.032,round:.045,
-  rear:[.656,.14,.389],stripe:.476,marks:['OPEL','ASCONA 2.0 E'],wheel:[4,4]},
+  stripe:.476,wheel:[4,4]},
  1083:{pillars:[-.755,-.16,1.10,1.60,.714],frontGlass:[-.636,-.098],bFrame:[.318,.078,.068],
   tail:[[0,1.291],[.045,1.301],[.12,1.284],[.92,1.036],[.98,1.009],[1,.971]],
   bars:[[.924,.901,.025]],door:1.33,ends:[.776,.898],belt:.018,rise:.035,round:.044,
-  rear:[.671,.168,.364],stripe:.501,marks:['GRANADA','2.8i GHIA'],wheel:[14,5]},
+  stripe:.501,wheel:[14,5]},
  960:{pillars:[-.82,-.263,1.285,1.755,.666],frontGlass:[-.726,-.167],bFrame:[.341,.102,.082],
   tail:[[0,1.411],[.055,1.437],[.18,1.433],[.275,1.416],[.92,1.23],[.975,1.205],[1,1.164]],
   bars:[[.932,.95,.021],[1.176,1.119,.047]],door:1.176,ends:[.778,.974],belt:.028,rise:.114,round:.066,
-  rear:[.712,.206,.376],stripe:.503,marks:['VOLVO','960   3.0'],wheel:[12,5]}
+  stripe:.503,wheel:[12,5]}
 }
 export {shapes as winterShapes}
 const {PI,abs,cos,sin,max,min,sqrt}=Math
@@ -49,12 +50,12 @@ const sides=[-1,1]
 
 export function winterBody(ctx){
  const {T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,paint,glass,gap,rubber,mould,
-  alloy,bright,gpu,red,brakeChamber,backChamber,unlitRed,lens,wing,indicators,plate,emblem}=ctx
+  alloy,bright,gpu,lens,wing}=ctx
  const p=shapes[model],bmw=model===1036,benz=model===1201,sierra=model===1089,glt=model===360,
   omega=model===1300,ascona=model===1079,granada=model===1083,volvo=model===960,old=ascona||granada
  const {width,height,arch,rolling,opening:[belt,header],bPost:b,base}=spec
  const [A,H,K,C,rail]=p.pillars,w=width/2,ax=base/2,front=-spec.nose,rear=front+spec.length
- const nose=frontProfiles[model],door=p.door,v=old?.137:glt?.126:.098,f=front+nose.join,r=rear-v
+ const nose=frontProfiles[model],tail=rearProfiles[model],door=p.door,v=old?.137:glt?.126:.098,f=front+nose.join,r=rear-v
  const steel=std(0x666972,.32,.52,{side:T.DoubleSide}),charcoal=std(0x171921,.44,.12,{side:T.DoubleSide})
  const silver=std(0xced4da,.25,.61,{side:T.DoubleSide}),amber=lens(0xec6e09,.115)
  const cladding=sierra?charcoal:benz?std(0x77736a,.43,.36,{side:T.DoubleSide}):old||glt?charcoal:paint
@@ -80,7 +81,8 @@ export function winterBody(ctx){
   return [s*(w-.014-taper(z)+.012*flare(z)-.043*(1-t)**6-.034*t**10+out),y,z]
  }
  const cap=(z,u)=>[half(z)*u,top(z)+.024*(1-u*u),z]
- const q=z=>abs(abs(z)-ax),floor=z=>q(z)<=arch+1e-6?rolling+sqrt(max(0,arch*arch-q(z)**2)):.185
+ const q=z=>abs(abs(z)-ax),floor=z=>q(z)<=arch+1e-6?rolling+sqrt(max(0,arch*arch-q(z)**2)):
+  mix(.185,tail.apron,unit((z-ax-arch-.038)/(r-ax-arch-.038))**1.25)
  const segments=gpu?30:16,stations=[f,r,A,...span(kick,C,9),...span(f,r,73)]
  for(const a of [-ax,ax])stations.push(a-arch-.001,...span(0,PI,segments,t=>a-arch*cos(t)),a+arch+.001)
  const cuts=[...new Set(stations)].sort((a,b)=>a-b)
@@ -99,10 +101,9 @@ export function winterBody(ctx){
   const d=ax-arch-.032
   moulding(-d,d,.239,omega||benz?.062:.038,cladding,.02)
   if(benz||sierra)moulding(-d,d,.379,sierra?.113:.137,cladding,.014)
-  for(const [a,z] of [[-d,d],[ax+arch+.035,r-.03]]){
-   moulding(a,z,p.stripe,old?.022:.038,charcoal,.021)
-   if(benz||granada||ascona||volvo)moulding(a,z,p.stripe+.017,.004,silver,.023)
-  }
+  // Behind the rear wheel the return of the bumper carries the trim.
+  moulding(-d,d,p.stripe,old?.022:.038,charcoal,.021)
+  if(benz||granada||ascona||volvo)moulding(-d,d,p.stripe+.017,.004,silver,.023)
   // The crease continues above the wheel openings, independently of the trim.
   strip(span(f,r-.03,52,z=>[.049,.059,.063,.078].map((d,i)=>side(s,z,min(top(z),band(z))-d,[0,.006,.006,0][i]))))
   const mark=(z,y)=>side(s,z,y,.003)
@@ -123,7 +124,7 @@ export function winterBody(ctx){
    if(gpu)cyl(body,x+s*.024,y-.01,z+.065,.008,.007,alloy,12).rotation.z=PI/2
   }
   if(s===(ascona||sierra||glt?-1:1)){
-   const z=(ax+arch+r)*.5,y=.68
+   const z=min((ax+arch+r)*.5,r-tail.lamp[4]-.125),y=.68
    if(bmw||benz||granada||volvo)pipe([[-1,-1],[-1,1],[1,1],[1,-1]].map(([u,v])=>mark(z+.084*u,y+.063*v)),.0026,gap,true)
    else pipe(span(0,2*PI,24,t=>mark(z+.082*cos(t),y+.074*sin(t))),.0026)
   }
@@ -268,7 +269,11 @@ export function winterBody(ctx){
    pipe([P(offset+sweep*.94,.005),P(offset+sweep*.65,.055),P(offset+sweep*.46,.088)],.008,mould)
    pipe(span(0,1,10,k=>P(offset+sweep*k,.107-.042*k)),.009,rubber)
   }
-  else if(sierra||glt)pipe([P(.08,.016),P(-.14,.159),P(-.59,.205)],.01,mould)
+  else if(sierra||glt){
+   const sign=sierra?1:-1
+   pipe([P(0,.026),P(.18*sign,.14),P(.355*sign,.169)],.011,mould)
+   pipe(span(.035,.676,13,u=>P(sign*u,.124+.122*u)),.008,rubber)
+  }
  }
  const roof=(z,u)=>{
   const a=camber(z,H,K)
@@ -280,155 +285,7 @@ export function winterBody(ctx){
   pipe(span(H,K,20,z=>roof(z,s*.948)),.006,old?bright:mould)
  }
  const headlights=fitFront(ctx,{side,cap,half,top,f,archStart:-ax-arch-.035,cladding,charcoal,silver,steel})
- // End panels roll around the corners onto the wings. The lens cells share
- // the same plan curve, so the outer indicators turn with the sheet metal.
- const plan=(z,x)=>z-(old?.021:glt?.029:volvo?.038:.041)*unit((abs(x)-.49)/.31)**2
- const face=(z,x,y,o=0)=>[x,y,plan(z,x)+o]
- {
-  const z=r,edge=rear
-  const dome=span(-1,1,48,u=>{
-   const [x,y]=cap(z,u)
-   return [[x,.192,z-.04],face(z,x,.339),face(z,x,.517),face(z,x,y-.046),face(z,x,y-.016,.002),[x,y,z]]
-  })
-  strip(dome)
-  for(const s of sides)strip(span(0,1,12,u=>{
-   const y=mix(.191,top(z),u),[x]=side(s,z,y)
-   return [[x,y,z],[mix(x,s*half(z),.42),y,z+.008],face(z,s*half(z),y)]
-  }))
-  const y=ascona?.472:glt?.434:.449,depth=v+.065,h=old?.105:glt?.136:benz?.201:volvo||sierra?.214:.185
-  block(0,y,edge-depth/2,width-.071,h,depth,cladding,old?.026:.052)
-  if(!volvo)block(0,y+.016,edge-.016,width-.108,old?.067:bmw?.048:.071,.033,mould,.016)
-  if(old||benz||volvo)block(0,y+.052,edge-.005,width-.146,.011,.012,bright,.005)
-  block(0,y-h*.51-.044,z,width-.20,.124,.112,old?paint:cladding,.032)
-  for(const s of sides){
-   const l=(spec.length-spec.nose)-ax-arch-.033
-   strip(span(edge-.063,edge-l,15,q=>{
-    const a=unit(abs(q-edge)/.13),u=w-.024-.07*(1-a)**2
-    return [[s*(u-.075),y-h*.5,q],[s*u,y-h*.42,q],[s*(u+.004),y+h*.38,q],[s*(u-.08),y+h*.49,q]]
-   }),cladding)
-   if(!volvo)pipe(span(edge-.023,edge-l,12,k=>[s*(w-.018-.063*(1-unit(abs(k-edge)/.13))**2),y+.02,k]),.019,mould)
-  }
- }
- const [ty,th,ti]=p.rear
- const cell=(z,s,a,b,y,h,material,o=.023,bevel=.007)=>{
-  // Orient each strip towards the observer, even on the left-hand side.
-  const left=s>0?a:b,right=left===a?b:a
-  strip(span(left,right,9,x=>{
-   const k=unit(min(abs(x-a),abs(x-b))/bevel),l=y-h*.5+bevel*(1-k),u=y+h*.5-bevel*(1-k)
-   return [[l,o-.01],[l+.005,o],[u-.005,o],[u,o-.01]].map(([yy,d])=>face(z,s*x,yy,d))
-  }).map(row=>row.reverse()),material)
- }
- const disk=(x,y,z,r,m,d=.009)=>{const a=cyl(body,x,y,z,r,d,m,32);a.rotation.x=PI/2;return a}
- const ring=(x,y,z,size,gauge,material)=>mesh(body,new T.TorusGeometry(size,gauge,6,32),material,x,y,z)
- const oval=(y,z,s)=>{
-  const blue=std(0x12365f,.23,.4)
-  disk(0,y,z,.072,bright).scale.z=.388
-  disk(0,y,z+s*.006,.065,blue).scale.z=.378
-  emblem('Ford',0,y,z+s*.012,.083,.032,s<0)
- }
- const roundel=(y,z,s)=>{
-  disk(0,y,z,.041,bright);disk(0,y,z+s*.005,.037,gap)
-  if(benz){
-   ring(0,y,z+s*.012,.036,.0035,bright)
-   for(let j=0;j<3;j++){
-    const t=j*2*PI/3
-    pipe([[0,y,z+s*.012],[sin(t)*.035,y+cos(t)*.035,z+s*.012]],.0025,bright)
-   }
-  }else if(bmw){
-   const blue=std(0x3066a1,.26,.36,{side:T.DoubleSide})
-   for(let j=0;j<4;j++)mesh(body,new T.CircleGeometry(.027,10,j*PI/2,PI/2),j%2?blue:silver,0,y,z+s*.011)
-  }else{
-   ring(0,y,z+s*.009,.034,.004,bright)
-   pipe([[-.055,y+.01,z+s*.016],[.01,y+.01,z+s*.016],[-.01,y-.009,z+s*.016],[.055,y-.009,z+s*.016]],.005,bright)
-  }
- }
- // Rear clusters: block layout by lens colour and circuit. On the 190 each
- // chamber runs behind several of the familiar dirt-shedding horizontal ribs.
- const outside=w-.034,layout=ascona||glt||granada||benz
- const coords={}
- const lensCell=(s,material,x0,x1,y0,y1,key)=>{
-  const a=mix(ti,outside,x0),b=mix(ti,outside,x1),y=ty+(y0+y1-1)*th/2
-  cell(r,s,a+.003,b-.003,y,th*(y1-y0)-.005,material,.032)
-  if(key)coords[key]=face(r,(a+b)/2,y,.034)
- }
- if(omega||sierra||glt)block(0,ty,r+.009,ti*2,th,.029,omega?unlitRed:mould,.008)
- if(glt||sierra){
-  block(0,ty+.141,r+.009,width-.25,.083,.041,mould,.014)
-  block(0,ty+.133,r+.036,.247,.036,.025,rubber,.01)
- }
- if(bmw||ascona||volvo)block(0,ty+.089,r+.026,.468,.027,.052,paint,.011)
- for(const s of sides){
-  cell(r,s,ti-.012,outside+.006,ty,th+.019,gap,.015)
-  const turn=indicators[s>0?1:0]
-  if(volvo){
-   lensCell(s,red,0,1,0,.327,'rear')
-   lensCell(s,backChamber,0,.492,.327,.635,'reverse')
-   lensCell(s,turn,.492,1,.327,.635)
-   lensCell(s,brakeChamber,0,1,.635,1,'brake')
-  }else if(omega){
-   lensCell(s,brakeChamber,0,1,.632,1,'brake')
-   lensCell(s,backChamber,0,.451,.365,.632,'reverse')
-   lensCell(s,turn,.451,1,.365,.632)
-   lensCell(s,red,0,1,0,.365,'rear')
-  }else if(layout){
-   lensCell(s,backChamber,0,.214,0,1,'reverse')
-   lensCell(s,red,.214,.486,0,1,'rear')
-   lensCell(s,brakeChamber,.486,.765,0,1,'brake')
-   lensCell(s,turn,.765,1,0,1)
-  }else{
-   const a=volvo?.35:benz?.32:.42,u=bmw?.6:volvo?.69:.51
-   lensCell(s,backChamber,0,a,u,1,'reverse')
-   lensCell(s,turn,a,1,u,1)
-   lensCell(s,red,0,bmw?.51:.545,0,u,'rear')
-   lensCell(s,brakeChamber,bmw?.51:.545,1,0,u,'brake')
-  }
-  if(gpu)for(const j of span(-.426,.426,benz?5:granada?9:11)){
-   // A narrow rib must not cross the optical axis of a lit compartment.
-   if(Object.values(coords).some(a=>abs(a[1]-ty-j*th)<.004))continue
-   pipe(span(ti+.009,outside-.006,14,x=>face(r,s*x,ty+j*th,.034)),benz?.0048:.0014,benz?mould:steel)
-  }
-  seal([[s*(ti-.031),ty-th*.5,r+.001],[s*(ti-.031),ty+th*.5,r+.001],cap(r,s*.844)])
-  if(p.marks[+(s>0)])emblem(p.marks[+(s>0)],s*(ti+.087),glt||sierra?ty+.144:min(p.ends[1]-.022,ty+th/2+.047),r+(glt||sierra?.035:.012),bmw?.139:omega?.232:.201,.037)
-  // Quarter returns bring the coloured lens around the sharp wing joint.
-  {
-   const z=r,h=th,y=ty,out=outside,k=-1
-   const wrap=(a,b,mat)=>{
-    const edge=t=>[face(z,s*(out-.008),y+h*t,.035),[s*(out+.012),y+h*t,z-k*.008],side(s,z+k*.038,y+h*t,.013),side(s,z+k*(old?.072:.124),y+h*t,.004)]
-    const pts=[edge(a),edge(b)]
-    strip(s*k>0?pts.reverse():pts,mat)
-   }
-   if(!layout){
-    const u=volvo||omega?.136:bmw?.1:.01
-    wrap(-.469,volvo||omega?-.142:u,red)
-    wrap(volvo||omega?-.142:u,volvo||omega?u:.47,turn)
-    if(volvo||omega)wrap(u,.47,brakeChamber)
-   }else wrap(-.46,.46,turn)
-  }
- }
- const py=omega?.434:ty-.019,pz=omega?rear+.002:r+.037
- block(0,py,pz-.021,.56,.153,.036,ascona||glt||sierra||granada?mould:paint,.016)
- plate(0,py,pz)
- for(const s of sides)box(body,s*.14,py+.072,pz+.006,.047,.009,.016,bright)
- if(bmw||benz||omega)roundel(omega?ty:py+.134,r+.052,1)
- if(sierra||granada)oval(sierra?ty+.144:py+.122,r+.052,1)
- if(glt||omega){
-  const z=r-(omega?.055:.051),y=p.ends[1]+(omega?.093:.051),m=omega?paint:mould
-  for(const s of sides)block(s*.526,y-.048,z,.062,.102,.128,m,.019)
-  strip(span(-.734,.734,27,x=>[[-.109,-.023],[-.099,.009],[.051,.029],[.064,.006],[-.109,-.023]]
-   .map(([a,d])=>[x,y+d-.033*(x/.734)**4,z+a-.054*(x/.734)**2])),omega?paint:charcoal)
- }
- if(!old&&!glt){
-  const [x,y,z]=windshield(1,0,.055)
-  block(x,y,z-.027,.243,.051,.076,mould,.019)
-  const stop=block(x,y,z+.013,.198,.023,.01,brakeChamber,.004)
-  stop.userData.noBatch=true;body.userData.stop=stop
- }
- const exhaust=volvo?.563:-.533
- for(let i=0;i<(omega||bmw?2:1);i++){
-  disk(exhaust+i*.069,.206,rear-.094,.034,steel,.179)
-  disk(exhaust+i*.069,.206,rear-.005,.028,gap,.004)
- }
- body.userData.outlet=new T.Vector3(exhaust,.206,rear)
+ const coords=fitRear(ctx,{r,side,cap,half,top,windshield,strip,block,pipe,seal,cladding,steel,charcoal})
  body.userData.classicLights={...headlights,...coords}
  if(gpu){
   const interior=group(body),cloth=std(ascona?0x684231:benz?0x554534:0x2c3036,.94,0)
