@@ -29,6 +29,74 @@ left('down',0,50,280)
 enabled=true
 right('down',1,720,224,2)
 assert.equal(starts,0)
+// Mjuk is the default even before settings load. A small motion from
+// centre is much gentler than a short, linear stroke in either direction.
+const meter=get('pedalMeter'),readout=get('pedalReadout')
+for(const [profile,percent] of [22,34,50].entries()){
+ if(profile)s.setPedalFeel(profile)
+ for(const dir of [1,-1]){
+  const slide=px=>right('move',10,720,280-dir*px)
+  right('down',10,720,280)
+  assert.equal(meter.hidden,false)
+  assert.equal(readout.textContent,'0 %')
+  slide(25.6)
+  const amount=s.pedal
+  assert.equal(Math.round(dir*amount*100),percent)
+  assert.equal(readout.textContent,(dir>0?'GAS ':'BROMS ')+percent+' %')
+  assert.equal(get('driveZone')['aria-valuetext'],readout.textContent)
+  slide(26)
+  assert.equal(s.pedal,amount,'ignore small tremors while holding a pedal')
+  slide(0)
+  for(let px=1,last=0;px<=82;px++){
+   slide(px)
+   const pressure=dir*s.pedal
+   assert.ok(pressure>=last&&pressure<=1&&pressure-last<.04,'smooth stroke at '+px)
+   last=pressure
+  }
+  assert.equal(s.pedal,dir)
+  slide(72)
+  assert.ok(dir*s.pedal>0&&dir*s.pedal<1,'ease off after an overshoot')
+  if(profile===0){
+   slide(25.6)
+   assert.equal(s.pedal,amount,'light pressure is repeatable after full pressure')
+  }
+  slide(0)
+  assert.equal(s.pedal,0)
+  right('up',10)
+  assert.equal(meter.hidden,true)
+ }
+}
+s.setPedalFeel(0)
+// Direct taps across the old cap/arrow boundary must not jump to 65%.
+for(const dir of [1,-1]){
+ let last=0
+ for(let px=0;px<=64;px++){
+  right('down',11,720,280-dir*px)
+  const pressure=dir*s.pedal
+  assert.ok(pressure>=last&&pressure-last<.09,'smooth landing at '+px)
+  if(px===33)assert.ok(pressure<.07)
+  last=pressure
+  right('up',11)
+ }
+ assert.equal(last,1,'arrow still reaches full pressure')
+}
+right('down',12,720,280)
+right('move',12,720,305.6)
+s.draw(0,-.22,true,false)
+assert.equal(readout.textContent,'BACK 22 %')
+right('move',12,630,180)
+assert.ok(meter.hidden&&s.hand)
+right('move',12,720,280)
+assert.ok(!meter.hidden&&!s.hand)
+right('cancel',12)
+assert.ok(meter.hidden&&!s.held)
+s.clear()
+starts=cancels=0
+console.log('PASS touch pedal profiles, repeatability, meter and arrow transitions')
+
+// The short, linear profile keeps the old reach. Exercise pointer
+// ownership with steering and accelerator intentionally matched.
+s.setPedalFeel(2)
 left('down',0,100,280)
 right('down',1,720,280)
 left('move',0,102,108)
@@ -102,7 +170,7 @@ right('down',9,720,280)
 right('move',9,720,120)
 assert.equal(s.pedal,1)
 right('move',9,720,140)
-assert.ok(s.pedal>.6&&s.pedal<.9,'eases off after twenty points of travel '+s.pedal)
+assert.ok(s.pedal>.70&&s.pedal<.80,'eases off after twenty points of travel '+s.pedal)
 right('move',9,720,190)
 assert.equal(s.pedal,0)
 right('move',9,720,240)

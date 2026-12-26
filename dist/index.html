@@ -13,7 +13,7 @@
 <link rel="icon" href="art/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="art/icon-180.png">
 <link rel="manifest" href="app.webmanifest">
-<!-- Keep cached modules from earlier releases out of the v58 release. -->
+<!-- Keep cached modules from earlier releases out of the v59 release. -->
 <script type="importmap">
 {
   "imports": {
@@ -27,7 +27,7 @@
     "./bumpers.js": "./bumpers.js?v=56",
     "./cabin.js": "./cabin.js?v=57",
     "./cards.js": "./cards.js?v=57",
-    "./chassis.js": "./chassis.js?v=58",
+    "./chassis.js": "./chassis.js?v=59",
     "./classics.js": "./classics.js?v=57",
     "./classicTrim.js": "./classicTrim.js?v=57",
     "./coachdetails.js": "./coachdetails.js?v=57",
@@ -61,7 +61,7 @@
     "./forest.js": "./forest.js?v=56",
     "./front.js": "./front.js?v=57",
     "./fuelstation.js": "./fuelstation.js?v=49",
-    "./garage.js": "./garage.js?v=58",
+    "./garage.js": "./garage.js?v=59",
     "./glasslite.js": "./glasslite.js?v=57",
     "./grains.js": "./grains.js?v=47",
     "./groundmesh.js": "./groundmesh.js?v=39",
@@ -131,8 +131,9 @@
     "./terrain-pool.js": "./terrain-pool.js?v=57",
     "./terrain-thread.js": "./terrain-thread.js?v=57",
     "./terrain.js": "./terrain.js?v=56",
-    "./thumbsticks.js": "./thumbsticks.js?v=51",
+    "./thumbsticks.js": "./thumbsticks.js?v=59",
     "./trials.js": "./trials.js?v=58",
+    "./tyreChoice.js": "./tyreChoice.js?v=59",
     "./tyres.js": "./tyres.js?v=55",
     "./ulrika.js": "./ulrika.js?v=54",
     "./voices.js": "./voices.js?v=58",
@@ -153,7 +154,7 @@
   }
 }
 </script>
-<link rel="modulepreload" href="game.js?v=58">
+<link rel="modulepreload" href="game.js?v=59">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
@@ -237,10 +238,10 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 @media (max-height:430px){.readings h2{margin-block:8px}.readings #frameCount{margin:6px 0}.readings #testDetail{font-size:12px}.measures{padding-top:7px}}
 @media (max-height:375px){.readings p{margin:10px 0}}
 </style>
-<link rel="stylesheet" href="thumbsticks.css?v=50">
+<link rel="stylesheet" href="thumbsticks.css?v=59">
 <link rel="stylesheet" href="trials.css?v=57">
 <link rel="stylesheet" href="feats.css?v=57">
-<link rel="stylesheet" href="menu.css?v=57">
+<link rel="stylesheet" href="menu.css?v=59">
 <link rel="stylesheet" href="lake.css?v=56">
 <script src="boot.js?v=57"></script>
 </head>
@@ -256,7 +257,12 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <audio id="backupEngine" preload="auto" playsinline loop src="art/motor.wav"></audio>
 <div id="menu">
 <button id="lastTest" hidden>Senaste test</button>
-<header><h1 class="logo" aria-label="Bre’ställ"><svg viewBox="0 0 751 126" aria-hidden="true"><use href="#word"/></svg></h1><small><span id="tag">Depot Mantorp</span></small><div id="track" role="group" aria-label="Bana"><button data-bana="parkeringen"><span>Parkeringen</span></button><button data-bana="skogen"><span>Trollskogen</span></button><button data-bana="ammern"><span>Ämmern</span></button></div></header>
+<header><h1 class="logo" aria-label="Bre’ställ"><svg viewBox="0 0 751 126" aria-hidden="true"><use href="#word"/></svg></h1>
+<small><span id="tag">Depot Mantorp</span>
+<button id="tyreQuick" title="Byt däck (V)" aria-haspopup="dialog" aria-controls="panel" aria-labelledby="tyreLabel tyreName">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="4"/><path d="m6 6 6 3 6-3M5 11l7 3 7-3M6 16l6 3 6-3"/></svg>
+<span id="tyreName">Däck</span></button></small>
+<div id="track" role="group" aria-label="Bana"><button data-bana="parkeringen"><span>Parkeringen</span></button><button data-bana="skogen"><span>Trollskogen</span></button><button data-bana="ammern"><span>Ämmern</span></button></div></header>
 <div id="select">
 <div id="card">
 <button id="carName" aria-live="polite" aria-haspopup="dialog" title="Välj bil (G)"><b id="model">Volvo 745 GLE</b></button>
@@ -283,6 +289,14 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <div class="line"><strong id="caption">Vinterkväll</strong><button id="accept">Klar ✓</button></div>
 <div id="carList" role="group" aria-label="Bilmodeller" hidden></div>
 <div id="conditions">
+<b id="tyreLabel">Däck på den här banan</b>
+<div class="switch" id="tyreOptions" role="group" aria-labelledby="tyreLabel" aria-describedby="tyreHint">
+<button data-tyre="friction">Friktion</button><button data-tyre="studded">Dubbdäck</button><button data-tyre="ice">Isdäck</button>
+</div>
+<p id="tyreHint" role="status"></p>
+<b id="pedalLabel">Gas och broms på pekskärm</b>
+<div class="switch" id="pedalFeel" role="group" aria-labelledby="pedalLabel" aria-describedby="pedalHint"></div>
+<p id="pedalHint" role="status"></p>
 <div class="line"><b>Tid på dygnet</b><output id="hour"></output></div>
 <input id="timeOfDay" type="range" min="0" max="23.5" step=".5" aria-label="Tid på dygnet">
 <div id="presets" class="switch"></div>
@@ -300,8 +314,9 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
 <summary>Spakar, handkontroll och körtips</summary>
+<p>Du kan byta däck här eller trycka på däcknamnet i bilvalet. Valet gäller alla bilar på den här banan. Välj isdäck för mest grepp på is, dubbdäck för att lättare fånga sladden eller friktion om du vill ha det tidigare, halare greppet.</p>
 <p>Den gula bilen med sladdspår visar hjulspinn. Första steget tänds också när ett förarstöd griper in. Ju fler streck som lyser, desto fortare snurrar drivhjulen i förhållande till marken. Lätta på gasen tills lampan slocknar för att hitta grepp igen.</p>
-<p>Styr åt sidorna med vänster spak. För höger spak uppåt för gas, nedåt för broms. Håll kvar nedåt när bilen stannat för att backa.</p>
+<p>Styr åt sidorna med vänster spak. För höger spak uppåt för gas, nedåt för broms. När du håller tummen på höger spak ser du utslaget i procent. För att backa, håll minst 50 % broms i 0,4 sekunder när bilen står still. Lätta sedan för att backa långsamt.</p>
 <p>Tryck på HAND eller dra höger tumme direkt till knappen. Släpp när bakänden går ut. På Model Y fungerar HAND som nödbroms på alla fyra hjulen. Båda spakarna fjädrar tillbaka när du lyfter tummarna.</p>
 <p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms eller nödbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den. I huvudmenyn bläddrar du bland bilarna med vänsterspaken och kör med A.</p>
 <p id="driftModel"></p>
@@ -359,6 +374,10 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
   </div>
  </div>
  <div class="stick-zone" id="driveZone" role="slider" tabindex="0" aria-label="Gas uppåt, broms och back nedåt" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-orientation="vertical">
+  <div id="pedalMeter" aria-hidden="true" hidden>
+   <span id="pedalReadout"></span>
+   <span class="pedal-track"><span id="pedalLevel"></span></span>
+  </div>
   <div class="stick-base" id="driveBase">
    <span class="mark plus"><svg viewBox="0 0 20 12"><path d="M2 10l8-7 8 7"/></svg>GAS</span>
    <span class="mark minus"><span id="lowLabel">BROMS</span><svg viewBox="0 0 20 12"><path d="M2 2l8 7 8-7"/></svg></span>
@@ -381,4 +400,4 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js?v=58"></script></body></html>
+<script type="module" src="game.js?v=59"></script></body></html>

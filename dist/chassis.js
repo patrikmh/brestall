@@ -1,5 +1,6 @@
 import {specification,crankTorque,charged,converterSlipRPM} from './specifications.js'
 import {behaviour,driveSystem} from './suspension.js'
+import {compounds} from './tyreChoice.js'
 
 // Estimated yaw radii of gyration (m). All forces below are per kg.
 const yawRadius={144:1.203,145:1.267,544:1.106,244:1.235,245:1.308,
@@ -47,6 +48,7 @@ export function frontWellHalfWidth(model,{base,frontTrack,tyre,rolling}){
 export class Chassis{
  constructor(model,spec){
   this.model=model
+  this.setTyre('friction')
   const {base,frontTrack,rearTrack}=spec
   this.fwd=!!spec.fwd
   this.inertia=yawRadius[model]**2
@@ -57,9 +59,14 @@ export class Chassis{
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
    this.contacts.push({front,driven:front===this.fwd,s,x:s*(front?frontTrack:rearTrack)*.5,
-    arm:0,angle:0,velocity:0,grip:.5,foot:.5,weight:.25,bank:0,alpha:0})
+    arm:0,angle:0,velocity:0,grip:.5,foot:.5,edge:0,weight:.25,bank:0,alpha:0})
   }
   this.reset()
+ }
+ setTyre(id){
+  if(!Object.hasOwn(compounds,id))throw new RangeError('Unknown tyre '+id)
+  this.tyre=id
+  this.tyreBite=compounds[id].bite
  }
  configure(trim){
   const spec=this.spec=specification(this.model,trim)
@@ -170,7 +177,7 @@ export class Chassis{
   // tyres have to scrub the turn away, and nothing helps to keep it straight.
   this.tossed=abs(this.omega)<.4?0:max(0,this.tossed-dt*.45)
   const live=clip((speed+.45*churn+1.7*this.tossed*abs(this.omega)-.65)/2.5),dynamic=live*live*(3-2*live)
-  let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0,driveSnow=0,foot=0
+  let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0,driveSnow=0,foot=0,winterGrip=0
   for(const t of this.contacts){
    const zOff=t.front?-fwd:fwd
    let patch=surface(x+cs*t.x+sn*zOff,z-sn*t.x+cs*zOff)
@@ -179,15 +186,21 @@ export class Chassis{
    t.weight=weight
    // Distinct peak, breakaway and recovery on each patch, with a small
    // reduction in effective coefficient at high vertical tyre load.
-   t.cap=9.81*weight*friction(t.foot)*(1-.235*(weight-.25))
-   // Studs find something to hold on to even on glassy ice, best at low
-   // speed and with a light foot.
-   // They keep that hold where polished ice lets go of the car sideways.
-   t.driveCap=!t.driven?t.cap:t.cap*friction(max(-.02,t.foot))/friction(t.foot)*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
+   // Extra bite is largest on polished ice and fades to zero on bare
+   // asphalt. Keep the actual surface for snow, audio and wheel spray.
+   const load=9.81*weight*(1-.235*(weight-.25))
+   const extra=this.tyreBite*(.72*clip(1-t.foot/1.2)+.28*clip(-t.foot/.45))
+   t.cap=load*(friction(t.foot)+extra)
+   // Express the gain as a fraction of 0.20 for the slide response.
+   t.edge=extra/.20
+   winterGrip+=t.edge*.25
+   // The existing low-speed launch floor already helps driven wheels.
+   // Add only part of the gain there, keeping wheelspin available.
+   t.driveCap=!t.driven?t.cap:load*(friction(max(-.02,t.foot))+.65*extra)*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
    if(t.front)frontCap+=t.cap
    else rearCap+=t.cap
-   // Studs and a sharper edge help the car along, but the wheels break loose
-   // as easily as they would on ordinary winter tyres.
+   // Hold is the torque threshold for wheelspin. Do not add the launch
+   // floor to it or the car can no longer break away on polished ice.
    if(t.driven){
     driveCap+=t.driveCap
     driveSnow+=t.grip*.5
@@ -198,7 +211,7 @@ export class Chassis{
   this.grip=snow*.25;this.mu=(frontCap+rearCap)/9.81
   // glide: polished ice under the car. firm: so much hold that the wheels don't
   // break loose just because the driver asks for it.
-  const glide=clip(-foot/.4),dry=clip((foot-.92)/.5)
+  const glide=clip(-foot/.4)*(1-.68*winterGrip),dry=clip((foot-.92)/.5)
   // Dry ground gives way to a car that is thrown at it: by the handbrake, or by
   // a flick from one side to the other that swings the weight across. After
   // that the throttle can keep the slide alive.
@@ -350,7 +363,7 @@ export class Chassis{
    const a=abs(t.alpha)
    const peak=(.126+.109*t.grip)*(t.front?tune.bend:tune.tail)
    const norm=clip(a/peak)
-   const brush=(1-(1-norm)**3)*(1-(.24-.13*t.grip)*clip((a-peak)*2.5))
+   const brush=(1-(1-norm)**3)*(1-(.24-.13*t.grip)*(1-.42*t.edge)*clip((a-peak)*2.5))
    let fx=0
    // A friction ellipse keeps the lateral budget tied to the fraction
    // of longitudinal grip in use, even on mixed surfaces.
@@ -458,7 +471,12 @@ export class Chassis{
   // As load comes off the rear axle, let a centred rack settle on ice.
   // Leave the driver in control under power or on the handbrake.
   const settle=hand?0:clip(1-abs(this.steer)*4)*clip(1-2.6*gas)*(1-this.grip)
-  const damping=.21+(hand?1.0*dry:1.5*firm)+drift*(1.13+.66*counter)*assist+.47*settle*dynamic
+  // Catch the remaining rotation as the rear tyres hook up, including
+  // the brief moment the body points straight but still has yaw velocity.
+  // Leave the steering rack, handbrake entries and power slides alone.
+  const catchRate=hand||reverse?0:winterGrip*dynamic*(1-this.tossed)*
+   clip(1.25-1.6*gas)*clip(1-abs(this.steer)*1.6+counter)*clip((abs(yaw)-.18)*3.6)*1.4
+  const damping=.21+catchRate+(hand?1.0*dry:1.5*firm)+drift*(1.13+.66*counter)*assist+.47*settle*dynamic
   // A slide on half lock settles by itself around 35 degrees with the throttle
   // open. More lock than that is a request to go all the way round.
   const greedy=clip((this.steer*sign(slip)-.45)*2.5),flick=clip((-this.steer*sign(slip)-.2)*2.5)*drift
