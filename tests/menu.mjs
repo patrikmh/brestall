@@ -4,7 +4,8 @@ import fs from 'node:fs'
 import * as T from '../dist/three.module.js'
 import * as S from '../dist/site.js'
 import * as men from '../dist/snowmen.js'
-import {models,modelName} from '../dist/classics.js'
+import {winterOrder,winterModels} from '../dist/winterModels.js'
+import {allModels,models,modelName} from '../dist/classics.js'
 import {specification,trimsOf,DIESEL} from '../dist/specifications.js'
 import {letters,height,size,page} from '../dist/logotype.js'
 import {manner,manners,trims,about,figures,scales,share,conditions} from '../dist/menu.js'
@@ -27,7 +28,7 @@ for(const {name,body,lamps:glass=[]} of letters)for(const [i,curve] of [...body,
 assert.equal(lamps,2,'the two dots of the Ä are lamps');assert.equal(height,100)
 
 // What the menu says about each car and each tune.
-for(const model of models){
+for(const model of allModels){
  assert.ok(manners[model],modelName(model)+' has no words of its own')
  let before=0
  for(const trim of trimsOf(model)){
@@ -36,7 +37,8 @@ for(const model of models){
   if(trim===DIESEL)assert.ok(f.hk<before&&f.kg>figures(model).kg&&manner(model,trim)!==manner(model),'the diesel is weaker and heavier')
   else{assert.ok(f.hk>before,`${model}: ${trims[trim]} is no stronger`);before=f.hk}
   if(!trim||trim===DIESEL)assert.equal(f.hk,spec.engine.hk)
-  assert.match(about(model,trim),/^(Kombi|Sedan|Tvådörrars) från 19\d\d, (fram|bak)hjulsdrift$/)
+  if(winterModels[model])assert.equal(about(model,trim),winterModels[model].kind+' från '+winterModels[model].year+', bakhjulsdrift')
+  else assert.match(about(model,trim),/^(Kombi|Sedan|Tvådörrars) från 19\d\d, (fram|bak)hjulsdrift$/)
  }
 }
 assert.equal(about(745),'Kombi från 1987, bakhjulsdrift')
@@ -47,8 +49,11 @@ for(let h=0;h<24;h+=.5)for(const m of [0,1,2,3]){const c=conditions(h,m);assert.
 
 // The cards in the garage: two pictures of every car in one file.
 assert.deepEqual(order,models)
-const webp=fs.readFileSync(file('art/garage.webp'));assert.equal(webp.toString('latin1',12,16),'VP8X')
-assert.deepEqual([webp.readUIntLE(24,3)+1,webp.readUIntLE(27,3)+1],[W,H*2*order.length])
+assert.deepEqual([...order,...winterOrder],allModels)
+for(const [sheet,ids] of [['garage',order],['winter-garage',winterOrder]]){
+const webp=fs.readFileSync(file('art/'+sheet+'.webp'));assert.equal(webp.toString('latin1',12,16),'VP8X')
+assert.deepEqual([webp.readUIntLE(24,3)+1,webp.readUIntLE(27,3)+1],[W,H*2*ids.length])
+}
 
 // The car in the title is led round a circle. Nothing may stand there, and no
 // camera near the ground may stand in anything.
@@ -109,4 +114,4 @@ const app=JSON.parse(read('app.webmanifest'))
 for(const {src} of app.icons)assert.ok(fs.existsSync(file(src)),src)
 for(const [,href] of html.matchAll(/<(?:link|script)[^>]*(?:href|src)="([^":?]+)(?:\?[^"]*)?"/g))assert.ok(fs.existsSync(file(href)),href+' is missing')
 for(const [,name] of html.matchAll(/"\.\/([\w.-]+)": "/g))assert.ok(fs.existsSync(file(name)),name+' is in the import map only')
-console.log(`PASS logo in ${letters.length} letters, ${models.length} cars with ${trims.length} tunes, title car ${close.toFixed(1)} m clear, ${shots.length} cameras`)
+console.log(`PASS logo in ${letters.length} letters, ${allModels.length} cars with ${trims.length} tunes, title car ${close.toFixed(1)} m clear, ${shots.length} cameras`)

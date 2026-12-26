@@ -8,17 +8,19 @@ export const places=[
 ]
 const KEY='brestall-bana-1',LUGGAGE='brestall-resa-1'
 const known=id=>places.some(p=>p.id===id)?id:null
-const asked=new URLSearchParams(globalThis.location?.search||'')
+// The audio thread reads this too, and has neither an address nor everything
+// that a page has.
+const asked=key=>new RegExp(`[?&]${key}=([^&]*)`).exec(globalThis.location?.search??'')?.[1]
 function kept(){try{return globalThis.localStorage?.getItem(KEY)}catch{return null}}
 // The speed test always drives on the car park, so that results can be compared.
-export const place=asked.get('test')==='30'?'depot':known(asked.get('bana'))??known(globalThis.process?.env?.BANA)??known(kept())??'depot'
+export const place=asked('test')==='30'?'depot':known(asked('bana'))??known(globalThis.process?.env?.BANA)??known(kept())??'depot'
 export const atLake=place==='ammern'
 // Load the page again at another place. luggage: what should come along.
 export function travel(id,luggage){
  if(!known(id)||id===place)return
  let stored=false
  try{localStorage.setItem(KEY,id);stored=localStorage.getItem(KEY)===id;sessionStorage.setItem(LUGGAGE,JSON.stringify(luggage))}catch{}
- if(stored&&!asked.has('bana')){location.reload();return}
+ if(stored&&!asked('bana')){location.reload();return}
  const to=new URL(location.href);to.searchParams.set('bana',id);location.replace(to)
 }
 // What came along from the other place, once.

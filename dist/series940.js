@@ -1,3 +1,4 @@
+import {wingMirror} from './wingMirror.js'
 import {lensPlaces} from './lampglass.js'
 
 // 900 series. Distances are in metres from the axle midpoint. The 945
@@ -105,10 +106,12 @@ export function series940(ctx){
   }
   for(const z of [b-.148,c-.166]){
    const h=.803,x=flank(h,z)
-   block(s*(x-.001),h,z,.01,.068,.11,paint,.005,2)
-   block(s*(x+.004),h,z,.009,.048,.095,gap,.004)
-   block(s*(x+.016),h+.006,z,.023,.027,.207,graphite,.01,2)
-   if(gpu)block(s*(x+.027),h+.013,z,.003,.003,.185,alloy,.001)
+   // A shallow finger cup and two shoulders support the pull.
+   block(s*(x-.001),h-.004,z,.012,.069,.118,paint,.006,2)
+   block(s*(x+.004),h-.006,z,.009,.05,.106,gap,.004,2)
+   for(const k of sides)block(s*(x+.005),h+.006,z+k*.087,.021,.022,.03,graphite,.006,2)
+   block(s*(x+.017),h+.006,z,.021,.025,.202,graphite,.009,2)
+   bead(range(7,t=>[s*(x+.027-.004*(2*t-1)**8),h+.011,z+.19*(t-.5)]),.002,alloy)
    if(z===b-.148){
     const barrel=flank(h-.066,z)+.004
     cyl(body,s*barrel,h-.066,z+.081,.019,.011,gap,16).rotation.z=pi/2
@@ -315,10 +318,9 @@ export function series940(ctx){
    const t=k*.31
    return [sideWindow(s,screen(t),t,.008),sideWindow(s,-.617,t,.008)]
   }),gap)
-  block(s*.837,.922,-.653,.101,.064,.148,gap,.02)
-  block(s*.917,.963,-.643,.194,.116,.136,graphite,.036,3).rotation.y=s*.26
-  block(s*.93,.964,-.584,.176,.102,.016,gap,.008,2).rotation.y=s*.26
-  block(s*.932,.965,-.577,.159,.087,.011,ctx.wing??alloy,.005,2).rotation.y=s*.26
+  block(s*.827,.927,-.665,.104,.073,.161,gap,.02,2)
+  block(s*.86,.946,-.661,.074,.082,.109,graphite,.023,2)
+  wingMirror(ctx,s,graphite,[.938,.966,-.575],[.201,.122,.136],.263,.29,.45)
  }
  windowPanel((u,t,d)=>endWindow(true,u*2-1,t,d),[.042,.042,.046,.059])
  windowPanel((u,t,d)=>endWindow(false,u*2-1,t,d),estate?[.049,.049,.054,.072]:[.057,.057,.05,.067],false,estate)
@@ -330,9 +332,13 @@ export function series940(ctx){
   bead(range(24,k=>sideWindow(s,mix(screen(.975),estate?rear(.975)-.054:C(.975)+.036,k),.975,.002)),.0055,mould)
   bead(range(9,t=>sideWindow(s,screen(t),t,.002)),.005)
   const pivot=s<0?-.134:.783
-  const w=t=>endWindow(true,pivot-.42+t,.082+(s<0?.038:0)-.025*t,.023)
-  bead([endWindow(true,pivot,.01,.004),endWindow(true,pivot-.074,.058,.026),w(.05)],.006,mould)
-  bead(range(8,t=>w((t-.5)*.636)),.007,rubber)
+  const w=(t,d=.013)=>endWindow(true,pivot-.42+t,.099+(s<0?.03:0)-.025*t,d)
+  const hinge=endWindow(true,pivot,.028,.008)
+  disc(...hinge,.014,.026,graphite)
+  bead([hinge,endWindow(true,pivot-.074,.056,.026),w(0,.034)],.007,mould)
+  bead(range(10,t=>w((t-.5)*.636)),.005,rubber)
+  for(const k of sides)bead([w(0,.034),w(k*.147,.027),w(k*.274)],.0038,graphite)
+  block(...w(0,.029),.025,.016,.014,graphite,.004,2)
   if(estate){
    // Slim longitudinal rails with raised centres and three feet.
    const rail=t=>{const [x,y,z]=crown(.839*s,t);return [x,y+.068-.065*abs(2*t-1)**8,z]}
@@ -578,8 +584,10 @@ export function series940(ctx){
  if(estate){
   bead([[-.661,.581,tail+.002],[0,.579,tail+.002],[.661,.581,tail+.002]],.004)
   disc(0,.93,tail+.014,.021,.044,graphite)
-  bead([[0,.93,tail+.038],[-.046,.933,tail+.028],[-.298,.914,tail+.016]],.009,mould)
-  bead(range(9,t=>endWindow(false,-.639+t*.583,.055,.018)),.009,rubber)
+  const blade=(t,d=.012)=>endWindow(false,-.639+t*.583,.089,d)
+  bead([[0,.93,tail+.038],[-.046,.933,tail+.028],blade(.5,.033)],.009,mould)
+  bead(range(10,t=>blade(t)),.006,rubber)
+  bead([blade(.09),blade(.5,.033),blade(.91)],.004,graphite)
   const [x,y,z]=crown(0,.999)
   disc(x,y-.012,z,.012,.026,graphite)
  }else{

@@ -1,3 +1,4 @@
+import {winterModels} from './winterModels.js'
 import {specification,crankTorque,charged,trimsOf,DIESEL} from './specifications.js'
 import {classicSpecs} from './classics.js'
 import {nineties} from './nineties.js'
@@ -6,10 +7,11 @@ import {trials} from './contests.js'
 // What the menu says about the car that stands there, the weather and what is
 // left to win. The buttons themselves belong to game.js and garage.js.
 const {max,min,round,PI}=Math
-const drawn=n=>n%10===5?'Kombi':n===544?'Tvådörrars':'Sedan'
+const drawn=n=>winterModels[n]?.kind??(n%10===5?'Kombi':n===544?'Tvådörrars':'Sedan')
 // How it behaves on snow, for the cars that have been driven side by side.
 // One line for each tune: Original, Turbo and Busbygge.
 export const manners={
+ ...Object.fromEntries(Object.entries(winterModels).map(([id,car])=>[id,car.manners])),
  544:['Kort och gungig, svag broms','Svänger in kvickt, skivbroms','Kastar sig när du släpper gasen'],
  144:['Mjuk, lutar mycket i kurvor','Stramare, kvick men lätt','Låg och hård, slår ut på gasen'],
  145:['Mjuk och lugn i kurvor','Stadigare, svarar tidigare','Lugn, även som busbygge'],
@@ -41,7 +43,7 @@ export function figures(model,trim=0){
  return {hk:five(watts/735.49875),nm:five(nm),kg:spec.mass}
 }
 // The ends of the three scales. Every car and every tune fits.
-export const scales={hk:[0,350],nm:[0,450],kg:[900,1600]}
+export const scales={hk:[0,425],nm:[0,550],kg:[900,2100]}
 export const share=(key,v)=>max(0,min(1,(v-scales[key][0])/(scales[key][1]-scales[key][0])))
 
 // The time, the weather and a likely temperature in words.
@@ -60,7 +62,7 @@ export function createMenu({get:$,best=()=>({})}){
   car(model,trim){
    put($('about'),about(model,trim));put($('manner'),manner(model,trim))
    last=figures(model,trim);clearTimeout(timer);needles(last)
-   for(const [k,row] of Object.entries(rows))put(row?.querySelector('strong'),last[k].toLocaleString('sv-SE'))
+   for(const [k,row] of Object.entries(rows))put(row?.querySelector('strong'),(model===2026&&k!=='kg'?'≈ ':'')+last[k].toLocaleString('sv-SE'))
    const offered=trimsOf(model)
    document.querySelectorAll('#tune [data-trim]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.trim===trim);b.hidden=!offered.includes(+b.dataset.trim)})
   },

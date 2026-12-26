@@ -19,7 +19,20 @@ const two={front:17.5,rear:18.7,bars:[20,0],damp:.50,wall:.130,hold:.55,cg:.518,
 const seven={front:21.7,rear:24.2,bars:[22,16],damp:.58,wall:.120,hold:.95,cg:.506,brakes:'vented',lock:0,low:0}
 const nine={...seven,front:22.4,bars:[23,16],damp:.60,wall:.127,hold:.85,brakes:'abs'}
 const eight={front:24,rear:22,bars:[20,19.5],damp:.68,wall:.117,hold:.45,cg:.506,brakes:'abs',lock:0,low:0}
+// Effective wheel rates rather than spring part numbers. An independent rear
+// suspension carries the body through a wider lever than a coil-sprung live
+// axle. The GLT has a De Dion tube, the Ascona a live axle.
+const independent={...seven,independent:true,hold:.86}
 const original={
+ 1036:{...independent,front:24,rear:25,bars:[24,15],damp:.69,wall:.123,cg:.488,brakes:'abs'},
+ 1089:{...independent,front:18.5,rear:20,bars:[23,12],damp:.53,wall:.120,cg:.514,hold:.58},
+ 360:{...two,front:19,rear:21,bars:[21,0],damp:.57,wall:.114,cg:.489,hold:.56},
+ 1201:{...independent,front:18.5,rear:19.8,bars:[22,13],damp:.59,wall:.120,cg:.506,brakes:'disc'},
+ 1300:{...independent,front:27,rear:29,bars:[26,18],damp:.66,wall:.133,cg:.50,brakes:'abs',lock:.35},
+ 1079:{...early,front:16.5,rear:18.5,bars:[19,13],damp:.46,wall:.130,cg:.501,hold:.25},
+ 2026:{...independent,front:36,rear:39,bars:[27,20],damp:.76,wall:.129,cg:.477,hold:1,brakes:'abs'},
+ 1083:{...independent,front:18,rear:19,bars:[21,0],damp:.47,wall:.137,cg:.533,brakes:'disc',hold:.57},
+ 960:{...independent,front:23,rear:24.5,bars:[23,16],damp:.62,wall:.127,cg:.52,brakes:'abs'},
  544:pv,
  144:early,145:{...early,rear:24,hold:.05,cg:.54},
  244:two,245:{...two,rear:27.1,wall:.140,cg:.532},
@@ -33,7 +46,12 @@ const original={
 const factory={bars:[23,19],damp:.66,wall:.117,lock:.5}
 const sport={bars:[21,20],damp:.76,wall:.102,lock:.15,low:.01}
 const gt={front:20.3,bars:[23,21],damp:.66,wall:.117,brakes:'vented',lock:.5,low:.015}
+// Uprated springs and anti-roll bars for the fictional conversions.
+const kit=(id,bars)=>({...factory,bars,front:original[id].front*1.16,rear:original[id].rear*1.18,
+ damp:.73,low:.017,wall:Math.min(.117,original[id].wall)})
 const turbo={
+ 1036:kit(1036,[26,18]),1089:kit(1089,[24,16]),360:kit(360,[23,15]),1201:kit(1201,[24,16]),
+ 1300:kit(1300,[28,20]),1079:kit(1079,[21,16]),1083:kit(1083,[24,16]),960:kit(960,[25,19]),
  544:{front:20,rear:19,bars:[19,0],damp:.60,wall:.120,brakes:'disc',lock:.5,low:.015},
  144:{front:20.3,rear:18.7,bars:[21,16],damp:.62,wall:.120,lock:.5,low:.015},
  145:{front:20.3,rear:25.5,bars:[21,16],damp:.62,wall:.120,lock:.5,low:.015},
@@ -55,6 +73,7 @@ function build(model){
 const heavy={front:20.3,bars:[21,0]}
 export function suspension(model,trim=0){
  const car=original[model]
+ if(model===2026)return car
  if(trim===DIESEL)return {...car,...heavy}
  return trim===2?build(model):trim===1?{...car,...turbo[model]}:car
 }
@@ -74,12 +93,13 @@ export function behaviour(model,trim,{mass,share,base,frontTrack,rearTrack,yaw,f
  const cg=s.cg-s.low
  // The springs of a live axle sit well inside the wheels, so the car leans on a
  // narrower stance than its track. The arms of the 850 carry them further out.
- const stance=rearTrack*(fwd?.92:.72)
+ const independent=fwd||s.independent
+ const stance=rearTrack*(independent?.92:.72)
  const bar=(d,k)=>k*(d/23)**4
  const front=500*s.front*frontTrack**2+bar(s.bars[0],20000)
  const rear=500*s.rear*stance**2+bar(s.bars[1],fwd?19000:15000)
  // Roll centres: near the ground on struts and wishbones, high on a live axle.
- const pivot=[.06,fwd?.13:.30]
+ const pivot=[.06,independent?.13:.30]
  const lever=cg-share*pivot[0]-(1-share)*pivot[1]
  const stiff=front+rear-mass*g*lever
  // The part of the sideways load transfer that the front axle takes.

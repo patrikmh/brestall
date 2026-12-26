@@ -21,7 +21,7 @@ export const halfTrack=(spec,z)=>(z<0?spec.frontTrack:spec.rearTrack)*.5
 // a semicircle, especially on the squarer 700. Shared by lip and liner.
 export function archLift(old,u){
  const a=clamp(Math.abs(u)),p=a*a
- return (old?.012:.028)*4*p*(1-p)
+ return (old?.012:.044)*4*p*(1-p)
 }
 // Keep the wheel centres, wheel openings and lower door stampings fixed.
 // Correct the pressed roof, pillars and bonnet together, transforming the

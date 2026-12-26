@@ -1,3 +1,4 @@
+import {wingMirror} from './wingMirror.js'
 import {lensPlaces} from './lampglass.js'
 
 // Swedish 140 De Luxe, model year 1971. All dimensions in metres.
@@ -123,7 +124,7 @@ export function series140(ctx){
   box(body,s*.868,.713,b-.05,.002,.013,.003,gap)
   block(s*.859,.7,-.898,.01,.031,.147,bright,.004)
   block(s*.865,.7,-.898,.004,.026,.141,gap,.002)
-  if(gpu){
+  {
    const badge=ctx.canvas(360,80,(g,w,h)=>{
     g.fillStyle='#15171a';g.fillRect(0,0,w,h);g.fillStyle='#e6e5de'
     g.font='bold 59px Georgia';g.textAlign='center';g.fillText('VOLVO '+model,w/2,61,w-10)
@@ -254,7 +255,9 @@ export function series140(ctx){
   const divider=(t,d)=>sidePoint(s,-.416+.084*t,t,d)
   bead([.07,.26,.54,.839].map(t=>divider(t,.001)),.012,gap)
   bead([.07,.26,.54,.839].map(t=>divider(t,.01)),.006,bright)
-  block(s*.812,.979,-.421,.018,.016,.042,alloy,.004)
+  const pivot=divider(.137,.012)
+  block(...pivot,.018,.018,.044,alloy,.004,2)
+  cyl(body,pivot[0]+s*.011,pivot[1],pivot[2],.006,.005,bright,12).rotation.z=pi/2
   const jamb=t=>sidePoint(s,B(t),t,.002)
   bead([0,.31,.62,.97].map(jamb),.0033,gap)
   bead([0,.3,.62,.97].map(t=>sidePoint(s,C(t),t,.002)),.003,gap)
@@ -266,14 +269,13 @@ export function series140(ctx){
    block(s*.862,.846,v,.006,.056,.156,gap,.003)
    for(let i=-6;i<=6;i++)box(body,s*.867,.846,v+i*.011,.005,.053,.0024,mould)
   }
-  block(s*.843,.913,-.511,.043,.019,.081,gap,.009)
-  block(s*.844,.925,-.511,.042,.016,.071,bright,.007)
-  bead([[s*.844,.93,-.515],[s*.873,.954,-.511],[s*.911,.994,-.506]],.009,bright)
-  const back=mesh(body,new T.SphereGeometry(1,16,10),bright,s*.936,1.022,-.51)
-  back.scale.set(.075,.046,.026);back.rotation.y=.19*s
-  block(s*.938,1.022,-.498,.151,.093,.027,bright,.013,2).rotation.y=.19*s
-  block(s*.941,1.022,-.488,.141,.082,.011,gap,.005).rotation.y=.19*s
-  block(s*.943,1.022,-.478,.135,.076,.009,ctx.wing??alloy,.004).rotation.y=.19*s
+  // The foot straddles the rolled shoulder, under the quarter light.
+  const foot=flank(.911,-.511)
+  block(s*foot,.911,-.511,.043,.019,.081,gap,.009,2)
+  block(s*foot,.923,-.511,.042,.016,.071,bright,.007,2)
+  bead([[s*foot,.927,-.515],[s*.866,.952,-.511],[s*.911,.994,-.506]],.009,bright)
+  disc(s*.911,.996,-.508,.013,.024,chrome)
+  wingMirror(ctx,s,chrome,[.942,1.022,-.475],[.151,.095,.052],.23,.46)
  }
  const paneEnd=(front,u,t,d=0)=>{
   const z=front?screen(t):rear(t),y=lerp(front?belt:beltY(rear(0)),roof,t)
@@ -293,9 +295,14 @@ export function series140(ctx){
   const edge=range(21,t=>crown(s,.012+.976*t))
   bead(edge.map(([x,y,z])=>[x+s*.001,y-.007,z]),.007,paint);bead(edge.map(([x,y,z])=>[x+s*.006,y-.012,z]),.005,bright)
   bead(range(10,t=>sidePoint(s,screen(t*.988),t*.988,.002)),.007,bright)
+  // Park the arms on the centre clips. The spring bridges give the
+  // ends of each blade the same curvature as the bottom of the glass.
   const hinge=paneEnd(true,s*.46,.059,.009)
-  bead([hinge,paneEnd(true,s*.46-.23,.113,.024),paneEnd(true,s*.46-.36,.133,.031)],.006,alloy)
-  bead(range(7,t=>paneEnd(true,s*.46-.41+.6*t,.133,.029)),.006,rubber)
+  const blade=(u,d=.013)=>paneEnd(true,s*.46-.412+.62*u,.135-.015*u,d)
+  disc(...hinge,.013,.022,nickel)
+  bead([hinge,paneEnd(true,s*.46-.061,.08,.029),blade(.5,.034)],.006,nickel)
+  bead(range(12,t=>blade(t)),.005,rubber)
+  bead([blade(.08),blade(.28,.023),blade(.5,.034),blade(.72,.023),blade(.92)],.0035,nickel)
   for(let i=0;i<12;i++){
    const [x,y,z]=deck(s*(.125+i*.037),-.906,true)
    box(body,x,y+.002,z,.014,.004,.058,gap)
@@ -523,8 +530,10 @@ export function series140(ctx){
   disc(.194,.577,tail+.014,.013,.026,bright,16)
   bead([[-.614,.529,tail+tuck(tail,.529)+.003],[0,.529,tail+tuck(tail,.529)+.003],[.614,.529,tail+tuck(tail,.529)+.003]],.0033,gap)
   disc(0,.929,tail+.023,.015,.044,mould,14)
-  bead([[0,.929,tail+.048],[-.06,.964,tail+.038],[-.261,.984,tail+.006]],.006,alloy)
-  bead(range(8,t=>paneEnd(false,-.723+.671*t,.121,.021)),.006,mould)
+  const blade=(t,d=.012)=>paneEnd(false,-.723+.671*t,.121,d)
+  bead([[0,.929,tail+.048],[-.06,.964,tail+.038],blade(.5,.033)],.006,alloy)
+  bead(range(10,t=>blade(t)),.006,mould)
+  bead([blade(.12),blade(.5,.033),blade(.88)],.0035,nickel)
  }else{
   bead(range(17,t=>[(t-.5)*1.336,.843+.009*bow(2*t-1),tail+.003]),.007,gap)
   bead(range(17,t=>[(t-.5)*1.343,.855+.009*bow(2*t-1),tail+.001]),.011,paint)

@@ -62,6 +62,30 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
+// Software equivalent of the round reflector above. The three fields
+// have offset flutes, two horizontal cuts and a clear ground edge.
+function sealedBeam(aux,high){
+ const {hypot,cos,sin,exp,abs,PI}=Math,n=128,data=new Uint8ClampedArray(n*n*4)
+ const power=aux?(high?1.18:0):high?1.34:.76
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const u=(i+.5)/n,v=1-(j+.5)/n,x=2*u-1,y=2*v-1,r=hypot(x,y)
+  const rib=2*PI*(u*33+(y>.16?.5:0)),flute=sin(rib)
+  const edge=r>.98?.52:r>.94?.77:r>.906?1.12:1
+  const seam=r<.85&&(abs(y-.16)<.011||abs(y+.49)<.011)
+  const bowl=r+.021*flute
+  const silver=132+27*y+23*cos(bowl*9)+37*exp(-abs(bowl-.65)*23)
+   +48*exp(-abs(y-.64+.22*x*x)*28)-32*exp(-abs(bowl-.24)*35)
+  const ribs=r<.89?17*flute+9*cos(rib*2)+7*cos(22*PI*v):0
+  const metal=edge*(silver+ribs)*(seam?.63:1)
+  const light=power*(22+exp(-bowl*bowl*3.1)*(139+flute*32)+118*exp(-r*r*39))
+  const k=4*(i+n*j)
+  data[k]=metal-9+light*1.35
+  data[k+1]=metal+light*.91
+  data[k+2]=metal+9+light*.49
+  data[k+3]=255
+ }
+ return {width:n,height:n,data}
+}
 export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright,alloy,mould,rubber,shadowTrim,shield,badgeGeometry,R,day,around}){
  const gpu=R.isWebGLRenderer, powerBeam={value:0},pi=Math.PI
  // A round sealed-beam unit. Project each curved lens onto its own
@@ -71,13 +95,21 @@ export function createFront({mesh,box,cyl,tube,loft,rounded,glow,std,flat,bright
  const driving=gpu?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...around?.uniforms,day,powerBeam,
   kind:{value:1},early:{value:1},turnSignal:{value:0}},side:T.DoubleSide}):flat(0x92979c)
  round.userData.shared=driving.userData.shared=true
+ const beams=[]
  function addRound(body,[x,y,z],aux){
-  if(gpu)for(const lens of body.children){
+  if(gpu||[544,144,145].includes(body.userData.model))for(const lens of body.children){
    if(lens.material!==round&&lens.material!==driving&&lens.material!==rectangular)continue
    // From here on its own directions are those of the car.
    lens.updateMatrix();lens.geometry.applyMatrix4(lens.matrix)
    lens.position.set(0,0,0);lens.rotation.set(0,0,0);lens.scale.set(1,1,1)
    lensPlaces(lens)
+   // Project the sphere on the PV and the cylinder caps on the 140
+   // into the same frontal plane. Keep auxiliary glass dark on low beam.
+   if(!gpu){
+    const spot=lens.material===driving
+    const pair=beams[+spot]??=[sealedBeam(spot,false),sealedBeam(spot,true)]
+    lens.userData.lens=()=>pair[powerBeam.value>.5?1:0]
+   }
   }
   for(const s of [-1,1]){
    hot.push([lensFlare(body,s*x,y,z-.063,.7,.42,0xffe1ad,0),false])

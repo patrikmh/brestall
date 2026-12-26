@@ -299,8 +299,10 @@ export const extras=()=>guards.map(([x,z,l,yaw])=>[x,z,.11,l+.03,'guard',yaw])
 // Boulders at the waterline, left by the inland ice: x, z and size.
 export const rocks=(()=>{
  let seed=8123;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),stones=[]
- const ways=[track,...Object.values(detours).map(d=>d.line)]
- const free=(x,z,r)=>ways.every(line=>line.every(p=>hypot(p[0]-x,p[1]-z)>p[2]/2+r+2.6))&&Object.values(halls).every(([a,b,w,h])=>abs(x-a)>w+r+1||abs(z-b)>h+r+1)&&jetties.every(j=>{const [c,d]=tip(j);return hypot((j[0]+c)/2-x,(j[1]+d)/2-z)>7})
+ // One flat list, since every boulder is held against all of it.
+ const ways=Float64Array.from([track,...Object.values(detours).map(d=>d.line)].flat(2))
+ const near=(x,z,r)=>{for(let i=0;i<ways.length;i+=3){const u=ways[i]-x,v=ways[i+1]-z,q=ways[i+2]/2+r+2.6;if(u*u+v*v<=q*q)return true}return false}
+ const free=(x,z,r)=>!near(x,z,r)&&Object.values(halls).every(([a,b,w,h])=>abs(x-a)>w+r+1||abs(z-b)>h+r+1)&&jetties.every(j=>{const [c,d]=tip(j);return hypot((j[0]+c)/2-x,(j[1]+d)/2-z)>7})
  for(const poly of [limit,...isles])for(let i=0;i<poly.length;i++){
   const [ax,az]=poly[i],[bx,bz]=poly[(i+1)%poly.length],l=hypot(bx-ax,bz-az)
   for(let left=l*(.05+.09*rand());left>0;left--){

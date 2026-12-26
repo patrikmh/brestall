@@ -1,3 +1,4 @@
+import {wingMirror} from './wingMirror.js'
 import {lensPlaces} from './lampglass.js'
 
 // PV544, B18. All dimensions in metres. The arch centres are the axle datums.
@@ -275,18 +276,27 @@ export function pv544(ctx){
     const crown=a<=.371001?.327+.322*sqrt(max(0,1-((z-z0)/.371)**2)):join(.312,innerHem,clamp((a-.371)/.073))
     const hem=rear&&z>1.675?join(.321,.279,clamp((z-1.674)/.178)):crown
     const span=h-hem,roll=min(.157,span)
-    return [[inner-.029,h-.052],[inner,h-.024],[join(inner,ridge,.38),h-.004],
+    const wing=[[inner-.029,h-.052],[inner,h-.024],[join(inner,ridge,.38),h-.004],
      [join(inner,ridge,.76),h],[ridge,h-.003],[join(ridge,width,.38),h-.096*roll],
      [join(ridge,width,.73),h-.284*roll],[join(ridge,width,.914),h-.521*roll],
      [width-.005,h-.81*roll],[width,h-.904*roll-.22*(span-roll)],
      [width-.003,hem+.022],[width-.008,hem+.005],
      [width-.023,hem-.003],[width-.052,hem+.002],[min(inner,.513),hem+.007]]
-     .map(([x,y])=>[s*x,y,z])
+    return wing.map(([x,y])=>[s*x,y,z])
    }
-   draw(stations.map(profile),paint,s>0)
-   for(const z of [stations[0],stations[stations.length-1]]){
+   // Add intermediate samples on the rolled shoulder only. Preserve
+   // the measured outer width and the exact opening over the tyre.
+   const rolled=stations.map(z=>{
     const row=profile(z)
-    draw([row,row.map(([x,y])=>[x*.913,row[11][1],z+(z<z0?.037:-.037)])])
+    const shoulder=row.slice(2,10).map(([x,y])=>new T.Vector3(x,y,z))
+    const roll=new T.CatmullRomCurve3(shoulder,false,'centripetal')
+    const crown=roll.getPoints(gpu?21:14).map(p=>[s*min(abs(p.x),abs(row[9][0])),p.y,z])
+    return [...row.slice(0,2),...crown,...row.slice(10)]
+   })
+   draw(rolled.slice(),paint,s>0)
+   for(const row of [rolled[0],rolled.at(-1)]){
+    const z=row[0][2],h=row.at(-4)[1]
+    draw([row,row.map(([x,y])=>[x*.913,h,z+(z<z0?.037:-.037)])])
    }
    line(arc.map(z=>profile(z)[11]),.005,paint)
    draw(arc.map(z=>{
@@ -318,7 +328,7 @@ export function pv544(ctx){
   // Slim window surrounds and a one-piece door shell around the vent.
   line([...shut,side(1.087,-.478,s,.008),side(1.292,-.321,s,.009),
    side(1.395,-.191,s,.011),side(1.416,-.081,s,.012),side(1.417,.341,s,.009),
-   side(1.414,.544,s,.01),side(1.05,.544,s,.008),...[.027,.19,.41,.69,.796].map(t=>{const p=waist(.544,t,s);p[0]+=s*.0028;return p}),
+   ...seq(9,t=>side(join(1.414,1.05,t),.544,s,.006)),...[.027,.19,.41,.69,.796].map(t=>{const p=waist(.544,t,s);p[0]+=s*.0028;return p}),
    waist(.526,.837,s),waist(.493,.847,s),waist(.452,.851,s),waist(.23,.851,s)],.003,gap)
   block(s*.692,.251,.129,.024,.024,1.19,mould,.009)
   line([[s*.718,.86,.348],[s*.742,.862,.409],[s*.748,.865,.472],[s*.725,.867,.494]],.01,nickel)
@@ -326,12 +336,11 @@ export function pv544(ctx){
   oval(s*.718,.802,.485,.01,.012,.012,bright)
   oval(s*.726,.802,.485,.005,.009,.006,black)
   // Slender pedestal, convex pressed cap and radiused rectangular glass.
-  block(s*.702,1.003,-.375,.034,.022,.079,nickel,.009)
-  line([[s*.708,1.005,-.366],[s*.769,1.036,-.372],[s*.798,1.083,-.378]],.009,nickel)
-  oval(s*.798,1.093,-.375,.055,.046,.027,nickel)
-  for(const [w,h,d,z,m] of [[.112,.094,.023,-.367,nickel],[.102,.084,.013,-.356,gap],[.095,.078,.008,-.351,ctx.wing??alloy]]){
-   block(s*.798,1.093,z,w,h,d,m,.018).rotation.y=-s*.18
-  }
+  const foot=waist(-.375,.036,s)[0]
+  rounded(body,foot,1.003,-.375,.037,.023,.079,nickel,.009,2)
+  line([[foot,1.005,-.366],[s*.764,1.036,-.372],[s*.798,1.083,-.378]],.009,nickel)
+  oval(s*.798,1.078,-.386,.014,.014,.017,nickel)
+  wingMirror(ctx,s,nickel,[.803,1.093,-.348],[.117,.094,.056],.24,.54)
  }
  // The lock, pull and script sit on the door, not the number plinth.
  const lid=pressed.slice(0,8).map((r,i)=>deck(r,[.853,.866,.877,.887,.884,.87,.845,.703][i],.002))

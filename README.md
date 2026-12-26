@@ -1,14 +1,24 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744, 745, 940, 945, 850 eller 855, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp, eller på en utstakad bana på isen på Ämmern. Varje bil har tre trimnivåer, och 244 och 245 finns också med diesel.
+Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på parkeringen och vägarna runt Depot Mantorp, eller på en utstakad bana på isen på Ämmern.
 
-[Foton, ritningar och mått för alla elva bilar](docs/volvo-karosser.md) · [Fronter och bakljus](docs/volvo-fram-bak.webp) · [Profil och planvy](docs/volvo-profil-plan.webp)
+[Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
+
+## Nio nya vinterbilar
+
+Öppna garaget med **G** eller tryck på bilnamnet. BMW 325i E36, Ford Sierra, Volvo 360 GLT, Mercedes-Benz 190 E, Opel Omega 3000, Opel Ascona B, Tesla Model Y Standard, Ford Granada och Volvo 960 står först i listan. Bensinbilarna har tre trimnivåer. 244 och 245 finns även med diesel. Model Y har eldrift med fast utväxling.
+
+[De nio bilarna framifrån, i profil och bakifrån](docs/garage-vinter.webp) · [Bakpartier och bakljus](docs/bakpartier.md) · [Stolpar och sidorutor före och efter](docs/stolpar.md) · [Fronterna före och efter](docs/fronter.md) · [Ritningar och referensbilder](docs/vinterbilar.md) · [Förarplatser](docs/nya-interiorer.md) · [Körfysik och källor](docs/nya-drivlinor.md)
+
+## De elva tidigare Volvomodellerna
+
+[Foton, ritningar och mått](docs/volvo-karosser.md) · [Fronter och bakljus](docs/volvo-fram-bak.webp) · [Profil och planvy](docs/volvo-profil-plan.webp)
 
 [Förarplatserna i alla elva bilar](docs/volvo-forarplats.webp) · [Interiörbilder, mått och ritningar](docs/volvo-interior.md)
 
 ## Starta spelet
 
-Version 52 är spelklar i `dist/`. Nyast är [en andra bana, på isen på Ämmern](#ämmern-i-version-52). Från version 48 till 51 kommer [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 53 är spelklar i `dist/`. Nyast är [en andra bana, på isen på Ämmern](#ämmern-i-version-53) och [de nio nya bilarna](docs/garage.md). Tidigare versioner lade till [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -16,9 +26,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Ämmern i version 52
+## Ämmern i version 53
 
-[Se banan från ovan](docs/ammern-karta-v52.webp) och [bilder därifrån](docs/ammern-v52.webp). Du väljer bana under loggan i startvyn. Sidan laddas om och bilen följer med.
+[Se banan från ovan](docs/ammern-karta-v53.webp) och [bilder därifrån](docs/ammern-v53.webp). Du väljer bana under loggan i startvyn. Sidan laddas om och bilen följer med.
 
 Stränderna är ritade efter kartan över sjön Ämmern, i ungefär en niondels skala. Banan är 2,1 km lång. Den går från Opphem, genom sundet och runt ett par trånga kurvor i sydost, och tillbaka förbi Stora ön. Den är utstakad med orange käppar och smågranar.
 
