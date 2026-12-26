@@ -122,6 +122,7 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
   select('carList',displayOrder.indexOf(model))
   $('rwdTip').hidden=!!spec?.fwd||model===2026
   const handLabel=model===2026?'Nödbroms på alla fyra hjul':'Handbroms'
+  $('brakeKey').textContent=model===2026?'Nödbroms':'Handbroms'
   $('hand').title=handLabel+' (Mellanslag)'
   $('hand').setAttribute('aria-label',handLabel)
   choices.forEach((b,i)=>{

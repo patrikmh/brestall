@@ -360,7 +360,7 @@ Kör fram till en gul skylt. Högst upp i bild står vad du ska göra, och förs
 
 | Utmaning | Så gör du | Brons | Silver | Guld |
 | --- | --- | ---: | ---: | ---: |
-| Rutan | Kör över linjen, dra handbromsen och stanna baklänges mellan de fyra pinnarna. Den ligger rakt fram från startplatsen. | 50 poäng | 70 poäng | 88 poäng |
+| Rutan | Kör över linjen, bromsa med HAND och stanna baklänges mellan de fyra pinnarna. Den ligger rakt fram från startplatsen. | 50 poäng | 70 poäng | 88 poäng |
 | Runt stolpen | Sladda runt lyktstolpen, innanför ringen på snön. Rätar bilen upp sig är försöket slut. | 1 varv | 2 varv | 3 varv |
 | Portarna | Sladda genom fem portar, från valfritt håll. Nuddar du en pinne räknas inte porten. Tiden skiljer lika resultat åt. | 3 av 5 | 4 av 5 | 5 av 5 |
 | Plogvallen | Håll bakvagnen intill vallen genom kurvan på Hedvägen. | 12 m | 22 m | 34 m |

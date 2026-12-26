@@ -37,6 +37,7 @@ function open(){
   const ev=!!specification(models[n],0).engine.electric
   assert.equal(get('rwdTip').hidden,ev||!!nineties[models[n]]?.fwd)
   assert.equal(get('hand')['aria-label'],ev?'Nödbroms på alla fyra hjul':'Handbroms')
+  assert.equal(get('brakeKey').textContent,ev?'Nödbroms':'Handbroms')
   if(ev)assert.match(label,/återvinna energi/)
   assert.equal(get('paintList').children.filter(b=>b['aria-pressed']).length,1)
   assert(Number.isFinite(cars[i].paint.metallic))

@@ -132,7 +132,7 @@
     "./terrain-thread.js": "./terrain-thread.js?v=57",
     "./terrain.js": "./terrain.js?v=56",
     "./thumbsticks.js": "./thumbsticks.js?v=51",
-    "./trials.js": "./trials.js?v=56",
+    "./trials.js": "./trials.js?v=58",
     "./tyres.js": "./tyres.js?v=55",
     "./ulrika.js": "./ulrika.js?v=54",
     "./voices.js": "./voices.js?v=58",
@@ -273,7 +273,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 </div>
 <div id="start"><button id="contests" title="Utmaningar (U)"><span>Utmaningar<span id="medals" aria-hidden="true"></span></span></button><button id="go"><span>KÖR</span></button></div>
 </div>
-<div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> Handbroms</span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>B</kbd> Märken</span><span><kbd>M</kbd> Mätare</span><span><kbd>N</kbd> Musik</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
+<div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> <span id="brakeKey">Handbroms</span></span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>B</kbd> Märken</span><span><kbd>M</kbd> Mätare</span><span><kbd>N</kbd> Musik</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
 <button id="lights" aria-pressed="false" aria-label="Helljus" title="Helljus (H)"><svg viewBox="0 0 24 24"><path d="M11 5q-2 7 0 14C26 19 26 5 11 5Z"/><path class="lower" d="M2 9l5-3m-5 7 5-3m-5 7 5-3m-5 7 5-3"/><path class="upper" d="M2 6h5m-5 4h5m-5 4h5m-5 4h5"/></svg></button>
 <button id="weather" title="Körmiljö, vibrationer och instrument (V)" aria-label="Körmiljö, vibrationer och instrument"><svg viewBox="0 0 24 24"><path d="M6 17a4 4 0 1 1 2-7.5 5.3 5.3 0 0 1 10 2A2.8 2.8 0 1 1 18 17H6zM7 20v.2M12 21v.2M17 20v.2M3 9a4 4 0 0 1 7-3M1 4l1 1M6 2v1M11 3l-1 1"/></svg><span id="sky"></span></button>
 <button id="music" aria-pressed="false" title="Musik (N)" aria-label="Slå på musiken"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12M9 9.5l10-2"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/><path class="silent" d="M3 3l18 18"/></svg></button>
@@ -303,10 +303,10 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <p>Den gula bilen med sladdspår visar hjulspinn. Första steget tänds också när ett förarstöd griper in. Ju fler streck som lyser, desto fortare snurrar drivhjulen i förhållande till marken. Lätta på gasen tills lampan slocknar för att hitta grepp igen.</p>
 <p>Styr åt sidorna med vänster spak. För höger spak uppåt för gas, nedåt för broms. Håll kvar nedåt när bilen stannat för att backa.</p>
 <p>Tryck på HAND eller dra höger tumme direkt till knappen. Släpp när bakänden går ut. På Model Y fungerar HAND som nödbroms på alla fyra hjulen. Båda spakarna fjädrar tillbaka när du lyfter tummarna.</p>
-<p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den. I huvudmenyn bläddrar du bland bilarna med vänsterspaken och kör med A.</p>
+<p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms eller nödbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den. I huvudmenyn bläddrar du bland bilarna med vänsterspaken och kör med A.</p>
 <p id="driftModel"></p>
 <p id="chassisData"></p>
-<p>Underlaget avgör hur du får sladd. På blank is räcker en gnutta gas och lite ratt. På packad snö behövs rattutslag och gas. På vägarna, huvudslingan och den mörka asfalten får du dra handbromsen eller kasta bilen från sida till sida innan du gasar.</p>
+<p>Underlaget avgör hur du får sladd. På blank is räcker en gnutta gas och lite ratt. På packad snö behövs rattutslag och gas. På vägarna, huvudslingan och den mörka asfalten kan du använda mekanisk handbroms om bilen har en, eller kasta bilen från sida till sida innan du gasar.</p>
 <p id="rwdTip">Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
 <p>I Trollskogen kör du på smala grusvägar. Gruset griper bäst, och i skuggan ligger is. Vid gläntor, åkrar och gårdar slutar plogvallen, och där går det att köra ut i lössnön. Stigarna går tvärs genom skogen. Skylten med flaggan visar var varvet börjar.</p>
 <p>På Ämmern startar klockan när du kör genom porten vid Opphem. Följ käpparna runt hela sjön, eller ta Genvägen efter första kröken och kör runt Stora ön. Vägarna i land räknas också, så länge du passerar de numrerade flaggorna. Där isen är mörk är den blank och hal. Där den är vit ligger packad snö, och där fäster däcken bäst.</p>
