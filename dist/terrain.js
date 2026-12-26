@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
 import {noiseGLSL} from './snowtex.js'
+import {skogen} from './bana.js'
 import {site,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges} from './site.js'
 
 // The snow that the car cannot drive over: the bank where the track ends, heaps
@@ -31,10 +32,12 @@ vec2 surface(vec2 p){
  // The bank at the end of the track. It is lower across the fields.
  float road=1.-smoothstep(-1.,7.,map.x),d=-e+1.5*(mid-.5)+1.1*edge;
  float tall=mix(.55+.75*slow+.3*mid,1.25+.9*slow+.35*mid,road);
+ ${skogen?'tall*=.52;':''}
  float inner=smoothstep(-.1,1.9,d),bank=inner*(1.-smoothstep(3.,7.4,d));
  h=bank*tall+.13*edge*smoothstep(0.,.3,bank);
  dirt=smoothstep(0.,.7,4.*inner*(1.-inner))*(.15+.75*road);
  h=max(h,smoothstep(1.,6.,d)*(.26+.16*slow+.09*edge));
+${skogen?' // Between the roads the ground rises among the trees.\n h=max(h*.74,smoothstep(3.,21.,d)*(.5+2.3*slow*slow+.4*mid)+.10*edge*step(1.,d));':''}
  // Heaps from the plough, each with a flat side where the blade stopped.
  vec4 H[${heaps.length}]=${list(heaps.map(([x,z,w,k])=>[x,z,w,k]),4)};
  float top[${heaps.length}]=float[${heaps.length}](${heaps.map(q=>q[4].toFixed(2)).join()});

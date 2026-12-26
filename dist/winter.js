@@ -1,5 +1,6 @@
-import {site,halls,station,shelters,masts,trucks,zones} from './site.js'
+import {site,halls,station,shelters,masts,trucks,zones,lines} from './site.js'
 import * as T from './three.module.js'
+import {skogen} from './bana.js'
 import {cleared,onBend,bank} from './trials.js'
 
 const {min,max,sin,cos,sqrt,abs,hypot,floor,exp}=Math
@@ -30,6 +31,8 @@ export function makeSnowpack(mask,plan,footing=null){
    const s=sat((seedNoise(i,j)-100)/39)
    h=s*s*(4+15*noise(x,z,14)+sin(3.9*z-1.6*x+8*noise(x,z,2.4))*2+8*noise(x-6,z,6))
    if(kind[k*4]||kind[k*4+1])h*=.55
+   // Nobody drives on the strip between the wheel tracks of a gravel road.
+   if(skogen&&kind[k*4]>60&&abs(across[k])<.52)h=max(h,roundDepth((.52-abs(across[k]))*1.6*(.05+.13*noise(x,z,17))))
    // Wind keeps the lake clean, apart from ribbons that have frozen fast.
    if(kind[k*4+3]===255)h=roundDepth(.045*sat((noise(x*.55+z*.8,z*.55-x*.8,7)-.60)*7)*(.6+.8*noise(x,z,14)))
    // The island in the middle of the big road is never ploughed.
@@ -80,6 +83,7 @@ export function makeSnowpack(mask,plan,footing=null){
     depth[idx]=min(250,depth[idx]+roundDepth(thick))
    }
  }
+ if(skogen)blown();else{
  const features=[
   [13.1,-7.2,6.6,1.52,-.22,.239],[9.2,-6.8,2.8,.99,-.48,.117],
   [11.8,-19.2,4.2,1.88,.34,.154],[7.8,-31,6.7,1.57,.14,.245],
@@ -133,8 +137,26 @@ export function makeSnowpack(mask,plan,footing=null){
   const ends=sat((p.s-bank.from+1)/4)*sat((bank.to+2-p.s)/4),q=(d-.85-.35*(noise(u,v,9)-.5))/1.5,c=j*W+i
   depth[c]=max(depth[c],roundDepth(ends*max(0,1-q*q)**.8*(.46+.2*noise(u+3,v,19)+.1*noise(u,v+5,40))))
  }
+ }
+ // In the woods the wind only gets at the open land. A few tongues have crept
+ // out on the roads as well, and slow a car down that takes them head on.
+ function blown(){
+  for(let i=0,n=0;i<6000&&n<230;i++){
+   const x=X0+site.w*random(),z=Z0+site.h*random(),e=plan.inside(x,z),d=plan.paved(x,z);if(e<2||d<2.2)continue
+   n++;drift(x,z,2.6+random()*5.4,.9+random()*1.4,random()*1.4-.7,.06+.15*random())
+  }
+  for(const {line,kind:type,name} of lines){
+   if(type==='trail')continue
+   let gone=0,next=90
+   for(let i=1;i<line.length;i++){
+    const [ax,az,w]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az)
+    for(;next<gone+l;next+=90+110*random()){const t=(next-gone)/l,s=random()<.5?-1:1,o=w*(.26+.2*random())*s;drift(ax+(bx-ax)*t-(bz-az)/l*o,az+(bz-az)*t+(bx-ax)/l*o,2.6+1.8*random(),1.4+random(),Math.atan2(bz-az,bx-ax)+.4*random(),.15+.08*random())}
+    gone+=l
+   }
+  }
+ }
  // Roofs keep the ground bare, and the car starts on clear ground.
- const roofs=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w+.2,h+.2]),[station.x,station.z,5.6,14],[...station.truck,2.8,7.6],...shelters.map(([x,z])=>[x,z,2.3,1.1])]
+ const roofs=[...Object.values(halls).map(([x,z,w,h])=>[x,z,w+.2,h+.2]),...skogen?[]:[[station.x,station.z,5.6,14],[...station.truck,2.8,7.6],...shelters.map(([x,z])=>[x,z,2.3,1.1])]]
  for(const [x,z,w,h] of roofs)for(let j=max(0,floor((z-h-1-Z0)*4));j<=min(H-1,(z+h+1-Z0)*4);j++)for(let i=max(0,floor((x-w-1-X0)*4));i<=min(W-1,(x+w+1-X0)*4);i++){
   const out=max(abs(X0+i*.25-x)-w,abs(Z0+j*.25-z)-h)
   depth[j*W+i]*=sat(out/.9+.12)
@@ -143,6 +165,7 @@ export function makeSnowpack(mask,plan,footing=null){
   depth[j*W+i]*=sat((hypot(X0+i*.25-x,Z0+j*.25-z)-1.9)/1.48)
  // Bare asphalt and clear ice are bare. Only a few drifts have crept out on them.
  if(footing)for(let j=0,c=0;j<H;j++)for(let i=0;i<W;i++,c++)if(depth[c]&&plan.ground[(j>>1)*plan.W+(i>>1)]<-.5){
+  if(skogen&&abs(plan.across[(j>>1)*plan.W+(i>>1)])<.5)continue
   const f=abs(footing.map[(j>>1)*footing.W+(i>>1)]);if(f>.5)depth[c]*=1-min(1,(f-.5)*3.3)*(depth[c]>70?.35:.93)
  }
  unpacked.set(depth)

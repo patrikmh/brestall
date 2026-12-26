@@ -1,13 +1,15 @@
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {skyLightGLSL,keyGLSL} from './daylight.js'
+import {skogen} from './bana.js'
+import {snowmen as woodland} from './ulrika.js'
 import {siteGLSL} from './site.js'
 
 // Snowmen stand all over the place, as x, z, the way they face, which one of the
 // five looks they have and how tall they are. They fall to pieces when the car
 // hits them and stand there again after a new start.
 const {PI,sin,cos,abs,min,max,hypot,sqrt}=Math
-export const snowmen=[[23,-5,2.5,0,1],[-41,130.6,2.85,1,1],[134,46.6,.25,2,1],[-48,-124,-2.2,3,1],[57.5,-280.4,-.75,4,1],
+export const snowmen=skogen?woodland:[[23,-5,2.5,0,1],[-41,130.6,2.85,1,1],[134,46.6,.25,2,1],[-48,-124,-2.2,3,1],[57.5,-280.4,-.75,4,1],
  // Round the car park and beside the roads,
  [12,-36,.6,2,1.06],[58,-4,-1.9,1,.94],[-58,-14,1.4,4,1.1],[-14,63,2.9,3,.92],[40,70,-.5,0,1.04],[78,36,1.2,3,1],[-50,108,-1.1,2,.96],[118,118,.4,0,1.08],[196,40,2.2,1,1.02],
  // behind the shop and out on the fields,
@@ -16,7 +18,7 @@ export const snowmen=[[23,-5,2.5,0,1],[-41,130.6,2.85,1,1],[134,46.6,.25,2,1],[-
  [42,186,.3,0,1.14],[43.9,187.2,.7,2,.96],[40.7,187.7,-.2,3,.62]]
 // Ten smaller ones are skittles, in four rows. The car comes from the east.
 export const alley={x:-4,z:111,deep:1.7,wide:1.84,rows:4,size:.74,start:27,side:4.3}
-export const skittles=Array.from({length:alley.rows},(_,k)=>Array.from({length:k+1},(_,j)=>[alley.x-k*alley.deep,alley.z+(j-k/2)*alley.wide])).flat()
+export const skittles=skogen?[]:Array.from({length:alley.rows},(_,k)=>Array.from({length:k+1},(_,j)=>[alley.x-k*alley.deep,alley.z+(j-k/2)*alley.wide])).flat()
 const coal=paint(0x101216,.75,0,'plastic'),carrot=paint(0xe8661a,.6,0,'cloth'),felt=paint(0x17181d,.85,0,'cloth')
 // Rolled by hand: not quite round, with flats and lumps.
 function ball(r,seed,n=26){

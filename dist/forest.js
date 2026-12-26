@@ -1,5 +1,6 @@
 import * as T from './three.module.js'
 import {CAST} from './yardlight.js'
+import {skogen} from './bana.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {site,lampSites,country,wooded} from './site.js'
@@ -136,6 +137,8 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    const t=i/(n-1),y=.045+.915*t**.95,a=i*2.39996+v+.6*(rand()-.5),r=(.205*(1-t)**.82+.016)*(.62+.56*rand()),lift=-.46+1.25*t**1.6+.26*(rand()-.5),sag=r*(.2+.18*rand())*(1-t*.8)
    card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.62+.2*rand())+.012,sag,1,2,(i%2?1:-1)*(.1+.35*rand()),.34-.16*t)
    if(t>.86)continue
+   // Beard lichen on the low boughs of old trees.
+   if(skogen&&t<.6&&i%(coarse?4:2)===0){const q=.55+.4*rand(),l=.035+.05*rand(),f=[cos(a)*r*q,y+r*lift*.62*q-sag*q*q,sin(a)*r*q];card(f,[f[0],f[1]-l,f[2]],l*.5,0,2,1,rand()*PI)}
    const many=coarse?2:4,young=min(1,max(0,(t-.3)/.5))
    for(let j=0;j<many;j++){
     const q=.30+.62*(j+rand())/many,b=a+.42*(rand()-.5),from=[cos(b)*r*q,y+r*lift*.62*q-sag*q*q,sin(b)*r*q],long=(r*(.40+.30*rand())*(1-.35*q)+.008)*(1-.62*young),out=.12+.35*rand()
@@ -191,10 +194,30 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   }
   const top=on(.962);tuft([top[0],top[1]+.018,top[2]],.040,v,3);for(let j=0;j<3;j++){const b=j*2.1+v;tuft([top[0]+cos(b)*.034,top[1]-.006,top[2]+sin(b)*.034],.036,b,2)}
  })
+ // A tree that died a hundred years ago and has not noticed. The stem winds, the
+ // branches are crooked, and beard lichen hangs from all of them.
+ const troll=v=>model(({stem,card})=>{
+  let x=0,z=0,y=-.03,r=.034;const pts=[],turn=v*2.1
+  for(let i=0;i<=9;i++){pts.push([x,y,z,r]);x+=.034*sin(i*1.25+turn)+.012*(rand()-.5);z+=.030*cos(i*1.05+turn*1.7)+.012*(rand()-.5);y+=.108-.004*i;r*=.80}
+  for(let i=0;i<9;i++)stem(pts[i].slice(0,3),pts[i+1].slice(0,3),pts[i][3],pts[i+1][3],0,i<4?8:5)
+  // Roots that grip the ground like fingers.
+  for(let i=0;i<7;i++){const a=i*.9+v,l=.075+.06*rand(),m=[cos(a)*.040,.030,sin(a)*.040];stem(m,[cos(a+.2)*l,.012,sin(a+.2)*l],.017,.010,0,5);stem([cos(a+.2)*l,.012,sin(a+.2)*l],[cos(a+.5)*l*1.7,-.03,sin(a+.5)*l*1.7],.010,.003,0,4)}
+  const hang=(p,l)=>card(p,[p[0]+.01*(rand()-.5),p[1]-l,p[2]+.01*(rand()-.5)],l*.55,0,2,1,rand()*PI)
+  const n=coarse?9:14
+  for(let i=0;i<n;i++){
+   const q=2.2+6.6*i/n,a=min(8,floor(q)),w=q-a,o=[0,1,2].map(k=>pts[a][k]+(pts[a+1][k]-pts[a][k])*w),b=i*2.4+v,l=(.24-.018*q)*(.7+.6*rand()),up=-.25+.9*rand()
+   // Out, then sharply up or down, like an elbow.
+   const e=[o[0]+cos(b)*l*.55,o[1]+l*.18*up,o[2]+sin(b)*l*.55],c=b+(rand()<.5?-1:1)*(.5+.6*rand()),t=[e[0]+cos(c)*l*.5,e[1]+l*(up>.2?.42:-.22),e[2]+sin(c)*l*.5]
+   stem(o,e,.0095*(1.15-i/n),.0062*(1.1-i/n),0,5);stem(e,t,.0062*(1.1-i/n),.0016,0,4)
+   const d=[t[0]+cos(c-.9)*l*.22,t[1]+l*.12,t[2]+sin(c-.9)*l*.22];stem([0,1,2].map(k=>(e[k]+t[k])/2),d,.003,.0008,0,3)
+   for(const [p,f] of [[o,0],[e,1],[t,.6],[d,.4]].slice(1))hang(p,.05+.09*rand()*f+.02)
+   if(!coarse)hang([0,1,2].map(k=>(o[k]+e[k])/2),.06+.07*rand())
+  }
+ })
  const reed=v=>model(({card})=>{for(let i=0;i<5;i++){const a=i*1.257+v,q=.16*rand(),x=cos(a*2.3)*q,z=sin(a*2.3)*q;card([x,-.06,z],[x+cos(a)*.10,.78+.26*rand(),z+sin(a)*.10],.72,.03,6,2,rand()*.6)}})
- const kinds=[spruce(0),spruce(3),birch(0),birch(2),bush(0),bush(5),pine(0),pine(3),reed(0),reed(2)]
+ const kinds=[spruce(0),spruce(3),birch(0),birch(2),bush(0),bush(5),pine(0),pine(3),reed(0),reed(2),...skogen?[troll(0),troll(1.3)]:[]]
  // Which of them let the sky through, and which are photographed from closer up.
- const airy=k=>k>1&&k<6||k>7,low=k=>k>3&&k<6||k>7
+ const airy=k=>k>1&&k<6||k>7,low=k=>k>3&&k<6||k===8||k===9
  const lit=`uniform sampler2D sheet;uniform float day,skyGain,fogDensity;uniform vec3 lampTint;
  ${hazeGLSL}${skyLightGLSL}${keyGLSL}${carLightGLSL}
  vec3 shine(vec3 albedo,vec3 n,vec3 w,float open,float lamp,float thin){
@@ -321,7 +344,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
  }
  // Trees beyond the map stand along the ridges, closest together near the bank.
- const all=trees.map(([x,z,h,type,solid,up=0],i)=>({x,z,y:at(x,z)*.6-.05+up,h,kind:type*2+i%2,own:true,solid,lean:null}))
+ const all=trees.map(([x,z,h,type,solid,up=0],i)=>({x,z,y:(skogen?at(x,z)-min(.5,at(x,z)*.4):at(x,z)*.6)-.05+up,h,kind:type*2+i%2,own:true,solid,lean:null}))
  const cx=site.x0+site.w/2,cz=site.z0+site.h/2
  for(let i=0,n=coarse?620:1500,tries=0;i<n&&tries<n*9;tries++){
   const a=rand()*2*PI,d=3+190*rand()**1.7,c=cos(a),q=sin(a),k=min((site.w/2)/max(.001,abs(c)),(site.h/2)/max(.001,abs(q))),x=cx+c*(k+d),z=cz+q*(k+d)
@@ -368,6 +391,8 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   for(const c of crew)c.m.count=0
   let n=0
   for(const t of all){
+   // Nobody sees far in a closed forest.
+   if(skogen&&t.d>(coarse?190:260))break
    const {m,d}=crew[t.kind]
    if(t.d<t.near&&m.count<m.instanceMatrix.count){d.set([t.lamp,t.turn,0,0],m.count*4);Q.setFromAxisAngle(Y,t.turn);if(t.lean)Q.premultiply(t.lean);m.setMatrixAt(m.count++,M.compose(P.set(t.x,t.y,t.z),Q,S.setScalar(t.h)))}
    // The pictures stand upright, so one that has fallen is left out.
@@ -431,7 +456,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  // Simple shapes stand in for the crowns when shadows are traced.
  const solid=new T.MeshBasicMaterial,inMap=t=>abs(t.x-cx)<site.w/2&&abs(t.z-cz)<site.h/2,birchy=t=>t.kind===2||t.kind===3,piny=t=>t.kind===6||t.kind===7
  const groups=[[new T.ConeGeometry(.19,.86,7).translate(0,.55,0),t=>t.kind<2],[new T.CylinderGeometry(.006,.014,.62,5).translate(0,.3,0),birchy],[new T.IcosahedronGeometry(.17,0).scale(1,1.5,1).translate(0,.7,0),t=>birchy(t)&&t.h>8],
-  [new T.CylinderGeometry(.009,.016,.62,5).translate(0,.3,0),piny],[new T.IcosahedronGeometry(.17,0).scale(1,1.3,1).translate(0,.77,0),piny]]
+  [new T.CylinderGeometry(.009,.016,.62,5).translate(0,.3,0),piny],[new T.IcosahedronGeometry(.17,0).scale(1,1.3,1).translate(0,.77,0),piny],[new T.CylinderGeometry(.014,.034,.9,5).translate(0,.42,0),t=>t.kind>9]]
  for(const [g,test] of groups){
   const mine=all.filter(t=>test(t)&&inMap(t)),m=new T.InstancedMesh(g,solid,mine.length)
   mine.forEach((t,i)=>m.setMatrixAt(i,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.setScalar(t.h))))

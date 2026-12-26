@@ -1,5 +1,6 @@
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
+import {skogen} from './bana.js'
 import {makeMedallion} from './badges.js'
 import {cityGross} from './retail.js'
 import {sibylla,meal,freight,trolleySign,pennants} from './delivery.js'
@@ -12,7 +13,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  let k=8123;const rand=()=>((k=(k*9301+49297)%233280)/233280)
  const parking=(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1a63ad');g.addColorStop(1,'#0d3f85');c.fillStyle='#eef2f2';c.fillRect(0,0,w,h);c.fillStyle=g;c.fillRect(9,9,w-18,h-18);c.font='900 268px Arial';c.fillStyle='#fbfdff';c.textAlign='center';c.fillText('P',w/2+3,h/2+96)}
  // ── High masts with four floodlights ──
- masts.forEach(([x,z],i)=>kit.at(x,0,z).pliant({id:'mast'},m=>{
+ if(!skogen)masts.forEach(([x,z],i)=>kit.at(x,0,z).pliant({id:'mast'},m=>{
   const f=m.at(0,0,0).fine()
   m.cyl(0,.24,0,.46,.62,P.concrete,{r2:.4,n:18});m.cyl(0,.585,0,.25,.045,P.zinc,{n:16});m.cyl(0,8.2,0,.135,15.2,P.zinc,{r2:.07,n:12,caps:0})
   for(let b=0;b<8;b++){const a=b*PI/4;f.cyl(.205*sin(a),.63,.205*cos(a),.017,.1,P.zinc,{n:6});f.cyl(.205*sin(a),.62,.205*cos(a),.03,.028,P.zinc,{n:6})}
@@ -39,6 +40,8 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   p.box(0,8.15,1.42,.27,.13,.66,P.dull,{r:.04});p.box(0,8.075,1.45,.21,.03,.5,P.lamp,{r:0});p.cap(0,8.2,1.42,.26,.62,.09,{nx:4,nz:7,over:.02})
  })
  kit.lampPosts=kit.repeat(post,streetLamps.map(([x,z,u,v])=>[x,at(x,z)*.3,z,Math.atan2(u,v)]))
+ // Nobody has left a trolley in the woods.
+ if(skogen)return {swap:[],post}
  // ── Trolleys ──
  const wire=paint(0xd3d9dd,.3,.55,'steel'),mark=paint(0x154d92,.4),grip=paint(0xffcd21,.42),seat=paint(0x164987,.5,0,'plastic')
  const plate=kit.ink(384,98,cityGross)

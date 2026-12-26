@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
-import {site,siteGLSL,masts,streetLamps,station,shelters,doorways} from './site.js'
+import {skogen} from './bana.js'
+import {site,siteGLSL,halls,masts,streetLamps,station,shelters,doorways} from './site.js'
 
 // Light that stands still. Every mast, canopy lamp and patch of open sky is
 // traced once against the real buildings, carts and parked cars and stored in
@@ -16,17 +17,17 @@ export const stationPanels=[-8,-3.45,0,3.45,8].flatMap(k=>[-1,1].map(s=>[station
 export const truckPanels=[-5,-1.7,1.7,5].map(k=>[station.truck[0],4.6,station.truck[1]+k])
 export const canopyBars=Array.from({length:9},(_,i)=>[7+3*i,3.64,-73.06])
 export const dockLamps=[2.6,14.6,26.6,38.6,50.6].map(x=>[x,5.3,-196.3])
-export const wallLamps=[[76,4.6,-178],[76,4.6,-148],[76,4.6,-118],[76,4.6,-90],[-28.8,4.2,-150],[-28.8,4.2,-124],[-17.8,4.8,-181],[38.7,2.7,45.2],[34.4,2.6,37],[205.5,3,50.4],[200,3,59],[129.3,4.6,176],[129.3,4.6,200],[-51.4,4,190],[-51.4,4,214],[149.7,2.2,-174.6],[145.9,1.7,-174.9],[152.1,1.7,-174.9],[171.6,4.2,-175.1]]
+export const wallLamps=skogen?Object.entries(halls).flatMap(([k,[x,z,w,d]])=>/barn|hay|mill/.test(k)?[[x,4.2,z+d+.7]]:k==='tower'?[]:k==='church'?[[x+6.8,3,z+d+1]]:[[x+.7,2.2,z+d+1.3],[x-w*.6,1.7,z+d+1],[x+w*.6,1.7,z+d+1]]):[[76,4.6,-178],[76,4.6,-148],[76,4.6,-118],[76,4.6,-90],[-28.8,4.2,-150],[-28.8,4.2,-124],[-17.8,4.8,-181],[38.7,2.7,45.2],[34.4,2.6,37],[205.5,3,50.4],[200,3,59],[129.3,4.6,176],[129.3,4.6,200],[-51.4,4,190],[-51.4,4,214],[149.7,2.2,-174.6],[145.9,1.7,-174.9],[152.1,1.7,-174.9],[171.6,4.2,-175.1]]
 // kind 0 is a flood light with its strongest light out to the sides,
 // kind 1 a diffuse panel that shines straight down.
 const sites=[]
-for(const [x,z] of masts)for(let k=0;k<4;k++)sites.push({at:[x+1.06*sin(k*PI/2),15.5,z+1.06*cos(k*PI/2)],power:.27,kind:0,channel:0,near:.35,far:66,cast:true})
+if(!skogen)for(const [x,z] of masts)for(let k=0;k<4;k++)sites.push({at:[x+1.06*sin(k*PI/2),15.5,z+1.06*cos(k*PI/2)],power:.27,kind:0,channel:0,near:.35,far:66,cast:true})
 for(const [x,z,u,v] of streetLamps)sites.push({at:[x+u*1.4,7.9,z+v*1.4],power:.8,kind:0,channel:0,near:.3,far:33,cast:true})
-for(const at of [...stationPanels,...truckPanels])sites.push({at,power:.4,kind:1,channel:2,near:.06,far:24,cast:true})
-for(const [x,z] of shelters)for(const s of [-1,1])sites.push({at:[x+1.21*s,2.47,z+.28],power:.34,kind:1,channel:1,near:.05,far:14,cast:true})
-for(const x of doorways)for(const s of [-1,1])sites.push({at:[x+1.6*s,4.3,-72.3],power:.72,kind:1,channel:1,near:.05,far:20,cast:true})
-for(const at of canopyBars)sites.push({at,power:.36,kind:1,channel:1})
-for(const at of dockLamps)sites.push({at,power:.95,kind:0,channel:1})
+if(!skogen)for(const at of [...stationPanels,...truckPanels])sites.push({at,power:.4,kind:1,channel:2,near:.06,far:24,cast:true})
+if(!skogen)for(const [x,z] of shelters)for(const s of [-1,1])sites.push({at:[x+1.21*s,2.47,z+.28],power:.34,kind:1,channel:1,near:.05,far:14,cast:true})
+if(!skogen)for(const x of doorways)for(const s of [-1,1])sites.push({at:[x+1.6*s,4.3,-72.3],power:.72,kind:1,channel:1,near:.05,far:20,cast:true})
+if(!skogen)for(const at of canopyBars)sites.push({at,power:.36,kind:1,channel:1})
+if(!skogen)for(const at of dockLamps)sites.push({at,power:.95,kind:0,channel:1})
 for(const at of wallLamps)sites.push({at,power:.6,kind:0,channel:1})
 
 const spread=`
@@ -52,7 +53,7 @@ float frontage(vec3 p){
 }`
 
 export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
- const W=coarse?1024:2048,H=Math.round(W*area.h/area.w)
+ const W=skogen?Math.round((coarse?2.2:4.4)*area.w):coarse?1024:2048,H=Math.round(W*area.h/area.w)
  const plain={depthBuffer:false,type:T.HalfFloatType}
  const W2=W*2,H2=H*2,sum=new T.WebGLRenderTarget(W,H,plain)
  // The sun gets a finer map of its own. Its sums only exist while it moves.
@@ -126,7 +127,7 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
    for(let k=0;k<batch;k++){
     const s=some[i+k];plainLight.uniforms.list.value[k].set(...s?[...s.at,s.power]:[0,0,0,0]);if(s)plainLight.uniforms.info.value[k].set(s.kind,s.channel)
    }
-   plainLight.uniforms.front.value=i?0:1
+   plainLight.uniforms.front.value=i||skogen?0:1
    pass(R,plainLight,into,false)
   }
  }

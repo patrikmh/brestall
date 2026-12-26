@@ -4,6 +4,7 @@ import {shown} from './trials.js'
 // in front of, follows an attempt and shows how it went.
 const metals=['','Brons','Silver','Guld']
 export const icons={
+ rundan:'<path d="M5 21V4M5 4.6h11l-2.4 3.2L16 11H5"/><path d="M10 20.4c5 1.2 9.6-1.6 9.8-6.4"/><path d="M22 15.6l-2.2-2.8-2.8 2.2"/>',
  stolpen:'<circle cx="12" cy="12" r="1.9" fill="currentColor"/><path d="M19.6 8.4A8.4 8.4 0 1 0 20 14.6M20.2 3.6v5h-5"/>',
  portar:'<path d="M3.6 6h.1m8 0h.1M12 13h.1m8 0h.1M3.6 20h.1m8 0h.1" stroke-width="3.4"/><path d="M8 22c-1-6 9-5 8-10S6 8 8 2"/>',
  rutan:'<path d="M4 3h10v13H4z" stroke-dasharray="2.6 2.6"/><path d="M9 21c8 1.6 11-3 10.6-9M16.6 14.6l3-3 2.8 3.2"/>',
@@ -39,7 +40,7 @@ export function scoreboard({get,again}){
   }else if(state==='run'){
    const next=t.medals[v.medal]
    set('trialName','text',t.name);set('trial','medal',v.medal);set('trialScore','text',v.score)
-   set('trialNote','text',t.id==='rutan'?'Handbroms och halvt varv':v.gap!==undefined&&v.gap<9?v.gap<.15?'Bakvagnen i vallen':'Bakvagnen '+v.gap.toFixed(1).replace('.',',')+' m från vallen':next?metals[v.medal+1]+' vid '+next+' '+t.unit:'Guld, fortsätt')
+   set('trialNote','text',v.note??(t.id==='rutan'?'Handbroms och halvt varv':v.gap!==undefined&&v.gap<9?v.gap<.15?'Bakvagnen i vallen':'Bakvagnen '+v.gap.toFixed(1).replace('.',',')+' m från vallen':next?metals[v.medal+1]+' vid '+next+' '+t.unit:'Guld, fortsätt'))
   }else{
    set('trialName','text',v.medal?metals[v.medal]+(v.record?', nytt rekord':''):v.record?'Nytt rekord':t.name)
    set('trial','medal',v.medal);set('trialScore','text',v.text);set('trialNote','text',v.note)

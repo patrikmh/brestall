@@ -1,4 +1,6 @@
-# Överhäng och passning i version 53
+# Överhäng och passning i version 55
+
+I version 55 ingår både biländringarna och Trollskogen. I jämförelsen nedan syftar V53 på [bilgrenens version före sammanslagningen](https://github.com/patrikmh/brestall/commit/a475c684c2a7ba248d0c15919bf5bc75ea34371f). Bilarnas mått är desamma i version 55.
 
 [Öppna jämförelsen i full storlek](karossmatt.webp) · [Yttermått, däck och spårvidder](vinterbilar.md) · [De elva övriga bilarna](volvo-karosser.md)
 
