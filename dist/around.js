@@ -38,16 +38,16 @@ export function createAround(random=Math.random){
    const trees=max(.35,clip(1+(out+4)/42)*(.55+.45*clip((90-x)/60)+.2*clip((-150-z)/60)))*(1-park),ice=shore(x,z),onIce=clip(1-ice/16)
    const door=doorways.reduce((a,b)=>abs(b-x)<abs(a-x)?b:a),gap=hypot(door-x,-72-z),pumps=hypot(max(0,abs(x-station.x)-4),max(0,abs(z-station.z)-9)),pole=poleZ.reduce((a,b)=>abs(b-z)<abs(a-z)?b:a),mast=hypot(74-x,pole-z)
    put(0,park*(.115-.065*night)*calm);put(1,.22*near(gap,13)*(1-.45*night),door,-72);put(2,.18*near(pumps,9),station.x,station.z)
-   put(3,min(1,trees)*(.135-.02*night)*(1-onIce)*calm);put(4,.19*onIce*calm);put(5,.30*storm*(1-.35*clip(1-min(gap,pumps)/12)))
-   put(6,(.10+.16*storm)*near(mast,11),74,pole);put(7,.62*fire*near(hypot(goat[0]-x,goat[1]-z),13),goat[0],goat[1])
+   put(3,min(1,trees)*(.135-.02*night)*(1-onIce)*calm);put(4,.19*onIce*calm);put(5,.25*storm*(1-.35*clip(1-min(gap,pumps)/12)))
+   put(6,(.09+.11*storm)*near(mast,11),74,pole);put(7,.62*fire*near(hypot(goat[0]-x,goat[1]-z),13),goat[0],goat[1])
    // Single sounds, each in its own place and at its own hour.
    const wild=trees>.3&&storm<.6
    often('raven',night<.4&&(wild||park<.2&&storm<.6),16,46,()=>afar('raven',.34,35,70,.10))
    often('owl',night>.55&&wild,22,58,()=>afar('owl',.40,30,60,.05))
    often('dog',hypot(farm[0]-x,farm[1]-z)<120&&storm<.8,16,40,()=>say('dog',farm[0]+7,farm[1]+4,.60,30,.05))
-   often('horse',hypot(stable[0]-x,stable[1]-z)<70,11,30,()=>say('horse',stable[0]+5,stable[1],.62,20,.12))
+   often('horse',hypot(stable[0]-x,stable[1]-z)<70,11,30,()=>say('horse',stable[0]+5,stable[1],.46,20,.12))
    often('halyard',mast<42,1.2+2.6*(1-storm),4.5-2*storm,()=>say('halyard',74,poleZ[random()*poleZ.length|0],.34+.3*storm,13))
-   often('song',onIce>.15,9,26,()=>{const a=random()*lake.length|0;say('song',lake[a][0],lake[a][1],.62,34,.1)})
+   often('song',onIce>.15,9,26,()=>{const a=random()*lake.length|0;say('song',lake[a][0],lake[a][1],.44,34,.1)})
    often('crack',ice<-2&&speed>2,4,13,()=>say('crack',x+16*random()-8,z+16*random()-8,.44,14,.2))
    old=calls.length
   },

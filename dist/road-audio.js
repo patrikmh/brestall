@@ -256,7 +256,10 @@ export class Road{
   let airL=0,airR=0
   if(this.air&&this.windMix>.002){const g=this.windMix*(.24+.34*this.windMix),p=.78+.40*this.windMix;airL=g*this.air[0].step(p);airR=g*this.air[1].step(p*1.02)}
   const cross=l*.31+r*.31,side=(r+l+rush)*this.pan+.16*frame*(glass-.29*edge)
-  this.l=common+cross+.67*l-side+airL
-  this.r=common+cross+.67*r+side+airR
+  // Rolling along, the road stays under the engine. A slide comes forward.
+  // The levels are set after measurements, see docs/ljud.md.
+  const near=this.air?.44+.36*clip(this.speed/10)-.28*clip((this.speed-12)/6)+Math.min(1,.7*(this.left.scrape+this.right.scrape))*(.04+.24*clip(this.speed/14)):1
+  this.l=near*(common+cross+.67*l-side+airL)
+  this.r=near*(common+cross+.67*r+side+airR)
  }
 }

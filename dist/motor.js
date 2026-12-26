@@ -36,11 +36,14 @@ const struck=1058.3
 const makeup=1.5
 // And how high it may reach, with room for the filter after it.
 const peak=.9,bend=4/(27*peak*peak)
+// An old PV may be louder than a 940, but not so much that he reaches for the
+// volume. In decibels.
+const loud=(model,trim)=>trim===3?-2:model===544?-1.5:model<200?-2.5:model===850||model===855?-1.5:0
 export class Motor{
  // banks: the files that have arrived, see give().
  constructor(rate,banks=[]){
   this.rate=rate
-  this.controls={...defaults}
+  this.controls={...defaults};this.voice=1
   this.engine=new Engine(rate)
   this.road=new Road(rate)
   this.crash=new Crash(rate)
@@ -91,7 +94,7 @@ export class Motor{
  }
  set(data){
   const prev=this.controls
-  const s={...prev,impact:0,pop:0,chime:0,ignition:false,crash:null,alarm:0,siren:0,calls:null,...data}
+  const s={...prev,impact:0,pop:0,chime:0,ignition:false,resume:false,crash:null,alarm:0,siren:0,calls:null,...data}
   // The game may lose count for a moment. Then the last number goes on.
   for(const k in s)if(s[k]!==s[k])s[k]=prev[k]
   if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
@@ -99,8 +102,8 @@ export class Motor{
   if(s.calls)for(const [name,gain,pan,dull] of s.calls)this.shots.play(this.around.bank?.shots[name]?this.around.bank:this.winter,name,gain,{pan,dull})
   if(s.chime>0){
    const notes=chimes[s.chime-1]??[],real=this.winter
-   this.notes=notes.map(([wait,hz,gain,fade])=>({t:-wait,hz,gain:real?gain*.30:gain,fade}))
-   if(real)for(const [wait,hz,gain,fade] of notes)this.shots.play(real,'note',gain*2.5,{pitch:hz/struck,wait,fade:Math.max(2.9,fade*.55),spread:0})
+   this.notes=notes.map(([wait,hz,gain,fade])=>({t:-wait,hz,gain:real?gain*.55:gain,fade}))
+   if(real)for(const [wait,hz,gain,fade] of notes)this.shots.play(real,'note',gain*4.6,{pitch:hz/struck,wait,fade:Math.max(2.9,fade*.55),spread:0})
   }
   const changed=s.session!==prev.session||s.trim!==prev.trim||s.model!==prev.model
   if(changed){
@@ -109,6 +112,7 @@ export class Motor{
   }
   // A paused or muted interval is not a pedal edge or a gear change.
   const before=data.resume?s:prev
+  this.voice=this.winter?10**(loud(s.model,s.trim)/20):1
   this.engine.update(s,before,changed)
   this.road.update(s,before,changed)
   if(data.pop>0){this.bang=Math.min(1.1,data.pop);this.popTime=0}
@@ -118,22 +122,22 @@ export class Motor{
  // Everything in the car that clicks, thuds and hisses, as it happens.
  mechanics(s){
   const {engine,road,shots,winter}=this,news=road.news,play=(name,gain,more)=>shots.play(winter,name,gain,more)
-  if(news.pull)play('pull',.62)
-  if(news.drop)play('drop',.46)
+  if(news.pull)play('pull',.44)
+  if(news.drop)play('drop',.42)
   // An automatic changes by itself with a soft nudge. The lever is only heard
   // where there is one to move.
-  if(news.gear)news.gear>.7||specification(s.model,s.trim).manual?play('gear',.40*news.gear,{dull:.15}):play('bump',.16,{dull:.3,pitch:.9})
-  if(news.press)play('soft',.10,{dull:.5,pitch:1.4})
+  if(news.gear)news.gear>.7||specification(s.model,s.trim).manual?play('gear',1.15*news.gear,{dull:.15}):play('bump',.46,{dull:.3,pitch:.9})
+  if(news.press)play('soft',.27,{dull:.5,pitch:1.4})
   if(news.tick)play('tick',.24,{spread:.01})
   if(news.tock)play('tock',.20,{spread:.01})
-  if(news.click)play('switch',.34)
+  if(news.click)play('switch',.22)
   if(news.bump)play('bump',.35+.75*news.bump,{pitch:1.05-.15*news.bump})
   if(news.bank)play('bank',.30+.85*news.bank,{pan:.45*Math.sign(road.right.previous-road.left.previous),pitch:1.08-.2*news.bank})
   if(s.trim===2){
    if(engine.blew){play('flutter',.62*engine.blew,{pitch:1.05});play('dump',.34*engine.blew,{take:0,pitch:1.1})}
    // What is left in the pipes goes off when he lets go.
    else if(engine.lifted>.35)play('bangs',.30*engine.lifted,{dull:.25,pitch:1.1,wait:.05})
-  }else if(engine.blew)play('dump',.40*engine.blew,{take:1,pitch:.95})
+  }else if(engine.blew)play('dump',.62*engine.blew,{take:1,pitch:.95})
   if(s.pop>0)play('bang',(s.trim===2?1.05:s.trim===1?.85:.62)*Math.min(1.1,s.pop),{pitch:s.trim===2?.92:1.04})
  }
  // All of it is news only once, also when there was nothing to play it with.
@@ -169,7 +173,7 @@ export class Motor{
   const tail=s.model===544?-.03:s.model<500?-.047:.047
   for(let i=0;i<L.length;i++){
    const n=this.rand(),v=this.rand()
-   const motor=engine.step(s,n,v)
+   const motor=engine.step(s,n,v)*this.voice
    road.step(s,this.rand(),this.rand(),this.rand(),this.rand())
    const bang=this.combustion(n,v)
    this.proximity+=this.sceneLag*(gain-this.proximity)

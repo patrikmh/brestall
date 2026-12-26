@@ -4,13 +4,17 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 42 är spelklar i `dist/`. Den har nya ljud för motorer, däck, krockar och omgivning, tillsammans med dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 43 är spelklar i `dist/`. Den har musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
+
+## Musik i version 43
+
+Musiken i titeln och menyn är gjord med ElevenLabs. Klippen i titelfilmen följer takten. Tryck på noten uppe till höger, eller N, för att stänga av eller slå på den. Webbläsaren släpper oftast fram ljud först när du har rört skärmen. Musiken tonar ut när du börjar köra.
 
 ## Ljud i version 42
 
@@ -199,7 +203,7 @@ Webbläsaren sparar märkena. Reglerna finns i `feats.js` och bilderna i `sticke
 - **Ljus i luften** – strålkastarna syns som ljuskäglor när det snöar. Under lyktstolparna glittrar flingorna.
 - **Avgaser** – kylan ger vita moln bakom bilen. En avgassmäll ger en låga som lyser upp snön.
 - **Hjul** – fälgar och däckmönster flyter ihop när hjulen snurrar.
-- **Norrsken** – välj **Natt** och **Klart** under V. Då böljar det i norr, över affären. Det speglas i isen och ger snön en svag grön ton.
+- **Norrsken** – välj **Natt** och **Klart** under V. Då syns det som ett svagt band lågt i norr, över affären, så som det brukar se ut från Östergötland. Ibland reser sig några strålar ur det.
 - **Granar** – grenarna bär snö, och skotten hänger ner så att träden är täta från sidan.
 - **Plogade högar** – de består av brutna block i alla storlekar.
 - **Kameran** – den håller sig utanför väggar och lastbilar. Med en vägg bakom bilen flyttar den in och tittar fram över taket. Snöhögar ser den över.

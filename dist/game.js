@@ -51,6 +51,7 @@ import {openGarage,factoryPaint} from './garage.js'
 import {thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
 import {createStage} from './stage.js'
+import {createMusic} from './music.js'
 import {createMenu,trims} from './menu.js'
 import {DriveFeedback} from './haptics.js'
 import {survey,woods,shore,obstacles as siteObstacles,masts,lampSites,zones,wreck as stranded} from './site.js'
@@ -1578,6 +1579,20 @@ function show(on){
 }
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
+// Music in the title and the menu, until he turns it off.
+const songKey='brestall-music';let song=(()=>{try{return localStorage.getItem(songKey)!=='0'}catch{return true}})()
+const music=testing||typeof window==='undefined'?null:createMusic(on=>{const b=$('music');b.setAttribute?.('aria-pressed',on);b.setAttribute?.('aria-label',on?'Stäng av musiken':'Slå på musiken')})
+const band=()=>music?.want(song&&!muted&&!document.hidden&&/title|menu/.test(stage?.act))
+function toggleMusic(heard=music?.heard){
+ // It may be on but not heard, since nobody has touched the page yet.
+ song=!heard;if(song)muted=false;try{localStorage.setItem(songKey,+song)}catch{}
+ band();music?.wake()
+}
+// The touch itself may set it going, so what counts is how it was before that.
+let playedBefore=null
+$('music').onpointerdown=()=>{playedBefore=!!music?.heard}
+$('music').onclick=()=>{toggleMusic(playedBefore??music?.heard);playedBefore=null}
+if(typeof window!=='undefined')for(const name of ['pointerup','touchend','keydown'])window.addEventListener(name,e=>{if(!e.target?.closest?.('#music')&&e.code!=='KeyN')music?.wake()},{passive:true})
 onkeydown=e=>{let k=e.code
 if(testing){
  if(k==='Escape'){demo.cancel();return}
@@ -1591,6 +1606,7 @@ if(!playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(k==='KeyG'||(e.targe
  e.preventDefault();garage?.openCars();return
 }
 if(k==='KeyC'&&playing&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.cycleCamera();return}
+if(k==='KeyN'&&stage?.act!=='drive'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){toggleMusic();return}
 if(k==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){garage?.toggleDials();return}
 if(k==='KeyP'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){meter.toggle();return}
 if(!e.repeat&&(k==='KeyV'||k==='KeyF'&&!playing)){garage?.open(k==='KeyF');return}
@@ -1608,7 +1624,7 @@ if(typeof window!=='undefined'){
  window.addEventListener('gamepaddisconnected',e=>{
   if(controls?.pad?.index===e.gamepad.index){controller.reset();feedback.device(null)}
  })
- document.addEventListener?.('visibilitychange',()=>{if(document.hidden){clear();motor?.pause()}else resume()})
+ document.addEventListener?.('visibilitychange',()=>{band();if(document.hidden){clear();motor?.pause()}else resume()})
 }
 oncontextmenu=e=>e.preventDefault()
 const lights=$('lights')
@@ -2418,7 +2434,7 @@ const demo=testing?testDrive({
 if(testing){skyChange(18,3);high=true;beam=1}
 // The way into the game: the curtain, the title and the camera of the menu.
 stage=createStage({
- cam,film,scene,coarse:isTouch,get:$,uniforms:shared,textures:surfaces,halo,quick:testing,show,
+ cam,film,scene,coarse:isTouch,get:$,beat:()=>music?.time()??null,wake:()=>music?.wake(),uniforms:shared,textures:surfaces,halo,quick:testing,show,
  still:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
  panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},ready:()=>film?yard.ready&&!cold:true
 })
@@ -2451,7 +2467,7 @@ if(!playing&&(inspect.lift!==0||inspect.zoom!==1)){
  cam.fov=2*Math.atan(Math.tan(cam.fov*pi/360)/inspect.zoom)*180/pi
  cam.updateProjectionMatrix()
 }
-stage.camera(dt,{x,z,yaw,angle:a,lift:inspect.lift,zoom:inspect.zoom})
+band();stage.camera(dt,{x,z,yaw,angle:a,lift:inspect.lift,zoom:inspect.zoom})
 sky.position.copy(cam.position)
 if(!playing)beam=approach(beam,high?1:0,26,dt)
 pack.flush(R)

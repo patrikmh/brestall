@@ -48,32 +48,22 @@ vec3 skyline(vec3 c,vec3 n,float fine,out float hidden){
  }
  return mix(c,mix(wood,far,min(.97,.42+thick)),near);
 }
-// Northern lights. Each curtain is a winding wall that stands on a line high up
-// over the north, so its foot rises and falls with how far away the line runs.
-// Where the line turns towards the viewer one looks along the wall, and it
-// shines the brightest. aurora is the time, the strength and how lively it is.
+// Northern lights, as they look this far south. The curtains stand some six
+// hundred kilometres away, so what is left of them is a pale band low in the
+// north, not much brighter than the sky behind it, and light this faint has
+// little colour. Now and then a few rays rise out of the band.
+// aurora is the time, the strength and how lively it is.
 float comb(float x,float salt){float i=floor(x),f=fract(x);f*=f*(3.-2.*f);return mix(roll(i,salt),roll(i+1.,salt),f);}
 vec3 curtains(vec3 n){
- float a=atan(n.x,-n.z),up=n.y/max(.05,length(n.xz)),t=aurora.x;vec3 sum=vec3(0.);
- if(up<.02||abs(a)>2.4)return sum;
- for(int k=0;k<3;k++){
-  // They lean a little, as the field lines do.
-  float f=float(k),b=(a+(.10+.07*f)*up)*(1.+.24*f)+f*2.1+.7,u=b*2.1+t*.023,v=b*4.7-t*.051+1.5*sin(b*2.3+t*.031),q=b*13.3+t*.12+f+1.1*sin(b*6.1-t*.07);
-  float far=(8.0+3.3*f)*(1.+.25*sin(u)+.19*sin(v)+.065*sin(q)),bend=.52*cos(u)+.89*cos(v)+.86*cos(q);
-  float h=up*far-1.;if(h<-.14||h>8.)continue;
-  // Rays wander along the curtain. They stand in bunches, some far taller than
-  // others, and between them the curtain is smooth.
-  float s=b*(29.+7.*f)+1.6*sin(v),wide=comb(b*5.3+t*.045,13.+f),bunch=comb(b*11.-t*.08,17.+f),ray=comb(s+t*(.35+.5*aurora.z),3.+f)*.62+comb(s*2.7-t*.9,7.+f)*.38;
-  ray=mix(.46,ray*ray*1.9,smoothstep(.25,.75,bunch));
-  float share=smoothstep(.12,.88,wide),tall=mix(3.1,.75,min(1.,.25*ray+.85*share*bunch));
-  float lit=smoothstep(-.12,.05+.16*(1.-bunch),h)*exp(-max(0.,h)*tall)*(.20+ray)*(.75+.42*abs(bend))*(.10+1.15*share)/(1.+.6*f);
-  // Oxygen shines green, higher up the air is thin and turns violet, and
-  // when it is at its liveliest the foot gets a pink hem.
-  vec3 tone=mix(vec3(.17,1.,.36),vec3(.06,.64,.50),smoothstep(.2,1.1,h));tone=mix(tone,vec3(.34,.17,.58),smoothstep(.7,2.7,h));
-  sum+=lit*(tone+vec3(1.,.16,.52)*.75*aurora.z*exp(-abs(h-.02)*13.));
- }
- // The whole northern sky glows a little. Nothing is left of it in the south.
- return (sum*exp(-a*a*.34)+vec3(.05,.42,.19)*.13*exp(-a*a*.5)*exp(-abs(up-.15)*6.))*(1.-smoothstep(1.3,2.4,abs(a)));
+ float a=atan(n.x,-n.z),up=n.y/max(.05,length(n.xz)),t=aurora.x;
+ // Its foot is highest in the north and sinks towards both sides.
+ float h=up-(.150-.07*a*a+.010*sin(a*3.3+t*.017)+.004*sin(a*8.7-t*.041));
+ if(h<-.06||h>.5||abs(a)>1.6)return vec3(0.);
+ float folds=.62+.38*comb(a*3.7+t*.019,13.),bunch=smoothstep(.55,.95,comb(a*6.1-t*.031,17.)),ray=comb(a*41.+t*.09,3.);
+ float band=smoothstep(-.05,.012,h)*exp(-max(0.,h)*12.)*folds,rays=aurora.z*bunch*ray*ray*smoothstep(-.02,.03,h)*exp(-max(0.,h)*6.5);
+ // Grey-green at the foot, and a breath of red where the air is thin.
+ vec3 tone=mix(vec3(.34,1.,.52),vec3(.62,.60,.72),smoothstep(.06,.26,h));
+ return .068*(band+.8*rays)*tone*exp(-a*a*1.3);
 }
 // Stars, moon, sun and northern lights are left out when the sky is measured as
 // a light source.
@@ -131,7 +121,7 @@ vec3 heaven(vec3 n,float discs){
   float weight=fract((seed.x+seed.y*9.5)*(seed.y+seed.x*29.84));
   float pin=1.-smoothstep(.0,.106+min(.082,fwidth(stars.y)*.36),length(fract(stars)-.5));
   light+=vec3(.36,.45,.58)*pin*smoothstep(.986,1.,weight)*night*clear*smoothstep(.088,.217,h);
-  if(aurora.y>.003)light+=(1.-hidden)*(1.-over)*aurora.y*curtains(n);
+  if(aurora.y>0.)light+=(1.-hidden)*(1.-over)*aurora.y*curtains(n);
  }
  return light;
 }`
@@ -174,7 +164,7 @@ float yardShade(vec3 w,vec3 n){
 // Every fogged material gets the coloured haze. The arrays are shared by
 // reference, so one update reaches all of them.
 const ring=Array.from({length:5},()=>new T.Vector3(.1,.13,.2))
-const sh=Array.from({length:9},()=>new T.Vector3),measured=Array.from({length:9},()=>new T.Vector3)
+const sh=Array.from({length:9},()=>new T.Vector3)
 function patchFog(){
  const chunk=T.ShaderChunk
  if(chunk.fog_pars_fragment.includes('hazeRing'))return
@@ -251,7 +241,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   // Low light from the side brings out every ripple, so what the first bands
   // cannot hold of the afterglow is given back to the terms that lean.
   const low=1+.95*(1-day.value)*(1-night.value)*(1-.6*climate.storm.value)+.25*night.value
-  raw.forEach((c,b)=>sh[b].copy(measured[b].set(...adapt(c)).multiplyScalar(kernel[b]*norm[b]*(b>1&&b<6?low:1))))
+  raw.forEach((c,b)=>sh[b].set(...adapt(c)).multiplyScalar(kernel[b]*norm[b]*(b>1&&b<6?low:1)))
   mean.set(...adapt(up))
   const fit=Array.from({length:5},()=>[0,0,0]),n=N*6
   for(let i=0;i<n;i++){
@@ -285,18 +275,11 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   uniforms.skyGain.value=1.22+2.2*(1-day)*(1-night)+3.*night+day*cloudCover*.42
   return key
  }
- // Northern lights come and go on clear nights. They are measured with nothing
- // else in the sky, so the light they throw on the snow is added here.
- const glow=new T.Vector3(.10,.60,.30)
+ // Northern lights come and go on clear nights. They are far too faint to
+ // throw any light on the snow.
  function shimmer(time){
-  const {night,cloudCover,storm}=climate,a=look.aurora.value,strength=(night.value*(1-cloudCover.value))**2*(1-storm.value)
-  if(strength<.003){if(a.y){a.y=0;sh.forEach((v,b)=>v.copy(measured[b]))}return}
-  const calm=.62+.24*sin(time*.071+1)+.14*sin(time*.19),lively=smooth(.72,.98,calm)
-  a.set(time,strength*(.34+.74*calm),lively)
-  // From the north and from above.
-  const level=.011*a.y*(1+.12*lively*sin(time*2.3))
-  sh.forEach((v,b)=>v.copy(measured[b]))
-  sh[0].addScaledVector(glow,level);sh[1].addScaledVector(glow,level*.62);sh[2].addScaledVector(glow,-level*.55)
+  const {night,cloudCover,storm}=climate,strength=(night.value*(1-cloudCover.value))**2*(1-storm.value),calm=.62+.24*sin(time*.071+1)+.14*sin(time*.19)
+  look.aurora.value.set(time,strength<.003?0:strength*(.3+.7*calm),smooth(.72,.98,calm))
  }
  return {sky,uniforms,look,change,gather,shimmer,mean,key,coarse}
 }
