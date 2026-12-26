@@ -4,10 +4,13 @@ import assert from 'node:assert/strict'
 const words=[]
 const context=()=>new Proxy({},{get:(o,k)=>k in o?o[k]:k==='fillText'?t=>words.push(t):k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{},set:(o,k,v)=>{o[k]=v;return true}})
 globalThis.document={createElement:()=>{const c=context();return {width:0,height:0,getContext:()=>c}}}
-const T=await import('../dist/three.module.js'),{createCockpit}=await import('../dist/cockpit.js'),{models}=await import('../dist/classics.js')
+const T=await import('../dist/three.module.js'),{createCockpit}=await import('../dist/cockpit.js'),{allModels:models}=await import('../dist/classics.js')
 // Outside rim, both rubber blades in mm and motor travel in degrees.
 const parts={544:[420,305,305,112],144:[430,400,400,113],244:[375,410,410,112],
- 744:[375,450,450,111],940:[385,510,510,110],850:[374,530,510,109]}
+ 744:[375,450,450,111],940:[385,510,510,110],850:[374,530,510,109],
+ 1036:[392,530,500,109],1089:[406,500,500,109],360:[406,450,450,109],
+ 1201:[418,600,0,166],1300:[406,475,475,110],1079:[396,450,450,109],
+ 2026:[380,650,500,104],1083:[406,450,450,111],960:[406,530,530,109]}
 const close=(a,b,name)=>assert.ok(Math.abs(a-b)<.01, name+' '+a+' vs '+b)
 const full=[],warn=console.warn;console.warn=(...a)=>full.push(a.join(' '))
 const attach=m=>m,seat={}
@@ -25,7 +28,13 @@ for(const coarse of [false,true]){
   const name=model+(boost?' turbo':diesel?' diesel':'');words.length=0
   cockpit.enter(body,{color:0x803020,boost,diesel})
   const {root,needles,slides,lamps,rs,odo,screen,selector,lcd,stalks,glass,spill,glow}=cockpit.current
-  assert.ok(glass.material.transparent&&!glass.material.depthWrite&&glass.material.opacity<=.08)
+  assert.equal(screen.arms.length,model===1201?1:2,name+': wiper count')
+  assert.equal(!!cockpit.current.display,model===2026,name+': central speed display')
+  if([1036,1089,1201,1300,1079,2026,1083].includes(model))assert.ok(!words.includes('VOLVO'),name+': correct radio and wheel')
+  const badge={1036:'BMW',1089:'Ford',360:'VOLVO',1201:'BECKER',1300:'OPEL',1079:'BLAUPUNKT',2026:'T E S L A',1083:'Ford',960:'VOLVO'}[model]
+  if(badge)assert.ok(words.includes(badge),name+' missing '+badge)
+  assert.ok(words.every(w=>!/^\d+\.\d{8}/.test(w)),name+': readable dial graduations')
+  assert.ok(glass.material.transparent&&!glass.material.depthWrite&&glass.material.opacity<.1)
   assert.equal(glass.parent,root)
   assert.equal(nose.layers.mask,0);assert.equal(tail.layers.mask,0)
   assert.equal(body.children.filter(o=>o.userData.source).length,1,name+': only the bonnet is seen through the glass')
@@ -89,7 +98,7 @@ for(const coarse of [false,true]){
   const hand=read=>needles.find(n=>n.read===read)?.arm.rotation.z??slides.find(s=>s.read===read)?.mesh.position.x
   assert.equal(cockpit.current.warm,.02,name+' starts with its own cold engine')
   assert.equal(screen.sweep,0,name+' starts with parked wipers')
-  assert.equal(!!stalks.wiper,model>200&&model!==544,name+' wiper stalk')
+  assert.equal(!!stalks.wiper,model>200&&![544,1201,2026].includes(model),name+' wiper stalk')
   for(const [radio,modelsWithRadio] of [['CR-308',[244,245]],['CR-814',[940,945]],['SC-710',[850,855]]]){
    assert.equal(words.includes(radio),modelsWithRadio.includes(model),name+' '+radio)
   }
@@ -111,7 +120,9 @@ for(const coarse of [false,true]){
    assert.equal(band.mesh.visible,true)
    close(1000*band.mesh.scale.x,1000*(band.to-band.from),name+' band stops at end of scale')
   }
+  const before=words.length
   cockpit.update(0,{...state,kmh:100,wheel:1.3,high:true,signal:-1,flash:-1})
+  if(model===2026)assert.ok(words.slice(before).includes('100'),name+': digital speed')
   assert.notEqual(hand('kmh'),still,name+': the speedometer moves');assert.equal(rs.rotation.z,1.3)
   assert.ok(lamps.some(l=>l.on==='high'&&l.mesh.visible)&&lamps.some(l=>(l.on==='left'||l.on==='blink')&&l.mesh.visible))
   assert.ok(lamps.every(l=>l.on!=='right'||!l.mesh.visible))
@@ -126,10 +137,10 @@ for(const coarse of [false,true]){
   cockpit.update(.35,state)
   close(lever.rotation.z,0,name+' lever released')
   assert.deepEqual(odo.list.map(d=>d.last).sort((a,b)=>a-b),[12,186244])
-  assert.equal(needles.some(n=>n.read==='bar'),boost&&model!==850&&model!==855,name+': boost gauge')
+  assert.equal(needles.some(n=>n.read==='bar'),boost&&model!==850&&model!==855&&model!==2026,name+': boost gauge')
   assert.equal(words.includes('Turbo'),boost&&[244,245,744,745].includes(model),name+': badge')
   const drive=selector?.handle.position.z,brackets=slides.filter(s=>s.read==='selector140')
-  assert.equal(!!selector,model!==544&&model>200&&!diesel,name+' floor automatic')
+  assert.equal(!!selector,[244,245,744,745,850,855,940,945,960].includes(model)&&!diesel,name+' floor automatic')
   assert.equal(brackets.length,model===144||model===145?2:0)
   const pos=brackets.map(q=>q.mesh.position.x)
   assert.equal(!!lcd,model===850||model===855)

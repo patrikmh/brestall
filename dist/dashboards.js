@@ -43,7 +43,7 @@ function wing(k,sheet,x,y,z,r,turn=0,{collar=true}={}){
 }
 // The receivers are drawn in mm from the top left of each faceplate.
 // Caps, thumb sliders and tape doors sit in front of the printed fascia.
-function radio(k,sheet,x,y,z,w,h,kind){
+function radio(k,sheet,x,y,z,w,h,kind,brand){
  const W=w*1000-4,H=h*1000-3
  const tone=kind==='old'?'#f0d7a4':'#c4e7cd'
  const X=u=>x+(u-W/2)*.001,Y=v=>y+(H/2-v)*.001
@@ -78,7 +78,7 @@ function radio(k,sheet,x,y,z,w,h,kind){
   p.fill('#070809',u,v,a,b,1.2).edge('#4e5153',u,v,a,b,1,.4)
   p.fall('#121315','#26282c',u+1.6,v+1.8,a-3.2,b-3.7,.7)
   p.line('#414347',[u+2,v+b-1.6,u+a-2,v+b-1.6],.55)
-  p.text('VOLVO',u+a/2,v+b/2,4.3,'#c7c8c0',{font:serif,wide:1.16,dark:true})
+  p.text(brand??'VOLVO',u+a/2,v+b/2,4.3,'#c7c8c0',{font:serif,wide:1.16,dark:true})
  }
  const lcd=(p,u,v,a,b)=>{
   p.fill('#080908',u,v,a,b,1.7)
@@ -122,7 +122,8 @@ function radio(k,sheet,x,y,z,w,h,kind){
    }
    p.ink('#ff5f31',[88,19,88,36],.65)
    for(const [u,t] of [[18,'POWER   VOL'],[W-18,'TUNING']])p.text(t,u,4,2.55,tone)
-   p.text('CR-308',18,44,2.7,tone);p.text('VOLVO',W-18,44,3.3,tone,{font:serif})
+   if(!brand)p.text('CR-308',18,44,2.7,tone)
+   p.text(brand??'VOLVO',W-18,44,3.3,tone,{font:serif})
   })
   dial(18,18,.0103);dial(W-18,18,.0103)
   for(const [i,t] of ['◀◀','■','▶▶'].entries())key(118+i*10,10,9,11,t,2.4)
@@ -140,7 +141,7 @@ function radio(k,sheet,x,y,z,w,h,kind){
     p.fill('#d74729',129,7,12,3,.6)
     for(let i=0;i<4;i++)p.fill(i===1?'#e4552c':'#414341',136+i*10,30,4,1.8,.3)
    }else{
-    p.text('CR-814',65,48,2.4,tone)
+    if(!brand)p.text('CR-814',65,48,2.4,tone)
     p.text('anti-theft',54,3,2.3,tone)
     for(let i=0;i<3;i++)p.disc(i===0?'#d35432':'#535859',125,8+i*7,1.1)
    }
@@ -1079,4 +1080,4 @@ function pv(c){
  c.doors({colour:vinyl,inlay:vinyl,style:544,belt:ap.belt,upper:paint})
 }
 export const boards={244:two,245:two,744:seven,745:seven,940:nine,945:nine,850:eight,855:eight,144:early,145:early,544:pv}
-export {square,serif,scale}
+export {square,serif,scale,cluster,rocker,wing,radio,selector,gaiter,pedals,shift}

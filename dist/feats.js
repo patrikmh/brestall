@@ -1,4 +1,4 @@
-import {models} from './classics.js'
+import {allModels as models} from './classics.js'
 import {halls,masts,station,streetLamps} from './site.js'
 
 // Badges to win while driving about. Nothing has to be started and nothing can

@@ -1,3 +1,4 @@
+import {winterModels,winterOrder} from './winterModels.js'
 import {nineties} from './nineties.js'
 // Swedish Volvo sales drawings. Distances in metres from the midpoint
 // between axles. RSP50058 (1971) p. 19, RSP50154_2 p. 6 and
@@ -12,4 +13,5 @@ export const classicSpecs={
 
 // The first seven indices also identify saved paint and odometer settings.
 export const models=[745,244,245,744,144,145,544,940,945,850,855]
-export const modelName=id=>'Volvo '+(id===544?'PV544':classicSpecs[id]||nineties[id]?id:id+(id>=700?' GLE':' GL'))
+export const allModels=[...models,...winterOrder]
+export const modelName=id=>winterModels[id]?.name??'Volvo '+(id===544?'PV544':classicSpecs[id]||nineties[id]?id:id+(id>=700?' GLE':' GL'))

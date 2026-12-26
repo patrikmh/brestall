@@ -19,9 +19,10 @@ export class Driveline {
  reset(model=this.model){
   this.model=model
   const {engine}=specification(model,1)
+  this.electric=!!engine.electric
   this.boostRPM=engine.boosted?engine.at:3690
   this.shaft=this.spool=0
-  this.pressure=-.48
+  this.pressure=this.electric?0:-.48
   this.cooldown=0
   this.cancel()
  }
@@ -33,6 +34,7 @@ export class Driveline {
   this.pop=0
  }
  step(dt,gas,blocked,rpm,pedal,trim,partialTrigger=false){
+  if(this.electric)return 0
   const demand=charged(trim)?sat((rpm-1350)/((trim===1?this.boostRPM:3690)-1350))*pedal:0
   // The turbine keeps spinning when the pedal comes up. The pressure behind it
   // is let out at once and is back as soon as the throttle opens again.

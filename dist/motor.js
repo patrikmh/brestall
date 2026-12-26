@@ -2,11 +2,13 @@
 // and in the deterministic PCM tests. The recordings come one file at a time,
 // and until then everything is worked out from noise and pulses.
 import {Band,clip} from './redblock.js'
-import {Engine} from './engine.js'
-import {engines,tapeOf} from './voices.js'
-import {specification} from './specifications.js'
-import {Road} from './road-audio.js'
-import {Crash} from './crash-audio.js'
+// Worklets have no document import map. Keep these URLs and their
+// nested imports in sync with the pinned URLs in index.html.
+import {Engine,rotor} from './engine.js?v=53'
+import {engines,tapeOf} from './voices.js?v=53'
+import {specification} from './specifications.js?v=53'
+import {Road} from './road-audio.js?v=53'
+import {Crash} from './crash-audio.js?v=51'
 import {Around} from './around.js'
 import {Shots,Texture} from './sampler.js'
 
@@ -21,6 +23,7 @@ const defaults={
 export const loopSpeed=1620
 export function loopFor(model,trim=0){
  const {kind}=engines[specification(model,trim).engine.code]
+ if(kind==='electric')return null
  return kind==='oil'?'diesel':kind==='white'?'femman':trim===0&&kind==='rods'?'stotstang':['motor','turbo','busbygge'][trim]
 }
 // Short bell notes for the challenges, as delay, pitch, strength and decay:
@@ -100,6 +103,8 @@ export class Motor{
   const s={...prev,impact:0,pop:0,chime:0,ignition:false,resume:false,crash:null,alarm:0,siren:0,calls:null,...data}
   // The game may lose count for a moment. Then the last number goes on.
   for(const k in s)if(s[k]!==s[k])s[k]=prev[k]
+  s.electric=!!specification(s.model,s.trim).engine.electric
+  if(s.electric)s.pop=0
   this.crash.turn++
   if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
   this.crash.alarm=s.alarm;this.crash.siren=s.siren
@@ -119,7 +124,7 @@ export class Motor{
   this.voice=this.winter?10**(loud(s.model,s.trim)/20):1
   this.engine.update(s,before,changed)
   this.road.update(s,before,changed)
-  if(data.pop>0){this.bang=Math.min(1.1,data.pop);this.popTime=0}
+  if(s.pop>0){this.bang=Math.min(1.1,s.pop);this.popTime=0}
   if(this.winter)this.mechanics(s);this.forget()
   this.controls=s
  }
@@ -261,7 +266,27 @@ if(typeof registerProcessor==='function'){
 const sounds=()=>import('./sounds.js')
 // Begin with what the car that stands there needs, long before it is started.
 export function preloadMotor(model,trim){
- return sounds().then(m=>Promise.all([m.fetchSound('winter'),m.fetchSound(tapeOf(model,trim))])).catch(()=>null)
+ const tape=tapeOf(model,trim)
+ return sounds().then(m=>Promise.all([m.fetchSound('winter'),tape&&m.fetchSound(tape)])).catch(()=>null)
+}
+// A short local loop for the HTMLAudioElement fallback only. The rotor
+// turns 27 times per second at loopSpeed so all orders join at zero.
+let electricLoop
+function rotorLoop(){
+ if(electricLoop)return electricLoop
+ const rate=24000,count=rate/3,bytes=count*2
+ const wav=new DataView(new ArrayBuffer(44+bytes))
+ const tag=(at,s)=>{for(let i=0;i<s.length;i++)wav.setUint8(at+i,s.charCodeAt(i))}
+ const number=(at,x)=>wav.setUint32(at,x,true)
+ tag(0,'RIFF');number(4,36+bytes);tag(8,'WAVEfmt ');number(16,16)
+ number(20,0x10001);number(24,rate);number(28,rate*2);number(32,0x100002)
+ tag(36,'data');number(40,bytes)
+ for(let i=0;i<count;i++){
+  const phase=2*Math.PI*i*loopSpeed/(60*rate)
+  wav.setInt16(44+i*2,32767*rotor(phase,loopSpeed,1),true)
+ }
+ electricLoop=URL.createObjectURL(new Blob([wav.buffer],{type:'audio/wav'}))
+ return electricLoop
 }
 // The media player starts on the actual tap. It keeps playing if an embedded
 // browser cannot run Web Audio. Switch only after its audio clock advances.
@@ -276,7 +301,7 @@ export function createMotor(report=()=>{}){
  // it plays what it has. One that failed is asked for again with the next car.
  const asked=new Set
  async function supply(name){
-  if(asked.has(name)||!primary&&!queued)return
+  if(!name||asked.has(name)||!primary&&!queued)return
   asked.add(name)
   const bank=await sounds().then(m=>m.takeSound(name)).catch(()=>null)
   if(!bank)asked.delete(name)
@@ -381,12 +406,12 @@ export function createMotor(report=()=>{}){
    try{
     const loop=latest?loopFor(latest.model,latest.trim):mediaLoop
     if(loop!==mediaLoop){
-     media.src=new URL('./art/'+loop+'.wav',import.meta.url).href
+     media.src=loop?new URL('./art/'+loop+'.wav',import.meta.url).href:rotorLoop()
      mediaLoop=loop
     }
     media.loop=true;media.preservesPitch=false
     media.playbackRate=.68
-    try{media.volume=failed?.84:.19}catch{}
+    try{media.volume=loop?(failed?.84:.19):0}catch{}
     const ticket=++attempt
     media.play()?.catch(()=>{if(ticket===attempt)status()})
    }catch{usingMedia=false}
@@ -429,7 +454,8 @@ export function createMotor(report=()=>{}){
    }
    if(usingMedia)try{
     media.playbackRate=Math.max(.5,Math.min(3.6,d.rpm/loopSpeed))
-    if(failed||performance.now()-wakeTime>520)media.volume=.56+.37*d.throttle
+    if(!mediaLoop)media.volume=clip(d.rpm/500)*(.26+.68*d.throttle)
+    else if(failed||performance.now()-wakeTime>520)media.volume=.56+.37*d.throttle
    }catch{}
   },
   active(on){
