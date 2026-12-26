@@ -43,7 +43,8 @@ export function makeLampRig(){
   const blink=flash.value=gpu?filament(flash.value,signal,dt):signal
   r.bus.stopLamp.value=stop;r.bus.reverseLamp.value=back;r.bus.signalSide.value=blink
   body.userData.residue.value.z=stop;body.userData.residue.value.w=back
-  const sharedStop=model!==940&&model!==850&&model!==855?stop:0
+  // A separate brake chamber must not light the adjacent 5 W lamp.
+  const sharedStop=model===245||model===744||model===745||model===945||model===544?stop:0
   r.red.emissiveIntensity=1.06+4.74*sharedStop
   r.brakeChamber.emissiveIntensity=.037+7.163*stop
   r.backChamber.emissiveIntensity=.048+4.752*back

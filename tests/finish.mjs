@@ -1,6 +1,9 @@
 // Surfaces, gaps, mirrors and lamps of the cars, without a graphics card.
 // Run from the checkout with node tests/finish.mjs (Node 24).
 import assert from 'node:assert/strict'
+import {lensesAtWing} from '../dist/nose.js'
+import {tailAssembly} from '../dist/tail.js'
+import {variants} from '../dist/coachwork.js'
 import * as T from '../dist/three.module.js'
 import {rowNormals,finishSkin} from '../dist/skin.js'
 import {pressSeams} from '../dist/seams.js'
@@ -114,4 +117,45 @@ const glass=lensPlaces(panel([0,.1,.11,.4].map(y=>[-.2,-.19,.05,.2].map(x=>[x+3,
 ;[0,.1,.11,.4].forEach((y,j)=>[-.2,-.19,.05,.2].forEach((x,i)=>{const {uv}=glass.geometry.attributes;assert(abs(uv.getX(4*j+i)-(x+.2)/.4)<1e-5&&abs(uv.getY(4*j+i)-y/.4)<1e-5)}))
 const corner=lensPlaces(panel([[0,0],[.1,0],[.2,0],[.2,-.1],[.2,-.4]].map(([x,z])=>[0,.01,.06].map(y=>[x,y,z]))),false).geometry.attributes.uv
 ;[0,.1,.2,.3,.6].forEach((way,j)=>assert(abs(corner.getY(3*j)-way/.6)<1e-5))
-console.log('PASS car finish · shoulder',worst.toFixed(1)+'°, was',before.toFixed(1)+'° · folds, gaps, mirrors, light ground and lamp glass')
+
+// Look at the physical panes on both sides before coachwork calibration.
+// The camera, damage and ground lighting all use these same lamp centres.
+for(const model of [244,245,744,745])for(const gpu of [false,true]){
+ const old=model<500,wagon=model%10===5,spec=variants[model],body=new T.Group()
+ const tag=model+(gpu?' GPU':' CPU')
+ const loft=(o,rows,m)=>{const part=panel(rows,m);o.add(part);return part}
+ const mesh=(o,g,m)=>{const part=new T.Mesh(g,m);o.add(part);return part}
+ const glow=(o,x,y,z)=>new T.Vector3(x,y,z)
+ const mat=()=>new T.MeshBasicMaterial({side:T.DoubleSide})
+ const paint=mat(),amber=mat(),white=mat(),main=mat(),red=mat(),backChamber=mat(),brakeChamber=mat()
+ const common={body,loft,gpu,old,paint,alloy:mat(),bright:mat(),rubber:mat(),gap:mat(),mould:mat()}
+ const tails=[],stops=[],backs=[],turns=[],indicators=[mat(),mat()]
+ body.userData.rear={turns}
+ const deckEdge=[1.54,1.71,1.98,2.21,2.29,2.31,2.34,2.35].map(z=>[.76,.91,z])
+ tailAssembly({...common,mesh,glow,wagon,deckEdge,tails,stops,backs,indicators,red,backChamber,brakeChamber,unlitRed:mat()})
+ for(const [i,s] of [-1,1].entries()){
+  lensesAtWing({...common,s,gw:old?.734:.641,fw:spec.screen,main,white,amber,chrome:mat(),graphite:mat()})
+  const hit=(x,y,end)=>new T.Raycaster(new T.Vector3(s*x,y,end*3),new T.Vector3(0,0,-end)).intersectObject(body,true)[0]
+  const front=(x,y,m)=>assert.ok(hit(x,y,-1)?.object.material===m,tag+' front '+s+' at '+x+','+y)
+  front(.55,.55,old?main:paint)
+  front(.55,.62,main)
+  front(.78,.636,amber)
+  front(.78,.68,white)
+  const rear=(point,role,m)=>{
+   const x=point.x*s,y=point.y,h=hit(x,y,1)
+   assert.ok(h&&x>0&&point.z>h.point.z&&point.z-h.point.z<.05,tag+' glow behind or off lens')
+   if(gpu)assert.equal(h.object.geometry.attributes.circuit?.getX(h.face.a),role,tag+' circuit '+role)
+   else assert.ok(h.object.material===m,tag+' software circuit '+role)
+  }
+  rear(turns[i],3,indicators[i])
+  rear(backs[i],2,backChamber)
+  rear(stops[i],model===244?1:0,model===244?brakeChamber:red)
+  if(wagon)rear(tails[i],0,red)
+  else{
+   assert.ok(turns[i].x*s>.72,tag+' outer indicator too wide')
+   assert.ok(backs[i].x*s>.55,tag+' centre lens displaced')
+   assert.ok(old?stops[i].x*s<.5:stops[i].x*s>.68,tag+' stop on wrong end')
+  }
+ }
+}
+console.log('PASS car finish · shoulder',worst.toFixed(1)+'°, was',before.toFixed(1)+'° · folds, gaps, mirrors, light ground, lamp glass and 240/740 glow positions')

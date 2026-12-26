@@ -43,6 +43,7 @@ for(const model of models){
   assert.equal(t.visible,i<2)
  }
  near(u.carFoot.value.y+u.carFoot.value.z,spec.length)
+ near(u.carFoot.value.y,spec.nose)
  near(u.carFoot.value.x,spec.width/2)
  near(u.lampFront.value.x,r.head.x*body.scale.x)
  near(u.indicatorRGB.value.y,model===544?.046:.251)
@@ -61,6 +62,9 @@ for(const model of models){
  assert.ok(all.every(t=>!t.visible),'no sprites through the body')
  step(.001,true,false,-1,false)
  assert.deepEqual([u.br.value,u.rv.value,u.flash.value],[1,0,-1])
+ if([144,145,244,850,855,940].includes(model))near(r.red.emissiveIntensity,1.06)
+ else assert.ok(r.red.emissiveIntensity>5)
+ assert.ok(r.brakeChamber.emissiveIntensity>7)
  assert.equal(u.rearBulbs.value,bulbs)
 }
 const badge=badgeGeometry('740 GLE',.246,.035)

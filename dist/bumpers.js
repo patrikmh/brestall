@@ -106,7 +106,7 @@ export function bumpers({body,loft,rounded,box,old,wagon,paint,mould,rubber,brig
  const outer=[
    [width,2.407,base],[width+.047,2.406,base],[.672,2.393,base+.008],[.761,2.373,base+.009],
    [.816,2.333,base+.012],[.844,2.265,base+.021],[.847,2.094,base+.039],[.827,1.946,base+.071],[.805,1.871,base+.107]]
- const apron=old||!wagon?grey:paint
+ const apron=old?grey:paint
  const lip=(x,z,h)=>[[x,.312,-z+.024],[x,edge,-z+.019],[x,h+.044,-z+.009],[x,h+.03,-z-.014],
    [x,h+.016,-z-.024],[x,h+.004,-z-.022],[x,h,-z+.001],[x,h+.002,-z+.046],[x,.29,-z+.14]]
  for(let side of [-1,1]){

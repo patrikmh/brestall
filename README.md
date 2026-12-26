@@ -2,6 +2,8 @@
 
 Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744, 745, 940, 945, 850 eller 855, ställ in vädret och kör fritt på parkeringen och vägarna runt Depot Mantorp. Varje bil har tre trimnivåer, och 244 och 245 finns också med diesel.
 
+[Foton, ritningar och mått för alla elva bilar](docs/volvo-karosser.md) · [Fronter och bakljus](docs/volvo-fram-bak.webp) · [Profil och planvy](docs/volvo-profil-plan.webp)
+
 ## Starta spelet
 
 Version 49 är spelklar i `dist/`. Nyast är [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.

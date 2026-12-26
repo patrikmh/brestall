@@ -1,4 +1,5 @@
 import {lensPlaces} from './lampglass.js'
+import {divide} from './optics90.js'
 
 // Volvo P80: a common nose and passenger cell, then separate saloon and
 // estate pressings from the back door to the bumper. The origin is midway
@@ -15,7 +16,7 @@ export function series850(ctx){
  const bead=(pts,r=.003,m=gap,loop=false)=>tube(body,pts,r,m,loop)
  const block=(...v)=>rounded(body,...v),sides=[-1,1]
  const estate=model===855,ax=spec.base/2,width=spec.width/2
- const front=-2.277,back=front+spec.length,nose=front+.101,tail=back-.136
+ const front=-spec.nose,back=front+spec.length,nose=front+.101,tail=back-.136
  const roof=spec.height-.039,fw=-.76,b=spec.bPost,c=1.122
  const sideRub=std(0x252730,.57,.07,{side:T.DoubleSide})
  const mirror=std(0xc3cfdb,.14,.76),cloth=std(estate?0x343338:0x433d38,.87,.01)
@@ -225,13 +226,21 @@ export function series850(ctx){
   const z=mix(dir<0?nose:tail,dir<0?fw:end(0),v),h=waist(z)
   // The raised pressing over the radiator spreads towards the cowl.
   // This is a fold in the bonnet, separate from the seam at the wing.
-  const rise=dir<0?(1-ease((abs(u)-.398-.213*v)/.169))*(1-v):0
+  const rise=dir<0?(1-ease((abs(u)-.426-.222*v)/.112))*(1-v**2):0
   return [u*section(z,h),h+.023*v*(1-u*u)+.014*(1-u**6)*sin(pi*v)+.024*rise,
    z+v*bow(u,0,dir)-.015*rise*(1-v)]
  }
  for(const dir of estate?[-1]:sides){
   skin(seq(20,v=>seq(dir<0?48:26,t=>deck(2*t-1,v,dir))))
   for(const s of sides){
+   if(dir<0){
+    // The shoulder folds start just outside the grille and soften as
+    // they run back towards the pair of washer jets.
+    bead(seq(22,t=>{
+     const v=.016+.832*t,[x,y,z]=deck(s*(.44+.222*v),v,-1)
+     return [x,y-.001,z]
+    }),.0035,paint)
+   }
    bead(seq(19,t=>{
     const q=mix(nose,fw,t)
     const [x,y,z]=deck(s*(dir>0?.953:(.737-.018*t)/section(q,waist(q))),t,dir)
@@ -342,6 +351,7 @@ export function series850(ctx){
 
  // A slim rear wing on both bodies. The saloon's wing stands off its
  // deck, while the estate's lip sits directly over the opening glass.
+ const bootJoint=.537
  for(const s of sides){
   if(estate){
    bead([[s*.683,.581,tail+.003],[s*.715,.596,tail+.003],[s*.724,.64,tail+.003],
@@ -349,9 +359,9 @@ export function series850(ctx){
   }else{
    const [x,y,z]=deck(s*.671,.197,1)
    block(x,y+.021,z,.104,.059,.136,paint,.019,2)
-   bead([[s*.607,.584,tail+.003],[s*.607,.603,tail+.004]])
+   bead([[s*bootJoint,.584,tail+.003],[s*bootJoint,.606,tail+.004]])
    const upper=section(tail,waist(tail))*.953
-   bead([[s*.611,.827,tail+.004],[s*.726,.827,tail+.004],[s*.751,.832,tail+.004],
+   bead([[s*bootJoint,.827,tail+.004],[s*.726,.827,tail+.004],[s*.751,.832,tail+.004],
     [s*.756,.855,tail+.003],[s*.735,.917,tail+.003],[s*upper,waist(tail),tail+.003]])
   }
  }
@@ -380,7 +390,7 @@ export function series850(ctx){
   block(0,.953,tail+.05,.041,.027,.013,mould,.006)
   block(-.52,roof-.029,end(1)+.036,.025,.018,.024,mould,.008)
  }else{
-  bead([[-.606,.589,tail+.003],[0,.589,tail+.003],[.606,.589,tail+.003]])
+  bead([[-bootJoint,.589,tail+.003],[0,.589,tail+.003],[bootJoint,.589,tail+.003]])
   block(0,.954,1.495,.242,.051,.131,sideRub,.013)
  }
 
@@ -402,8 +412,13 @@ export function series850(ctx){
    return section(q,y)
   }
   const outer=at(0)
-  const inner=aft?(estate?min(outer-.023,.726-.104*t):.415+.322*(y-plateY)):.723-.007*clip((y-.58)/.15)
-  const path=seq(aft&&!estate?7:3,u=>[mix(inner,outer,u),corner,0,dir])
+  const post=.726-.104*t+.021*ease((t-.65)/.35)
+  const inner=aft?(estate?min(outer-.014,post):.415+.322*(y-plateY)):.723-.007*clip((y-.58)/.15)
+  // The boot lid cut runs straight through all three bands. Only
+  // the inside edge of the moving lamp follows the tapered plate well.
+  const split=aft&&!estate
+  const path=seq(3,u=>[mix(inner,split?bootJoint:outer,u),corner,0,dir])
+  if(split)path.push(...seq(4,u=>[mix(bootJoint,outer,u),corner,0,dir]).slice(1))
   for(const d of [.003,.011,.025,.048,.078,.115,.141]){
    const slope=(at(d+.0001)-at(d-.0001))/.0002
    const norm=1/sqrt(1+slope*slope)
@@ -418,6 +433,7 @@ export function series850(ctx){
     const u=j/(path.length-1)
     const bevel=clip(min(t,1-t,u,1-u)*12)
     const d=base?.005:.009+.008*bevel+.002*sin(pi*u)
+    if(dir>0&&!estate&&!base&&j+from===3)x+=from===3?.005:-.005
     return [s*(x+n*d),y,z+o*d]
    })
    return s===dir?row:row.reverse()
@@ -452,26 +468,39 @@ export function series850(ctx){
   if(estate){
    // Separate lamp carriers meet at the waist. They must not bridge
    // the D-pillar bend with a flat chord through the lens.
+   lens(s,1,.58,.626,sideRub,true)
    lens(s,1,.626,.948,gap,true)
    lens(s,1,.948,1.072,gap,true)
    lens(s,1,1.072,roof-.005,gap,true)
    for(const [lo,hi,m] of [[.633,.684,unlitRed],[.686,.77,red],[.773,.853,backChamber],
     [.856,.942,red],[.951,1.064,brakeChamber],[1.066,1.198,blink],[1.2,roof-.013,unlitRed]])lens(s,1,lo,hi,m)
+   bead(seq(18,t=>{
+    const y=mix(.626,roof-.01,t),[x,z]=lampPath(y,1)[0]
+    return [s*(x-.003),y,z+.008]
+   }),.0045,rubber)
   }else{
    // Stop at the boot seam, then follow the outer return into the
    // quarter panel. The separate reverse lights flank the number plate.
    lens(s,1,.606,.826,gap,true)
    lens(s,1,.614,.692,unlitRed,false,0,3)
    lens(s,1,.614,.692,brakeChamber,false,3)
-   lens(s,1,.695,.765,backChamber,false,0,3)
-   lens(s,1,.695,.765,clear,false,3,13)
-   lens(s,1,.695,.765,blink,false,13)
+   // A red return wraps around the rounded end of the reverse window.
+   // The clear outer lens covers the amber bulb, including the side return.
+   const insert=[[.695,.474],[.698,.461],[.705,.457],[.719,.46],
+    [.735,.466],[.75,.475],[.759,.485],[.765,.502]]
+   for(const m of [unlitRed,backChamber]){
+    const glass=skin(insert.map(([y,join],i)=>{
+     const [lo,hi]=m===backChamber?[join,bootJoint-.005]:[lampPath(y,1)[0][0],join]
+     const row=seq(4,u=>[s*mix(lo,hi,u),y,tail+.011+.007*sin(u*pi)*sin(i*pi/(insert.length-1))])
+     return s>0?row:row.reverse()
+    }),m)
+    if(gpu)lensPlaces(glass,false)
+   }
+   lens(s,1,.695,.765,clear,false,3)
+   block(s*.681,.73,tail+.007,.048,.034,.003,blink,.001)
    lens(s,1,.768,.818,red,false,0,3)
    lens(s,1,.768,.818,red,false,3)
-   bead(seq(6,t=>{
-    const h=.606+.22*t
-    return [s*lampPath(h,1)[3][0],h,tail+.013]
-   }),.004,gap)
+   bead([[s*bootJoint,.606,tail+.012],[s*bootJoint,.826,tail+.012]],.004,gap)
   }
  }
  body.userData.classicLights={
@@ -542,8 +571,8 @@ export function series850(ctx){
   // The headlight's inner corner turns through a large radius, the
   // outer edge is almost vertical and shares a seal with the indicator.
   const optic=(u,v,pad=0,d=0)=>{
-   const roll=1-sqrt(1-clip((v-.52)/.48)**2)
-   const inner=.373+.021*v+.059*roll-pad,outer=.717-.007*v+pad
+   const roll=1-sqrt(1-clip((v-.48)/.52)**2)
+   const inner=.369+.022*v+.054*roll-pad,outer=.717-.007*v+pad
    const x=mix(inner,outer,u),y=.591+.125*v+.004*u+(2*v-1)*pad
    return [s*x,y,nose-.033+.013*u*u+.003*(2*v-1)**2+.004*v-d]
   }
@@ -555,6 +584,15 @@ export function series850(ctx){
   skin(lensRows(.007,-.005),gap)
   for(const v of [0,1])bead(seq(18,u=>optic(u,v,.003,.001)),.0035,rubber)
   for(const u of [0,1])bead(seq(12,t=>optic(u,1-(1-t)**1.55,.003,.001)),.003,rubber)
+  // A polished bevel on the one-piece glass. Its internal divider follows
+  // the same UV boundary between the two H1 bowls as the optics shader.
+  const rim=(p,d)=>[
+   ...seq(18,u=>optic(u,0,p,d)),
+   ...seq(12,t=>optic(1,1-(1-t)**1.55,p,d)).slice(1),
+   ...seq(18,u=>optic(1-u,1,p,d)).slice(1),
+   ...seq(12,t=>optic(0,1-t**1.55,p,d)).slice(1)]
+  skin([rim(.0005,.0004),rim(-.001,.0028),rim(-.004,.001)],chrome)
+  bead(seq(12,t=>optic(divide,1-(1-t)**1.55,0,.001)),.0015,alloy)
   const glassFace=skin(lensRows(0,0),headlamp)
   const uv=glassFace.geometry.attributes.uv
   // Inside edge is u=0 on either side of the car so the two reflector
@@ -573,12 +611,12 @@ export function series850(ctx){
   cyl(body,pivot,.557,nose-.036,.013,.046,mould,14).rotation.x=pi/2
   cyl(body,pivot,.557,nose-.06,.008,.003,rubber,12).rotation.x=pi/2
   block(s*.658,.586,nose-.031,.017,.016,.027,rubber,.005)
-  const blade=t=>[s*(.417+.249*t),.598+.006*sin(t*pi),nose-.044+.012*t*t]
-  bead([[pivot,.557,nose-.059],[s*.502,.58,nose-.053],[s*.558,.603,nose-.047]],.006,mould)
+  const blade=t=>[s*(.435+.24*t),.608+.005*sin(t*pi)-.005*t,nose-.044+.012*t*t]
+  bead([[pivot,.557,nose-.059],[s*.517,.596,nose-.053],[s*.555,.609,nose-.047]],.006,mould)
   bead(seq(10,blade),.005,rubber)
-  for(const t of [.29,.762])bead([blade(t-.174),[s*(.417+.249*t),.608,nose-.049+.012*t*t],
+  for(const t of [.29,.762])bead([blade(t-.174),[s*(.435+.24*t),.616,nose-.049+.012*t*t],
     blade(t+.174)],.0026,mould)
-  block(s*.554,.604,nose-.046,.027,.012,.014,sideRub,.004)
+  block(s*.555,.61,nose-.046,.027,.012,.014,sideRub,.004)
  }
 
  // Recessed cooling slots, a towing eye on the car's right, and round
