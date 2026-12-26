@@ -4,10 +4,10 @@
 // There are three of them: this one, the woods by Ulrika in ulrika.js and the
 // lake in ammern.js. The one that has been chosen in bana.js is what everybody
 // else gets to see. The lake has the same names for its things as this file.
-import {skogen,atLake} from './bana.js'
-import {follow,polygon,chart,railings} from './outline.js'
-import * as ulrika from './ulrika.js'
-import * as ammern from './ammern.js'
+import {skogen,atLake} from './bana.js?v=56'
+import {follow,polygon,chart,railings} from './outline.js?v=56'
+import * as ulrika from './ulrika.js?v=54'
+import * as ammern from './ammern.js?v=57'
 export {follow,polygon}
 const other=atLake?ammern:null
 const {min,max,hypot,abs,floor,sin,cos,PI}=Math

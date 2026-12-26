@@ -1,6 +1,6 @@
-import {skogen,atLake} from './bana.js'
-import {doorways,flagpoles,goat,halls,lake,limit,polygon,shore,station} from './site.js'
-import {Texture} from './sampler.js'
+import {skogen,atLake} from './bana.js?v=56'
+import {doorways,flagpoles,goat,halls,lake,limit,polygon,shore,station} from './site.js?v=57'
+import {Texture} from './sampler.js?v=42'
 
 // What is heard of the place: the car park, the shop, the woods and the ice.
 // The page works out how much of each there is where the car stands and which

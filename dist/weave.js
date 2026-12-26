@@ -1,5 +1,5 @@
-import {Cycles} from './cycles.js'
-import {Texture} from './sampler.js'
+import {Cycles} from './cycles.js?v=42'
+import {Texture} from './sampler.js?v=42'
 
 // The recorded engine woven into the one that is worked out in engine.js. That
 // one knows how loud each car is, how dark its pipes are and what the pedal

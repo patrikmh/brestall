@@ -26,7 +26,7 @@ export function terrainPool(){
   try{
    revision=texture.version
    for(let lane=0;lane<count;lane++){
-    const worker=new Worker(new URL('./terrain-thread.js?bana='+track,import.meta.url),{type:'module'})
+    const worker=new Worker(new URL('./terrain-thread.js?v=57&bana='+track,import.meta.url),{type:'module'})
     crew.push(worker)
     worker.onerror=worker.onmessageerror=fail
     worker.onmessage=({data})=>{

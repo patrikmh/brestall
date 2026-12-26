@@ -1,16 +1,16 @@
 // The same stereo renderer runs in AudioWorklet, in the queued fallback
 // and in the deterministic PCM tests. The recordings come one file at a time,
 // and until then everything is worked out from noise and pulses.
-import {Band,clip} from './redblock.js'
+import {Band,clip} from './redblock.js?v=42'
 // Worklets have no document import map. Keep these URLs and their
 // nested imports in sync with the pinned URLs in index.html.
-import {Engine,rotor} from './engine.js?v=52'
-import {engines,tapeOf} from './voices.js?v=52'
-import {specification} from './specifications.js?v=52'
-import {Road} from './road-audio.js?v=54'
-import {Crash} from './crash-audio.js'
-import {Around} from './around.js'
-import {Shots,Texture} from './sampler.js'
+import {Engine,rotor} from './engine.js?v=57'
+import {engines,tapeOf} from './voices.js?v=57'
+import {specification} from './specifications.js?v=57'
+import {Road} from './road-audio.js?v=57'
+import {Crash} from './crash-audio.js?v=57'
+import {Around} from './around.js?v=57'
+import {Shots,Texture} from './sampler.js?v=42'
 
 const defaults={
  session:0,model:745,trim:0,rpm:850,throttle:0,boost:0,gear:1,hand:false,brake:false,
