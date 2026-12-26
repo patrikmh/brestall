@@ -43,9 +43,9 @@ for(const p of poles)assert(plan.paved(p.x,p.z)>.3,'A pole stands on the road')
 const pts=[];for(let i=1;i<loop.length;i++){const [a,b]=loop[i-1],[c,d]=loop[i],l=hypot(c-a,d-b),n=max(1,Math.round(l));for(let j=0;j<n;j++)pts.push([a+(c-a)*j/n,b+(d-b)*j/n])}
 let from=0,best=1e9;pts.forEach(([x,z],i)=>{const d=hypot(x-lap.at[0],z-lap.at[1]);if(d<best){best=d;from=i}});assert(best<1.5)
 function drive(game,way,{laps=1.1,speed=12,skip=()=>false}={}){
- const events=[],views=[],dt=1/30;let s=from,past=null
+ const events=[],views=[],dt=1/30;let s=from,past=null,wide=0
  for(let gone=0;gone<pts.length*laps;gone+=speed*dt){
-  s+=way*speed*dt;const [x,z]=pts[((Math.floor(s)%pts.length)+pts.length)%pts.length],car={x:skip(gone/pts.length)?500:x,z,yaw:0,vx:0,vz:0,speed,slip:0,hand:false,impact:0};events.push(...game.update(dt,car));const v=game.view();if(v&&v.state!==past)views.push(v);past=v?.state
+  s+=way*speed*dt;const [x,z]=pts[((Math.floor(s)%pts.length)+pts.length)%pts.length],aside=(wide=max(0,min(60,wide+(skip(gone/pts.length)?2:-2)))),car={x:x+aside,z,yaw:0,vx:0,vz:0,speed,slip:0,hand:false,impact:0};events.push(...game.update(dt,car));const v=game.view();if(v&&v.state!==past)views.push(v);past=v?.state
  }
  return {events,views,ends:events.filter(e=>e.kind==='end')}
 }
@@ -56,5 +56,14 @@ for(const way of [1,-1]){
 // One lap after the other without stopping, and none for whoever takes a short cut past a gate.
 assert.equal(drive(createTrials({edge:()=>0}),1,{laps:3.1}).ends.length,3)
 const cheat=drive(createTrials({edge:()=>0}),1,{skip:t=>t>.3&&t<.45}).ends;assert(cheat.length&&cheat[0].medal===0)
+// Turning round starts a new lap the other way, and being put back at the start is not the same as driving there.
+function legs(...rows){
+ const game=createTrials({edge:()=>0}),ends=[];let s=from
+ for(const [way,m,put] of rows){if(put)s=from;for(let q=0;q<m;q+=.4){s+=way*.4;const [x,z]=pts[((Math.floor(s)%pts.length)+pts.length)%pts.length];ends.push(...game.update(1/30,{x,z,yaw:0,vx:0,vz:0,speed:12,slip:0,hand:false,impact:0}).filter(e=>e.kind==='end'))}}
+ return ends
+}
+const turned=legs([1,60],[-1,pts.length+80]);assert(turned.length===1&&turned[0].medal===3,'turned round')
+assert.equal(legs([1,pts.length*.95],[1,60,true]).length,0,'put back at the start')
+assert.equal(legs([1,pts.length*.95],[1,pts.length+60,true]).length,1)
 assert.equal(drive(createTrials({edge:()=>0}),1,{speed:pts.length/170}).ends[0].medal,1)
 console.log('PASS troll forest',S.lines.length,'roads',metres,'m',things.length,'obstacles',trees.length,'trees',U.glades.length,'open places, gravel',Math.round(100*gravel/loop.length)+' %, ice',Math.round(100*ice/loop.length)+' %')

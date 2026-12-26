@@ -106,6 +106,8 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
    distance:(t,car)=>max(0,hypot(car.x-t.laps[0].x,car.z-t.laps[0].z)-32),
    ready(t,car){const way=through(t.laps[0],car);if(way&&car.speed>2)begin(t,{next:1,step:way})},
    step(t,car){
+    // Whoever has been put somewhere else has not driven there.
+    if(last&&hypot(car.x-last.x,car.z-last.z)>12)return drop()
     const gate=k=>t.laps[((run.step*k)%GATES+GATES)%GATES],way=through(gate(run.next),car)
     if(way===run.step){
      if(run.next++<GATES)return say('point',{id:t.id})
@@ -113,6 +115,9 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
      const {step,time}=run;finish(FULL-time,time<lap[2]?'Rekordfart genom skogen':step>0?'Norrut först':'Söderut först');if(FULL-time<=0)return
      run={t,time:0,loose:0,score:0,best:0,next:1,step,flying:true};return
     }
+    // Over the line again before the lap is done: it starts anew, whichever way
+    // the car is going now. A result that is still shown stays.
+    const again=through(t.laps[0],car);if(again&&(again!==run.step||run.next<GATES)){const old=after;begin(t,{next:1,step:again,flying:!!old});after=old;return}
     if(run.next<GATES&&through(gate(run.next+1),car)===run.step)return finish(0,'Du missade en kontroll','Ogiltigt')
     if(run.time>FULL-10)return drop()
     run.score=FULL-run.time
