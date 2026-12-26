@@ -1,0 +1,33 @@
+/* The two places to drive at, below the title in the menu. */
+#venues{display:inline-flex;height:clamp(36px,2.8vw,48px);margin:clamp(9px,1.6vh,16px) 0 0 .3em;transform:skewX(var(--lean));background:#0b1526b8;border:1px solid var(--line);border-radius:3px;overflow:hidden;pointer-events:auto}
+#venues button{padding:0 clamp(11px,1vw,20px) 0 clamp(9px,.8vw,16px);font-size:clamp(14px,1.05vw,19px);color:#dfe8f6;white-space:nowrap}
+#venues button>span{display:flex;align-items:center;gap:8px;transform:skewX(calc(var(--lean)*-1))}
+#venues b{font-weight:inherit}
+#venues svg{flex:none;width:28px;height:22px;fill:currentColor;stroke:none;opacity:.82}
+#venues button[aria-pressed=true]{background:#f3f6fb;color:#0c1626;cursor:default}
+#venues button:not([aria-pressed=true]):hover{background:#1a2942;color:#fff}
+#venues[data-going] button{opacity:.6}
+.testing #venues{display:none}
+@media(max-height:500px) and (min-aspect-ratio:1/1){#venues{height:36px;margin-top:9px}}
+@media(max-height:330px) and (min-aspect-ratio:1/1){#venues{height:32px;margin-top:6px}}
+@media(max-width:366px) and (max-aspect-ratio:1/1){#venues svg{display:none}}
+/* The line below the title is only used by the frame rate test. */
+#menu small:has(#tag:empty){display:none}
+/* Words that only make sense at one of them. */
+body:not(.lake) .atLake,.lake .atDepot{display:none}
+/* The map of the lake, in the corner opposite the buttons. */
+#lakeMap{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:var(--map);height:calc(var(--map)*.85);pointer-events:none;filter:drop-shadow(0 2px 6px #0007)}
+.lake #hud{--map:clamp(120px,16vw,220px)}
+/* What hangs in the same corner has to move. */
+@media(max-width:1040px) and (min-aspect-ratio:5/4){
+ .lake :is(#trial,#feat){--from:calc(max(14px,env(safe-area-inset-left)) + var(--map) + 10px)}
+}
+@media(min-aspect-ratio:5/4){
+ .lake :is(#retrySound:not([hidden]),#frameStats){top:calc(max(12px,env(safe-area-inset-top)) + var(--map)*.85 + 10px)}
+}
+@media(max-aspect-ratio:5/4){
+ .lake #hud{--map:clamp(108px,31vw,190px)}
+ #lakeMap{left:max(3vw,env(safe-area-inset-left));top:calc(var(--under,calc(max(env(safe-area-inset-top),15px) + 43px)) + 78px)}
+}
+/* Without controls on the screen the instruments stand at the bottom. */
+html:not(.fingers) #lakeMap{--under:calc(max(env(safe-area-inset-top),15px) + 43px)}

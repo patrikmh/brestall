@@ -1,9 +1,10 @@
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
-import {bales,timber,tower,rocks,fences,walls,jetty,angler,site} from './site.js'
+import {bales,timber,tower,rocks,fences,walls,jetties,angler,site,atLake,upon} from './site.js'
 
 // What stands along the edges of the map, away from the shop: bales, logs, a
 // hunting tower, boulders, fences, the jetty and all that lies about in a wood.
+// Ämmern has the same things along its shores, in places of its own.
 const {sin,cos,PI,max,min,abs,hypot,floor,atan2,sqrt}=Math
 
 // The moose as he looks on a road sign, walking to the left. 86 by 78 units.
@@ -38,7 +39,7 @@ export function outskirts({kit,coarse,at,plan}){
    p.sheet(rows,paint(0xe9ecea,.30,0,'plastic'))
   }),hat=kit.prototype(p=>p.cap(0,1.13,0,1.12,.86,.26,{nx:7,nz:7,over:.05})),rows=[],tops=[]
   for(const [x,z,layer,a] of bales){
-   const y=layer?1.12:at(x,z)*.5-.03;rows.push([x,y,z,a+PI/2*(layer||a?0:0),1])
+   const y=layer?1.12:upon(at,x,z,.5)-.03;rows.push([x,y,z,a+PI/2*(layer||a?0:0),1])
    if(!bales.some(b=>b[2]>layer&&hypot(b[0]-x,b[1]-z)<1))tops.push([x,y,z,a,1])
   }
   // Heavy, but they roll when they are hit. The snow on top goes along.
@@ -49,11 +50,11 @@ export function outskirts({kit,coarse,at,plan}){
  {
   const ends=[rings(0),rings(2.1)],log=kit.prototype(p=>{p.cyl(0,0,0,.5,1,bark,{r2:.46,n:coarse?6:8,caps:0,rx:PI/2});for(const s of [-1,1])p.print(0,0,s*.502,s>0?.95:1.03,s>0?.95:1.03,128,ends[s>0?0:1],{ry:s>0?0:PI,rough:.85})}),rows=[]
   for(const [x,z,l,a] of timber){
-   const g=kit.at(x,at(x,z)*.4,z,a),d=coarse?.42:.30,cs=cos(a),sn=sin(a),top=[]
+   const ground=upon(at,x,z,.4),g=kit.at(x,ground,z,a),d=coarse?.42:.30,cs=cos(a),sn=sin(a),top=[]
    for(const s of [-1.3,1.3])g.box(0,.09,s,l-.6,.18,.2,grey)
    for(let j=0;j<(coarse?5:7);j++){
     const n=floor((l-j*.95)/d)
-    for(let i=0;i<n;i++){const u=(i-(n-1)/2)*d+.03*(rand()-.5),y=.32+j*d*.87+.02*rand(),r=d*(.90+.12*rand());rows.push([x+u*cs,at(x,z)*.4+y,z-u*sn,a+.02*(rand()-.5),1,0,0,r,4.1+.5*rand()])}
+    for(let i=0;i<n;i++){const u=(i-(n-1)/2)*d+.03*(rand()-.5),y=.32+j*d*.87+.02*rand(),r=d*(.90+.12*rand());rows.push([x+u*cs,ground+y,z-u*sn,a+.02*(rand()-.5),1,0,0,r,4.1+.5*rand()])}
     top.push([n*d,.32+j*d*.87+d*.4])
    }
    // Each layer that shows carries its own strip of snow.
@@ -66,7 +67,7 @@ export function outskirts({kit,coarse,at,plan}){
  }
  // ── The hunting tower, with nobody in it ──
  {
-  const [x,z]=tower,g=kit.at(x,at(x,z)*.4,z,.22),f=g.at(0,0,0).fine()
+  const [x,z]=tower,g=kit.at(x,upon(at,x,z,.4),z,.22),f=g.at(0,0,0).fine()
   for(const s of [-1,1])for(const q of [-1,1]){g.bar([s*1.05,-.1,q*1.05],[s*.82,5.4,q*.82],.065,bark,7);f.bar([s*1.0,.7,-q*1.0],[s*.9,2.9,q*.9],.035,grey,5);f.bar([-q*1.0,.7,s*1.0],[q*.9,2.9,s*.9],.035,grey,5)}
   for(let i=0;i<9;i++)g.box(-.96+i*.24,3.2,0,.21,.04,2.0,wood,{r:0});for(let j=0;j<5;j++)for(const s of [-1,1]){g.box(0,3.4+j*.2,s*.98,2.0,.17,.03,wood,{r:0,rz:.006*(j%2?1:-1)});g.box(s*.98,3.4+j*.2,s>0?0:-.35,.03,.17,s>0?2.0:1.3,wood,{r:0})}
   g.box(0,5.5,0,2.5,.05,2.5,wood,{rx:.12});g.cap(0,5.53,0,2.45,2.45,.32,{rx:.12,cell:.4});g.box(.2,3.6,.5,1.2,.05,.3,wood)
@@ -93,17 +94,18 @@ export function outskirts({kit,coarse,at,plan}){
   s.computeVertexNormals();p.mesh(s,P.snow)
  }),stones=[0,2,5].map(v=>boulder(v,coarse?3:6)),pebbles=[0,2,5].map(v=>boulder(v,coarse?1:2))
  {
-  const piles=[[],[],[]];rocks.forEach(([x,z,r],i)=>piles[i%3].push([x,at(x,z)*.4-.12*r,z,i*2.1,r*.92]))
-  piles.forEach((l,i)=>kit.repeat(stones[i],l,{cast:true}))
+  const piles=[[],[],[]];rocks.forEach(([x,z,r],i)=>piles[i%3].push([x,upon(at,x,z,.4)-.12*r,z,i*2.1,r*.92]))
+  // They lie all round the lake, so there only the closest are drawn.
+  piles.forEach((l,i)=>kit.repeat(stones[i],l,atLake?{cast:true,near:coarse?90:170,most:coarse?20:44}:{cast:true}))
   // Many smaller ones beyond the bank and between the trees.
-  const small=[[],[],[]];for(let i=0;i<210;i++){const x=site.x0+2+(site.w-4)*rand(),z=site.z0+2+(site.h-4)*rand(),e=plan.inside(x,z);if(e>-1.5||e<-20||plan.paved(x,z)<5)continue;small[i%3].push([x,at(x,z)*.7-.1,z,rand()*7,.3+.8*rand()**2])}
+  const small=[[],[],[]];for(let i=0;i<(atLake?900:210);i++){const x=site.x0+2+(site.w-4)*rand(),z=site.z0+2+(site.h-4)*rand(),e=plan.inside(x,z);if(e>-1.5||e<-20||plan.paved(x,z)<5)continue;small[i%3].push([x,upon(at,x,z,.7)-.1,z,rand()*7,.3+.8*rand()**2])}
   small.forEach((l,i)=>kit.repeat(pebbles[i],l,{cast:false,near:coarse?60:110,most:coarse?14:36}))
   // Dry stone walls, half drowned in snow.
   const run=[[],[],[]]
   for(const [a,b,c,d] of walls){
    const l=hypot(c-a,d-b),n=Math.round(l/.42),ux=(c-a)/l,uz=(d-b)/l
-   for(let i=0;i<=n;i++)for(let j=0;j<2;j++){const t=i/n*l,o=(j-.5)*.30+.1*(rand()-.5),x=a+ux*t-uz*o,z=b+uz*t+ux*o;run[(i+j)%3].push([x,at(x,z)*.4+.02+(j+i)%2*.26,z,rand()*7,.26+.12*rand()])}
-   for(let q=0;q<l;q+=2){const m=min(1,(l-q)/2),x=a+ux*(q+m),z=b+uz*(q+m);kit.at(x,at(x,z)*.4+.46,z,atan2(-uz,ux)).pliant({id:'wallcap'},g=>g.cap(0,0,0,m*2+.06,.74,.26,{nz:4,cell:.5}))}
+   for(let i=0;i<=n;i++)for(let j=0;j<2;j++){const t=i/n*l,o=(j-.5)*.30+.1*(rand()-.5),x=a+ux*t-uz*o,z=b+uz*t+ux*o;run[(i+j)%3].push([x,upon(at,x,z,.4)+.02+(j+i)%2*.26,z,rand()*7,.26+.12*rand()])}
+   for(let q=0;q<l;q+=2){const m=min(1,(l-q)/2),x=a+ux*(q+m),z=b+uz*(q+m);kit.at(x,upon(at,x,z,.4)+.46,z,atan2(-uz,ux)).pliant({id:'wallcap'},g=>g.cap(0,0,0,m*2+.06,.74,.26,{nz:4,cell:.5}))}
   }
   kit.stones=run.map((l,i)=>kit.repeat(pebbles[i],l,{cast:false,fine:true,near:coarse?36:70,most:coarse?60:150}))
  }
@@ -112,21 +114,21 @@ export function outskirts({kit,coarse,at,plan}){
   const pole=kit.prototype(p=>p.cyl(0,0,0,.031,1,grey,{r2:.021,n:6,caps:2,rz:PI/2})),poles=[]
   for(const [a,b,c,d] of fences){
    const l=hypot(c-a,d-b),ux=(c-a)/l,uz=(d-b)/l,turn=atan2(-uz,ux),n=Math.round(l/1.55)
-   for(let i=0;i<=n;i++){const x=a+ux*l*i/n,z=b+uz*l*i/n,ground=kit.at(x,at(x,z)*.4,z,turn).fine();ground.pliant({id:'stake'},g=>{for(const s of [-1,1])g.bar([.03*rand(),-.1,s*.09],[.05*rand(),1.28+.12*rand(),s*.07],.024,grey,5);for(const y of [.55,.95])g.cyl(0,y,0,.11,.025,wood,{n:7,caps:0});for(const s of [-1,1])g.cap(.03,1.31,s*.07,.06,.06,.05,{nx:2,nz:2,over:.012})})}
-   for(let t=-1;t<l-.4;t+=.31){const u=t+1.7,x=a+ux*u,z=b+uz*u;if(u>l+.6)break;poles.push([x,at(x,z)*.4+.62+.03*rand(),z,turn,1,0,.36+.04*(rand()-.5)])}
+   for(let i=0;i<=n;i++){const x=a+ux*l*i/n,z=b+uz*l*i/n,ground=kit.at(x,upon(at,x,z,.4),z,turn).fine();ground.pliant({id:'stake'},g=>{for(const s of [-1,1])g.bar([.03*rand(),-.1,s*.09],[.05*rand(),1.28+.12*rand(),s*.07],.024,grey,5);for(const y of [.55,.95])g.cyl(0,y,0,.11,.025,wood,{n:7,caps:0});for(const s of [-1,1])g.cap(.03,1.31,s*.07,.06,.06,.05,{nx:2,nz:2,over:.012})})}
+   for(let t=-1;t<l-.4;t+=.31){const u=t+1.7,x=a+ux*u,z=b+uz*u;if(u>l+.6)break;poles.push([x,upon(at,x,z,.4)+.62+.03*rand(),z,turn,1,0,.36+.04*(rand()-.5)])}
   }
   const m=kit.poles=kit.repeat(pole,poles,{fine:true}),M=new T.Matrix4,S=new T.Matrix4().makeScale(3.5,1,1);poles.forEach((_,i)=>{m.getMatrixAt(i,M);m.setMatrixAt(i,M.multiply(S))})
  }
  // ── The jetty, and a rowing boat that waits for spring ──
- {
-  const [x,z,l]=jetty,g=kit.at(x,0,z)
+ for(const [x,z,l,turn] of jetties){
+  const g=kit.at(x,0,z,turn),cs=cos(turn),sn=sin(turn),bx=x+4.6*cs+2.4*sn,bz=z-4.6*sn+2.4*cs
   for(let i=0;i<l/.17;i++)g.box(0,.46,-i*.17,1.3,.04,.15,wood,{r:0,ry:.02*(rand()-.5)});for(const s of [-1,1]){g.box(s*.5,.4,-l/2,.09,.12,l,grey);for(let i=0;i<4;i++)g.cyl(s*.62,.35,-.5-i*(l-1)/3,.065,1.1,bark,{n:7}).cap(s*.62,.9,-.5-i*(l-1)/3,.16,.16,.09,{nx:2,nz:2})}
   g.cap(.1,.48,-l/2+.6,1.1,l-1.8,.16,{nx:4,nz:14});for(const s of [-1,1])g.bar([s*.2,-.1,-l-.06],[s*.2,1.2,-l+.02],.025,P.zinc,6);for(let i=0;i<3;i++)g.bar([-.2,.1+i*.3,-l-.05],[.2,.1+i*.3,-l-.05],.02,P.zinc,6)
   // Upside down on two trestles.
   const hull=paint(0x3e6a78,.5),rows=[]
   for(let i=0;i<=12;i++){const t=i/12*2-1,w=t>0?.64*(1-t**2.3)**.8+.012:.64-.17*t*t,h=.40*(1-.30*max(0,t)**2),lift=.10*max(0,t)**3;rows.push(Array.from({length:11},(_,j)=>{const q=j/10*2-1;return [q*w,.33-lift+h*(1-abs(q)**2.6),t*1.95+.16*max(0,t)*(1-abs(q))]}))}
   rows.unshift(rows[0].map(([x,,z])=>[x*.96,.33,z]))
-  kit.at(x+4.6,at(x+4.6,z+2.4)*.5,z+2.4,.5).loose({kind:'boat',mass:95,hold:1,grip:.28,wood:1,boxes:[[0,.52,0,.6,.19,1.9],[0,.17,-1.1,.6,.17,.06],[0,.17,1.1,.6,.17,.06]]},b=>{b.sheet(rows,hull,{flip:true});for(const q of [.35,.62,.84])for(const s of [-1,1])b.fine().tube(rows.slice(1).map(r=>{const k=5+s*5*q,i=Math.floor(k),f=k-i,A=r[i],B=r[min(10,i+1)];return [0,1,2].map(n=>A[n]+(B[n]-A[n])*f+(n===1?.006:0))}),.011,paint(0x2f5562,.5),{n:4,step:1});b.fine(false);for(const q of [-1.1,1.1])b.box(0,.17,q,1.2,.34,.12,grey);b.bar([0,.77,-1.6],[0,.77,1.6],.022,wood,5);b.cap(0,.665,-.25,.80,2.7,.20,{nx:7,nz:12,over:.10});b.bar([-.95,.06,-1.4],[-.78,.12,1.3],.022,fresh,5)})
+  kit.at(bx,upon(at,bx,bz,.5),bz,turn+.5).loose({kind:'boat',mass:95,hold:1,grip:.28,wood:1,boxes:[[0,.52,0,.6,.19,1.9],[0,.17,-1.1,.6,.17,.06],[0,.17,1.1,.6,.17,.06]]},b=>{b.sheet(rows,hull,{flip:true});for(const q of [.35,.62,.84])for(const s of [-1,1])b.fine().tube(rows.slice(1).map(r=>{const k=5+s*5*q,i=Math.floor(k),f=k-i,A=r[i],B=r[min(10,i+1)];return [0,1,2].map(n=>A[n]+(B[n]-A[n])*f+(n===1?.006:0))}),.011,paint(0x2f5562,.5),{n:4,step:1});b.fine(false);for(const q of [-1.1,1.1])b.box(0,.17,q,1.2,.34,.12,grey);b.bar([0,.77,-1.6],[0,.77,1.6],.022,wood,5);b.cap(0,.665,-.25,.80,2.7,.20,{nx:7,nz:12,over:.10});b.bar([-.95,.06,-1.4],[-.78,.12,1.3],.022,fresh,5)})
  }
  // ── All that a man needs on the ice ──
  {
@@ -144,11 +146,12 @@ export function outskirts({kit,coarse,at,plan}){
  {
   const stump=kit.prototype(p=>{p.cyl(0,.18,0,.24,.42,bark,{r2:.19,n:9,caps:0});p.cyl(0,.39,0,.19,.012,fresh,{n:9});p.cap(0,.39,0,.36,.36,.16,{nx:5,nz:5,over:.03})})
   const windfall=kit.prototype(p=>{p.cyl(0,.19,0,.17,1,bark,{r2:.12,n:8,rx:PI/2});p.cap(0,.32,0,.24,.98,.05,{nx:3,nz:7,over:.0})}),stumps=[],trunks=[]
-  const wooded=(x,z)=>(x<-90&&z>-34||z<-186&&x<70||z>146&&x<-70)&&plan.paved(x,z)>3.5
-  for(let i=0;i<900&&stumps.length<54;i++){const x=site.x0+3+260*rand(),z=site.z0+3+(site.h-6)*rand();if(!wooded(x,z)||plan.inside(x,z)<-14)continue;stumps.push([x,at(x,z)*.5-.06,z,rand()*7,.7+.7*rand()])}
-  for(let i=0;i<900&&trunks.length<26;i++){const x=site.x0+6+260*rand(),z=site.z0+6+(site.h-12)*rand();if(!wooded(x,z)||plan.inside(x,z)>-3||plan.inside(x,z)<-16)continue;trunks.push([x,at(x,z)*.6-.05,z,rand()*7,1,.05*(rand()-.5),0])}
+  const wooded=(x,z)=>(atLake?plan.inside(x,z)<-2:x<-90&&z>-34||z<-186&&x<70||z>146&&x<-70)&&plan.paved(x,z)>3.5,wide=atLake?site.w-10:260
+  for(let i=0;i<900&&stumps.length<54;i++){const x=site.x0+3+wide*rand(),z=site.z0+3+(site.h-6)*rand();if(!wooded(x,z)||plan.inside(x,z)<-14)continue;stumps.push([x,upon(at,x,z,.5)-.06,z,rand()*7,.7+.7*rand()])}
+  for(let i=0;i<900&&trunks.length<26;i++){const x=site.x0+6+wide*rand(),z=site.z0+6+(site.h-12)*rand();if(!wooded(x,z)||plan.inside(x,z)>-3||plan.inside(x,z)<-16)continue;trunks.push([x,upon(at,x,z,.6)-.05,z,rand()*7,1,.05*(rand()-.5),0])}
   kit.repeat(stump,stumps,{cast:false,fine:true,near:coarse?40:80});const m=kit.repeat(windfall,trunks,{cast:true}),M=new T.Matrix4,S=new T.Matrix4;trunks.forEach((t,i)=>{m.getMatrixAt(i,M);const s=.9+.7*rand();m.setMatrixAt(i,M.multiply(S.makeScale(s,s,6+6*rand())))})
  }
+ if(atLake)return
  // ── In the farmyard: a lantern of snowballs and a kick sled ──
  {
   const ball=(g,x,y,z,r,p=P.snow,s=[1,1,1])=>g.mesh(new T.SphereGeometry(r,r>.12?16:9,r>.12?12:7).scale(...s),p,{x,y,z})

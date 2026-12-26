@@ -1,6 +1,7 @@
-import {site,halls,station,shelters,masts,trucks,zones} from './site.js'
+import {site,halls,station,shelters,masts,trucks,zones,atLake} from './site.js'
 import * as T from './three.module.js'
 import {cleared,onBend,bank} from './trials.js'
+import {lakeSnow} from './lakesnow.js'
 
 const {min,max,sin,cos,sqrt,abs,hypot,floor,exp}=Math
 const sat=x=>max(0,min(1,x)),lerp=(x,y,t)=>x+(y-x)*t
@@ -19,6 +20,9 @@ export function makeSnowpack(mask,plan,footing=null){
  }
  let seed=90348,random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
  const roundDepth=h=>Math.round(h/cm)
+ // How the snow has fallen, drifted and been ploughed at the depot. The lake has
+ // its own way, see lakesnow.js.
+ function fall(){
  // Ploughed ground keeps a thin, uneven layer. A ridge runs along its edge
  // and beyond it the snow has been left as it fell.
  // The mask is smooth over some sixty cells, so the coarsest shape that a
@@ -145,6 +149,8 @@ export function makeSnowpack(mask,plan,footing=null){
  if(footing)for(let j=0,c=0;j<H;j++)for(let i=0;i<W;i++,c++)if(depth[c]&&plan.ground[(j>>1)*plan.W+(i>>1)]<-.5){
   const f=abs(footing.map[(j>>1)*footing.W+(i>>1)]);if(f>.5)depth[c]*=1-min(1,(f-.5)*3.3)*(depth[c]>70?.35:.93)
  }
+ }
+ if(atLake)lakeSnow({depth,plan,noise,seedNoise,roundDepth,W,H,X0,Z0});else fall()
  unpacked.set(depth)
  texture.needsUpdate=true
  function sample(x,z){

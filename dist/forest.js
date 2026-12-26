@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 import {CAST} from './yardlight.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
-import {site,lampSites,country,wooded} from './site.js'
+import {site,lampSites,country,wooded,upon} from './site.js'
 
 // Spruces and pines under snow, birches in hoar frost, bushes in the fields and
 // reeds by the lake. Close by they are built from branches. Further off every
@@ -321,7 +321,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
  }
  // Trees beyond the map stand along the ridges, closest together near the bank.
- const all=trees.map(([x,z,h,type,solid,up=0],i)=>({x,z,y:at(x,z)*.6-.05+up,h,kind:type*2+i%2,own:true,solid,lean:null}))
+ const all=trees.map(([x,z,h,type,solid,up=0],i)=>({x,z,y:upon(at,x,z,.6)-.05+up,h,kind:type*2+i%2,own:true,solid,lean:null}))
  const cx=site.x0+site.w/2,cz=site.z0+site.h/2
  for(let i=0,n=coarse?620:1500,tries=0;i<n&&tries<n*9;tries++){
   const a=rand()*2*PI,d=3+190*rand()**1.7,c=cos(a),q=sin(a),k=min((site.w/2)/max(.001,abs(c)),(site.h/2)/max(.001,abs(q))),x=cx+c*(k+d),z=cz+q*(k+d)

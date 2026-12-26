@@ -1,10 +1,12 @@
 import {packMaps} from './software.js'
+import {atLake} from './place.js'
 
 // CPU renderer only. At most one frame in flight, no speculative inputs.
 // Each frame uses the same camera and compressed snow as the foreground.
 export function terrainPool(){
  const cores=globalThis.navigator?.hardwareConcurrency??2
- if(typeof Worker==='undefined'||cores<3)return null
+ // The module that the threads run is made for the size of the depot.
+ if(atLake||typeof Worker==='undefined'||cores<3)return null
  const count=cores>=6?3:2
  const crew=[],rows=[]
  let ready=0,waiting=0,finish,timer,failed=false,patch=null,revision=-1

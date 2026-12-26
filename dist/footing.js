@@ -1,4 +1,5 @@
-import {site,lake} from './site.js'
+import {site,lake,atLake} from './site.js'
+import {lakeFooting} from './lakesnow.js'
 
 // What lies under the car from place to place. The snow itself is patchy in
 // steps of a few metres, and four wheels even that out. On top of it lie larger
@@ -41,8 +42,9 @@ const stretches=[
 export const lap=[[62,36],[60.5,-38],[50,-48.5],[-40,-48.5],[-49,-40],[-49.5,58],[-42,66.5],[48,69],[60,60],[62,36]]
 const round=lap.slice(1).map(([x,z],i)=>[...lap[i],x,z,4,.7])
 
-export function createFooting(random){
- const W=site.w*2,H=site.h*2,map=new Float32Array(W*H)
+// On Ämmern it is worked out from the plan, with one cell to the metre.
+export function createFooting(random,plan=null){
+ const n=atLake?1:2,W=site.w*n,H=site.h*n;let map=new Float32Array(W*H)
  // Every edge wanders, in tongues of a couple of metres.
  const N=64,dice=Float32Array.from({length:N*N},random)
  const wave=(x,z)=>{const i=floor(x),j=floor(z),f=ease(x-i),g=ease(z-j),at=(a,b)=>dice[(a&63)+(b&63)*N];return mix(mix(at(i,j),at(i+1,j),f),mix(at(i,j+1),at(i+1,j+1),f),g)-.5}
@@ -53,20 +55,23 @@ export function createFooting(random){
    if(d<1.1){const k=j*W+i;map[k]=mix(map[k],value,ease(clip((1.1-d)/2.2)))}
   }
  }
- const s=lake.flatMap(([x])=>x),t=lake.flatMap(([,z])=>z)
- lay(min(...s),min(...t),max(...s),max(...t),-.8,(x,z)=>-4)
- const along=list=>{for(const [ax,az,bx,bz,half,value] of list){
-  const ex=bx-ax,ez=bz-az,l=ex*ex+ez*ez
-  lay(min(ax,bx)-half,min(az,bz)-half,max(ax,bx)+half,max(az,bz)+half,value,(x,z)=>{const q=clip(((x-ax)*ex+(z-az)*ez)/l);return hypot(x-ax-ex*q,z-az-ez*q)-half},.35)
- }}
- along(stretches)
- for(const [x,z,w,h,a,value] of yard){
-  const c=cos(a),n=sin(a),r=max(w,h)
-  lay(x-r,z-r,x+r,z+r,value,(u,v)=>{const p=((u-x)*c+(v-z)*n)/w,q=((v-z)*c-(u-x)*n)/h;return (hypot(p,q)-1)*min(w,h)})
+ if(atLake)map=lakeFooting(plan,wave)
+ else{
+  const s=lake.flatMap(([x])=>x),t=lake.flatMap(([,z])=>z)
+  lay(min(...s),min(...t),max(...s),max(...t),-.8,(x,z)=>-4)
+  const along=list=>{for(const [ax,az,bx,bz,half,value] of list){
+   const ex=bx-ax,ez=bz-az,l=ex*ex+ez*ez
+   lay(min(ax,bx)-half,min(az,bz)-half,max(ax,bx)+half,max(az,bz)+half,value,(x,z)=>{const q=clip(((x-ax)*ex+(z-az)*ez)/l);return hypot(x-ax-ex*q,z-az-ez*q)-half},.35)
+  }}
+  along(stretches)
+  for(const [x,z,w,h,a,value] of yard){
+   const c=cos(a),n=sin(a),r=max(w,h)
+   lay(x-r,z-r,x+r,z+r,value,(u,v)=>{const p=((u-x)*c+(v-z)*n)/w,q=((v-z)*c-(u-x)*n)/h;return (hypot(p,q)-1)*min(w,h)})
+  }
+  along(round)
  }
- along(round)
  function at(x,z){
-  const u=clip((x-site.x0)*2,0,W-1.001),v=clip((z-site.z0)*2,0,H-1.001),i=floor(u),j=floor(v),k=j*W+i,f=u-i
+  const u=clip((x-site.x0)*n,0,W-1.001),v=clip((z-site.z0)*n,0,H-1.001),i=floor(u),j=floor(v),k=j*W+i,f=u-i
   return mix(mix(map[k],map[k+1],f),mix(map[k+W],map[k+W+1],f),v-j)
  }
  return {map,W,H,at,

@@ -1,5 +1,5 @@
 import {skyLightGLSL} from './daylight.js'
-import {siteGLSL,lampSites} from './site.js'
+import {siteGLSL,lampSites,atLake} from './site.js'
 import {carLightGLSL} from './snowfield.js'
 
 // Snow in the air is lit by the same sky, lamps and car as snow on the ground.
@@ -62,7 +62,7 @@ export const cloudLight=`
   vec3 facing=normalize(vec3(-forward.x,.35,-forward.y));
   beams=headlamps(p,facing,.55,day)*(.9+.7*power)+taillamps(p,vec3(0.,1.,0.),day)*2.1;
   if(flame.w>0.){vec3 d=p-flame.xyz;beams+=vec3(1.9,.58,.14)*flame.w*exp(-dot(d,d)*2.);}
-  beamWay=normalize(vec3(center.x,.72,center.y)-p);
+  beamWay=normalize(vec3(center.x,.72${atLake?'+lie.z':''},center.y)-p);
  }
 `
 // Lumps lie still in the snow with a lit side and one in the shade.

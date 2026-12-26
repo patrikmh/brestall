@@ -2,10 +2,11 @@ import {paint,paints as P} from './yardkit.js'
 import {furnitureFront,travFront,showroomFront,showroomMetal} from './neighbours.js'
 import {halls,limit,lines,heaps,polygon,guards} from './site.js'
 import {elk} from './outskirts.js'
+import {guardRail,clods,clodTones,gabledHall} from './roadside.js'
 
 // The roads and what lies along them: marker sticks, signs, rails, the bank
 // with a barrier where the track ends, and the neighbours' buildings.
-const {sin,cos,PI,min,max,abs,hypot,floor,atan2,sqrt}=Math
+const {sin,cos,PI,min,max,abs,hypot,floor,atan2}=Math
 export function surroundings({kit,rooms,coarse,at,plan}){
  let k=20611;const rand=()=>((k=(k*9301+49297)%233280)/233280)
  const inside=(x,z)=>plan.inside(x,z),text=(word,ink,bg,rim)=>(c,W,H)=>{c.fillStyle=rim??ink;c.fillRect(0,0,W,H);c.fillStyle=bg;const q=H*.055;c.fillRect(q,q,W-q*2,H-q*2);if(rim===undefined){}c.fillStyle=ink;c.textAlign='center';c.font='bold '+H*.66+'px Arial';c.fillText(word,W/2,H*.74,W-H*.4)}
@@ -66,15 +67,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  sign(-70.6,68.8,0,[{y:2.45,w:1.1,h:.8,px:320,draw:(c,W,H)=>{c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#1c5fae';c.fillRect(8,8,W-16,H-16);c.fillStyle='#fff';c.font='900 '+H*.52+'px Arial';c.textAlign='center';c.fillText('P',W*.24,H*.68);c.font='bold '+H*.24+'px Arial';c.fillText('LASTBIL',W*.66,H*.6,W*.56)}}])
  sign(-80.9,96.5,0,[beware,stretch('0–1 km')]);sign(-90.3,-29,PI,[beware,stretch('0–1 km')]);sign(-97.6,-185.4,-2.1,[beware]);sign(156.6,31.4,PI*.98,[{...wayTo('Hedsjön',1,''),y:2.3}])
  // ── Steel rails where the bend is tight and along the big road ──
- guards.forEach(([x,z,half,yaw,s],n)=>{
-  const l=half*2,i=n+1;kit.at(x,at(x,z)*.3,z,yaw).pliant({id:'guard'+n,soft:.62},g=>{
-   // The W profile: two waves in one strip. It can be bent, so it has points
-   // along the way.
-   const wave=(lift,flip)=>g.sheet([-l/2-.02,-l/6,l/6,l/2+.02].map(z=>[[.0,.45],[.055,.49],[.055,.555],[0,.6],[0,.65],[.055,.695],[.055,.76],[0,.8]].map(([x,y])=>[x*s-lift*s,y,z])),P.dull,{flip})
-   wave(0,s<0);wave(.004,s>0)
-   g.box(-.07*s,.38,0,.1,.86,.06,P.dull);g.cap(.02*s,.8,0,.1,l,.07,{nx:2,nz:4,over:.02});if(i%3===1)g.box(.06*s,.625,0,.02,.09,.07,P.reflex)
-  })
- })
+ guards.forEach(guardRail(kit,at))
  // ── Where the track ends ──
  const stop=paint(0xc32a20,.45),band=(g,w)=>{for(let i=0;i<w/.5;i++)g.box(-w/2+.25+i*.5,1.02,0,.49,.3,.035,i%2?P.reflex:stop,{r:.006});for(const s of [-1,1]){g.box(s*(w/2-.5),.5,0,.06,1.1,.06,P.zinc);g.box(s*(w/2-.5),.05,0,.1,.1,.9,P.rubber);const l=g.at(s*(w/2-.5),1.28,0);l.cyl(0,0,0,.1,.09,paint(0xffa614,.3,0,'light',{night:5}),{rx:PI/2,n:14});l.box(0,-.09,0,.14,.1,.1,P.black)}g.cap(0,1.17,0,w,.05,.06,{nz:2,nx:Math.round(w*3),over:.01})}
  for(const {line,kind} of lines){
@@ -90,13 +83,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   }
  }
  // ── Clods along everything the plough has touched ──
- // Lumps of packed snow with a few flat faces and blunt edges.
- const clod=v=>kit.prototype(p=>{
-  let k=v*977+31;const die=()=>(k=(k*9301+49297)%233280)/233280-.5,m=coarse?5:7,n=coarse?11:13
-  const cuts=Array.from({length:10},(_,i)=>{const y=1-2*(i+.5)/10,s=sqrt(1-y*y),a=i*2.4+v,q=[cos(a)*s+.5*die(),y+.4*die(),sin(a)*s+.5*die()],l=hypot(...q);return [...q.map(c=>c/l),.36+.16*die()]})
-  const far=(x,y,z)=>{let sum=Math.exp(-.60*20);for(const [a,b,c,d] of cuts){const f=a*x+b*y+c*z;if(f>.1)sum+=Math.exp(-20*min(3,d/f))}return -Math.log(sum)/20}
-  p.sheet(Array.from({length:m+1},(_,j)=>{const t=j/m*PI;return Array.from({length:n+1},(_,i)=>{const a=(i%n)/n*2*PI,d=[cos(a)*sin(t),cos(t),sin(a)*sin(t)],r=far(...d)*(1+.05*sin(a*4+t*5+v));return [d[0]*r*1.2,d[1]*r*.92,d[2]*r]})}),P.lump)
- }),shapes=[clod(0),clod(1),clod(3)],piles=[[],[],[]]
+ const shapes=clods(kit,coarse),piles=[[],[],[]]
  const drop=(x,z,s)=>piles[floor(rand()*3)].push([x,at(x,z)+s*.16,z,rand()*7,s,.9*(rand()-.5),.9*(rand()-.5)])
  for(const [x,z,w,h] of heaps)for(let i=0;i<(coarse?16:34);i++){const a=rand()*2*PI,r=.98+.3*rand();drop(x+cos(a)*w*r,z+sin(a)*h*r,.10+.52*rand()**2.6)}
  for(let i=0;i<limit.length;i++){
@@ -108,23 +95,10 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   const j=1+floor(rand()*(line.length-1)),[ax,az,w]=line[j-1],[bx,bz]=line[j],t=rand(),l=hypot(bx-ax,bz-az),s=rand()<.5?-1:1,o=w/2+.1+1.1*rand(),x=ax+(bx-ax)*t-(bz-az)/l*s*o,z=az+(bz-az)*t+(bx-ax)/l*s*o
   if(plan.paved(x,z)>-.3&&inside(x,z)>-20)drop(x,z,.06+.26*rand()**2)
  }
- kit.clods=piles.map((list,i)=>kit.repeat(shapes[i],list,{tones:[0xf0f3f6,0xe2e6ea,0xf6f8fa,0xe7e8e6],cast:false,fine:true,near:coarse?42:75,most:coarse?70:200}))
+ kit.clods=piles.map((list,i)=>kit.repeat(shapes[i],list,{tones:clodTones,cast:false,fine:true,near:coarse?42:75,most:coarse?70:200}))
  // ── Neighbours ──
  const render=paint(0xdcd3bd,.85,0,'render'),tile=paint(0x8c3b26,.8,0,'tiles'),trim=paint(0xe9e6dc,.6),grey=paint(0x9aa2a6,.5,.3,'cladding'),dark=paint(0x3a4249,.45,.3),falu=paint(0x7c1f18,.85,0,'wood')
- // A gabled hall. The ridge runs along x.
- function gabled([x,z,w,d,h],wall,roof,rise,over=.7){
-  const g=kit.at(x,0,z)
-  g.box(0,.25,0,w*2+.06,.5,d*2+.06,P.concrete,{r:.02});const seg=Math.round(w/3)
-  for(const s of [-1,1]){
-   g.sheet([0,h/2,h].map(y=>Array.from({length:seg+1},(_,i)=>[-w+2*w*i/seg,y,s*d])),wall,{flip:s<0})
-   g.sheet([[[s*w,0,-d],[s*w,0,0],[s*w,0,d]],[[s*w,h,-d],[s*w,h,0],[s*w,h,d]],[[s*w,h,-d],[s*w,h+rise,0],[s*w,h,d]]],wall,{flat:true,flip:s>0})
-   // Tiles show at the verge, the rest lies under snow with a hollow by the ridge.
-   g.sheet([[-w-over,w+over].map(a=>[a,h-over*rise/d,s*(d+over)]),[-w-over,w+over].map(a=>[a,h+rise+.06,0])],roof,{flip:s<0});g.sheet([[-w-over,w+over].map(a=>[a,h-over*rise/d-.14,s*(d+over)]),[-w-over,w+over].map(a=>[a,h+rise-.08,0])],trim,{flip:s>0})
-   const a=atan2(rise,d),l=hypot(rise,d+over);g.cap(0,h+rise/2-over*rise/d/2+.1,s*(d+over)/2,w*2+over*1.7,l*.97,.34,{rx:s*a,cell:1.5});g.box(0,h-over*rise/d-.06,s*(d+over+.05),w*2+over*2,.14,.14,P.dull)
-   g.at(0,0,0).icicles([-w-over,h-over*rise/d-.13,s*(d+over+.08)],[w+over,h-over*rise/d-.13,s*(d+over+.08)],Math.round(w*(coarse?.8:2)),.55,x+s);for(const q of [-1,1])g.cyl(q*(w-.3),h/2,s*(d+.07),.05,h,P.dull,{n:8})
-  }
-  g.box(0,h+rise+.14,0,w*2+over*1.9,.1,.3,roof);return g
- }
+ const gabled=(hall,wall,roof,rise,over)=>gabledHall(kit,coarse,hall,{wall,roof,trim,rise,over})
  const window_=(g,x,y,z,w,h,ry,wx,wz,kind=3,o={})=>{rooms.pane(wx,y,wz,w,h,ry,kind,{deep:6,level:.85,...o});const q=g.at(x,y,z,ry);for(const s of [-1,1]){q.box(s*w/2,0,.03,.1,h+.12,.08,trim);q.box(0,s*h/2,.03,w+.1,.1,.08,trim)}if(w>1.6)q.box(0,0,.03,.06,h,.06,trim);q.box(0,-h/2-.08,.1,w+.2,.05,.22,trim);q.cap(0,-h/2-.055,.1,w+.16,.2,.07,{nz:2,nx:6,over:.02})}
  for(const [n,b] of [halls.furniture,halls.furnitureSouth].entries()){
   const [x,z,w,d,h]=b,g=gabled(b,render,tile,4.6)

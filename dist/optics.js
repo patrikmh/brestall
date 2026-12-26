@@ -23,7 +23,7 @@ export function chase(){
   // Where the wheels are and how far they turn while the shutter is open.
   viewAll:{value:vp},wheelAt:{value:Array.from({length:4},()=>new T.Vector4())},wheelTurn:{value:Array.from({length:4},()=>new T.Vector4())},turning:{value:0}
  }
- let inside=false,mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null,room=1,climb=0,ground=null,hit=0,since=0,lean=0
+ let inside=false,mode=1,framing=1,dolly=0,sweep=0,level=1,valid=false,stretch=0,tilt=0,shoulder=0,bounce=0,kick=0,gone=0,previousSpeed=null,room=1,climb=0,ground=null,hit=0,since=0,lean=0,lift=0,slope=0
  const shafts=lampSites.map(lamp=>({lamp,pos:new T.Vector3(lamp[0],lamp[1]+.1,lamp[2]),score:0}))
  const reset=()=>{valid=false;framing=mode;dolly=sweep=0;stretch=tilt=shoulder=bounce=kick=climb=hit=0;room=1;previousSpeed=null;U.shutter.value=U.softness.value=0}
  function pose(cam,dt,live,x,z,a,speed,rate,slip,heave,roll,rough,clock,touch,bodyAngle=slip,jab=0){
@@ -59,6 +59,7 @@ export function chase(){
    const radius=portrait?5.56*Math.max(1.3,.864/cam.aspect):5.64
    cam.position.set(x+sa*radius,1.435,z+ca*radius)
    cam.lookAt(x,.777,z)
+   cam.position.y+=lift
    return
   }
   const near=Math.max(0,1-framing),wide=Math.max(0,framing-1)
@@ -110,6 +111,9 @@ export function chase(){
    cam.position.y+=w*.075*Math.sin(since*37);cam.rotateX(-w*.026*Math.cos(since*31));cam.rotateZ(lean*w*.034*Math.sin(since*29+.6))
    if(since>1.1)hit=0
   }
+  // All of this was reckoned from the ground that the car stands on.
+  if(slope)cam.rotateX(slope)
+  cam.position.y+=lift
  }
  // A crash shakes the camera once. side: which way it was turned, -1 to 1.
  function jolt(force,side=0){const f=Math.min(1,force/13);if(f<hit*Math.exp(-since*6.4))return;hit=f;since=0;lean=side}
@@ -132,12 +136,13 @@ export function chase(){
   let x0=1,y0=1,x1=0,y1=0
   for(let i=0;i<8;i++){
    const j=i&1?.984:-.984,k=i&2?2.616:-2.616
-   corner.set(x+c*j+s*k,i&4?1.77:-.05,z-s*j+c*k).applyMatrix4(vp)
+   corner.set(x+c*j+s*k,(i&4?1.77:-.05)+lift,z-s*j+c*k).applyMatrix4(vp)
    const u=corner.x*.5+.5,v=corner.y*.5+.5
    x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)
   }
   if(inside)U.subject.value.set(-9,-9,0,0);else U.subject.value.set((x0+x1)/2,(y0+y1)/2,(x1-x0)/2,(y1-y0)/2)
   for(const light of shafts){
+   light.pos.y=light.lamp[1]+.1
    corner.copy(light.pos);corner.y*=.54;corner.applyMatrix4(vp)
    light.score=(light.pos.distanceToSquared(cam.position)+25)*(1+Math.max(0,Math.abs(corner.x)-1)*3)*(corner.z>1?25:1)
   }
@@ -155,7 +160,7 @@ export function chase(){
   })
   U.turning.value=most
  }
- return {pose,update,turn,jolt,U,reset,set view(i){mode=i},get view(){return mode},set ground(f){ground=f},set inside(v){if(v!==inside)valid=false;inside=v},get inside(){return inside},get shake(){return hit>0?level*hit*Math.exp(-since*6.4)*Math.cos(since*31):0},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
+ return {pose,update,turn,jolt,U,reset,set view(i){mode=i},get view(){return mode},set ground(f){ground=f},set lift(y){lift=y},set slope(a){slope=a},set inside(v){if(v!==inside)valid=false;inside=v},get inside(){return inside},get shake(){return hit>0?level*hit*Math.exp(-since*6.4)*Math.cos(since*31):0},get intensity(){return level},get stretch(){return stretch},set intensity(n){level=n;reset()}}
 }
 export const opticsGLSL=`
 uniform highp sampler2D distZ;

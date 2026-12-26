@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a1220">
-<meta name="description" content="Sladda gamla Volvobilar på en snöig parkering i Mantorp.">
+<meta name="description" content="Sladda gamla Volvobilar på en snöig parkering i Mantorp eller på isen på Ämmern.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bre’ställ">
@@ -13,112 +13,132 @@
 <link rel="icon" href="art/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="art/icon-180.png">
 <link rel="manifest" href="app.webmanifest">
-<!-- Keep cached modules from earlier releases out of the v51 release. -->
+<!-- Keep cached modules from earlier releases out of the v52 release. -->
 <script type="importmap">
 {
   "imports": {
-    "./around.js": "./around.js?v=44",
+    "./ammern.js": "./ammern.js?v=52",
+    "./around.js": "./around.js?v=52",
     "./badges.js": "./badges.js?v=41",
     "./blots.js": "./blots.js?v=39",
     "./bodies.js": "./bodies.js?v=47",
-    "./breakables.js": "./breakables.js?v=51",
+    "./breakables.js": "./breakables.js?v=52",
+    "./bumpers.js": "./bumpers.js?v=52",
     "./cabin.js": "./cabin.js?v=35",
     "./cards.js": "./cards.js?v=39",
     "./chassis.js": "./chassis.js?v=47",
-    "./classics.js": "./classics.js?v=35",
+    "./classics.js": "./classics.js?v=52",
     "./classicTrim.js": "./classicTrim.js?v=39",
-    "./coachdetails.js": "./coachdetails.js?v=39",
+    "./coachdetails.js": "./coachdetails.js?v=52",
     "./coachfinish.js": "./coachfinish.js?v=39",
-    "./cockpit.js": "./cockpit.js?v=47",
+    "./coachwork.js": "./coachwork.js?v=52",
+    "./cockpit.js": "./cockpit.js?v=52",
     "./collide.js": "./collide.js?v=39",
-    "./courses.js": "./courses.js?v=39",
+    "./contests.js": "./contests.js?v=52",
+    "./corners.js": "./corners.js?v=52",
+    "./courses.js": "./courses.js?v=52",
     "./crash-audio.js": "./crash-audio.js?v=51",
-    "./crash.js": "./crash.js?v=51",
+    "./crash.js": "./crash.js?v=52",
     "./cycles.js": "./cycles.js?v=42",
     "./damage.js": "./damage.js?v=49",
-    "./dashboards.js": "./dashboards.js?v=47",
+    "./dashboards.js": "./dashboards.js?v=52",
     "./daylight.js": "./daylight.js?v=44",
     "./delivery.js": "./delivery.js?v=39",
     "./dials.js": "./dials.js?v=47",
     "./drifts.js": "./drifts.js?v=49",
     "./driveline.js": "./driveline.js?v=41",
     "./engine.js": "./engine.js?v=42",
-    "./feats.js": "./feats.js?v=47",
+    "./feats.js": "./feats.js?v=52",
     "./film.js": "./film.js?v=39",
-    "./fittings.js": "./fittings.js?v=47",
+    "./fittings.js": "./fittings.js?v=52",
     "./fleet.js": "./fleet.js?v=40",
-    "./fleetcoat.js": "./fleetcoat.js?v=47",
-    "./footing.js": "./footing.js?v=44",
-    "./forest.js": "./forest.js?v=47",
-    "./front.js": "./front.js?v=47",
+    "./fleetcoat.js": "./fleetcoat.js?v=52",
+    "./footing.js": "./footing.js?v=52",
+    "./forest.js": "./forest.js?v=52",
+    "./front.js": "./front.js?v=52",
     "./fuelstation.js": "./fuelstation.js?v=49",
-    "./garage.js": "./garage.js?v=47",
+    "./garage.js": "./garage.js?v=52",
     "./glasslite.js": "./glasslite.js?v=35",
     "./grains.js": "./grains.js?v=47",
     "./groundmesh.js": "./groundmesh.js?v=39",
     "./haptics.js": "./haptics.js?v=35",
     "./lacquer.js": "./lacquer.js?v=39",
+    "./lakeland.js": "./lakeland.js?v=52",
+    "./lakereserve.js": "./lakereserve.js?v=52",
+    "./lakeside.js": "./lakeside.js?v=52",
+    "./lakesnow.js": "./lakesnow.js?v=52",
     "./lampglass.js": "./lampglass.js?v=39",
-    "./lamps.js": "./lamps.js?v=39",
+    "./lamps.js": "./lamps.js?v=52",
+    "./laps.js": "./laps.js?v=52",
     "./logotype.js": "./logotype.js?v=39",
     "./marquee.js": "./marquee.js?v=39",
-    "./menu.js": "./menu.js?v=47",
+    "./menu.js": "./menu.js?v=52",
+    "./minimap.js": "./minimap.js?v=52",
     "./motor.js": "./motor.js?v=51",
     "./music.js": "./music.js?v=44",
     "./nearby.js": "./nearby.js?v=39",
     "./neighbours.js": "./neighbours.js?v=39",
-    "./nineties.js": "./nineties.js?v=35",
-    "./occlusion.js": "./occlusion.js?v=39",
-    "./optics.js": "./optics.js?v=47",
+    "./nineties.js": "./nineties.js?v=52",
+    "./nose.js": "./nose.js?v=52",
+    "./occlusion.js": "./occlusion.js?v=52",
+    "./optics.js": "./optics.js?v=52",
     "./optics90.js": "./optics90.js?v=39",
-    "./outskirts.js": "./outskirts.js?v=49",
-    "./powder.js": "./powder.js?v=41",
-    "./props.js": "./props.js?v=49",
-    "./pv544.js": "./pv544.js?v=39",
+    "./outline.js": "./outline.js?v=52",
+    "./outskirts.js": "./outskirts.js?v=52",
+    "./place.js": "./place.js?v=52",
+    "./powder.js": "./powder.js?v=52",
+    "./props.js": "./props.js?v=52",
+    "./pv544.js": "./pv544.js?v=52",
     "./redblock.js": "./redblock.js?v=42",
-    "./registration.js": "./registration.js?v=35",
+    "./registration.js": "./registration.js?v=52",
     "./reserve.js": "./reserve.js?v=40",
     "./retail.js": "./retail.js?v=39",
     "./road-audio.js": "./road-audio.js?v=51",
+    "./roadside.js": "./roadside.js?v=52",
     "./rooms.js": "./rooms.js?v=49",
     "./ruin.js": "./ruin.js?v=51",
     "./sampler.js": "./sampler.js?v=42",
-    "./scenery.js": "./scenery.js?v=49",
-    "./scoreboard.js": "./scoreboard.js?v=40",
+    "./scenery.js": "./scenery.js?v=52",
+    "./scoreboard.js": "./scoreboard.js?v=52",
     "./seams.js": "./seams.js?v=39",
-    "./series140.js": "./series140.js?v=39",
-    "./series850.js": "./series850.js?v=39",
-    "./series940.js": "./series940.js?v=39",
+    "./series140.js": "./series140.js?v=52",
+    "./series850.js": "./series850.js?v=52",
+    "./series940.js": "./series940.js?v=52",
     "./shards.js": "./shards.js?v=49",
-    "./sightline.js": "./sightline.js?v=40",
-    "./site.js": "./site.js?v=49",
+    "./sightline.js": "./sightline.js?v=52",
+    "./site.js": "./site.js?v=52",
     "./skin.js": "./skin.js?v=39",
-    "./snowfield.js": "./snowfield.js?v=47",
-    "./snowlight.js": "./snowlight.js?v=40",
-    "./snowmen.js": "./snowmen.js?v=39",
+    "./snowfield.js": "./snowfield.js?v=52",
+    "./snowlight.js": "./snowlight.js?v=52",
+    "./snowmen.js": "./snowmen.js?v=52",
+    "./software.js": "./software.js?v=52",
     "./soot.js": "./soot.js?v=41",
     "./soundbank.js": "./soundbank.js?v=51",
     "./sounds.js": "./sounds.js?v=51",
     "./specifications.js": "./specifications.js?v=41",
-    "./stage.js": "./stage.js?v=44",
+    "./spindrift.js": "./spindrift.js?v=52",
+    "./stage.js": "./stage.js?v=52",
     "./stickers.js": "./stickers.js?v=39",
     "./storefront.js": "./storefront.js?v=49",
-    "./surprises.js": "./surprises.js?v=49",
-    "./surroundings.js": "./surroundings.js?v=49",
+    "./surprises.js": "./surprises.js?v=52",
+    "./surroundings.js": "./surroundings.js?v=52",
     "./suspension.js": "./suspension.js?v=47",
-    "./tail.js": "./tail.js?v=39",
-    "./terrain.js": "./terrain.js?v=49",
+    "./tail.js": "./tail.js?v=52",
+    "./terrain-pool.js": "./terrain-pool.js?v=52",
+    "./terrain.js": "./terrain.js?v=52",
     "./thumbsticks.js": "./thumbsticks.js?v=51",
+    "./trials.js": "./trials.js?v=52",
+    "./venues.js": "./venues.js?v=52",
     "./voices.js": "./voices.js?v=42",
     "./weave.js": "./weave.js?v=42",
     "./wild.js": "./wild.js?v=47",
-    "./winter.js": "./winter.js?v=44",
+    "./winter.js": "./winter.js?v=52",
     "./yardkit.js": "./yardkit.js?v=49",
-    "./yardlight.js": "./yardlight.js?v=40"
+    "./yardlight.js": "./yardlight.js?v=52"
   }
 }
 </script>
-<link rel="modulepreload" href="game.js?v=51">
+<link rel="modulepreload" href="game.js?v=52">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
@@ -206,6 +226,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <link rel="stylesheet" href="trials.css?v=51">
 <link rel="stylesheet" href="feats.css?v=51">
 <link rel="stylesheet" href="menu.css?v=51">
+<link rel="stylesheet" href="venues.css?v=52">
 <script src="boot.js?v=51"></script>
 </head>
 <body>
@@ -220,7 +241,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <audio id="backupEngine" preload="auto" playsinline loop src="art/motor.wav"></audio>
 <div id="menu">
 <button id="lastTest" hidden>Senaste test</button>
-<header><h1 class="logo" aria-label="Bre’ställ"><svg viewBox="0 0 751 126" aria-hidden="true"><use href="#word"/></svg></h1><small><span id="tag">Depot Mantorp</span></small></header>
+<header><h1 class="logo" aria-label="Bre’ställ"><svg viewBox="0 0 751 126" aria-hidden="true"><use href="#word"/></svg></h1><small><span id="tag"></span></small><div id="venues" role="group" aria-label="Bana"></div></header>
 <div id="select">
 <div id="card">
 <button id="carName" aria-live="polite" aria-haspopup="dialog" title="Välj bil (G)"><b id="model">Volvo 745 GLE</b></button>
@@ -235,7 +256,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <div id="tune" role="group" aria-label="Trimnivå" title="Byt trimnivå (T)"><button data-trim="0"><span>Original</span></button><button data-trim="3" hidden><span>Diesel</span></button><button data-trim="1"><span>Turbo</span></button><button data-trim="2"><span>Busbygge</span></button><span id="trimName" hidden></span></div>
 <button id="finish" title="Välj lack (F)" aria-label="Välj lack"><span><i id="swatch"></i><span id="paintName">Lack</span></span></button>
 </div>
-<div id="start"><button id="contests" title="Utmaningar (U)"><span>Utmaningar<span id="medals" aria-hidden="true"></span></span></button><button id="go"><span>KÖR</span></button></div>
+<div id="start"><button id="contests" title="Utmaningar (U)"><span><span class="atDepot">Utmaningar</span><span class="atLake">Varvtider</span><span id="medals" aria-hidden="true"></span></span></button><button id="go"><span>KÖR</span></button></div>
 </div>
 <div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> Handbroms</span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>B</kbd> Märken</span><span><kbd>M</kbd> Mätare</span><span><kbd>N</kbd> Musik</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
 <button id="lights" aria-pressed="false" aria-label="Helljus" title="Helljus (H)"><svg viewBox="0 0 24 24"><path d="M11 5q-2 7 0 14C26 19 26 5 11 5Z"/><path class="lower" d="M2 9l5-3m-5 7 5-3m-5 7 5-3m-5 7 5-3"/><path class="upper" d="M2 6h5m-5 4h5m-5 4h5m-5 4h5"/></svg></button>
@@ -257,7 +278,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <div id="vibrationCheck"><span id="vibrationTarget" role="status"></span><button id="tryVibration" aria-label="Prova vibrationer" disabled>Prova</button></div>
 <b>Instrument</b><div class="switch" id="dialView"></div>
 <b>Storlek</b><div class="switch" id="scales"></div>
-<b>Utmaningar</b><div class="switch" id="trialList"></div>
+<b><span class="atDepot">Utmaningar</span><span class="atLake">Varvtider</span></b><div class="switch" id="trialList"></div>
 <b>Märken</b><div class="switch"><button id="albumLink"></button></div>
 <div id="eggs"><b>Påskägg <span id="findCount"></span></b><ul id="finds"></ul></div>
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
@@ -271,7 +292,9 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <p id="chassisData"></p>
 <p>Underlaget avgör hur du får sladd. På blank is räcker en gnutta gas och lite ratt. På packad snö behövs rattutslag och gas. På vägarna, huvudslingan och den mörka asfalten får du dra handbromsen eller kasta bilen från sida till sida innan du gasar.</p>
 <p id="rwdTip">Prova i 30–40 km/h på öppen snö. Sväng in och ge gas. När bakänden går ut, styr emot en kort stund och lätta lite på gasen. Räta upp ratten när bilen börjar följa färdriktningen.</p>
-<p>Gula skyltar på parkeringen visar fyra utmaningar. Kör fram till en så står det högst upp vad du ska göra. Omstart börjar om samma utmaning.</p>
+<p class="atDepot">Gula skyltar på parkeringen visar fyra utmaningar. Kör fram till en så står det högst upp vad du ska göra. Omstart börjar om samma utmaning.</p>
+<p class="atLake">Klockan startar när du kör genom porten vid Opphem. Följ käpparna runt hela sjön, eller ta genvägen efter första kröken och kör runt Stora ön. Vägarna i land räknas också, så länge du passerar de numrerade flaggorna. Omstart ställer bilen vid porten igen.</p>
+<p class="atLake">Där isen är mörk är den blank och hal. Där den är vit ligger det packad snö, och där fäster däcken bäst.</p>
 <p>Du kan också låsa upp märken medan du kör fritt, till exempel genom att sladda en åtta. Tryck på B för att se alla.</p>
 <p>Tryck på C eller på kameraknappen för att byta kamera. Förarplats visar hela instrumentbrädan, Vid rutan ligger närmare vägen.</p>
 <p>Håll fullgas över 3 800 varv/min i minst 0,35 s. Släpp helt och ge fullgas igen efter 0,12–0,32 s för en avgassmäll. Det lilla gula strecket på varvräknaren visar gränsen.</p>
@@ -290,6 +313,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <button id="reset" title="Omstart" aria-label="Omstart"><svg viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 2 8M4 4v6h6"/></svg></button>
 <button id="back" title="Bilval" aria-label="Bilval"><svg viewBox="0 0 24 24"><path d="M3 10l3-6h12l3 6v8H3zM4 10h16M6 14h2m8 0h2M6 18v2m12-2v2"/></svg></button>
 </div>
+<canvas id="lakeMap" aria-hidden="true" hidden></canvas>
 <canvas title="Blinkers på sidorna (Q/E) · byt instrument i mitten (M)" id="dial" role="img" aria-label="Hastighet"></canvas>
 <button id="trial" data-state="near" data-medal="0" title="Försök igen" hidden>
  <svg id="trialIcon" viewBox="0 0 24 24" aria-hidden="true"></svg>
@@ -341,4 +365,4 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js?v=51"></script></body></html>
+<script type="module" src="game.js?v=52"></script></body></html>

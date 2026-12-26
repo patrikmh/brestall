@@ -9,7 +9,7 @@ import {createBodies,shape,turnOf} from './bodies.js'
 const {abs,cos,hypot,max,min,PI,sin}=Math
 const cell=8,key=(i,j)=>i*4096+j
 // What they are made of decides how they sound and what flies off them.
-export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',mirror:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass',bale:'soft',boat:'wood'}
+export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',mirror:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass',bale:'soft',boat:'wood',tent:'soft'}
 // How much of the speed of the car it takes to pull something out of the snow,
 // as the push in newton seconds.
 const roots={sign:620,barrier:90,bin:120,bench:260,table:240,pillar:1500,sandbox:140,shelter:4300,stick:12,bale:700,boat:260}

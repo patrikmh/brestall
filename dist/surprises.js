@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {puppet} from './wild.js'
 import {paint,paints as P} from './yardkit.js'
-import {mooseSpots,goat,angler,gnome,wreck,site,country} from './site.js'
+import {mooseSpots,hares as homes,goat,angler,gnome,wreck,site,country} from './site.js'
 
 // Things that are only there for those who look: a moose in the woods, somebody
 // behind a spruce, a straw goat that does not like sparks. None of them can be
@@ -167,7 +167,7 @@ export function surprises({scene,kit,uniforms,coarse,canvas,at,plan,trees,obstac
 
  // ── The hare, who has better grip than anybody ──
  if(models.hare){
-  const m=puppet({model:models.hare,scene,uniforms,coarse,scale:1.15,streak:240,frosted:0,shadow:[.42,.72],canvas}),homes=[[176,-150,2.4],[214,-150,.5],[20,-262,2.2],[138,-60,1.2],[60,186,2.6],[226,-24,-2.0],[-100,-12,1.4]]
+  const m=puppet({model:models.hare,scene,uniforms,coarse,scale:1.15,streak:240,frosted:0,shadow:[.42,.72],canvas})
   let home=-1,x=0,y=0,z=0,yaw=0,v=0,mode='sit',clock=0,phase=0,away=0,seen=0,zig=0,spin=0
   const put=i=>{home=i;[x,z,yaw]=homes[i];y=ground(x,z)+.04;mode='sit';v=0;m.root.visible=true}
   put(floor(random()*homes.length)%homes.length)

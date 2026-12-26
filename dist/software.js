@@ -1,9 +1,11 @@
-import {site,lampSites,station} from './site.js'
+import {site,lampSites,station,atLake} from './site.js'
 
 // Software path for devices without WebGL2. The snow has the same grid as in
 // the real renderer, with one packed surface sample per pixel. What the plan
 // says about roads and lamps is worked out once into a chart of the site.
 const {abs,min,max,round,floor,atan,atan2,sqrt,exp}=Math
+// Cells to the metre in the chart: the plan of the lake has one, see ammern.js.
+const n=atLake?1:2
 export const span={w:site.w*4,h:site.h*4,x:-site.x0*4,z:-site.z0*4}
 function sat(v){return max(0,min(1,v))}
 function mix(a,b,r){return a+(b-a)*r}
@@ -16,9 +18,9 @@ function snowDepth(input,x,z){
 function rgb(r,g,b){
  return 0xff000000|min(255,max(0,r))|min(255,max(0,g))<<8|min(255,max(0,b))<<16
 }
-// Two cells per metre. Lowest byte: light from the lamps. Next: how much
-// darker a wheel track is. Then whether the plough has been here at all.
-export function siteChart({W,H,ground,across,kind}){
+// Lowest byte: light from the lamps. Next: how much darker a wheel track is.
+// Then whether the plough has been here at all, or on the lake if it is ice.
+export function siteChart({W,H,ground,shore=null,across,kind}){
  const chart=new Uint32Array(W*H),lamps=[...lampSites.map(([x,,z,power])=>power>.9?[x,z,900,1.1]:[x,z,270,.85]),[station.x,station.z,240,.8]]
  for(let k=0;k<W*H;k++){
   let dark=0
@@ -27,12 +29,12 @@ export function siteChart({W,H,ground,across,kind}){
    const off=abs(across[k]),half=kind[k*4+3]/16,mid=kind[k*4+1]>kind[k*4]?off<half*.54?half*.335:half*.755:half*.5
    dark=30*lane*max(0,1-max(0,abs(abs(off-mid)-.79)-.12)/.28)
   }
-  chart[k]=round(dark)<<8|(ground[k]<.4?1:0)<<16
+  chart[k]=round(dark)<<8|(ground[k]<.4||shore?.[k]>0?1:0)<<16
  }
  for(const [x,z,reach,power] of lamps){
-  const r=sqrt(reach),i0=max(0,floor((x-r-site.x0)*2)),i1=min(W-1,floor((x+r-site.x0)*2)),j1=min(H-1,floor((z+r-site.z0)*2))
-  for(let j=max(0,floor((z-r-site.z0)*2));j<=j1;j++)for(let i=i0;i<=i1;i++){
-   const q=max(0,1-((site.x0+i/2-x)**2+(site.z0+j/2-z)**2)/reach),l=min(255,round(q*q*q*power*200)),k=j*W+i
+  const r=sqrt(reach),i0=max(0,floor((x-r-site.x0)*n)),i1=min(W-1,floor((x+r-site.x0)*n)),j1=min(H-1,floor((z+r-site.z0)*n))
+  for(let j=max(0,floor((z-r-site.z0)*n));j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const q=max(0,1-((site.x0+i/n-x)**2+(site.z0+j/n-z)**2)/reach),l=min(255,round(q*q*q*power*200)),k=j*W+i
    if(l>(chart[k]&255))chart[k]=chart[k]&~255|l
   }
  }
@@ -69,7 +71,7 @@ export function softwareFloor(){
   previous=key
   if(stable&&cache){buf.set(cache);return}
   cache=null
-  const wide=site.w*2,tall=site.h*2
+  const wide=site.w*n,tall=site.h*n
   const sky=pixels.sky,raw=texture.image.data,rot=512+atan2(-e[8],e[10])*163
   const light=1-.83*day,rearLight=brake*126+66
   if(sky)for(let i=0;i<W;i++)skyX[i]=(rot+atan((i-W/2)/f)*163)&1023
@@ -93,7 +95,7 @@ export function softwareFloor(){
    for(let i=0;i<W;i++,px+=dx,pz+=dz){
     const a=px-x,b=pz-z,h=a*fx+b*fz,t=abs(a*fz-b*fx)
     // A little noise in the position hides that the chart has square cells.
-    const jag=grain[offset+i]*.045,ci=floor((px+jag-site.x0)*2+.5),cj=floor((pz-jag-site.z0)*2+.5)
+    const jag=grain[offset+i]*.045,ci=floor((px+jag-site.x0)*n+.5),cj=floor((pz-jag-site.z0)*n+.5)
     const spot=ci<0||cj<0||ci>=wide||cj>=tall?0:chart[cj*wide+ci]
     const l=(spot&255)*.005*light
     const de=snowDepth(raw,px,pz)
@@ -102,11 +104,11 @@ export function softwareFloor(){
     if(de<1/24&&spot>>>16){
      const ix=px*4+512,iz=pz*4+512,J=ix|0,K=iz|0,D0=(K&511)*512,D1=((K+1)&511)*512,A=J&511,B=(J+1)&511
      const blend=mix(mix(data[D0+A],data[D0+B],ix-J),mix(data[D1+A],data[D1+B],ix-J),iz-K)
-     s=max(sat((blend-108)/28),de*24)
+     s=max(atLake?0:sat((blend-108)/28),de*24)
     }
     let g=(s*.59+.41)*107+min(de*117,17)-min(19,max(-19,slope*.69))+grain[offset+i]
     g-=spot>>>8&255
-    if(px>-73&&px<74&&pz>-63&&pz<(px<30?-7:-23)){
+    if(!atLake&&px>-73&&px<74&&pz>-63&&pz<(px<30?-7:-23)){
      // Bays in front of the shop.
      const row=abs((px+66)-16*floor((px+66)/16)-8),b=(pz+62)/2.6
      if(row<.055||row<5&&abs(b-round(b))*2.6<.055)g+=32*(1-.83*s)

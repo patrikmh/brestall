@@ -1,5 +1,5 @@
 import {models} from './classics.js'
-import {halls,masts,station,streetLamps} from './site.js'
+import {halls,masts,station,streetLamps,atLake} from './site.js'
 
 // Badges to win while driving about. Nothing has to be started and nothing can
 // be failed: the rules look at how the car moves and at what it comes close to.
@@ -47,7 +47,8 @@ export const featNamed=id=>feats.find(f=>f.id===id)
 export const MEN=20,CROWD=26,PINS=10,CARTS=50,SHELTERS=6,CARS=models.length
 // Where the trees are sold, where they are wanted and where the pumps stand,
 // as centre and half size.
-const depot=halls.depot,sale=[50,-66,5.5,4.6],yard=[180,61,32,25]
+// None of it can be found on the lake.
+const depot=halls.depot,sale=atLake?depot:[50,-66,5.5,4.6],yard=atLake?depot:[180,61,32,25]
 const pumps=[...[-6.6,6.6].map(k=>[station.x,station.z+k,.62,2.1]),...[-3.4,3.4].map(k=>[station.truck[0],station.truck[1]+k,.55,1.3])]
 const lamps=[...masts,...streetLamps]
 const within=([a,b,w,h],x,z)=>abs(x-a)<w&&abs(z-b)<h

@@ -1,4 +1,4 @@
-import {shown} from './trials.js'
+import {shown} from './contests.js'
 
 // The plate at the top of the picture. It names the challenge the car stands
 // in front of, follows an attempt and shows how it went.
@@ -8,6 +8,8 @@ export const icons={
  portar:'<path d="M3.6 6h.1m8 0h.1M12 13h.1m8 0h.1M3.6 20h.1m8 0h.1" stroke-width="3.4"/><path d="M8 22c-1-6 9-5 8-10S6 8 8 2"/>',
  rutan:'<path d="M4 3h10v13H4z" stroke-dasharray="2.6 2.6"/><path d="M9 21c8 1.6 11-3 10.6-9M16.6 14.6l3-3 2.8 3.2"/>',
  fynd:'<path d="M12 21v-6.5M12 14.5c-1.6-1.8-2-3.6-1.7-5.2M12 14.5c1.6-1.8 2-3.6 1.7-5.2M10.3 9.3C6 10.4 2.8 8 2.6 3.4M13.7 9.3c4.3 1.1 7.5-1.3 7.7-5.9M5 8V3.6M8 9.2V4M19 8V3.6M16 9.2V4"/>',
+ runt:'<path d="M3.4 8.6c1-4.8 7.2-6 10.4-3.4 3.4 2.8 7 5.4 6.8 9.8-.2 4-4.6 5.6-7.2 3.2C9.8 15 2.4 14 3.4 8.6z"/><path d="M3 5.4v5.2" stroke-width="3.2"/>',
+ stora:'<ellipse cx="12" cy="12" rx="4" ry="2.4" fill="currentColor"/><path d="M20.4 9.4C19 5.6 15.8 4 12 4c-5 0-9 3.4-9 8s4 8 9 8c4.2 0 7.4-2 8.6-5.4M20.8 4.6v5h-5"/>',
  vallen:'<path d="M3 5c9 0 15.6 6 16 16" stroke-width="3.2" stroke-dasharray="3.4 3.6"/><path d="M3 11c5.6.4 9 3.4 9.8 9M9.6 17.6l3.2 3 2.6-3.4"/>'
 }
 export function scoreboard({get,again}){
@@ -39,7 +41,7 @@ export function scoreboard({get,again}){
   }else if(state==='run'){
    const next=t.medals[v.medal]
    set('trialName','text',t.name);set('trial','medal',v.medal);set('trialScore','text',v.score)
-   set('trialNote','text',t.id==='rutan'?'Handbroms och halvt varv':v.gap!==undefined&&v.gap<9?v.gap<.15?'Bakvagnen i vallen':'Bakvagnen '+v.gap.toFixed(1).replace('.',',')+' m från vallen':next?metals[v.medal+1]+' vid '+next+' '+t.unit:'Guld, fortsätt')
+   set('trialNote','text',v.note??(t.id==='rutan'?'Handbroms och halvt varv':v.gap!==undefined&&v.gap<9?v.gap<.15?'Bakvagnen i vallen':'Bakvagnen '+v.gap.toFixed(1).replace('.',',')+' m från vallen':next?metals[v.medal+1]+' vid '+next+' '+t.unit:'Guld, fortsätt'))
   }else{
    set('trialName','text',v.medal?metals[v.medal]+(v.record?', nytt rekord':''):v.record?'Nytt rekord':t.name)
    set('trial','medal',v.medal);set('trialScore','text',v.text);set('trialNote','text',v.note)

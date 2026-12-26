@@ -1,7 +1,7 @@
 import {specification,crankTorque,charged,trimsOf,DIESEL} from './specifications.js'
 import {classicSpecs} from './classics.js'
 import {nineties} from './nineties.js'
-import {trials} from './trials.js'
+import {trials} from './contests.js'
 
 // What the menu says about the car that stands there, the weather and what is
 // left to win. The buttons themselves belong to game.js and garage.js.

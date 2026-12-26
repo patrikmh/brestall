@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {snowRadiance} from './snowlight.js'
 import {airDepth,overlay} from './air.js'
+import {atLake} from './site.js'
 
 // Snow that the wind lifts: long, low ribbons that chase each other over the
 // ground around the car, gusts that blow off roofs and banks, and warm air
@@ -11,8 +12,8 @@ export function windSheets({scene,depth},light,firn,field,coarse){
  const random=()=>(state=(1664525*state+1013904223)>>>0)/4294967296
  // x, z, phase and kind: 0–1 ribbon, 1–2 heat, 2–3 gust off the roof, 3–4 a
  // curtain of snow that a storm drags through the air.
- for(const [x,z] of [[-8,-82],[-5,-82],[14,-81.4],[30.5,-81],[33.4,-81],[46,-81.6],[48.6,-81.6],[66,-84]])for(let k=0;k<7;k++)seeds.push(x,z,(k+random()*.81)/7,1+random()*.99)
- for(let i=0;i<(coarse?16:30);i++)seeds.push(-15+88*random(),-75.6,random(),2+random()*.99)
+ if(!atLake)for(const [x,z] of [[-8,-82],[-5,-82],[14,-81.4],[30.5,-81],[33.4,-81],[46,-81.6],[48.6,-81.6],[66,-84]])for(let k=0;k<7;k++)seeds.push(x,z,(k+random()*.81)/7,1+random()*.99)
+ if(!atLake)for(let i=0;i<(coarse?16:30);i++)seeds.push(-15+88*random(),-75.6,random(),2+random()*.99)
  for(let i=0;i<(coarse?90:170);i++)seeds.push(random()*130,random()*130,random(),random()*.96)
  for(let i=0;i<(coarse?22:40);i++)seeds.push(random()*90,random()*90,random(),3+random()*.96)
  const plane=new T.PlaneGeometry(1,1),geo=new T.InstancedBufferGeometry()

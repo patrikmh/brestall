@@ -13,25 +13,25 @@ import {CAST} from './yardlight.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {parts} from './parts.js'
-import {halls,site,poles} from './site.js'
+import {halls,site,poles,atLake} from './site.js'
+import {lakeside} from './lakeside.js'
 
 // Puts the whole place together and keeps the moving bits moving.
 const {PI,hypot,max}=Math
 export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,trees,surface}){
  const kit=createKit({scene,uniforms,textures,coarse,anisotropy:coarse?4:8}),rooms=createRooms({scene,uniforms,textures,coarse})
- storefront({kit,rooms,coarse})
+ if(!atLake)storefront({kit,rooms,coarse})
  const {cloth,swap,cart,far}=props({kit,rooms,scene,coarse,at})
- fuelstation({kit,rooms,coarse,at})
- surroundings({kit,rooms,coarse,at,plan})
+ if(!atLake){fuelstation({kit,rooms,coarse,at});surroundings({kit,rooms,coarse,at,plan})}
  outskirts({kit,coarse,at,plan})
- const course=courses({kit,at})
- power(kit,coarse)
+ const shore=atLake?lakeside({kit,rooms,coarse,at,plan}):null,course=shore?.course??courses({kit,at})
+ if(!atLake)power(kit,coarse)
  kit.scars=scarArt(kit)
  kit.flush();rooms.flush()
  // A few Christmas trees are left in front of the shop.
- const sale=[[47.0,-73.5,1.7,0],[47.7,-73.2,1.45,0],[48.45,-73.45,1.9,0],[49.1,-73.05,1.35,0],[51.6,-73.3,1.75,0],[52.3,-73.1,1.5,0]].map(t=>[...t,false,.2])
+ const sale=atLake?[]:[[47.0,-73.5,1.7,0],[47.7,-73.2,1.45,0],[48.45,-73.45,1.9,0],[49.1,-73.05,1.35,0],[51.6,-73.3,1.75,0],[52.3,-73.1,1.5,0]].map(t=>[...t,false,.2])
  const woods=forest({R,scene,uniforms,trees:[...trees,...sale],at,coarse})
- machinery()
+ if(!atLake)machinery()
  flags()
  // Poles and wires that follow the big road.
  function power(kit){
@@ -105,5 +105,5 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  }
  // While shadows are traced nothing may be hidden.
  function show(on){kit.show(on);if(on)for(const s of swap){for(const m of s.near)m.visible=true;s.rough.visible=false}}
- return {kit,update,show,middle,course,woods,cart,far,cloth,rooms}
+ return {kit,update,show,middle,course,woods,cart,far,cloth,rooms,breathe:shore?.breathe}
 }

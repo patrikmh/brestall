@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {siteGLSL,masts,doorways,station} from './site.js'
+import {siteGLSL,masts,doorways,station,atLake} from './site.js'
 import {skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {creaseGLSL} from './lacquer.js'
@@ -22,7 +22,7 @@ vec3 yardLights(vec3 at,vec3 ray){
  float front=(-74.5-at.z)/min(-.0001,ray.z);
  vec2 hit=at.xy+ray.xy*front;
  vec3 sum=vec3(0.);
- if(front>0.&&ray.z<-.08){
+ if(${atLake?'false&&':''}front>0.&&ray.z<-.08){
   float shop=inside(hit,vec2(29.5,2.2),vec2(24.5,1.75),.16)+inside(hit,vec2(70.4,2.2),vec2(4.8,1.75),.16);
   float doors=inside(hit,vec2(${number(doorways[0])},2.4),vec2(3.1,2.3),.2)+inside(hit,vec2(${number(doorways[1])},2.4),vec2(3.1,2.3),.2);
   float towers=inside(hit,vec2(${number(doorways[0])},5.7),vec2(5.4,5.6),.2)+inside(hit,vec2(${number(doorways[1])},5.3),vec2(5.1,5.2),.2);
@@ -93,12 +93,12 @@ vec3 lightOn(vec3 w,vec3 n,float open){
  vec3 snow=lampTint*yard.r+shopTint*yard.g+coldTint*yard.b;
  // Low light from the windows of the shop.
  vec3 front=vec3(clamp(w.x,4.,68.),2.,-74.7)-w;float away=dot(front,front);
- vec3 shop=shopTint*step(-74.,w.z)*max(0.,dot(n,front*inversesqrt(away))+.1)*.72/(1.+.016*away);
+ vec3 shop=${atLake?'0.*':''}shopTint*step(-74.,w.z)*max(0.,dot(n,front*inversesqrt(away))+.1)*.72/(1.+.016*away);
  return (skyLight(n)*skyGain+snow*max(0.,.42-.42*n.y)*.75+shop)*open+lampsOn(w,n)*(.35+.65*open)+(headlamps(w,n,.04,day)+taillamps(w,n,day)+blaze(w,n))*(.5+.5*open);
 }
 // What sends light back the way it came shines at the driver.
 float returned(vec3 w,vec3 n,vec3 v){
- vec3 toCar=normalize(vec3(pos.x,.75,pos.y)-w);vec2 off=w.xz-pos;float away=length(off);
+ vec3 toCar=normalize(vec3(pos.x,.75${atLake?'+lie.z':''},pos.y)-w);vec2 off=w.xz-pos;float away=length(off);
  return smoothstep(.80,.995,dot(toCar,v))*smoothstep(.0,.35,dot(n,toCar))*smoothstep(.55,.9,dot(off/max(.01,away),dir))*(.95+4.1*mainBeam)*(1.-.85*day)/(1.+away*away*.0011);
 }
 `

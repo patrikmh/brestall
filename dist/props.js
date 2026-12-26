@@ -3,14 +3,16 @@ import {paint,paints as P} from './yardkit.js'
 import {makeMedallion} from './badges.js'
 import {cityGross} from './retail.js'
 import {sibylla,meal,freight,trolleySign,pennants} from './delivery.js'
-import {masts,streetLamps,shelters,planters,hedges,flagpoles,trucks,halls} from './site.js'
+import {lakePennants} from './lakeside.js'
+import {masts,streetLamps,shelters,planters,hedges,flagpoles,trucks,halls,atLake,upon} from './site.js'
 
 // What stands on the car park: lamps, trolley shelters, planters, flags,
 // artics and the grill. at(x,z) gives the height of the snow.
 const {sin,cos,PI,max,min,abs,floor}=Math
 export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  let k=8123;const rand=()=>((k=(k*9301+49297)%233280)/233280)
- const parking=(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1a63ad');g.addColorStop(1,'#0d3f85');c.fillStyle='#eef2f2';c.fillRect(0,0,w,h);c.fillStyle=g;c.fillRect(9,9,w-18,h-18);c.font='900 268px Arial';c.fillStyle='#fbfdff';c.textAlign='center';c.fillText('P',w/2+3,h/2+96)}
+ // On the lake a chequered plate takes the place of the parking sign.
+ const parking=atLake?(c,w,h)=>{c.fillStyle='#f4f5f3';c.fillRect(0,0,w,h);c.fillStyle='#14171d';const q=w/6;for(let j=0;j<h/q;j++)for(let i=j%2;i<6;i+=2)c.fillRect(i*q,j*q,q,q)}:(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1a63ad');g.addColorStop(1,'#0d3f85');c.fillStyle='#eef2f2';c.fillRect(0,0,w,h);c.fillStyle=g;c.fillRect(9,9,w-18,h-18);c.font='900 268px Arial';c.fillStyle='#fbfdff';c.textAlign='center';c.fillText('P',w/2+3,h/2+96)}
  // ── High masts with four floodlights ──
  masts.forEach(([x,z],i)=>kit.at(x,0,z).pliant({id:'mast'},m=>{
   const f=m.at(0,0,0).fine()
@@ -38,7 +40,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   p.tube([[0,7.7,0],[0,8.05,.12],[0,8.16,.55],[0,8.17,1.15]],.034,P.zinc,{n:7})
   p.box(0,8.15,1.42,.27,.13,.66,P.dull,{r:.04});p.box(0,8.075,1.45,.21,.03,.5,P.lamp,{r:0});p.cap(0,8.2,1.42,.26,.62,.09,{nx:4,nz:7,over:.02})
  })
- kit.lampPosts=kit.repeat(post,streetLamps.map(([x,z,u,v])=>[x,at(x,z)*.3,z,Math.atan2(u,v)]))
+ kit.lampPosts=kit.repeat(post,streetLamps.map(([x,z,u,v])=>[x,upon(at,x,z,.3),z,Math.atan2(u,v)]))
  // ── Trolleys ──
  const wire=paint(0xd3d9dd,.3,.55,'steel'),mark=paint(0x154d92,.4),grip=paint(0xffcd21,.42),seat=paint(0x164987,.5,0,'plastic')
  const plate=kit.ink(384,98,cityGross)
@@ -135,9 +137,9 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   rows(x,z,list,white)
  })
  // A few have been left where the shopping ended.
- for(const [x,z,a] of [[9.6,-70.8,1.2],[33.6,-71,.1],[66.4,-70.9,-1.1],[-12,-70.6,2.2],[71.3,-24.6,.9],[-58.6,13.4,2.6]])loose.push([x,z>-69?at(x,z)*.6:.155,z,a,1,z>-69?.06:0])
- rows(0,-40,loose,loose.filter((_,i)=>i>2));swap.at(-1).wide=60
- const snowy=kit.repeat(hats,pairs,{fine:true,cast:false});pairs.forEach((p,i)=>p.copies.push({mesh:snowy,i}))
+ if(!atLake)for(const [x,z,a] of [[9.6,-70.8,1.2],[33.6,-71,.1],[66.4,-70.9,-1.1],[-12,-70.6,2.2],[71.3,-24.6,.9],[-58.6,13.4,2.6]])loose.push([x,z>-69?at(x,z)*.6:.155,z,a,1,z>-69?.06:0])
+ if(loose.length){rows(0,-40,loose,loose.filter((_,i)=>i>2));swap.at(-1).wide=60}
+ const snowy=pairs.length?kit.repeat(hats,pairs,{fine:true,cast:false}):null;pairs.forEach((p,i)=>p.copies.push({mesh:snowy,i}))
  // A trolley that is knocked loose leaves its row and gets a whole one of its
  // own, whatever it looked like among the others.
  for(const p of carts)kit.things.push({kind:'cart',x:p[0],y:p[1],z:p[2],yaw:p[3]??0,copies:p.copies,stand:p.group,mass:26,hold:.2,metal:1,grip:.4,round:.42,boxes:[[0,.68,0,.24,.19,.42],[0,.1,0,.26,.1,.36],[0,1.0,.52,.25,.03,.03]],middle:[0,.52,.02]})
@@ -307,7 +309,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   for(const s of [-1,1])g.box(s*1.02,.5,l-.25,.4,.56,.012,P.rubber)
  }
  trucks.forEach(([x,z,l,,type],i)=>{
-  const g=kit.at(x,at(x,z)*.4-.02,z,.012*(i%3-1)),load=freight[i],hex=load.cab
+  const g=kit.at(x,upon(at,x,z,.4)-.02,z,.012*(i%3-1)),load=freight[i],hex=load.cab
   if(type==='rigid'){cab(g.at(0,0,-l+2.47),hex,i);trailer(g.at(0,0,1.25),l-1.3,'box',load);return}
   cab(g.at(0,0,-l+2.5),hex,i)
   if(type==='double'){trailer(g.at(0,0,-l+7.2),3.95,'curtain',load);g.box(0,.8,-l+11.8,.16,.12,2,P.iron);trailer(g.at(0,0,l-6.1),6,'curtain',load)}
@@ -321,7 +323,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   p.bar([.042,1.3,.03],[.03,10.5,.02],.0045,P.white,4);p.box(.05,1.35,.03,.03,.17,.03,P.zinc);p.bar([0,10.28,0],[1.52,10.28,0],.015,P.zinc,6);p.cyl(0,6.15,0,.075,.05,P.zinc,{n:10})
  })
  kit.flagPosts=kit.repeat(pole,flagpoles.map(([x,z])=>[x,at(x,z)*.2,z,-.5]))
- const sheetArt=pennants.map(draw=>kit.ink(192,512,draw))
+ const sheetArt=(atLake?lakePennants:pennants).map(draw=>kit.ink(192,512,draw))
  const cloth=new T.InstancedBufferGeometry,plane=new T.PlaneGeometry(1.46,3.7,coarse?8:14,coarse?12:26)
  cloth.index=plane.index;cloth.setAttribute('position',plane.attributes.position);cloth.setAttribute('uv',plane.attributes.uv);cloth.instanceCount=flagpoles.length
  cloth.setAttribute('spot',new T.InstancedBufferAttribute(new Float32Array(flagpoles.flatMap(([x,z],i)=>[x,at(x,z)*.2,z,i*1.7])),4))

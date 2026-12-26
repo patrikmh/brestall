@@ -32,7 +32,9 @@ export function makeLampRig(){
  const bulbs=Array.from({length:8},()=>new Vector3())
  const lampFront={value:new Vector3()},carFoot={value:new Vector3()}
  const br={value:0},rv={value:0},flash={value:0},indicatorRGB={value:new Vector3()}
- const uniforms={rearBulbs:{value:bulbs},lampFront,carFoot,br,rv,flash,indicatorRGB}
+ // Slope of the ground along x and z, and how high up the car stands on it.
+ const lie={value:new Vector3()}
+ const uniforms={rearBulbs:{value:bulbs},lampFront,carFoot,br,rv,flash,indicatorRGB,lie}
  function reset(){
   br.value=rv.value=flash.value=0
  }
@@ -66,7 +68,7 @@ export function makeLampRig(){
    const sprite=(group===0?tails:group===1?r.stops:group===2?r.backs:r.turns)[side]
    const b=bulbs[i].copy(sprite.position).multiply(body.scale).applyQuaternion(body.quaternion).add(body.position)
    const dx=b.x*cs+b.z*sn,dz=b.z*cs-b.x*sn
-   b.x=x+dx;b.z=z+dz
+   b.x=x+dx;b.z=z+dz;b.y+=lie.value.z+lie.value.x*dx+lie.value.y*dz
    // Fade additive halos when the camera travels past the wing. Keep
    // illuminating the ground even when the lens itself is out of sight.
    const u=cam.x-b.x,w=cam.z-b.z

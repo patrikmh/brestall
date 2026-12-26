@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
 import {hazeGLSL,skyLightGLSL} from './daylight.js'
-import {siteGLSL,lampSites,lampSitesGLSL,shelters,doorways,station,countryGLSL} from './site.js'
+import {site,siteGLSL,lampSites,lampSitesGLSL,stops,doorways,station,countryGLSL,atLake} from './site.js'
 import {noiseGLSL} from './snowtex.js'
 import {groundVertex} from './groundmesh.js'
 import {trackGLSL} from './tracks.js'
@@ -70,7 +70,7 @@ float glint(vec2 p,vec3 h,float pixel){
 export const carLightGLSL=`
 // alive: which lamps still work, front right and left, rear right and left.
 uniform vec2 pos,dir;uniform float mainBeam,rv,br,flash;uniform vec4 flame,alive,bonfire;
-uniform vec3 lampFront,rearBulbs[8],indicatorRGB;
+uniform vec3 lampFront,rearBulbs[8],indicatorRGB;${atLake?'uniform vec3 lie;':''}
 const vec3 ruby=vec3(1.,.026,.009),ivory=vec3(1.,.839,.629);
 // Something large that burns out in the field. Below zero it is a lantern,
 // which only reaches the snow close by.
@@ -86,7 +86,7 @@ vec3 headlamps(vec3 w,vec3 n,float soft,float day){
  // Nothing is lit behind the car or far out to the sides.
  if(ahead<.05||ahead>95.||abs(side)>lampFront.x+ahead*1.7)return vec3(0.);
  // Seen from far away the two lamps are one.
- float drop=w.y-lampFront.y,sum=0.,apart=ahead>30.?0.:lampFront.x;
+ float drop=w.y-lampFront.y${atLake?'-lie.z-dot(q,lie.xy)':''},sum=0.,apart=ahead>30.?0.:lampFront.x;
  for(int i=0;i<2;i++){
   if(i==1&&apart==0.){sum*=alive.x+alive.y;break;}
   float works=apart==0.?1.:i==0?alive.x:alive.y;if(works==0.)continue;
@@ -172,6 +172,10 @@ vec2 smoothSlope(vec2 uv){
  return vec2(x,y)*k*4.;
 }`
 
+// The relief of the lake holds whole hills. How much the plough and the frost
+// have piled up on top of them is told by its last channel instead.
+const lumpy=atLake?'smoothstep(0.,.5,land.w)':'min(1.,land.x*2.)',piled=atLake?'land.w*.3':'land.x'
+const middle=[site.x0+site.w/2,site.z0+site.h/2],half=[site.w/2,site.h/2]
 const points=rows=>`vec2[${rows.length}](${rows.map(([x,z])=>`vec2(${x.toFixed(1)},${z.toFixed(1)})`).join()})`
 // The lamps of the place as every shader sees them. One that is broken has no
 // strength, see ruin.js.
@@ -189,7 +193,7 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
    vec3 g=latticePoint();float rough=max(0.,log2(g.y*3.));
    vec4 land=textureLod(relief,siteUV(g.xz),rough);
    float h=.714*(g.y<.6?smoothDepth(fieldUV(g.xz)):texture2D(depthField,fieldUV(g.xz)).r)+land.x;
-   if(land.w>.02&&g.y<1.1)h+=(textureLod(mixed,g.xz/8.,2.6+rough).a-.36)*.46*land.w*min(1.,land.x*2.);
+   if(land.w>.02&&g.y<1.1)h+=(textureLod(mixed,g.xz/8.,2.6+rough).a-.36)*.46*land.w*${lumpy};
    h+=country(g.xz);
    v=vec3(g.x,h,g.z);lean=lampLean(v).xyz;
    gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
@@ -236,14 +240,14 @@ void main(){
  #endif
  vec4 land=texture2D(relief,plot);tilt+=land.yz;
  // Beyond the map only the hills give the snow its shape.
- vec2 rim_=abs(p-vec2(88.,-32.))-vec2(232.,280.);float abroad=smoothstep(-7.,0.,max(rim_.x,rim_.y));
+ vec2 rim_=abs(p-vec2(${middle.map(v=>v+'.').join()}))-vec2(${half.map(v=>v+'.').join()});float abroad=smoothstep(-7.,0.,max(rim_.x,rim_.y));
  if(abroad>0.){land.w*=1.-abroad;float e=country(p);tilt+=vec2(country(p+vec2(1.5,0.))-e,country(p+vec2(0.,1.5))-e)/1.5;}
- float bank=smoothstep(.03,.2,land.x),slabs=0.;
+ float bank=${atLake?'smoothstep(.12,.5,land.w)':'smoothstep(.03,.2,land.x)'},slabs=0.;
  if(land.w>.02){
   // Blocks that the plough has thrown up, with their own hard edges. On a
   // steep side the pattern is laid on from the side, or it would be stretched.
   vec3 along_=dFdx(v),down_=dFdy(v),up=normalize(vec3(-tilt.x,1.,-tilt.y)),share=up*up,g=vec3(0.);
-  float thin=min(length(along_),length(down_)),e=.022+thin*.7,k=.46*land.w*min(1.,land.x*2.)*(1.-smoothstep(.1,.5,thin));
+  float thin=min(length(along_),length(down_)),e=.022+thin*.7,k=.46*land.w*${lumpy}*(1.-smoothstep(.1,.5,thin));
   share*=share;share/=share.x+share.y+share.z;along_/=8.;down_/=8.;
   #define BLOCKS(at,ax,share_) if(share_>.04){float h=textureGrad(mixed,(at)/8.,along_.ax,down_.ax).a;slabs+=share_*h;g.ax+=share_*(vec2(textureGrad(mixed,(at+vec2(e,0.))/8.,along_.ax,down_.ax).a,textureGrad(mixed,(at+vec2(0.,e))/8.,along_.ax,down_.ax).a)-h)/e;}
   BLOCKS(p,xz,share.y)
@@ -261,7 +265,7 @@ void main(){
  vec4 cross_=texture2D(driftMap,mat2(.36,.933,-.933,.36)*q/4.7+.31);
  #endif
  // Crumbs along every edge hide that the snow is kept in squares.
- float depth=.714*texture2D(depthField,at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/SITE.zw).r,low=depth+land.x;
+ float depth=.714*texture2D(depthField,at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/SITE.zw).r,low=depth+${piled};
  float lanes=max(way.r,way.g),inLot=(1.-smoothstep(-4.,-1.5,plan.x))*(1.-lanes);
  #ifndef COARSE
  {vec2 e=vec2(.07,0.);
@@ -375,7 +379,7 @@ void main(){
  if(trail>.01){
   // Snow that tractors and dog walkers have trodden into a track.
   float r=abs(abs(plan.z)-.74);
-  packedSnow=max(packedSnow,trail*(.45+.4*(1.-smoothstep(.12,.34,r))));dirt=max(dirt,trail*.1*(1.-smoothstep(.1,.4,r)));
+  packedSnow=max(packedSnow,trail*(.45+.4*(1.-smoothstep(.12,.34,r))));dirt=max(dirt,trail*.1*(1.-smoothstep(.1,.4,r)));${atLake?'\n  // Round the lake these are proper roads, with snow driven hard on them.\n  s=max(s,trail*.97);':''}
  }
  vec2 deck=abs(p-vec2(${station.x.toFixed(1)},${station.z.toFixed(1)}));
  if(deck.x<9.&&deck.y<15.){
@@ -388,7 +392,7 @@ void main(){
   slab*=1.-.6*(1.-smoothstep(.008,.02+pixel,min(joint.x,joint.y)));
  }
  // Bays in front of the shop and long ones for the artics.
- if(p.x>-73.&&p.x<74.&&p.y>-63.&&p.y<104.){
+ if(${atLake?'false&&':''}p.x>-73.&&p.x<74.&&p.y>-63.&&p.y<104.){
   float row=abs(mod(p.x+66.,16.)-8.),line=9.;
   if(p.y<(p.x<30.?-7.:-23.))line=min(max(abs(fract((p.y+62.)/2.6+.5)-.5)*2.6-.05,row-5.),row-.05);
   else if(p.y>72.&&p.y<101.)line=max(abs(fract(p.x/4.6+.5)-.5)*4.6-.06,abs(p.y-86.5)-13.);
@@ -396,8 +400,8 @@ void main(){
  }
  // Where people walk between the cars, the trolleys and the doors.
  float hut=9.,door=length(vec2(min(abs(p.x-(${doorways[0].toFixed(1)})),abs(p.x-(${doorways[1].toFixed(1)})))*.8,max(0.,p.y+71.)*.42));
- vec2 stops[${shelters.length}]=${points(shelters)};
- for(int i=0;i<${shelters.length};i++)hut=min(hut,length(max(abs(p-stops[i])-vec2(2.1,.9),vec2(0.))));
+ vec2 stops[${stops.length}]=${points(stops)};
+ for(int i=0;i<${stops.length};i++)hut=min(hut,length(max(abs(p-stops[i])-vec2(2.1,.9),vec2(0.))));
  float trod=clamp(exp(-hut*.5)+(1.-smoothstep(2.,6.5,door)),0.,1.)*(1.-bank)*(1.-lanes);
  vec2 atBoot=mat2(.6,.8,-.8,.6)*p/2.2;vec4 boot=vec4(.5);
  if(middle>0.&&(s<.995||trod+packedSnow>.02))boot=texture2D(dents,atBoot);
@@ -479,8 +483,8 @@ void main(){
  vec3 lampTo=normalize(lean);
  float lampFace=max(0.,(dot(N,lampTo)+.16*s+.02)/(lampTo.y+.16*s+.02));
  vec3 lamps=lampTint*fixed_.r*min(lampFace,2.6);
- vec3 shopTo=normalize(vec3(0.,3.4,-max(1.2,p.y+73.4)));
- float shopFace=mix(1.,max(0.,(dot(N,shopTo)+.2)/(shopTo.y+.2)),1.-smoothstep(-56.,-45.,p.y));
+${atLake?' float shopFace=max(0.,(N.y+.4)/1.4);':` vec3 shopTo=normalize(vec3(0.,3.4,-max(1.2,p.y+73.4)));
+ float shopFace=mix(1.,max(0.,(dot(N,shopTo)+.2)/(shopTo.y+.2)),1.-smoothstep(-56.,-45.,p.y));`}
  lamps+=shopTint*fixed_.g*min(shopFace,2.2)+coldTint*fixed_.b;
 
  // ── The car ──
@@ -543,7 +547,7 @@ void main(){
   if(sunlit*keyTint.g>.01)fleck+=keyTint*sunlit*glint(p,normalize(V+toKey+vec3(0.,.001,0.)),pixel)*5.5;
   if(fixed_.r*seen>.02)fleck+=lampTint*fixed_.r*seen*seen*glint(p+3.7,normalize(V+lampTo),pixel)*3.;
   float ahead=z+lampFront.z;
-  if(ahead>0.&&ahead<26.&&beams.g>.01)fleck+=beams*glint(p+9.1,normalize(V+normalize(vec3(pos.x,.7,pos.y)-v)),pixel)*9.;
+  if(ahead>0.&&ahead<26.&&beams.g>.01)fleck+=beams*glint(p+9.1,normalize(V+normalize(vec3(pos.x,.7${atLake?'+lie.z':''},pos.y)-v)),pixel)*9.;
   // Brake or reverse on granular snow. Use the closest active lens
   // for the half vector so the glints follow a turn on the correct side.
   if(z< -2.&&z> -6.&&x<3.&&(br+rv+abs(flash))>.01&&beams.r>.04){

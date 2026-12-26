@@ -7,10 +7,11 @@ const {abs,atan2,cos,floor,hypot,max,min,PI,sign,sin}=Math
 const wrap=a=>atan2(sin(a),cos(a))
 export const SLIDE=.19 // About eleven degrees of slip counts as a slide.
 
-const post=masts.find(([x,z])=>!x&&z===34)
+// On the lake there is neither a lamp post nor a bend like these, and no challenges.
+const post=masts.find(([x,z])=>!x&&z===34)??[0,0]
 const box={x:35.2,z:-24,way:.16,wide:3.7,long:6.9,run:27}
 const gates=[56,33,10,-13,-36].map((z,i)=>({x:-32+(i%2?3.4:-3.4),z,wide:6.4}))
-const bend=lines.find(l=>l.kind==='street'&&l.line[0][0]===59&&l.line[0][1]===60).line
+const bend=(lines.find(l=>l.kind==='street'&&l.line[0][0]===59&&l.line[0][1]===60)??lines[0]).line
 // medals: what it takes for bronze, silver and gold. at: where the car is put
 // when the challenge is picked from the menu or tried again. signs: position
 // and heading, where zero faces south.

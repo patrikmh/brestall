@@ -1,7 +1,8 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
 import {noiseGLSL} from './snowtex.js'
-import {site,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges} from './site.js'
+import {site,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges,atLake} from './site.js'
+import {lakeSurface,landTexture} from './lakeland.js'
 
 // The snow that the car cannot drive over: the bank where the track ends, heaps
 // that the plough has pushed together, collars around masts and drifts along
@@ -24,7 +25,7 @@ float heap(vec2 p,vec2 c,vec2 r,float h){
  vec2 q=(p-c)/r;float d=length(q)+.34*(noise(p*.42+c)-.5)+.17*(noise(p*1.05+c.yx)-.5);
  return h*pow(max(0.,1.-d*d),.74);
 }
-vec2 surface(vec2 p){
+${atLake?lakeSurface:`vec2 surface(vec2 p){
  vec4 map=texture2D(plan,planUV(p));
  float e=map.y,h=0.,dirt=0.;
  float slow=noise(p*.031),mid=noise(p*.17),edge=fbm(p*.7,ivec2(0),2)-.5;
@@ -71,15 +72,15 @@ vec2 surface(vec2 p){
   h=max(h,max(heap(p,vec2(x-6.6,-71.4),vec2(1.9,1.),.72),heap(p,vec2(x+6.8,-71.5),vec2(1.6,.95),.58)));
  }
  return vec2(h,dirt);
-}`
+}`}`
 
 // The plan as textures. First distances: to ploughed ground, to the end of the
-// track, across the nearest road and along it. Then the kind of road, as
+// track, or on the lake to the shore, across the nearest road and along it. Then the kind of road, as
 // weights for street, main road and trail, and half its width.
 export function planTextures(plan){
- const {W,H,ground,edge,across,along,kind}=plan,data=new Uint16Array(W*H*4)
+ const {W,H,ground,edge,shore=edge,across,along,kind}=plan,data=new Uint16Array(W*H*4)
  const half=T.DataUtils.toHalfFloat
- for(let k=0;k<W*H;k++){data[k*4]=half(ground[k]);data[k*4+1]=half(edge[k]);data[k*4+2]=half(across[k]);data[k*4+3]=half(along[k])}
+ for(let k=0;k<W*H;k++){data[k*4]=half(ground[k]);data[k*4+1]=half(shore[k]);data[k*4+2]=half(across[k]);data[k*4+3]=half(along[k])}
  const make=(d,type)=>Object.assign(new T.DataTexture(d,W,H,T.RGBAFormat,type),{minFilter:T.LinearFilter,magFilter:T.LinearFilter,needsUpdate:true})
  const map=make(data,T.HalfFloatType)
  return {map,kind:make(kind,T.UnsignedByteType),
@@ -88,18 +89,20 @@ export function planTextures(plan){
   lay(footing){for(let k=0;k<W*H;k++)data[k*4+1]=half(footing.map[k]);map.needsUpdate=true}}
 }
 
-export function makeTerrain(R,coarse,plan){
- const W=coarse?site.w*2:site.w*3,H=W*site.h/site.w,dx=site.w/W,dz=site.h/H
+export function makeTerrain(R,coarse,plan,survey){
+ const W=coarse||atLake?site.w*2:site.w*3,H=W*site.h/site.w,dx=site.w/W,dz=site.h/H
  const flat={depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}'}
  const raw=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:false})
  const out=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:coarse?2:4})
  const draw=new T.ShaderMaterial({...flat,uniforms:{plan:{value:plan}},fragmentShader:`varying vec2 vUV;${shape}
   void main(){gl_FragColor=vec4(surface(vUV*SITE.zw+SITE.xy),0.,1.);}`})
- const slope=new T.ShaderMaterial({...flat,uniforms:{raw:{value:raw.texture}},fragmentShader:`varying vec2 vUV;uniform sampler2D raw;
+ // Hills have their own slopes, since steps in the height would show.
+ const land=atLake?landTexture(survey):null
+ const slope=new T.ShaderMaterial({...flat,uniforms:{raw:{value:raw.texture},land:{value:land}},fragmentShader:`varying vec2 vUV;uniform sampler2D raw${atLake?',land':''};
   void main(){
    vec2 e=vec2(${(1/W).toFixed(8)},${(1/H).toFixed(8)});vec4 c=texture2D(raw,vUV);
    gl_FragColor=vec4(c.r,(texture2D(raw,vUV+vec2(e.x,0.)).r-texture2D(raw,vUV-vec2(e.x,0.)).r)/${(2*dx).toFixed(6)},
-    (texture2D(raw,vUV+vec2(0.,e.y)).r-texture2D(raw,vUV-vec2(0.,e.y)).r)/${(2*dz).toFixed(6)},c.g);
+    (texture2D(raw,vUV+vec2(0.,e.y)).r-texture2D(raw,vUV-vec2(0.,e.y)).r)/${(2*dz).toFixed(6)},c.g);${atLake?'\n   gl_FragColor.xyz+=texture2D(land,vUV+vec2('+(.5/site.w).toFixed(8)+','+(.5/site.h).toFixed(8)+')).xyz;':''}
   }`})
  pass(R,draw,raw);pass(R,slope,out)
  // Heights for the few things that are placed on the banks from JavaScript.

@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 import {pass} from './film.js'
 import {airDepth,overlay} from './air.js'
 import {snowRadiance,cloudLight,crumbVertex,crumbFragment} from './snowlight.js'
-import {masts} from './site.js'
+import {masts,atLake} from './site.js'
 
 const {min,max,cos,sin,sqrt,abs,hypot,exp}=Math
 const lerp=(x,y,t)=>x+(y-x)*t
@@ -73,7 +73,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     // With the way to the masts goes how much the cloud gives way for the car,
     // and with the way to the lamps of the car how far away the car is.
     lampWay=vec4(LOCAL(lampsFrom),fire>.5?0.:vapour>.5?.55+.17*soot:.88);
-    beamWay=vec4(LOCAL(beamsFrom),-(viewMatrix*vec4(center.x,.874,center.y,1.)).z);
+    beamWay=vec4(LOCAL(beamsFrom),-(viewMatrix*vec4(center.x,.874${atLake?'+lie.z':''},center.y,1.)).z);
     // Close to the ground there is more snow smoke above, and less light.
     float open=mix(.60+.26*day,1.12,smoothstep(0.,2.,q.y-floor_))*(.94+.12*fract(own*17.));
     skyA.rgb*=open;skyB.rgb*=open;skyC.rgb*=open;skyD*=open;skyE*=open;skyF*=open;

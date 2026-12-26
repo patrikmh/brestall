@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
-import {site,siteGLSL,masts,streetLamps,station,shelters,doorways} from './site.js'
+import {site,siteGLSL,masts,streetLamps,station,shelters,doorways,atLake,lampSites} from './site.js'
+import {lanterns} from './ammern.js'
 
 // Light that stands still. Every mast, canopy lamp and patch of open sky is
 // traced once against the real buildings, carts and parked cars and stored in
@@ -29,6 +30,12 @@ for(const at of canopyBars)sites.push({at,power:.36,kind:1,channel:1})
 for(const at of dockLamps)sites.push({at,power:.95,kind:0,channel:1})
 for(const at of wallLamps)sites.push({at,power:.6,kind:0,channel:1})
 
+// On the lake there are fewer lamps, but they stand at different heights.
+const lakeSites=()=>[
+ ...masts.flatMap(([x,z])=>Array.from({length:4},(_,k)=>({at:[x+1.06*sin(k*PI/2),15.5,z+1.06*cos(k*PI/2)],power:.27,kind:0,channel:0,near:.35,far:66,cast:true}))),
+ ...lampSites.slice(masts.length).map(([x,y,z])=>({at:[x,y,z],power:.8,kind:0,channel:0,near:.3,far:33,cast:true})),
+ ...lanterns().map(([x,y,z,power,kind])=>({at:[x,y,z],power,kind,channel:1,near:.05,far:16}))]
+
 const spread=`
 float spread(vec3 site,float kind,vec3 p){
  vec3 d=site-p;
@@ -52,6 +59,7 @@ float frontage(vec3 p){
 }`
 
 export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
+ const lit=atLake?lakeSites():sites,tall=atLake?34:18
  const W=coarse?1024:2048,H=Math.round(W*area.h/area.w)
  const plain={depthBuffer:false,type:T.HalfFloatType}
  const W2=W*2,H2=H*2,sum=new T.WebGLRenderTarget(W,H,plain)
@@ -126,7 +134,7 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
    for(let k=0;k<batch;k++){
     const s=some[i+k];plainLight.uniforms.list.value[k].set(...s?[...s.at,s.power]:[0,0,0,0]);if(s)plainLight.uniforms.info.value[k].set(s.kind,s.channel)
    }
-   plainLight.uniforms.front.value=i?0:1
+   plainLight.uniforms.front.value=i||atLake?0:1
    pass(R,plainLight,into,false)
   }
  }
@@ -154,7 +162,7 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   aim(ortho,middle)
   const inv=ortho.matrixWorldInverse,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
   for(let i=0;i<8;i++){
-   p.set(i&1?box.x1:box.x0,i&2?18:-.2,i&4?box.z1:box.z0).applyMatrix4(inv)
+   p.set(i&1?box.x1:box.x0,i&2?tall:-.2,i&4?box.z1:box.z0).applyMatrix4(inv)
    p.toArray().forEach((v,k)=>{lo[k]=min(lo[k],v);hi[k]=max(hi[k],v)})
   }
   Object.assign(ortho,{left:lo[0],right:hi[0],bottom:lo[1],top:hi[1],near:-hi[2]-1,far:-lo[2]+1})
@@ -222,14 +230,14 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
  // Until the tracing has finished the lamps shine through everything.
  function rough(){
   wipe(sum)
-  shine(sites)
+  shine(lit)
   store.uniforms.source.value=sum.texture;store.uniforms.scale.value.set(1,1,1,-1)
   pass(R,store,map)
  }
  const lampTasks=[()=>{
    wipe(sum)
-   shine(sites.filter(s=>!s.cast))
-  },...sites.filter(s=>s.cast).map(s=>()=>lampTask(s)),...Array.from({length:skyCount},(_,i)=>()=>skyTask(i)),()=>{
+   shine(lit.filter(s=>!s.cast))
+  },...lit.filter(s=>s.cast).map(s=>()=>lampTask(s)),...Array.from({length:skyCount},(_,i)=>()=>skyTask(i)),()=>{
    store.uniforms.source.value=sum.texture;store.uniforms.scale.value.set(1,1,1,1/skyCount)
    pass(R,store,map);sum.dispose();lampsDone=true
   }]
@@ -253,8 +261,8 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   const reach=s=>sqrt(max(0,box.x0-s.at[0],s.at[0]-box.x1)**2+max(0,box.z0-s.at[2],s.at[2]-box.z1)**2),works=s=>!dark(s.at[0],s.at[2]),count=coarse?20:36,fades=14;let part,before
   return [()=>{
     part=new T.WebGLRenderTarget(w,h,plain);part.viewport.set(-i0,-j0,W,H);part.scissorTest=true;wipe(part)
-    shine(sites.filter(s=>!s.cast&&works(s)&&reach(s)<60),part)
-   },...sites.filter(s=>s.cast&&works(s)&&reach(s)<s.far*.8).map(s=>()=>lampTask(s,part)),...Array.from({length:count},(_,i)=>()=>skyTask(i,part,count,box)),()=>{
+    shine(lit.filter(s=>!s.cast&&works(s)&&reach(s)<60),part)
+   },...lit.filter(s=>s.cast&&works(s)&&reach(s)<s.far*.8).map(s=>()=>lampTask(s,part)),...Array.from({length:count},(_,i)=>()=>skyTask(i,part,count,box)),()=>{
     before=new T.WebGLRenderTarget(w,h,{depthBuffer:false});before.viewport.set(-i0,-j0,W,H);plate.uniforms.source.value=map.texture;pass(R,plate,before)
    },...Array.from({length:fades},(_,k)=>()=>{
     const u=store.uniforms;u.source.value=part.texture;u.scale.value.set(1,1,1,1/count);u.part.value.set(i0/W,j0/H,W/w,H/h);u.old.value=before.texture;u.rim.value.set(9/w,9/h,(k+1)/fades)
