@@ -368,7 +368,7 @@ export class Chassis{
   const calm=hand?0:rear.calm*clip((abs(slip)-.32)*3.4)*gas*(1-flick)*(1-ring)*(1-greedy)*dynamic*swing
   // Locked rear wheels only slide along, and the less they have to slide on the
   // sooner the car comes round. It goes the way it has begun to turn.
-  const begun=clip(abs(yaw)*1.5),way=clip(yaw*1.6+(1-begun)*(this.slip*5+this.steer*1.8),-1,1),loose=clip((.95-foot)/1.25)
+  const begun=clip(abs(yaw)*1.5),way=clip(yaw*1.6+(1-begun)*(this.slip*5+this.steer*1.8)*sign(u||1),-1,1),loose=clip((.95-foot)/1.25)
   const round=hand?whirl.turn*loose*clip((speed-1.6)/4)*(way-yaw/(whirl.rate+.8*glide))*min(1,abs(way)*1.6):0
   // The weight that swings back in a flick takes the tail with it.
   const flung=free*dry*this.swung*3.4*clip(speed/7-.5)*clip(1.5-2.4*abs(slip))*clip(this.steer*2.5+slip*2,-1,1)

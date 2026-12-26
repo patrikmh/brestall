@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 44 är spelklar i `dist/`. Den har olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 45 är spelklar i `dist/`. Den har olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
