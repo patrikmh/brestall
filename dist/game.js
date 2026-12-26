@@ -49,7 +49,7 @@ import {parkFleet,MIRROR} from './fleet.js'
 import {cast} from './wild.js'
 import {surprises,createHunt} from './surprises.js'
 import {openGarage,factoryPaint} from './garage.js'
-import {thumbsticks} from './thumbsticks.js'
+import {fingers,thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
 import {createStage} from './stage.js'
 import {createMusic} from './music.js'
@@ -1643,7 +1643,10 @@ const sticks=thumbsticks({
  get:$,enabled:()=>playing&&!testing&&!overlay&&!unfocused&&!document.hidden,
  begin:()=>{preferPhone=true},cancel:()=>driveUnit.cancel()
 })
-if(typeof window!=='undefined')window.addEventListener('orientationchange',clear)
+if(typeof window!=='undefined'){
+ window.addEventListener('orientationchange',clear)
+ fingers({root:document.documentElement,touch:isTouch,busy:()=>sticks.held,listen:(type,f)=>window.addEventListener(type,f,{capture:true,passive:true})})
+}
 const chassisSet=models.map(m=>new Chassis(m,classicSpecs[m]||nineties[m]||variants[m]))
 let chassis
 let high=false,beam=0,signal=0,signalStart=0,flash=0

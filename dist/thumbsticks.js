@@ -6,6 +6,19 @@ const axis=(distance,radius)=>{
  if(Math.abs(distance)<=dead)return 0
  return limit((distance-Math.sign(distance)*dead)/(radius-dead))
 }
+// The controls on the screen are for fingers. A phone has them from the start and
+// a computer never does, however narrow its window is. A tablet with a keyboard
+// and a laptop with a touch screen follow what was used last.
+export function fingers({root,touch,listen,busy=()=>false}){
+ let on=!!touch
+ const show=v=>{on=v;root.classList.toggle('fingers',v)}
+ show(on)
+ listen('pointerdown',e=>{if(e.pointerType==='touch'?!on:e.pointerType==='mouse'&&on&&!busy())show(!on)})
+ // The volume buttons of a phone may count as keys, but nobody drives with them.
+ const real=/^(Key[A-Z]|Digit|Arrow|Space|Enter|Escape|Shift|Tab)/
+ listen('keydown',e=>{if(on&&!busy()&&real.test(e.code??'')&&!e.metaKey&&!e.ctrlKey&&!e.altKey)show(false)})
+ return {get on(){return on}}
+}
 export function thumbsticks({get,enabled,begin,cancel}){
  const hand=get('hand'),rim=get('steerIcon'),low=get('lowLabel')
  let handId=null,overHand=false,buttonOn=false,wheelAngle=0,back=false
@@ -128,6 +141,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
  return {
   get steer(){return left.value},get steering(){return left.held},
   get pedal(){return right.value},get hand(){return handId!==null||overHand},
+  get held(){return left.held||right.held||handId!==null},
   clear,draw
  }
 }
