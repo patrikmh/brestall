@@ -282,6 +282,8 @@ function ribbonUpdate(c,a,d,kmh,gear,odo,flash,hand,high){
  for(const s of [-1,1])label(s<0?'◀':'▶',378+s*63,226,27,s===flash?'#51ff96':'#738577')
 }
 
+// How far each car had gone before it came here.
+export const odometers=models.map((id,i)=>nineties[id]?.km??[307745,186244,293245,214744,164144,203145,128544][i])
 export function cluster(canvas){
  let c,model,last,base,art,drums,plate,panel,backdrop,previous,painted
  const scaled=1.25
@@ -302,7 +304,6 @@ export function cluster(canvas){
   previous=painted=null
   if(canvas.style)canvas.style.setProperty?.('--ratio',String(d.w/d.h))
  }
- const kms=models.map((id,i)=>nineties[id]?.km??[307745,186244,293245,214744,164144,203145,128544][i])
  // red: where the red part of the rev counter begins, if not in the usual place.
  return function update(index,old,kmh,rpm,gear,hand,high,km,flash=0,pressure=null,solo=false,red=0){
   const boost=pressure!==null,bar=boost?Math.round(pressure*250)/250:null
@@ -337,7 +338,7 @@ export function cluster(canvas){
    painted={rpm,bar,flash,hand,high,tenth}
    return
   }
-  const row=h-40,odo=Math.floor(kms[index]+km)
+  const row=h-40,odo=Math.floor(odometers[index]+km)
   if(classic){
    const notch=Math.round(10*kmh),rev=Math.round(rpm/10)
    if(painted&&painted.notch===notch&&painted.rev===rev&&painted.bar===bar&&painted.gear===gear&&painted.odo===odo&&painted.flash===flash&&painted.hand===hand&&painted.high===high)return

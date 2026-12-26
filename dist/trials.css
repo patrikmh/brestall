@@ -25,8 +25,8 @@
 #trial[data-state=done] #trialAgain{display:block}
 @keyframes trialIn{from{opacity:0;transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){#trial{animation:none}}
-@media (max-width:1040px) and (min-aspect-ratio:5/4){#trial{--from:calc(max(12px,env(safe-area-inset-left)) + 4px);--to:calc(max(18px,env(safe-area-inset-right)) + 228px)}}
-@media (max-width:1040px) and (min-aspect-ratio:5/4) and (min-height:501px){#trial{--to:calc(max(18px,env(safe-area-inset-right)) + 248px)}}
+@media (max-width:1040px) and (min-aspect-ratio:5/4){#trial{--from:calc(max(12px,env(safe-area-inset-left)) + 4px);--to:calc(max(18px,env(safe-area-inset-right)) + 272px)}}
+@media (max-width:1040px) and (min-aspect-ratio:5/4) and (min-height:501px){#trial{--to:calc(max(18px,env(safe-area-inset-right)) + 296px)}}
 /* The button that turns on the sound lies in the same corner. */
 @media (min-aspect-ratio:5/4){#retrySound:not([hidden])~#trial{top:calc(max(env(safe-area-inset-top),15px) + 50px)}}
 @media (max-aspect-ratio:5/4){

@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj Volvo PV544, 144, 145, 244, 245, 744,
 
 ## Starta spelet
 
-Version 46 är spelklar i `dist/`. Den har ett eget chassi för varje bil och trimnivå, olika underlag på banan, en handbroms som snurrar bilen på is, musik i titeln och menyn, en ny balans mellan ljuden och ett svagare norrsken, tillsammans med de nya ljuden, dieseln, skogen, krockarna, butikerna, gasresponsen och menyn från version 36 till 41. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 47 är spelklar i `dist/`. Den samlar tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -21,6 +21,17 @@ Varje bil kör nu efter sin egen hjulbas, spårvidd, fjädring, sina däck och b
 - **Busbygge** – sänkt och hård med svetsad diff. Den trycker rakt fram på lätt gas och vill ha gas för att vrida. 850 och 855 får en hård bakaxel i stället.
 
 [Se siffrorna för varje bil, före och efter, och vad som är uppskattat](docs/chassin.md).
+
+## Förarplatsen i version 46
+
+[Se alla elva förarplatser](docs/forarplats-v46.webp) och [vilka bilder de bygger på](docs/forarplats.md). Tryck på C eller kameraknappen för att byta vinkel.
+
+- **Förarplats** – hela instrumentbrädan, ratten, dörren och backspegeln.
+- **Vid rutan** – nära vindrutan, med mer av vägen. Spelets egna instrument visas också.
+- **Instrumenten** – hastighet, varv, klocka, vägmätare, laddtryck och lampor följer bilen. De lyser i mörker.
+- **Ratten och torkarna** – ratten följer styrningen. Torkarna går när det snöar.
+
+Förarplatsen kräver WebGL 2.
 
 ## Underlag i version 44
 
@@ -398,7 +409,7 @@ Fotoreferenser för [245 i profil](https://driventowrite.com/2020/03/29/rh-place
 | G | Öppna listan över bilar i startvyn |
 | W A S D eller piltangenter | Gas, styrning, broms och back |
 | Mellanslag | Handbroms |
-| C | Byt mellan Nära, Följ och Överblick |
+| C | Byt mellan Nära, Följ, Överblick, Förarplats och Vid rutan |
 | H | Helljus |
 | Q och E | Blinkers |
 | V | Väder, tid, kamera, instrument, utmaningar och startplats |
@@ -467,6 +478,7 @@ Omgivningen byggs av de här modulerna.
 | `tracks.js` | Hjulspår |
 | `air.js` | Allt som hänger i luften, ritat i halv storlek: ljuskäglor, snörök, avgaser och snödrev |
 | `powder.js`, `spindrift.js`, `snowlight.js` | Snörök, avgaser och klumpar i snön, snö som vinden lyfter, och ljuset på den |
+| `cockpit.js`, `dashboards.js`, `fittings.js` | Förarplatsen: kameror och kupé, instrumentbräda för varje serie och delarna de byggs av |
 | `snowfall.js`, `grains.js` | Snöfall och snökorn från däcken, ritade sist och närmast kameran |
 | `daylight.js`, `yardlight.js` | Himmel och dis, lampor och skuggor |
 | `film.js`, `optics.js` | Exponering och glöd, kamera, rörelseoskärpa och ljuskäglor |

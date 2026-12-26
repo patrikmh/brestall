@@ -14,6 +14,8 @@
  left:50%;bottom:var(--floor);transform:translateX(-50%);width:var(--gauge);height:auto;filter:drop-shadow(0 4px 8px #03091378)}
 #hud[data-size="1"] #dial{width:calc(.75*var(--gauge))}
 #hud[data-size="2"] #dial{display:none}
+/* From the driver's seat the car has its own instruments. */
+#hud[data-seat="1"] #dial{display:none}
 #hud[data-mode="rpm"] #dial{--gauge:min(32vw,calc(var(--ratio,2)*19vh),var(--room),394px)}
 @media (pointer:coarse),(max-width:950px),(max-height:550px){
  #hud{
