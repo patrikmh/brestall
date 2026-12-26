@@ -34,7 +34,10 @@ function open(){
   assert(!label.includes('undefined'))
   if(winterModels[models[n]])assert(label.includes(specification(models[n],0).engine.code))
   else if(n>=4)assert(label.includes((classicSpecs[models[n]]||nineties[models[n]]).engine))
-  assert.equal(get('rwdTip').hidden,!!nineties[models[n]]?.fwd)
+  const ev=!!specification(models[n],0).engine.electric
+  assert.equal(get('rwdTip').hidden,ev||!!nineties[models[n]]?.fwd)
+  assert.equal(get('hand')['aria-label'],ev?'Nödbroms på alla fyra hjul':'Handbroms')
+  if(ev)assert.match(label,/återvinna energi/)
   assert.equal(get('paintList').children.filter(b=>b['aria-pressed']).length,1)
   assert(Number.isFinite(cars[i].paint.metallic))
   return cars[i].paint.color.hex

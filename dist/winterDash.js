@@ -398,11 +398,19 @@ function touchscreen(c){
  c.slides.push({read:'kmh',low:0,high:220,from:-.16,to:-.069,at:k.frame.clone(),y:.046,shape:'pin'})
  const digits=new Sheet(256,128)
  let previous
- const draw=(p,speed)=>{p.fill('#1d2126',0,0,55,30);p.text(String(speed),27.5,15,27,ivory,{weight:500})}
+ const draw=(p,speed,power=0,assist=false)=>{
+  p.fill('#1d2126',0,0,55,30)
+  p.text(String(speed),27.5,13,24,ivory,{weight:500})
+  p.fill('#4b5158',3,26,49,1.8)
+  if(power)p.fill(power<0?'#64e09c':'#82c4ff',27.5+Math.min(0,power),26,Math.abs(power),1.8)
+  p.fill(assist?'#ffb32a':ivory,26.8,25,1.4,3.8)
+ }
  const room=digits.plate(k,55,30,4,p=>draw(p,0),-.142,.074,.001)
  c.display={sheet:digits,update(s){
   const speed=Math.round(Math.abs(s.kmh))
-  if(speed!==previous){digits.paint(room,p=>draw(p,speed));previous=speed}
+  const power=Math.round(24*(s.power??0)),assist=s.assist>.1
+  const key=(speed*64+power)*2+Number(assist)
+  if(key!==previous){digits.paint(room,p=>draw(p,speed,power,assist));previous=key}
  }}
 }
 function electric(c){
