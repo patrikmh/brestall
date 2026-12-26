@@ -38,4 +38,10 @@ for(const f of [worn,bare])assert(angle(f,wheel)<20&&angle(f,flick,40)>28,'dry g
 const turns=[ice,glazed,snow,worn].map(f=>drive(f,45,lever,5).round)
 for(let i=1;i<turns.length;i++)assert(turns[i-1]>turns[i]+8,'handbrake '+turns)
 assert(turns[0]>250)
+// Backwards the nose goes the other way, on every kind of ground.
+for(const f of [ice,glazed,snow,worn]){
+ const c=new Chassis(745,variants[745]);let u=-20/3.6,v=0,yaw=0
+ for(let i=0;i<192;i++){c.rack(1/120,.8,false,true,u);c.step(1/120,u,v,0,0,0,1,()=>f,0,0,0,0,i>36,i<=36,0);const d=c.omega/120,a=u+c.ax/120,b=v+c.ay/120;u=cos(d)*a-sin(d)*b;v=sin(d)*a+cos(d)*b;yaw+=d}
+ assert(yaw<-.2,'handbrake in reverse '+f+' '+yaw)
+}
 console.log('PASS five kinds of ground,',Object.entries(share).map(([k,v])=>k+' '+Math.round(100*v)+' %').join(', ')+', handbrake',turns.map(Math.round).join(', '),'degrees')
