@@ -390,7 +390,7 @@ function build(model,color){
  if(direct){
   const fittings=classicTrim({T,model,body,box,rounded,gpu:R.isWebGLRenderer,mesh,canvas,std,gap,bright,mould})
   const make=winter?(model===2026?modelY:winterBody):modern?(modern.fwd?series850:series940):model===544?pv544:series140
-  const lamps=modern?optics90.get(modern.fwd):{headlamp:frontUnit.round,driving:frontUnit.driving}
+  const lamps=winter?optics90.winter(model):modern?optics90.get(modern.fwd):{headlamp:frontUnit.round,driving:frontUnit.driving}
   make({T,model,spec,body,group,mesh,loft,tube,box,cyl,rounded,std,flat,canvas,paint,glass,sidePane,screens,
    gap,rubber,mould,alloy,bright,black,steel,gpu:!!R.isWebGLRenderer,red,brakeChamber,backChamber,
    unlitRed,lens:lensMat,wing:body.userData.wingGlass,indicators:rearIndicators,...lamps,shield:modern?shield90:shield,...fittings})
@@ -399,7 +399,7 @@ function build(model,color){
   const stop=brake||rearLens(body,brakeChamber)||rear
   const turn=rearLens(body,rearIndicators[1])||rear
   body.userData.rear.head=new V(...front)
-  if(modern)optics90.fit(body,lamps)
+  if(modern||winter)optics90.fit(body,lamps)
   frontUnit.addRound(body,front,body.userData.classicLights.high??body.userData.classicLights.aux)
   if(R.isWebGLRenderer){
    if(modern)ninetiesCabin({body,spec,box,rounded,cyl,loft,std,dark:gap,alloy,mould})

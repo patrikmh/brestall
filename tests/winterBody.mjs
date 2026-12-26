@@ -7,6 +7,7 @@ import {classicTrim} from '../dist/classicTrim.js'
 import {halfTrack} from '../dist/coachwork.js'
 import {pressSeams} from '../dist/seams.js'
 import {finishSkin} from '../dist/skin.js'
+import {createNinetiesOptics} from '../dist/optics90.js'
 import {winterTyre} from '../dist/tyres.js'
 import {winterBody,winterWheel} from '../dist/winterBody.js'
 import {modelY} from '../dist/modelY.js'
@@ -56,8 +57,12 @@ function build(model,gpu){
   red:mat(),brakeChamber:mat(),backChamber:mat(),unlitRed:mat()}
  ctx.paint.side=ctx.gap.side=ctx.glass.side=T.DoubleSide
  if(gpu)ctx.gap.userData.joints=joints
+ const powerBeam={value:0},optics=createNinetiesOptics({gpu,day:{value:1},powerBeam})
+ const kit=optics.winter(model)
+ Object.assign(ctx,kit,{powerBeam,optics})
  const make=model===2026?modelY:winterBody
  make({...ctx,...classicTrim(ctx)})
+ optics.fit(body,kit)
  if(gpu){
   ctx.gap.userData.joints=null
   pressSeams({body,paint:ctx.paint,joints,mesh,cord:pts=>tube(body,pts,.003,ctx.gap)})
@@ -151,6 +156,54 @@ function checkBody(ctx,tag){
  if(gpu)assert.ok(body.userData.rs?.isGroup,tag+' missing steering pivot')
 }
 
+function checkFront(ctx,tag){
+ const {body,model,spec,signals,headlamp,driving,fog,gpu,optics,powerBeam}=ctx
+ const shared=[1089,360,1079,1083].includes(model)
+ assert.equal(headlamp===driving,shared,tag+' shared low/high reflector')
+ const faces=m=>body.children.filter(o=>o.material===m)
+ const response=o=>gpu?o.material.uniforms.beam.value:o.userData.lens()
+ const high=faces(driving)
+ assert.equal(high.length,2,tag+' main beam pair')
+ const before=high.map(response)
+ powerBeam.value=1
+ high.forEach((o,i)=>assert.notEqual(response(o),before[i],tag+' high beam switch'))
+ powerBeam.value=0
+ const fogs=faces(fog)
+ assert.equal(fogs.length,[1036,360,1300,960].includes(model)?2:0,tag+' fog lamps')
+ // A ray from the outer quarter must reach the intended glass first,
+ // then the housing just behind it, even where the cover turns the corner.
+ const checkFit=(o,s,name)=>{
+  const {position}=o.geometry.attributes
+  const q=new T.Vector3().fromBufferAttribute(position,Math.floor(position.count/2)).applyMatrix4(o.matrixWorld)
+  const dir=new T.Vector3(-s*.42,0,1).normalize()
+  const ray=new T.Raycaster(q.clone().addScaledVector(dir,-1),dir)
+  const hits=ray.intersectObject(body,true)
+  assert.equal(hits[0]?.object===o,true,tag+' hidden '+name+' '+s)
+  const back=hits.find(h=>h.object!==o)
+  const depth=back?.distance-hits[0].distance
+  assert.ok(depth>.0003&&depth<.026,tag+' '+name+' housing gap '+depth)
+ }
+ for(const s of sides){
+  const i=s>0?1:0
+  const units=faces(signals[i])
+  assert.equal(units.length,1,tag+' front turn signal count '+s)
+  const o=units[0],bounds=new T.Box3().setFromObject(o,true)
+  assert.ok(bounds.max.z<-spec.base/2&&bounds.getCenter(new T.Vector3()).x*s>.6,tag+' indicator side '+s)
+  if(model!==2026){
+   assert.ok(Math.max(-bounds.min.x,bounds.max.x)<spec.width/2,tag+' turn lens outside wing')
+   assert.ok(bounds.max.z-bounds.min.z>.02,tag+' flat corner lens')
+  }
+  checkFit(o,s,'signal')
+  const off=response(o)
+  optics.update(-s)
+  assert.equal(response(o),off,tag+' opposite turn circuit')
+  optics.update(s)
+  assert.notEqual(response(o),off,tag+' turn circuit')
+  optics.update(0)
+ }
+ for(const o of fogs)checkFit(o,Math.sign(o.geometry.attributes.position.getX(0)),'fog lamp')
+}
+
 // Check both sides using the game scale before applying suspension travel.
 const tread=winterTyre(1)
 function checkWheels(ctx,tag){
@@ -180,6 +233,7 @@ assert.deepEqual(new Set(winterOrder),new Set(Object.keys(winterModels).map(Numb
 for(const model of winterOrder)for(const gpu of [false,true]){
  const ctx=build(model,gpu),tag=ctx.spec.name+(gpu?' GPU':' CPU')
  checkBody(ctx,tag)
+ checkFront(ctx,tag)
  if(gpu)checkWheels(ctx,tag)
 }
-console.log('PASS nine winter cars · CPU/GPU geometry, glass, lamp visibility, plates, wheel clearance and dimensions')
+console.log('PASS nine winter cars · CPU/GPU geometry, glass, lamp fit and circuits, plates, wheel clearance and dimensions')

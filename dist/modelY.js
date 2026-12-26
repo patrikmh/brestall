@@ -2,7 +2,7 @@
 // Section heights are photo estimates. See docs/model-y.md for datums.
 export function modelY(ctx){
  const {T,body,spec,gpu,loft,mesh,tube,rounded,std,paint,glass,gap,mould,
-  red,brakeChamber,backChamber,unlitRed,indicators,headlamp,driving,plate}=ctx
+  red,brakeChamber,backChamber,unlitRed,indicators,signals=indicators,headlamp,driving,plate}=ctx
  const {abs,sin,cos,sqrt,min,max,PI}=Math
  const sides=[-1,1],ax=spec.base/2,w=spec.width/2,rad=spec.rolling
  const front=-spec.nose,rear=front+spec.length,lip=spec.arch
@@ -41,10 +41,14 @@ export function modelY(ctx){
  const width=(z,y)=>{
   const h=belt(z),k=hips(z),a=1-k
   const shoulder=ease((abs(z)-1.47)/.455)
-  return w-.033*a-.03*((y-.812)/.54)**2-.042*ease((.445-y)/.185)
+  const side=w-.033*a-.03*((y-.812)/.54)**2-.042*ease((.445-y)/.185)
    -.018*ease((y-h+.061)/.062)-mix(.076,.016,shoulder)*ease((y-h+.047)/.05)
    -.032*shoulder*ease((y-h+.236)/.24)
    -.036*a*ease(1-abs(y-.525-.083*z)/.153)+.011*a*ease((y-.64)/.17)
+  // The front shoulder carries the lens all the way round to the wing.
+  // Take out the door hollow here and leave a smooth land for the tip.
+  const corner=w-.023-.027*((y-.565)/.34)**2-.018*ease((y-h+.126)/.126)
+  return mix(side,corner,ease((-z-1.568)/(join-1.568)))
  }
  const flank=(s,z,y,d=0)=>[s*(width(z,y)+d),y,z]
  const atBelt=(s,z)=>flank(s,z,belt(z))
@@ -57,13 +61,16 @@ export function modelY(ctx){
   ...span(0,PI,steps,t=>z-lip*cos(t)),z+lip+.002,z+lip+.044)
  stations.sort((a,b)=>a-b)
  const yrow=(h,low)=>[...span(low,h-.076,gpu?10:8),h-.057,h-.036,h-.027,h-.02,h-.015,h-.009,h-.003,h]
+ const apron=a=>mix(.256,sill(-join),a**5)
+ const inlet=a=>mix(.382+.004*a*a,apron(a),cl((a-.889)/.067)**1.76)
+ const brow=a=>.733+.014*a*a+.114*a**4
+ // Identical stations along the joint keep the reflection continuous.
+ const noseRows=a=>[inlet(a),inlet(a)+.009,.414,.452,.489,.517,.529,.541,.564,.602,.639,
+  ...(gpu?[.652,.665]:[]),.671,.678,.685,.697,.713,.733].map(h=>
+    h+(brow(a)-.733)*ease((h-.485)/.248))
  for(const s of sides){
-  skin(stations.map(z=>yrow(belt(z),opening(z)).map(y=>flank(s,z,y))))
-  // Returns around the end caps hide the small change of tessellation at
-  // the shoulder, where the longitudinal panels meet transverse sections.
-  for(const z of [-join,join]){
-   skin(yrow(belt(z),sill(z)).map(y=>[-.036,.036].map(d=>flank(s,z+d,y,-.006))))
-  }
+  skin(stations.map(z=>(z===-join?noseRows(1):yrow(belt(z),opening(z))).map(y=>flank(s,z,y))))
+  skin(yrow(belt(join),sill(join)).map(y=>[-.036,.036].map(d=>flank(s,join+d,y,-.006))))
   skin(stations.map(z=>{
    const y=opening(z)
    return [flank(s,z,y),flank(s,z,y,-.31),[s*.51,.201,z]]
@@ -101,24 +108,70 @@ export function modelY(ctx){
  block(0,.216,0,1.54,.128,2.02,trim,.036)
  block(0,.436,0,1.103,.467,4.12,trim,.091)
  // End caps curve in plan and in elevation. The same parametric surface
- // locates the lamp bezels, the two grilles, the plates and the boot seams.
- const fore=profile([[.176,.096],[.262,.032],[.328,.019],[.436,.009],[.489,0],[.539,.004],[.689,.018],[.748,.061],[.87,.106]])
+ // locates the lamp bezels, the lower air intake and the boot seams.
+ const fore=profile([[.176,.074],[.256,.018],[.382,.007],[.489,0],[.574,.004],[.671,.007],
+  [.678,.009],[.685,.015],[.733,.046],[.865,.122]])
  const aft=profile([[.176,.223],[.301,.122],[.38,.044],[.505,.019],[.604,0],[.647,.007],
   [.834,.078],[.936,.092],[1.05,.086],[1.144,.05],[1.166,.051]])
- const lower=(dir,u)=>mix(dir<0?.187:.218,sill(dir*join),abs(u)**3)
- const upper=(dir,u)=>dir<0?.743+.118*abs(u)**3:1.166
+ const upper=(dir,u)=>dir<0?brow(abs(u)):1.166
  const face=(dir,u,h,d=0)=>{
-  const a=abs(u),z=dir*join,end=dir<0?front+fore(h):rear-aft(h)
+  const a=abs(u),z=dir*join,end=dir<0?front+fore(h-.066*a**4)+.034*a**4:rear-aft(h)
   const k=sqrt(max(0,1-a**4))*(1-.135*a*a)
-  return [width(z,h)*u+d*u**5,h,mix(z,end,k)+dir*d*k]
+  // A shallow scallop below each lamp dies away near the towing eye.
+  const crease=dir<0?.015*ease((a-.5)/.34)*ease((1-a)/.093)
+   *ease((h-.513-.045*a**4)/.033)*ease((.755-h)/.18):0
+  return [width(z,h)*u+(d-crease)*u**5,h,mix(z,end,k)+dir*(d-crease)*k]
  }
  const tip=(dir,u)=>face(dir,u,upper(dir,u))
  const across=[...span(-.96,.96,gpu?56:36),-.999,-.995,-.985,-1,1,.985,.995,.999].sort((a,b)=>a-b)
- for(const dir of sides){
-  const hStep=dir<0?[.303,.38,.431,.489,.546,.62,.661,.693,.717,.73]:[.357,.393,.46,.525,.562,.604,.615,.648,.69,.772,.84,.898,.924,.969,1.014,1.052,1.077,1.136,1.156]
-  skin(across.map(u=>[...hStep,upper(dir,u)].map(y=>face(dir,u,y))))
-  skin(across.map(u=>[face(dir,u,hStep[0]),face(dir,u,mix(hStep[0],lower(dir,u),.46)),
-   face(dir,u,lower(dir,u)),[u*.645,.176,dir*1.794]]),trim)
+ const hStep=[.357,.393,.46,.525,.562,.604,.615,.648,.69,.772,.84,.898,.924,.969,1.014,1.052,1.077,1.136,1.156]
+ skin(across.map(u=>[...hStep,upper(1,u)].map(y=>face(1,u,y))))
+ skin(across.map(u=>{
+  const low=mix(.218,sill(join),abs(u)**3)
+  return [face(1,u,hStep[0]),face(1,u,mix(hStep[0],low,.46)),face(1,u,low),[u*.645,.176,1.794]]
+ }),trim)
+
+ // Standard front. The opening below the plate has a deep centre duct,
+ // blanked outer corners and a separate rolled lip over the undertray.
+ const half=[...span(0,.889,gpu?32:22),...span(.889,.956,9).slice(1),.964,.974,.984,.991,.996,.999,1]
+ const nose=[...half.slice(1).reverse().map(t=>-t),...half]
+ skin(nose.map(u=>noseRows(abs(u)).map(y=>face(-1,u,y))))
+ const roll=(u,z=-join)=>{
+  const at=(drop,d=0)=>z===-join?face(-1,u,apron(abs(u))-drop,d):flank(u,z,sill(z)-drop,d)
+  return [at(0),at(.004,.009),at(.015,.012),at(.051,.01),at(.071),[.783*u,.173,max(z,-1.897)]]
+ }
+ skin(nose.map(u=>roll(u)),trim)
+ for(const s of sides){
+  const shoe=[-join,-ax-lip-.044,-ax-lip-.002].map(z=>roll(s,z))
+  const edge=shoe.at(-1)
+  shoe.push(edge.map(([,h,z])=>[s*.764,h,z]))
+  skin(shoe,trim)
+ }
+ const recess=a=>.011+.048*ease((.58-a)/.119)
+ const duct=u=>{
+  const a=abs(u),h=inlet(a),d=recess(a),b=apron(a),r=min(1,(h-b)/.024)
+  return [face(-1,u,h),face(-1,u,h-.003*r,-.006*r),face(-1,u,h-.008*r,-d*r),
+   face(-1,u,b+.007*r,-d*r),face(-1,u,b)]
+ }
+ // The outer plugs roll into the ends of the louvres.
+ const ductEdge=half.find(u=>u>=.489)
+ skin(nose.filter(u=>abs(u)<=ductEdge).map(duct),gap)
+ for(const s of sides)skin(half.filter(u=>u>=ductEdge&&u<=.956).map(u=>duct(s*u)),piano)
+ for(const y of [.282,.314,.346]){
+  skin(span(-.556,.556,24,u=>[face(-1,u,y-.005,-.061),face(-1,u,y,-.024),
+   face(-1,u,y+.004,-.024),face(-1,u,y+.005,-.061)]),trim)
+ }
+ if(gpu)for(const u of [-.41,-.275,-.138,0,.138,.275,.41])
+  skin(span(.261,.38,4,y=>[face(-1,u-.003,y,-.052),face(-1,u+.003,y,-.052)]),trim)
+ // Camera in the shadow of the upper return, clear of the plate bracket.
+ block(0,.37,front+.036,.048,.031,.048,trim,.011,2)
+ mesh(body,new T.CylinderGeometry(.01,.011,.006,16),lens,0,.369,front+.011).rotation.x=-PI/2
+ // Follow the lens from the bonnet joint to the point at the wheel arch.
+ // Both edges sweep rearwards. The lower one ends just short of the wing.
+ const light=(s,t,v,d=0)=>{
+  const u=.585+.415*(1-(1-t)**1.65)-(.024-.008*t)*(1-v)
+  const depth=.041+.035*ease(t/.78)-.017*ease((t-.893)/.107)
+  return face(-1,s*u,brow(u)-(1-v)*depth,d)
  }
  const patch=(dir,s,a,b,lo,hi,d,m,n=18)=>{
   // Winding matters for the single-sided lamp materials.
@@ -129,23 +182,30 @@ export function modelY(ctx){
   return skin(dir*s>0?rows.reverse():rows,m)
  }
  for(const s of sides){
-  patch(-1,s,0,.951,()=>.278,t=>.418-.012*t*t-.112*ease((t-.864)/.087),.004,gap)
-  for(const y of [.31,.339,.368,.397])
-   patch(-1,s,0,.798,()=>y,()=>y+.006,.006,trim,10)
-  // Unbroken body-colour centre on the Standard. The daylight blade
-  // stops well short of the narrow outboard projector and turn lamp.
-  const hi=t=>upper(-1,t)-.005
-  const low=t=>hi(t)-.042-.049*ease((t-.52)/.46)+.032*ease((t-.93)/.06)
-  patch(-1,s,.539,.991,low,hi,.008,piano,36)
-  patch(-1,s,.556,.779,t=>low(t)+.012,t=>hi(t)-.009,.013,headlamp)
-  patch(-1,s,.787,.892,t=>low(t)+.018,t=>hi(t)-.015,.012,driving)
-  patch(-1,s,.904,.968,t=>low(t)+.015,t=>hi(t)-.019,.013,lens,8)
-  patch(-1,s,.906,.967,t=>low(t)+.013,t=>low(t)+.022,.015,indicators[s>0?1:0],7)
-  if(gpu)for(let j=0;j<5;j++){
-   const t=.912+.0094*j
-   bead([face(-1,s*t,low(t)+.026,.014),face(-1,s*t,hi(t)-.024,.014)],.002,piano)
+  const optic=(a,b,lo,hi,d,m,n=12)=>{
+   const rows=span(a,b,n,t=>span(lo,hi,3,v=>light(s,t,v,d)))
+   skin(s<0?rows.reverse():rows,m)
   }
-  bead(span(0,.54,12,t=>face(-1,s*t,upper(-1,t),.001)))
+  optic(0,1,0,1,.003,piano,32)
+  // Close the glass at the hood and the wing, including grazing views.
+  for(const edge of [0,1]){
+   skin(span(0,1,32,t=>[light(s,t,edge,-.003),light(s,t,edge,.003)]),piano)
+   skin(span(0,1,3,v=>[light(s,edge,v,-.003),light(s,edge,v,.003)]),piano)
+  }
+  optic(.014,.978,.092,.912,.0045,lens,28)
+  optic(.018,.372,.34,.864,.006,headlamp,18)
+  optic(.408,.419,.29,.77,.0065,signals[s>0?1:0],3)
+  optic(.566,.671,.332,.683,.006,driving,8)
+  if(gpu)for(let j=0;j<6;j++){
+   const t=.689+.028*j
+   optic(t,t+.009,.246,.645,.0065,piano,1)
+  }
+  bead(span(0,.585,16,t=>face(-1,s*t,brow(t),.0018)),.0021,trim)
+  const end=rad+sqrt((lip+.04)**2-(1.741-ax)**2)
+  bead(span(0,1,12,t=>{
+   const z=mix(-join,-1.741,t)
+   return flank(s,z,mix(belt(z),end,t*t),.002)
+  }),.002)
   // Deep apron with a recessed European plate and red reflectors.
   const skirt=t=>.554-.01*t*t-.21*ease((t-.715)/.18)
   patch(1,s,0,.917,()=>.298,skirt,.005,trim,36)
@@ -179,11 +239,13 @@ export function modelY(ctx){
   const at=(x,y)=>face(1,(i-2)*.127+(x-.5)*.068,1.018-.027*y,.017)
   for(const [a,b,c,d] of letter)bead([at(a,b),at(c,d)],.0031,graphite)
  })
- bead(span(0,PI*2,22,t=>face(-1,.473+.039*cos(t),.542+.035*sin(t),.002)),.0017,trim)
+ bead(span(0,PI*2,28,t=>face(-1,.497+.04*cos(t),.505+.037*sin(t),.001)),.00115,trim)
+ // Back the plate right out to the corners where the bumper curves away.
+ block(0,.496,front+.016,.482,.116,.024,mould,.004)
  plate(0,.496,front+.004,0,true)
  plate(0,.426,rear-.013)
  body.userData.classicLights={
-  front:face(-1,.65,.733,.013),high:face(-1,.832,.765,.012),
+  front:light(1,.186,.59,.006),high:light(1,.618,.5,.006),
   rear:face(1,.815,1.007,.015),brake:face(1,.754,1.046,.013),reverse:face(1,.616,.954,.014)
  }
  // Longitudinal crown. Keep the covered roof dark on the exterior, as on
@@ -241,9 +303,13 @@ export function modelY(ctx){
   const k=mix(atBelt(1,dir*join)[0],railWidth(dir<0?base:deck),t)
   const x=mix(p[0],q[0],t)+u**5*(atBelt(1,edge)[0]-k)
   const h=mix(p[1],q[1],t)+sin(PI*t)*(dir<0?.028+.049*ease((a-.56)/.37):-.014)
+  if(dir<0){
+   const outside=mix(belt(-join),belt(base),t)+.077*sin(PI*t)
+   return [x,h+(belt(edge)-outside)*a**12,z]
+  }
   return [x,mix(h,belt(edge),a**12),z]
  }
- skin(span(0,1,16,t=>across.map(u=>bonnet(-1,t,u))))
+ skin(span(0,1,16,t=>nose.map(u=>bonnet(-1,t,u))))
  skin(span(0,1,10,t=>across.map(u=>bonnet(1,t,u))))
  bead(span(-1,1,26,u=>canopy(base,u)),.004,piano)
  // Dual swept blades rest along the cowl.
@@ -254,7 +320,10 @@ export function modelY(ctx){
  }
  const start=-.857,end=1.591
  for(const s of sides){
-  bead(span(0,1,24,t=>bonnet(-1,t,s*(.54+.46*t))),.0025)
+  bead(span(0,1,32,t=>{
+   const [x,y,z]=bonnet(-1,t,s*(.585+.415*t))
+   return [x,y+.0012,z-.003*(1-t)**8]
+  }),.0021,trim)
   bead(span(0,1,12,t=>bonnet(1,t,s*(.68+.32*t))),.0025)
   const wall=(z,t,d=0)=>{
    const [x,h]=atBelt(s,min(z,join)),[a,b,v]=glassEdge(s,z)

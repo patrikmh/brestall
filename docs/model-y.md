@@ -23,6 +23,8 @@ Origo ligger på marken mitt mellan axlarna. Positiv z pekar bakåt. [Teslas dä
 
 | Vy | Detaljer att jämföra |
 | --- | --- |
+| [The Independent, rakt framifrån](https://www.independent.co.uk/cars/electric-vehicles/tesla-model-y-standard-uk-price-b2878320.html) | Huvens framkant, de två ljusfälten, locket till bogseröglan och luftintagets rundade hörn |
+| [InsideEVs, snett framifrån](https://insideevs.com/news/774980/2026-tesla-model-y-standard-affordable-ev/) | Sömmarna vid framskärmen, vecket under lyktan och den svarta underläppen |
 | [Diariomotor, sidoprofil](https://www.diariomotor.com/noticia/precio-tesla-model-y-standard/) | Takbåge, nedre dörrveck, infällda handtag och bakre sidorutans spets |
 | [CarExpert, främre lyktan](https://images.carexpert.com.au/resize/1920/-/app/uploads/2026/01/2026-Tesla-Model-Y-Standard-23.jpg) | Ljusfältets inre kant och skarven mot motorhuven |
 | [CarExpert, bakre lyktan](https://images.carexpert.com.au/resize/1920/-/app/uploads/2026/01/2026-Tesla-Model-Y-Standard-24.jpg) | Röd vinkel, mörk list och bakluckans skarv |
@@ -30,3 +32,5 @@ Origo ligger på marken mitt mellan axlarna. Positiv z pekar bakåt. [Teslas dä
 | [DailyRevs, bildserie](https://www.dailyrevs.com/cars/2026-tesla-model-y-standard) | Helhetsintryck, hjulhus, dörrspeglar och kupé |
 
 Karossens tvärsnitt, stolpar, skärmkanter och lyktornas placering är uppskattade från bilder. Exempelvis ligger B-stolpens bas 280 mm bakom mitten och hjulhusets radie är 411 mm i spelet. De värdena är modellval. Bilder och ritningar används som visuella referenser. Spelets kaross, lister, text och ljusfält byggs i kod.
+
+Fronten har ett indraget luftintag under skylten. Tre vågräta lameller löper mellan de täckta hörnen. Vid överkanten sitter ett litet kamerahus, en visuell detalj som motsvarar utförandet med [främre kamera i Teslas instruktionsbok](https://www.tesla.com/ownersmanual/modely/en_gb/GUID-682FF4A7-D083-4C95-925A-5EE3752F4865.html). Skyltens framsida ligger 3 mm framför stötfångarens mitt.
