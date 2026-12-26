@@ -2,10 +2,12 @@
 // and in the deterministic PCM tests. The recordings come one file at a time,
 // and until then everything is worked out from noise and pulses.
 import {Band,clip} from './redblock.js'
-import {Engine,rotor} from './engine.js'
-import {engines,tapeOf} from './voices.js'
-import {specification} from './specifications.js'
-import {Road} from './road-audio.js'
+// Worklets have no document import map. Keep these URLs and their
+// nested imports in sync with the pinned URLs in index.html.
+import {Engine,rotor} from './engine.js?v=52'
+import {engines,tapeOf} from './voices.js?v=52'
+import {specification} from './specifications.js?v=52'
+import {Road} from './road-audio.js?v=52'
 import {Crash} from './crash-audio.js'
 import {Around} from './around.js'
 import {Shots,Texture} from './sampler.js'

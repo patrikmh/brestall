@@ -2596,7 +2596,7 @@ function faceLight(a,normals,ma,e){
  }
  return rgb(tempCol.r*255*k,tempCol.g*255*k,tempCol.b*255*k+5)
 }
-function tri(a,b,d,shine,index,normals,ma,e,f){
+function tri(a,b,d,shine,index,normals,ma,e){
 let color=0
 let x=a[0],y=a[1],z=a[2],u=b[0]-x,v=b[1]-y,j=d[0]-x,k=d[1]-y,det=u*k-v*j
 if(abs(det)<.01||z<=0||b[2]<=0||d[2]<=0)return
@@ -2614,12 +2614,6 @@ let j=((ySky*1024)+((i*0.52+840+view*164)&1023))*4
 let l=shine*(.17+.54*Math.pow(h,4))*(pixels.sky[j+2]*.005)
 let blue=color>>>16&255,red=color&255,green=color>>>8&255
 buf[t]=rgb(red+l*64,green+l*86,blue+l*100)}
-if(ma.userData?.carFinish){
- const h=cam.position.y+(cam.matrixWorld.elements[1]*(i-W/2)/f+cam.matrixWorld.elements[5]*(H/2-r)/f-cam.matrixWorld.elements[9])/q
- const panel=cl((h-.3)*2.1,0,1),edge=cl(1-abs(h-.853)*38,0,1)
- const b=buf[t],g=.62+.37*panel,light=17*edge+max(0,h-1.08)*61
- buf[t]=rgb((b&255)*g+light,(b>>8&255)*g+light,(b>>16&255)*g+light*1.16)
-}
 }}}}
 // Fallback for WebGL-disabled browsers. Perspective-correct texture sampling
 // uses the same inverse-depth buffer as bodywork, buildings and snow banks.
@@ -2723,7 +2717,7 @@ snorm.getNormalMatrix(m)
 const shine=ma.metalness>.6?1:ma.metalness>.3?.57:0
 for(let i=0;i<(idx?idx.length:att.count);i+=3){
  let a=idx?idx[i]:i,b=idx?idx[i+1]:i+1,d=idx?idx[i+2]:i+2
- tri(pts[a],pts[b],pts[d],shine,a,g.attributes.normal,ma,e,f)
+ tri(pts[a],pts[b],pts[d],shine,a,g.attributes.normal,ma,e)
 }}
 scene.traverseVisible(o=>{if(!o.isMesh||o==sky||o==ground||o.isInstancedMesh||!cullVP.intersectsObject(o))return;draw(o,o.matrixWorld)})
 if(job){
