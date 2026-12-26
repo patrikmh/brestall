@@ -1,4 +1,5 @@
 import {wingMirror} from './wingMirror.js'
+import {frontWellHalfWidth} from './chassis.js'
 import {lensPlaces} from './lampglass.js'
 
 // Swedish 140 De Luxe, model year 1971. All dimensions in metres.
@@ -19,6 +20,7 @@ export function series140(ctx){
  }
  // MY71 dealer specifications RSP 50 058 & RSP 50 154/2.
  const ax=(ctx.spec?.base||2.62)/2,sides=[-1,1],axles=[-ax,ax]
+ const well=frontWellHalfWidth(model,{...ctx.spec,tyre:.2234*.785})
  // The factory side elevations put the front axle substantially nearer
  // the bumper than the rear. The blade projects 105.5 mm at its centre.
  const nose=-ctx.spec.nose+.1055,tail=ctx.spec.length-ctx.spec.nose-.1055
@@ -87,8 +89,8 @@ export function series140(ctx){
    skin(range(arcN,t=>[[.359,-.02],[.359,.003],[.362,.0076],[.366,.0085],[.375,.007],[.4,.001],[.41,-.004]]
     .map(([r,d])=>rim(t*pi,r,d))))
    skin(range(arcN,t=>{
-    const [x,y,q]=rim(t*pi,.358,-.342)
-    return [rim(t*pi,.359,.002),rim(t*pi,.358,-.077),[x,y,q],[s*.49,y,q],[s*.49,.245,q]]
+    const [x,y,q]=rim(t*pi,.358,-.077),inner=z<0?well:.49
+    return [rim(t*pi,.359,.002),[x,y,q],[s*inner,y,q],[s*inner,.245,q]]
    }),gap)
    block(s*.697,.227,z+.387,.219,.246,.013,rubber,.005).rotation.x=-.19
    if(z>0&&apron)mesh(body,new T.PlaneGeometry(.2,.033),apron,s*.697,.133,z+.412).rotation.x=-.19
@@ -141,7 +143,9 @@ export function series140(ctx){
   }
  }
  // Return lips, front and rear valances, closed underbody.
- block(0,.308,.038,1.118,.148,3.682,gap,.047)
+ const sill=-ax+archR
+ block(0,.308,(sill-1.803)/2,2*(well+.002),.148,1.803+sill,gap,.047)
+ block(0,.308,(sill+1.879)/2,1.118,.148,1.879-sill,gap,.047)
  for(const [z,d] of [[0,1.89],[1.925,.44],[-1.796,.277]]){
   block(0,z?.369:.286,z,1.49,.082,d,gap,.031)
  }
@@ -562,8 +566,11 @@ export function series140(ctx){
  if(!estate)plaque('Automatic',.445,ey,.195)
  // Parcel shelf, bench seat, vinyl front seats with pleating and open
  // head restraints, door cards, ribbon speedometer and two-spoke wheel.
- block(0,.524,.116,1.491,.149,2.69,cabinFloor,.028)
- block(0,.635,1.701,1.433,.064,1.277,mould,.018)
+ // The footwells end on the inner faces of the wheel housings.
+ block(0,.524,0,1.491,.149,2*(ax-archR),cabinFloor,.028)
+ block(0,.524,-ax+.04,2*well,.149,2*(archR-.04),cabinFloor,.028)
+ block(0,.524,ax-.105,.978,.149,2*(archR-.105),cabinFloor,.028)
+ block(0,.682,1.701,1.433,.064,1.277,mould,.018)
  if(!estate)block(0,.9,1.305,1.529,.041,.712,cabinFloor,.014)
  block(0,.688,.633,1.371,.136,.517,vinyl,.06,2)
  block(0,.83,.917,1.402,.395,.139,vinyl,.054,2).rotation.x=.204

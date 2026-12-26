@@ -4,14 +4,14 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 process.env.BANA='ammern'
 const S=await import('../dist/site.js'),A=await import('../dist/ammern.js'),{makeSnowpack}=await import('../dist/winter.js'),{createFooting}=await import('../dist/footing.js')
-const {createTrials,trials,medal,clock,start}=await import('../dist/laps.js'),{contests}=await import('../dist/contests.js')
+const {createTrials,trials,medal,clock,start}=await import('../dist/laps.js'),{atLake,tracks}=await import('../dist/bana.js'),contests=await import('../dist/contests.js')
 const {PI,abs,hypot,max,min,atan2}=Math,{track,detours,lapLength,spot,alongLap}=A
 const plan=S.survey(),things=[...S.obstacles(),...A.extras()],trees=A.woods(plan),solid=trees.filter(t=>t[5])
-assert(S.atLake&&contests==='Varvtider')
+assert(atLake&&tracks.length===3&&contests.trials===trials&&contests.createTrials===createTrials)
 // Whatever the plan asks the lake for has to be there. A name that is missing
 // would put a piece of the depot on the ice without a word.
 const plain=readFileSync(new URL('../dist/site.js',import.meta.url),'utf8')
-for(const [,name] of plain.matchAll(/other\?\.(\w+)/g))assert(A[name]!==undefined,`ammern.js has no ${name}`)
+for(const name of [...plain.matchAll(/other\?\.(\w+)/g),...plain.matchAll(/export const \{([\w,]+)\}=skogen\?ulrika:other/g)].flatMap(m=>m[1].split(',')))assert(A[name]!==undefined,`ammern.js has no ${name}`)
 
 const gap=(x,z,[a,b,w,h])=>hypot(max(0,abs(x-a)-w),max(0,abs(z-b)-h))
 // Guard rails stand at an angle, so they are measured along their own way.
@@ -143,7 +143,7 @@ assert(run(createTrials(),lap(),{stop:[40,70]}).ends.length===0);assert(run(crea
  for(const bad of [null,7,{runt:{score:-3}},{runt:{score:'x'}},{rutan:{score:900}}])assert.deepEqual(createTrials({saved:bad}).saved,{})
 }
 for(const t of trials){assert(t.medals.length===3&&t.medals[0]>t.medals[1]&&t.medals[1]>t.medals[2]);assert.deepEqual([t.medals[0]+1,...t.medals].map(s=>medal(t,s)),[0,1,2,3]);assert(medal(t,0)===0)}
-assert(clock(183.46)==='3.03,4'&&clock(59.99)==='0.59,9'&&clock(8)==='0.08,0')
+assert(clock(183.46)==='3:03,4'&&clock(59.99)==='0:59,9'&&clock(8)==='0:08,0')
 // The car waits in front of the line and looks along the course.
 {const [x,z,yaw]=A.grid,d=(x-start.x)*start.u+(z-start.z)*start.v;assert(d<-10&&d>-26);assert(abs(atan2(Math.sin(atan2(-start.u,-start.v)-yaw),Math.cos(atan2(-start.u,-start.v)-yaw)))<PI/8)}
 console.log('PASS Ämmern,',lapLength.toFixed(),'m of course,',ashore.toFixed(),'m of road on land, steepest 1 in',(1/steepest).toFixed(),'·',things.length,'obstacles',trees.length,'trees ·','snow cm',(mean(course)*100).toFixed(1),(mean(land)*100).toFixed(1),'· room',tight.toFixed(1),'m')

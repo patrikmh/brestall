@@ -2,7 +2,8 @@ import * as T from './three.module.js'
 import {pass} from './film.js'
 import {airDepth,overlay} from './air.js'
 import {snowRadiance,cloudLight,crumbVertex,crumbFragment} from './snowlight.js'
-import {masts,atLake} from './site.js'
+import {masts} from './site.js'
+import {atLake} from './bana.js'
 
 const {min,max,cos,sin,sqrt,abs,hypot,exp}=Math
 const lerp=(x,y,t)=>x+(y-x)*t

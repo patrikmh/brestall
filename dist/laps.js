@@ -19,7 +19,7 @@ export const trials=[
 ]
 export const checkpoints=trials.flatMap(t=>t.gates)
 const decimal=(v,n=1)=>v.toFixed(n).replace('.',',')
-export const clock=t=>{t=floor(t*10+1e-6)/10;const m=floor(t/60);return m+'.'+decimal(t-m*60).padStart(4,'0')}
+export const clock=t=>{t=floor(t*10+1e-6)/10;const m=floor(t/60);return m+':'+decimal(t-m*60).padStart(4,'0')}
 export const shown=(id,score)=>clock(score)
 export const medal=(t,score)=>score>0?t.medals.filter(m=>score<=m+1e-9).length:0
 const tidy=old=>Object.fromEntries(trials.flatMap(t=>{

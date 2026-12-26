@@ -2,12 +2,14 @@ import {cityGross,hours,pharmacy,sportia,recycling,postbox} from './retail.js'
 import {sibylla,meal,trolleySign,pennants,freight} from './delivery.js'
 import {masters,trend,travshop,dealer} from './neighbours.js'
 import {preem,bear,prices,priceSignYaw} from './fuelstation.js'
+import {skogen} from './bana.js'
+import {coats,stops} from './ulrika.js'
 import {trials,poles as courses} from './trials.js'
-import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,station,limit,bales,timber,tower,rocks,fences,walls,jetty,goat,angler} from './site.js'
+import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,station,limit,lines,bales,timber,tower,rocks,fences,walls,jetty,goat,angler} from './site.js'
 
 // Plain scenery for devices without WebGL 2. The processor draws every
 // triangle there, so each thing is only a few boxes in the right place.
-export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees}){
+export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees,plan}){
  const {PI}=Math,snow=0xe7f0ff,steel=std(0x858993,.4,.4),dark=0x232a33,white=flat(0xfff3cf)
  const wallMap=artwork('mantorp'),orange=artwork('foyer')
  // The software rasterizer skips triangles that cross the near plane.
@@ -35,6 +37,7 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   }
   c.fillRect(0,0,w,h*.04);c.fillRect(0,h*.93,w,h*.07)
  }
+ if(skogen)hamlets();else{
  // ── Depot ──
  const [cx,cz,w,d,h]=halls.depot,shop=group(scene,cx,0,cz+d)
  box(shop,0,h/2,-d,w*2,h,d*2,0x5c6874);box(shop,0,h+.1,-d,w*2+.4,.2,d*2+.4,snow);board(shop,0,h/2,.1,w*2,h,wallMap)
@@ -98,18 +101,25 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   box(scene,x,2.78,z+b+.54,5.9,.15,1.1,snow)
   box(scene,x-a-.55,2.78,z+1.6,1.1,.15,7,snow)
  }
+ }
+ // The houses along the way round by Ulrika.
+ function hamlets(){
+  const colour={falu:0x7c1f1a,vit:0xdedcd0,gul:0xc99a3e}
+  for(const [name,[x,z,a,b,c]] of Object.entries(halls)){box(scene,x,c/2,z,a*2,c,b*2,colour[coats[name]]??0xe2dfd4);const roof=mesh(scene,new T.CylinderGeometry(.01,1,1,4),std(snow,.9,0),x,c+.9,z);roof.rotation.y=PI/4;roof.scale.set(a*1.5,name==='tower'?7:2,b*1.5)}
+  for(const [x,z,u,v,w] of stops){const g=group(scene,x-u,0,z-v);g.rotation.y=Math.atan2(u,v);box(g,0,1,0,w,.3,.06,0xc32a20)}
+ }
  // ── Car park ──
- for(const [x,z] of masts){
+ if(!skogen)for(const [x,z] of masts){
   cyl(scene,x,8,z,.11,15.4,steel,6);cyl(scene,x,.4,z,.42,.8,0x9a9287,8)
   for(let i=0;i<4;i++){const a=group(scene,x,15.9,z);a.rotation.y=i*PI/2;box(a,0,0,1,.8,.2,.6,dark);box(a,0,-.13,1,.76,.06,.56,white)}
  }
  for(const [x,z,u,v] of streetLamps){cyl(scene,x,4,z,.07,8,steel,5);const a=group(scene,x,8,z);a.rotation.y=Math.atan2(u,v);box(a,0,0,1.3,.3,.14,.7,dark);box(a,0,-.1,1.3,.26,.05,.6,white)}
- for(const [x,z] of shelters){
+ if(!skogen)for(const [x,z] of shelters){
   const g=group(scene,x,0,z);for(const s of [-1,1])for(const k of [-1,1])box(g,s*2.6,1.2,k*1.4,.08,2.4,.08,steel)
   box(g,0,2.5,0,5.6,.16,3,0x48576c);box(g,0,2.66,0,5.6,.16,3.1,snow);box(g,0,2.5,1.55,4,.46,.06,0x153979);mark(g,0,2.5,1.6,4,.45,trolleySign)
   for(let j=-3;j<=3;j++){box(g,j*.73,.7,-.1,.48,.33,1.3,0xb8c1c6);box(g,j*.73,.98,.56,.56,.05,.06,0xab2513)}
  }
- for(const [i,[x,z]] of flagpoles.entries()){cyl(scene,x,5.4,z,.05,10.8,steel,5);mark(scene,x+.8,8.5,z,1.4,3.6,pennants[i%2],-.4)}
+ if(!skogen)for(const [i,[x,z]] of flagpoles.entries()){cyl(scene,x,5.4,z,.05,10.8,steel,5);mark(scene,x+.8,8.5,z,1.4,3.6,pennants[i%2],-.4)}
  for(const [i,[x,z,l]] of trucks.entries()){
   const {draw,aspect,cab,box:colour}=freight[i],span=Math.min(1.48*(l-1.3),1.8*aspect)
   const g=group(scene,x,0,z);box(g,0,2.2,-l+1.2,2.4,2.9,2.2,cab);box(g,0,2.9,-l+.08,2,.9,.05,0x10151c);box(g,0,2.5,1.4,2.5,2.7,l*2-2.9,colour);box(g,0,3.95,1.4,2.55,.24,l*2-2.9,snow)
@@ -117,7 +127,7 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   for(const k of [-l+1,l-2.4,l-1.2])for(const s of [-1,1]){const t=cyl(g,s*1.05,.5,k,.5,.3,0x14161a,8);t.rotation.z=PI/2}
  }
  for(const [x,z,a,b] of planters)box(scene,x,.3,z,a*2,.6,b*2,snow)
- for(const [x,a,b] of hedges){box(scene,x,.55,(a+b)/2,1.2,1.1,b-a,0x26331f);box(scene,x,1.2,(a+b)/2,1.3,.24,b-a,snow)}
+ if(!skogen)for(const [x,a,b] of hedges){box(scene,x,.55,(a+b)/2,1.2,1.1,b-a,0x26331f);box(scene,x,1.2,(a+b)/2,1.3,.24,b-a,snow)}
  for(const [x,z,a,b,c] of heaps){const m=mesh(scene,new T.IcosahedronGeometry(1,1),std(0xcfdcec,.9,0),x,0,z);m.scale.set(a,c,b)}
  // ── Along the edges: whatever a car can run into ──
  for(const [x,z,layer] of bales)box(scene,x,.58+1.12*layer,z,1.24,1.16,1.24,0xdfe7e6)
@@ -134,7 +144,7 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
  for(const p of courses){const m=cyl(scene,p.x,.9,p.z,.045,1.8,flat({rutan:0xf0681a,vallen:0xffb21e}[p.trial]??(p.gate%2?0x2f62d8:0xe03024)),5);m.position.y=.9}
  for(const t of trials)for(const [x,z,turn] of t.signs){const g=group(scene,x,0,z);g.rotation.y=turn;cyl(g,0,1.3,-.05,.04,2.6,steel,5);box(g,0,2.4,0,1.5,.7,.05,0x15181c);label(g,0,2.4,.04,1.4,.6,t.name.toUpperCase(),'#ffc23c')}
  // ── Filling station ──
- {
+ if(!skogen){
   const g=group(scene,station.x,0,station.z);box(g,0,5,0,11,.86,21.8,0xff9f14);box(g,0,5.5,0,11.1,.2,21.9,snow);box(g,0,4.58,0,11.1,.08,21.9,flat(0x00623e))
   for(const s of [-1,1]){
    mark(g,5.53*s,5,0,3.08,.82,preem,s*PI/2)
@@ -155,7 +165,11 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   }
  }
  // ── Snowbank at the end of the track, and some of the trees ──
- for(let i=0;i<limit.length;i++){
+ if(skogen)for(const {line,verge,kind} of lines)for(let i=1;i<line.length;i++){
+  const [ax,az,w]=line[i-1],[bx,bz]=line[i],l=Math.hypot(bx-ax,bz-az);if(kind==='trail')continue
+  for(const s of [-1,1]){const o=s*(w/2+verge+1.6),x=(ax+bx)/2-(bz-az)/l*o,z=(az+bz)/2+(bx-ax)/l*o,open=plan.inside(x,z);if(open>.4)continue;const m=box(scene,x,.35,z,2.4,.9,l,0xc3d2e6);m.rotation.y=Math.atan2(bx-ax,bz-az)}
+ }
+ if(!skogen)for(let i=0;i<limit.length;i++){
   const [ax,az]=limit[i],[bx,bz]=limit[(i+1)%limit.length],l=Math.hypot(bx-ax,bz-az),m=box(scene,(ax+bx)/2,.35,(az+bz)/2,2.6,.9,l,0xc3d2e6);m.rotation.y=Math.atan2(bx-ax,bz-az)
  }
  const crown=new T.ConeGeometry(1,1,5),spruce=std(0x2c4034,.9,0)

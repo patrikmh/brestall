@@ -1,4 +1,5 @@
 import {wingMirror} from './wingMirror.js'
+import {frontWellHalfWidth} from './chassis.js'
 import {lensPlaces} from './lampglass.js'
 
 // 900 series. Distances are in metres from the axle midpoint. The 945
@@ -51,7 +52,7 @@ export function series940(ctx){
     -.004*sat(1-abs(y-.572)/.013)-.003*sat(1-abs(y-.315)/.009)
  }
  const side=(s,y,z,d=0)=>[s*(flank(y,z)+d),y,z]
- const ar=.371,n=gpu?28:18
+ const ar=.371,n=gpu?28:18,well=frontWellHalfWidth(model,spec)
  // Arch lips on a 940 flatten above the tyre and turn down abruptly
  // at the sill. One superellipse drives the cut, the flare and liner.
  const arch=(u,a)=>Math.pow(max(0,1-abs(u)**(a<0?2.72:2.47)),1/(a<0?2.72:2.47))
@@ -82,9 +83,13 @@ export function series940(ctx){
    const edge=(t,r,d)=>side(s,spec.rolling+(r-(a<0?.011:.033))*arch(cos(t*pi),a),a-r*cos(t*pi),d)
    skin(range(n,t=>[[.359,.003],[.362,.006],[.373,.008],
     [.394,.006],[.403,.002],[.409,-.002]].map(([r,d])=>edge(t,r,d))))
-   skin(range(n,t=>[edge(t,.359,.003),edge(t,.359,-.115),edge(t,.359,-.346)]),gap)
-   // Stop the inner panel at the sill, above the tyre contact patch.
-   skin(range(n,t=>[[s*.526,.254,a-ar*cos(t*pi)],edge(t,.359,-.346)]),gap)
+   // Share the rolled edge and the inner panel. The front tub has to
+   // take the inside shoulder at full lock, including below the hub.
+   const inner=a<0?well:.526
+   skin(range(n,t=>{
+    const [x,y,z]=edge(t,.359,-.115)
+    return [edge(t,.359,.003),[x,y,z],[s*inner,y,z],[s*inner,.254,z]]
+   }),gap)
    block(s*.714,.222,a+.391,.216,.224,.014,rubber,.006).rotation.x=-.14
   }
   block(.812*s,.24,0,.062,.047,1.977,paint,.013)
@@ -137,7 +142,9 @@ export function series940(ctx){
  }
  // The centre tunnel, sill returns and two dark inner wheel housings
  // close the bottom even from low angles.
- block(0,.325,.075,1.154,.181,4.24,gap,.034)
+ const sill=-ax+ar
+ block(0,.325,(sill-2.045)/2,2*(well+.002),.181,2.045+sill,gap,.034)
+ block(0,.325,(sill+2.195)/2,1.154,.181,2.195-sill,gap,.034)
  for(const [z,d] of [[0,2.019],[(1.77+tail-.03)/2,tail-1.80],[-1.95,.36]])block(0,.32,z,1.625,.143,d,gap,.036)
  for(const end of [nose,tail]){
   const h=beltY(end)
@@ -626,7 +633,8 @@ export function series940(ctx){
 
  // Charcoal dash, illuminated radio strip, seats with ribbed headrests,
  // and a four-spoke wheel on the live steering column.
- block(0,.418,.243,1.52,.146,2.38,gap,.047)
+ block(0,.418,.02,1.52,.146,1.934,gap,.047)
+ block(0,.418,1.21,1.048,.146,.446,gap,.047)
  block(0,.831,-.676,1.536,.186,.344,vinyl,.031)
  block(-.377,.952,-.584,.458,.128,.16,vinyl,.042,2)
  block(-.377,.946,-.502,.406,.092,.012,gap,.006)

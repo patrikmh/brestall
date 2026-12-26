@@ -33,6 +33,17 @@ export const answer={spin:52,rev:24,jab:.17,fade:6.5,floored:[.6,.8],eager:1.5}
 // How fast the throttle follows the thumb, down and up.
 export const pedalRate=gas=>gas?90:48
 function approach(v,target,k,dt){return v+(target-v)*(1-exp(-k*dt))}
+// From the kerb-to-kerb circle to the centre line of the car at the rear
+// axle. The steering rack and the front wheel houses use the same stop.
+const turnRadius=(base,track,{circle,width})=>sqrt(((circle-width)/2)**2-base**2)-track/2
+export function frontWellHalfWidth(model,{base,frontTrack,tyre,rolling}){
+ const half=frontTrack/2
+ const lock=atan2(base,turnRadius(base,frontTrack,specification(model))-half)
+ // Sweep the full width and the uncompressed crown of winterTyre. Leave
+ // six millimetres between that envelope and the inboard liner.
+ const radius=rolling*.3275/.323,t=min(lock,atan2(radius,tyre/2))
+ return half-cos(t)*tyre/2-sin(t)*radius-.006
+}
 export class Chassis{
  constructor(model,spec){
   this.model=model
@@ -56,7 +67,7 @@ export class Chassis{
   this.trim=trim
   // A tuned car also has more to spin its wheels with.
   this.tuned=charged(trim)?trim:0
-  const {mass,share,rolling,engine,gears,final,steeringRatio,turns,circle,width}=spec
+  const {mass,share,rolling,engine,gears,final,steeringRatio,turns}=spec
   this.mass=mass;this.share=share;this.rolling=rolling
   this.engine=engine;this.gears=gears;this.final=final
   this.offset=(share-.5)*this.base
@@ -65,13 +76,14 @@ export class Chassis{
   for(const t of this.contacts)t.arm=(t.front?1:-1)*this.base*.5-this.offset
   this.steeringRatio=steeringRatio
   this.travel=PI*turns
-  this.lock=atan(this.base/(sqrt(((circle-width)/2)**2-this.base**2)-this.frontTrack/2))
+  this.lock=atan(this.base/turnRadius(this.base,this.frontTrack,spec))
  }
  reset(trim=0){
   this.configure(trim)
   this.wasOpen=false;this.kickTime=0;this.lastSpeed=null;this.roadAccel=0
   this.powerSlip=this.driveUtil=this.settled=this.straight=this.jab=this.eager=this.pressed=this.cruise=this.tossed=this.swung=this.leaned=this.squeeze=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
+  this.regenLights=false
   this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
   for(const t of this.contacts){t.alpha=t.velocity=t.angle=t.bank=0;t.grip=t.foot=.5;t.weight=.25}
@@ -282,7 +294,7 @@ export class Chassis{
   const coasting=engine.electric?1.75*clip(V/4)*(.35+.65*driveSnow):(.09+.39*rpmDrag)*coast[this.model]*(ratio/9)*(1400/this.mass)
   const engineDrag=coasting*dragPedal
   const yaw=this.omega
-  let ax=0,ay=0,moment=0,skid=0
+  let ax=0,ay=0,moment=0,skid=0,regen=0
   for(const t of this.contacts){
    // Ackermann geometry, longitudinal and transverse velocity at each hub.
    const du=u+yaw*t.x,dv=v-yaw*t.arm
@@ -325,6 +337,9 @@ export class Chassis{
     const dig=9.81*t.weight*rear.dig*breakaway*t.grip*(1-.77*clip((speed-7)/8))
     fx+=min(dig,max(0,demand*.5-fx))
    }
+   // Only the longitudinal braking that reaches a driven contact counts.
+   // Snow banks, air drag and a sideways skid cannot light the stop lamps.
+   if(engine.electric&&t.driven&&!cut&&!reverse&&engineDrag>0)regen-=fx
    const loose=clip(this.driveUtil-breakaway)
    const fy=-sign(t.alpha)*brush*budget*(locked?.138+.32*dry:t.driven?1-.47*loose:1)
    const F=fx*c+fy*s,B=fy*c-fx*s
@@ -333,6 +348,9 @@ export class Chassis{
    t.velocity=locked?0:along+(t.driven?(reverse?-1:1)*this.spin:0)
    skid=max(skid,a*(t.front?.53:1))
   }
+  // Model Y lift-off: separate on/off levels in m/s² prevent flicker
+  // over patches of ice. These are game tuning, not factory thresholds.
+  this.regenLights=regen>(this.regenLights?.75:1.2)
   // Two wheels that must turn at the same speed push the car straight on in a
   // bend. Power that spins them both, or the handbrake, takes that away.
   if(!hand&&tune.lock){

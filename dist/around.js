@@ -1,4 +1,5 @@
-import {doorways,flagpoles,goat,halls,lake,limit,polygon,shore,station,atLake} from './site.js'
+import {skogen,atLake} from './bana.js'
+import {doorways,flagpoles,goat,halls,lake,limit,polygon,shore,station} from './site.js'
 import {Texture} from './sampler.js'
 
 // What is heard of the place: the car park, the shop, the woods and the ice.
@@ -33,7 +34,7 @@ export function createAround(random=Math.random){
    calls.splice(0,old);me=now;clock+=dt
    const {x,z,view=0,night=0,storm=0,fire=0,speed=0}=me,calm=1-.75*storm
    const put=(i,gain,px=x,pz=z)=>{const dx=px-x,dz=pz-z,d=hypot(dx,dz);air[2*i]=gain;air[2*i+1]=d>1?(cos(view)*dx-sin(view)*dz)/d*min(1,d/10):0}
-   const park=atLake?0:clip(1-box([parkX,parkZ,76,98],x,z)/45),out=polygon(limit,x,z)
+   const park=skogen||atLake?0:clip(1-box([parkX,parkZ,76,98],x,z)/45),out=skogen?40:polygon(limit,x,z)
    // The woods begin where the track ends, and there are trees round the back.
    const trees=max(.35,clip(1+(out+4)/42)*(atLake?1:.55+.45*clip((90-x)/60)+.2*clip((-150-z)/60)))*(1-park),ice=shore(x,z),onIce=clip(1-ice/16)
    const door=doorways.reduce((a,b)=>abs(b-x)<abs(a-x)?b:a),gap=hypot(door-x,-72-z),pumps=hypot(max(0,abs(x-station.x)-4),max(0,abs(z-station.z)-9)),pole=flags.reduce((a,b)=>hypot(b[0]-x,b[1]-z)<hypot(a[0]-x,a[1]-z)?b:a),mast=hypot(pole[0]-x,pole[1]-z)

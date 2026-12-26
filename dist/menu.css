@@ -32,6 +32,14 @@ body.dip::after{animation:dip .5s ease-out}
 #menu header{position:absolute;left:var(--edge);top:max(5.6vh,env(safe-area-inset-top),18px)}
 #menu h1{margin:0;width:clamp(190px,23vw,430px)}
 #menu small{display:block;margin-top:.62em;color:var(--ice);font-size:clamp(14px,1.05vw,19px)}
+/* Which place it is. A new one takes the page a while, so the picture goes. */
+#track{display:inline-flex;margin:.7em 0 0 .35em;height:clamp(34px,2.7vw,46px);transform:skewX(var(--lean));border:1px solid var(--line);border-radius:3px;background:#0b1526b8;overflow:hidden;pointer-events:auto}
+#track button{padding:0 clamp(12px,1.05vw,20px);font-size:clamp(14px,1.05vw,18px);color:#dfe8f6}
+#track span{display:block;transform:skewX(calc(var(--lean)*-1))}
+#track button[aria-pressed=true]{background:#f3f6fb;color:#0c1626}
+#track button:not([aria-pressed=true]):hover{background:#1a2942;color:#fff}
+body.leaving::after{opacity:1;transition:opacity .25s}
+.testing #track{display:none}
 /* High beam lights the lamps of the logo too. */
 #menu .logo{--lamps:#ffbe50;transition:filter .25s}
 #menu:has(+#lights[aria-pressed=true]) .logo{--lamps:#fff0c4;filter:drop-shadow(0 0 10px #ffb43ca8)}
@@ -128,7 +136,8 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
  #setup:has([data-trim="3"]:not([hidden])) #cars button{width:34px}
  #setup:has([data-trim="3"]:not([hidden])) #tune button{padding-inline:4px;font-size:13px}
 }
-@media(max-height:300px) and (min-aspect-ratio:1/1){#figures,#menu header small{display:none}}
+@media(max-height:350px) and (min-aspect-ratio:1/1){#menu header small{display:none}}
+@media(max-height:300px) and (min-aspect-ratio:1/1){#figures{display:none}}
 /* Phones standing up: the car above, everything about it below. */
 @media(max-aspect-ratio:1/1){
  :root{--edge:20px}

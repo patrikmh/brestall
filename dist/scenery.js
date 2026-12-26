@@ -13,26 +13,28 @@ import {CAST} from './yardlight.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {parts} from './parts.js'
-import {halls,site,poles,atLake} from './site.js'
+import {skogen,atLake,atDepot} from './bana.js'
+import {halls,site,poles} from './site.js'
 import {lakeside} from './lakeside.js'
 
 // Puts the whole place together and keeps the moving bits moving.
 const {PI,hypot,max}=Math
 export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,trees,surface}){
  const kit=createKit({scene,uniforms,textures,coarse,anisotropy:coarse?4:8}),rooms=createRooms({scene,uniforms,textures,coarse})
- if(!atLake)storefront({kit,rooms,coarse})
+ if(atDepot)storefront({kit,rooms,coarse})
  const {cloth,swap,cart,far}=props({kit,rooms,scene,coarse,at})
- if(!atLake){fuelstation({kit,rooms,coarse,at});surroundings({kit,rooms,coarse,at,plan})}
+ if(atDepot)fuelstation({kit,rooms,coarse,at})
+ if(!atLake)surroundings({kit,rooms,coarse,at,plan})
  outskirts({kit,coarse,at,plan})
  const shore=atLake?lakeside({kit,rooms,coarse,at,plan}):null,course=shore?.course??courses({kit,at})
- if(!atLake)power(kit,coarse)
+ if(poles.length)power(kit,coarse)
  kit.scars=scarArt(kit)
  kit.flush();rooms.flush()
  // A few Christmas trees are left in front of the shop.
- const sale=atLake?[]:[[47.0,-73.5,1.7,0],[47.7,-73.2,1.45,0],[48.45,-73.45,1.9,0],[49.1,-73.05,1.35,0],[51.6,-73.3,1.75,0],[52.3,-73.1,1.5,0]].map(t=>[...t,false,.2])
+ const sale=!atDepot?[]:[[47.0,-73.5,1.7,0],[47.7,-73.2,1.45,0],[48.45,-73.45,1.9,0],[49.1,-73.05,1.35,0],[51.6,-73.3,1.75,0],[52.3,-73.1,1.5,0]].map(t=>[...t,false,.2])
  const woods=forest({R,scene,uniforms,trees:[...trees,...sale],at,coarse})
- if(!atLake)machinery()
- flags()
+ if(atDepot)machinery()
+ if(!skogen)flags()
  // Poles and wires that follow the big road.
  function power(kit){
   const xs=poles.map(p=>p[0]),z=poles[0][1]
@@ -98,7 +100,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
    }`}))
   m.frustumCulled=false;m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m)
  }
- const middle=[halls.depot[0],halls.depot[1]]
+ const middle=(halls.depot??halls.church).slice(0,2)
  function update(cam){
   kit.update(cam);woods.update(cam)
   for(const s of swap){const d=hypot(cam.position.x-s.x,cam.position.z-s.z),on=d<(s.wide??(coarse?15:26))*max(1,.8/Math.tan(cam.fov*PI/360));for(const m of s.near)m.visible=on;s.rough.visible=!on}

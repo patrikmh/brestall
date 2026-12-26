@@ -1,4 +1,5 @@
 import {wingMirror} from './wingMirror.js'
+import {frontWellHalfWidth} from './chassis.js'
 import {lensPlaces} from './lampglass.js'
 import {divide} from './optics90.js'
 
@@ -17,6 +18,7 @@ export function series850(ctx){
  const bead=(pts,r=.003,m=gap,loop=false)=>tube(body,pts,r,m,loop)
  const block=(...v)=>rounded(body,...v),sides=[-1,1]
  const estate=model===855,ax=spec.base/2,width=spec.width/2
+ const well=frontWellHalfWidth(model,spec)
  const front=-spec.nose,back=front+spec.length,nose=front+.101,tail=back-.136
  const roof=spec.height-.039,fw=-.76,b=spec.bPost,c=1.122
  const sideRub=std(0x252730,.57,.07,{side:T.DoubleSide})
@@ -58,13 +60,16 @@ export function series850(ctx){
    const arc=(t,r,d)=>side(s,z+r*cos(t*pi),.309+(r-(z>0?.019:0))*riseAt(cos(t*pi)),d)
    skin(seq(steps,t=>[[.351,-.011],[.351,.002],[.355,.008],[.364,.009],
     [.375,.008],[.392,.001],[.399,-.004]].map(([r,d])=>arc(t,r,d))))
-   skin(seq(steps,t=>[arc(t,.352,.001),arc(t,.352,-.048),arc(t,.352,-.352)]),gap)
-   // Closed wheel tub. It starts at the same inner edge as the rolled lip,
-   // instead of leaving open sky above the tread in a side view.
-   skin(seq(steps,t=>[arc(t,.352,-.352),[s*.504,.309,z+.352*cos(t*pi)],
-    [s*.504,.191,z+.352*cos(t*pi)]]),gap)
-   for(const a of sides)skin([[-.352,-.048,-.008].map(d=>side(s,z+a*.352,.309,d)),
-    [-.352,-.048,-.008].map(d=>side(s,z+a*.352,.231,d))],gap)
+   // Take the liner all the way to the recessed front subframe.
+   const inner=z<0?well:.504
+   skin(seq(steps,t=>{
+    const [x,y,q]=arc(t,.352,-.048)
+    return [arc(t,.352,.001),[x,y,q],[s*inner,y,q],[s*inner,.191,q]]
+   }),gap)
+   for(const a of sides)skin([.309,.231].map(y=>{
+    const q=z+a*.352
+    return [[s*inner,y,q],side(s,q,y,-.048),side(s,q,y,-.008)]
+   }),gap)
    block(s*.711,.239,z+.366,.222,.212,.012,rubber,.005).rotation.x=.057
   }
   block(s*.81,.24,0,.088,.109,1.927,paint,.032,2)
@@ -111,8 +116,10 @@ export function series850(ctx){
    bead(seq(6,t=>side(s,1.704-.007*sin(t*pi),.798+.05*t,.002)),.0025,mould)
   }
  }
- block(0,.307,.03,1.165,.197,3.98,gap,.05)
- block(0,.201,-1.367,1.106,.094,.871,gap,.044,2)
+ const sill=-ax+.352
+ block(0,.307,(sill-1.96)/2,2*well,.197,1.96+sill,gap,.05)
+ block(0,.307,(sill+2.02)/2,1.165,.197,2.02-sill,gap,.05)
+ block(0,.201,-1.367,2*(well+.002),.094,.871,gap,.044,2)
  block(0,.224,1.384,1.045,.106,.774,sideRub,.042,2)
  for(const s of sides)for(const z of [-ax,ax])
   bead([[s*.376,.22,z-.143],[s*.531,.178,z],[s*.712,.237,z+.062]],.028,mould)

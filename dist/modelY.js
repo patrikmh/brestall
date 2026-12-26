@@ -1,4 +1,6 @@
+import {exteriorSteering} from './winterSteering.js'
 import {fitGuideLenses} from './winterLenses.js'
+import {frontWellHalfWidth} from './chassis.js'
 
 // European Model Y RWD (Standard). Axle midpoint at the origin, +z aft.
 // Section heights are photo estimates. See docs/model-y.md for datums.
@@ -9,6 +11,7 @@ export function modelY(ctx){
   red,brakeChamber,backChamber,unlitRed,indicators,signals=indicators,headlamp,driving,plate}=ctx
  const {abs,sin,cos,sqrt,min,max,PI}=Math
  const sides=[-1,1],ax=spec.base/2,w=spec.width/2,rad=spec.rolling
+ const well=frontWellHalfWidth(2026,spec)
  const front=-spec.nose,rear=front+spec.length,lip=spec.arch
  const mix=(a,b,t)=>a+(b-a)*t,cl=x=>max(0,min(1,x))
  const ease=x=>{const t=cl(x);return t*t*(3-2*t)}
@@ -52,7 +55,9 @@ export function modelY(ctx){
  const width=(z,y)=>{
   const h=belt(z),k=hips(z),a=1-k
   const shoulder=ease((abs(z)-1.47)/.455)
-  const side=w-.033*a-.03*((y-.812)/.54)**2-.042*ease((.445-y)/.185)
+  // The arch trim stands 10 mm proud of the pressing. Its crest,
+  // rather than the bare sheet metal, defines the published width.
+  const side=w-.010*k-.033*a-.03*((y-.812)/.54)**2-.042*ease((.445-y)/.185)
    -.018*ease((y-h+.061)/.062)-mix(.076,.016,shoulder)*ease((y-h+.047)/.05)
    -.032*shoulder*ease((y-h+.236)/.24)
    -.036*a*ease(1-abs(y-.525-.083*z)/.153)+.011*a*ease((y-.64)/.17)
@@ -84,7 +89,10 @@ export function modelY(ctx){
   skin(flankRows)
   skin(stations.map(z=>{
    const y=opening(z)
-   return [flank(s,z,y),flank(s,z,y,-.31),[s*.51,.201,z]]
+   // The front liner has a vertical inner wall to clear the shoulder of
+   // the turned tyre. The battery tray meets the same wall at its base.
+   const wall=abs(z+ax)<=lip+.00001?[s*well,y,z]:flank(s,z,y,-.31)
+   return [flank(s,z,y),wall,[s*well,.201,z]]
   }),trim)
   for(const z of [-ax,ax]){
    const arch=(v,r,d)=>flank(s,z+r*cos(v),rad+r*sin(v),d)
@@ -123,18 +131,25 @@ export function modelY(ctx){
    bead([...span(sill(path[0][0])+.009,h-.085,25,line),...span(h-.08,h,16,line)])
   }
   for(const a of [B(0)-.239,rearJoint-.164]){
-   // Tapered flush handles, slightly wider at the thumb end.
-   skin(span(-1,1,12,t=>{
-    const z=a+t*.098,y=belt(z)-.137+.003*t,h=(.01+.005*ease((t-.09)/.5))*max(0,1-t**12)**.3
-    return [flank(s,z,y-h,.003),flank(s,z,y+h,.003)]
-   }),piano)
+   // Narrow front tongue, a wider thumb pad and a continuous rubber
+   // seal. Both ends are rounded in plan, not clipped to a point.
+   const shape=[-1,-.988,-.96,-.91,-.82,-.6,-.3,0,.18,.36,.57,.72,.82,.9,.962,.99,1]
+   for(const seal of [true,false]){
+    const rows=shape.map(t=>{
+     const z=a+t*(seal?.099:.096),y=belt(z)-.137+.003*t
+     const h=(.009+.006*ease((t-.05)/.55)+(seal?.002:0))*sqrt(max(.025,1-t**16))
+     const d=seal?.003:.0055
+     return [flank(s,z,y-h,d-.001),flank(s,z,y-.68*h,d),flank(s,z,y+.8*h,d),flank(s,z,y+h,d-.001)]
+    })
+    skin(s<0?rows.reverse():rows,seal?gap:piano)
+   }
   }
   skin([[-1.092,.853,.042],[-1.071,.85,.046],[-.984,.871,.011]].map(([z,y,h])=>
    [flank(s,z,y,.005),flank(s,z,y+h,.01)]),piano)
   block(...flank(s,-1.071,.876,.011),.014,.025,.023,lens,.006)
  }
  block(0,.216,0,1.54,.128,2.02,trim,.036)
- block(0,.436,0,1.103,.467,4.12,trim,.091)
+ block(0,.436,0,2*(well+.002),.467,4.12,trim,.091)
  // End caps curve in plan and in elevation. The same parametric surface
  // locates the lamp bezels, the lower air intake and the boot seams.
  const fore=profile([[.176,.074],[.256,.018],[.382,.007],[.489,0],[.574,.004],[.671,.007],
@@ -558,13 +573,6 @@ export function modelY(ctx){
   block(s*.773,.803,.062,.081,.391,1.811,trim,.038)
   block(s*.731,.934,.062,.047,.042,1.789,cloth,.018)
  }
- const column=new T.Group(),rs=new T.Group()
- column.position.set(-.378,1.052,-.366)
- column.rotation.x=-.351
- column.add(rs);body.add(column);body.userData.rs=rs
- mesh(rs,new T.TorusGeometry(.168,.016,7,36),trim)
- rounded(rs,0,0,0,.193,.127,.048,trim,.022,2)
- for(const s of sides)rounded(rs,s*.119,.004,0,.084,.05,.021,piano,.009)
- rounded(rs,0,-.11,0,.051,.115,.022,trim,.01)
+ exteriorSteering(ctx,body)
  body.userData.outlet=new T.Vector3()
 }

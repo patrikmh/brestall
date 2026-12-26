@@ -1,4 +1,7 @@
+import {doorHandles} from './winterHandles.js'
+import {winterColumns,exteriorSteering} from './winterSteering.js'
 import {winterMirror} from './wingMirror.js'
+import {frontWellHalfWidth} from './chassis.js'
 import {frontProfiles,fitFront} from './winterFront.js'
 import {fitRear,rearProfiles} from './winterRear.js'
 
@@ -76,12 +79,14 @@ export function winterBody(ctx){
   z>C?mix(shoulder(C),p.ends[1],unit((z-C)/(r-C))**1.3):shoulder(z)
  const taper=z=>p.round*(unit((front+v+.56-z)/.56)**2+.77*unit((z-r+.49)/.49)**2)
  const half=z=>w-.046-taper(z)*.81
+ // The rolled lip adds 12 mm. Leave room inside the quoted width for
+ // both this return and the rubbing strip across the doors.
  const flare=z=>unit(1-abs(abs(z)-ax)/(arch+.09))
  const side=(s,z,y,out=0)=>{
   const t=unit((y-.19)/(top(z)-.19))
   // Tuck the rear quarter into the rolled apron below the bright bumper.
   const tuck=(old?.065:.02)*unit((z-r+.32)/.32)**2*unit((tail.bar[0]-y)/.12)**2
-  return [s*(w-.014-taper(z)+.012*flare(z)-.043*(1-t)**6-.034*t**10-tuck+out),y,z]
+  return [s*(w-.014-taper(z)+.002*flare(z)-.043*(1-t)**6-.034*t**10-tuck+out),y,z]
  }
  const cap=(z,u)=>[half(z)*u,top(z)+.024*(1-u*u),z]
  const q=z=>abs(abs(z)-ax),floor=z=>q(z)<=arch+1e-6?rolling+sqrt(max(0,arch*arch-q(z)**2)):
@@ -93,6 +98,7 @@ export function winterBody(ctx){
  }
  const cuts=[...new Set(stations)].sort((a,b)=>a-b)
  const inside=(min(spec.frontTrack,spec.rearTrack)-spec.tyre)*.5-.017
+ const well=frontWellHalfWidth(model,spec)
  for(const s of sides){
   // The bumper returns wrap over the wings. Turn the sheet metal
   // under their top edges to keep the sill from cutting through them.
@@ -126,7 +132,7 @@ export function winterBody(ctx){
     fold(.026,.006),fold(.036,-.003)],glt||omega?charcoal:paint)
    // The liner and its inboard wall meet along a single edge. Fixed
    // liner depths leave a view of the opposite wing above some tyres.
-   const wall=lip.map(([z,y])=>[s*inside,y,z])
+   const wall=lip.map(([z,y])=>[s*(a<0?well:inside),y,z])
    strip([fold(0,-.004),wall],gap)
    strip([wall.slice(4,-4),wall.slice(4,-4).map(([x,,z])=>[x,.185,z])],gap)
   }
@@ -139,10 +145,10 @@ export function winterBody(ctx){
   }
   const d=ax-arch-.032
   moulding(-d,d,.239,omega||benz?.062:.038,cladding,.02)
-  if(benz||sierra)moulding(-d,d,.379,sierra?.113:.137,cladding,.014)
+  if(benz||sierra)moulding(-d,d,.379,sierra?.113:.137,cladding,.013)
   // Behind the rear wheel the return of the bumper carries the trim.
-  moulding(-d,d,p.stripe,old?.022:.038,charcoal,.021)
-  if(benz||granada||ascona||volvo)moulding(-d,d,p.stripe+.017,.004,silver,.023)
+  moulding(-d,d,p.stripe,old?.022:.038,charcoal,.012)
+  if(benz||granada||ascona||volvo)moulding(-d,d,p.stripe+.017,.004,silver,.014)
   // The crease continues above the wheel openings, independently of the trim.
   strip(span(f,r-.03,52,z=>[.049,.059,.063,.078].map((d,i)=>side(s,z,min(top(z),band(z))-d,[0,.006,.006,0][i]))))
   const mark=(z,y)=>side(s,z,y,.003)
@@ -162,12 +168,7 @@ export function winterBody(ctx){
    seal([...upper(door,door-.012,band(door)-.13),mark(door-.012,band(door)-.13),
     ...span(angle,0,9,a=>mark(ax-corner*cos(a),rolling+corner*sin(a))),mark(d-.052,.235)])
   }
-  for(const z of door?[b-.134,door-.147]:[b-.135]){
-   const [x,y]=mark(z,band(z)-.116)
-   block(x,y,z,.023,.057,.18,gap,.011)
-   block(x+s*.015,y+.008,z,.023,.023,.148,old?bright:bmw||glt?mould:paint,.009)
-   if(gpu)cyl(body,x+s*.024,y-.01,z+.065,.008,.007,alloy,12).rotation.z=PI/2
-  }
+  doorHandles(ctx,s,{b,door,side,band,strip,silver,steel})
   if(s===(volvo||sierra||glt?-1:1)){
    const z=ascona?1.342:volvo?1.754:min((ax+arch+r)*.5-(bmw?.092:0),r-tail.lamp[4]-.125)
    const y=ascona||volvo?.788:bmw?.748:.68
@@ -185,7 +186,11 @@ export function winterBody(ctx){
    block(...side(s,z,.693,.01),.01,.03,.069,amber,.005)
   }
  }
- box(body,0,.253,(rear+front)/2,min(spec.frontTrack,spec.rearTrack)-spec.tyre-.015,.109,spec.length-.78,gap)
+ // Narrow the floor between the steering wheels. Keep a small overlap
+ // with the liner without bringing the tray into the swept tyre volume.
+ const fore=-ax-arch,aft=-ax+arch
+ for(const [a,b,x] of [[front+.39,fore,inside],[fore,aft,well],[aft,rear-.39,inside]])
+  box(body,0,.253,(a+b)/2,2*(x+.002),.109,b-a,gap)
  // Bonnet and deck, with raised swages and independent seams.
  for(const [start,end] of [[f,A],[C,r]]){
   const zz=span(start,end,19)
@@ -349,26 +354,24 @@ export function winterBody(ctx){
   const interior=group(body),cloth=std(ascona?0x684231:benz?0x554534:0x2c3036,.94,0)
   interior.userData.cabin=true
   const pad=(x,y,z,l,h,d,m=cloth)=>rounded(interior,x,y,z,l,h,d,m,.048,2)
-  pad(0,.469,0,width-.226,.204,2*(ax-arch-.035),gap)
-  pad(0,belt-.079,A+.202,width-.235,.195,.438,mould)
+  // Fit the padded rail to the same instrument face as the cockpit.
+  // Leave room under the wheel for the cushion and above it for the cowl.
+  const {panelY,panelZ,x:driverX}=winterColumns[model],face=panelZ+.031
+  pad(0,.368,0,width-.226,.176,2*(ax-arch-.035),gap)
+  pad(0,panelY-.057,(A+face)/2,width-.235,.194,face-A,mould)
   pad(0,.668,.849,2*inside-.01,.263,.53)
   pad(0,shoulder(C)-.08,(1.02+C)/2,width-.254,.116,C-.933,mould)
   for(const s of sides){
-   const x=s*(w-.49)
+   const x=-s*driverX
    for(const z of [.237,.96]){
     pad(x,.793,z,.485,.56,.163).rotation.x=.164
     if(z>.5&&(old||glt||benz))continue
     pad(x,1.109,z+.052,.286,.169,.117)
     for(const k of sides)cyl(interior,x+k*.062,1.034,z+.043,.009,.086,bright,10)
    }
-   pad(x,.598,.01,.502,.172,.471)
+   pad(x,.505,.01,.502,.156,.471)
   }
-  const column=group(interior,-.352,belt+.002,-.274)
-  column.rotation.x=-.456
-  const rs=body.userData.rs=group(column)
-  mesh(rs,new T.TorusGeometry(.176,.015,7,37),rubber)
-  box(rs,0,0,0,.347,.054,.042,mould)
-  box(rs,0,-.083,0,.066,.181,.034,mould)
+  exteriorSteering(ctx,interior)
  }
 }
 
@@ -415,12 +418,14 @@ export function winterWheel({T,spec,model,wheel,loft,rim,bright,mould,std,mesh,c
    ring([[.075,.101],[.76*radius,.101],[.77*radius,.1]],std(0x515359,.4,.55),28)
   }
  }
- const centre=ev?.129:steel?.108:granada?.124:.119
+ // The Model Y has 132.5 mm from each track centre to the outer
+ // skin of the arch. Its shallow dish keeps the aero cap inboard.
+ const centre=ev?.12:steel?.108:granada?.124:.119
  const dish=steel?recess:metal,boss=min(.079,a-.01)
  // The dish already closes the perimeter. Omit the buried back face.
  mesh(wheel,new T.CircleGeometry(boss,24),dish,s*centre,0,0).rotation.y=s*PI/2
- ring([[boss-.002,centre],[boss+.003,centre],[a-.004,ev?.129:steel?.108:.118],
-  [a+.002,ev?.127:steel?.107:.115],[a+.003,.1]],dish)
+ ring([[boss-.002,centre],[boss+.003,centre],[a-.004,ev?.12:steel?.108:.118],
+  [a+.002,ev?.119:steel?.107:.115],[a+.003,.1]],dish)
  // Fold both edges into the pocket. A spoke joins the dish and the
  // flange even in the spaces between the circular profile's vertices.
  function spoke(angle,profile,m=metal){
@@ -433,7 +438,7 @@ export function winterWheel({T,spec,model,wheel,loft,rim,bright,mould,std,mesh,c
  for(let j=0;j<n;j++){
   const t=j*step
   if(ev){
-   spoke(t,[[a-.006,root,.129],[a+.027,.79,.131],[b-.028,.85,.126],[b+.002,tip,.115]])
+   spoke(t,[[a-.006,root,.12],[a+.027,.79,.122],[b-.028,.85,.12],[b+.002,tip,.115]])
   }else if(steel){
    // Two vents between each pair of bright cross arms on stamped steel.
    spoke(t,[[.032,.36,.119],[.073,root,.12],[b-.012,tip,.116],[b+.006,.19,.114]])
@@ -454,10 +459,10 @@ export function winterWheel({T,spec,model,wheel,loft,rim,bright,mould,std,mesh,c
    [s*d,r*y+s*u*z+offset,r*z-s*u*y])),m)
  }
  if(ev){
-  ring([[.033,.129],[.039,.134],[.046,.134],[.05,.128]],recess,7)
-  cyl(wheel,s*.132,0,0,.04,.007,metal,7).rotation.z=PI/2
-  stroke(PI/2,-.019,.012,.0006,.004,.1365,recess)
-  stroke(PI/2,.01,.015,.017,.02,.1365,recess)
+  ring([[.033,.12],[.039,.123],[.046,.123],[.05,.119]],recess,7)
+  cyl(wheel,s*.122,0,0,.04,.004,metal,7).rotation.z=PI/2
+  stroke(PI/2,-.019,.012,.0006,.004,.1249,recess)
+  stroke(PI/2,.01,.015,.017,.02,.1249,recess)
   return
  }
  const lugs=shapes[model].lugs,bolt=pcd*.0005*.323/spec.rolling

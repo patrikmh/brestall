@@ -18,9 +18,9 @@ En längdenhet i spelet motsvarar en meter. Origo ligger på marken mitt mellan 
 | Opel Ascona B 2.0 E tvådörrars | 1979 | 4321 × 1670 × 1380 | 2518 | 1380 / 1375 | 185/70 R13 |
 | Tesla Model Y Standard RWD | 2026 | 4794 × 1920 × 1621 | 2890 | 1655 / 1655 | 235/55 R18 |
 | Ford Granada Mk II 2.8i sedan | 1983 | 4767 × 1800 × 1416 | 2769 | 1515 / 1532 | 195/70 R14 |
-| Volvo 960 3.0 sedan | 1996 | 4870 × 1750 × 1420 | 2770 | 1500 / 1520 | 195/65 R15 |
+| Volvo 960 3.0 sedan | 1996 | 4871 × 1750 × 1420 | 2770 | 1500 / 1520 | 195/65 R15 |
 
-[Bakpartier och bakljus](bakpartier.md) · [Stolpar och sidorutor före och efter](stolpar.md) · [Fronterna före och efter](fronter.md) · [Modellmått](../dist/winterModels.js) · [Karosser och hjul](../dist/winterBody.js) · [Model Y](../dist/modelY.js) · [Förarplatser med bildkällor](nya-interiorer.md) · [Motorer, växellådor och chassin med specifikationer](nya-drivlinor.md)
+[Överhäng, hjulhus och dörrhandtag](karossmatt.md) · [Bakpartier och bakljus](bakpartier.md) · [Stolpar och sidorutor före och efter](stolpar.md) · [Fronterna före och efter](fronter.md) · [Modellmått](../dist/winterModels.js) · [Karosser och hjul](../dist/winterBody.js) · [Model Y](../dist/modelY.js) · [Förarplatser med bildkällor](nya-interiorer.md) · [Motorer, växellådor och chassin med specifikationer](nya-drivlinor.md)
 
 ## Ritningar, fotografier och modellval
 
@@ -38,7 +38,7 @@ En längdenhet i spelet motsvarar en meter. Origo ligger på marken mitt mellan 
 
 ## Noggrannhet och kontroller
 
-Ritningar, verkstadsskisser och fotografier har olika detaljnivå. En del bildkällor visar närliggande årsmodeller, andra marknader eller utrustningspaket. Glasöppningar, stolpvinklar, karossens tvärsnitt, fälgdesign, lister och delar av överhängen har uppskattats visuellt. Varken fabriks-CAD eller 3D-skanningar har använts för att mäta ytavvikelser. Bilderna ovan är beskurna spelvyer med CPU-rendering. Reflektioner, material och förarvy behöver också granskas med WebGL på måltelefonerna.
+Ritningar, verkstadsskisser och fotografier har olika detaljnivå. En del bildkällor visar närliggande årsmodeller, andra marknader eller utrustningspaket. Glasöppningar, stolpvinklar, karossens tvärsnitt, fälgdesign, lister och vissa utrustningsdetaljer har uppskattats visuellt. Varken fabriks-CAD eller 3D-skanningar har använts för att mäta ytavvikelser. Bilderna ovan är beskurna spelvyer med CPU-rendering. Reflektioner, material och förarvy behöver också granskas med WebGL på måltelefonerna.
 
 - `node tests/winterBody.mjs` bygger båda detaljnivåerna och kontrollerar bland annat mått, hjulutrymme och fria siktlinjer till ljus och skyltar.
 - `node tests/winterDrive.mjs` provar de 25 nya utförandena. Bensinbilarna har tre val vardera. Model Y har en fast utväxling och enbart originalutförande.

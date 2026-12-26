@@ -1,5 +1,6 @@
 import * as T from './three.module.js'
-import {siteGLSL,masts,doorways,station,atLake} from './site.js'
+import {siteGLSL,masts,doorways,station} from './site.js'
+import {atLake} from './bana.js'
 import {skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {creaseGLSL} from './lacquer.js'

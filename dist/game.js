@@ -12,12 +12,12 @@ import {lacquer,setPigment,trimFinish,glazing,roofEdge,updatePatina} from './lac
 import {makeLampRig,rearLens} from './lamps.js'
 import {finishRegistration} from './registration.js'
 import {cabin,seatDriver,ninetiesCabin} from './cabin.js'
-import {winterTyre,sidewallBand} from './tyres.js'
+import {winterTyre,softwareTyre,sidewallBand} from './tyres.js'
 import {windSheets} from './spindrift.js'
 import {createTrials,trials} from './contests.js'
 import {sprayedLines,springPoles} from './courses.js'
 import {scoreboard} from './scoreboard.js'
-import {createFeats} from './feats.js'
+import {createFeats,FIRST} from './feats.js'
 import {openAlbum} from './album.js'
 import {createSnowmen,blotsFor} from './snowmen.js'
 import {createBlots} from './blots.js'
@@ -43,11 +43,14 @@ import {createAbove,makeGrains,landing} from './grains.js'
 import {makeSnowfall} from './snowfall.js'
 import {createCockpit} from './cockpit.js'
 import {testDrive} from './testdrive.js'
+import {createEyes} from './eyes.js'
+import {track,tracks,skogen,atLake,atDepot,moved,go as travel} from './bana.js'
+import {visitors} from './ulrika.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
 import {prepareWorld} from './visibility.js'
-import {variants,calibrate,halfTrack,stripRise,archLift} from './coachwork.js'
+import {variants,calibrate,halfTrack,stripRise,archLift,wingSection,wheelHousings} from './coachwork.js'
 import {chase} from './optics.js'
 import {parkFleet,MIRROR} from './fleet.js'
 import {cast} from './wild.js'
@@ -59,9 +62,7 @@ import {createStage} from './stage.js'
 import {createMusic} from './music.js'
 import {createMenu,trims} from './menu.js'
 import {DriveFeedback} from './haptics.js'
-import {survey,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,wreck as stranded,atLake,rise,upon} from './site.js'
-import {unpack} from './place.js'
-import {venues} from './venues.js'
+import {survey,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,station,wreck as stranded,rise,upon} from './site.js'
 import {lakeFleet,lakeLines} from './lakeside.js'
 import {lakeMap} from './minimap.js'
 import {groundMesh} from './groundmesh.js'
@@ -425,7 +426,8 @@ function build(model,color){
   if(a<0)zlist.push(-.89,-.63,-.44,-.21,0,.25,.58,.82)
  }
  zlist.push(1.94,2.134,2.178,2.195,2.241,2.29,2.324,2.337)
- function sideX(h){return width-(old?.028:.018)*Math.pow((h-.649)*3.1,2)-.018*Math.pow(max(0,(.449-h)*4.45),2)}
+ const sideX=h=>wingSection(old,width,h)
+ wheelHousings({body,model,spec,loft,rounded,gap,rubber,old,width})
  function panel(z,s){
   let q=abs(abs(z)-ax),low=q>.3681?.277+.075*cl((z-ax-.39)/.44,0,1):.317+Math.sqrt(max(0,.368**2-q*q))
   low+=archLift(old,q/.368)
@@ -447,13 +449,6 @@ function build(model,color){
      let h=.317+r*sin(q)+archLift(old,cos(q));return [s*(sideX(h)+off),h,a+r*cos(q)]}))
    }
    loft(body,rings,paint)
-   const liner=Array.from({length:39},(_,i)=>{
-    const t=i*pi/38,h=.317+.36*sin(t)+archLift(old,cos(t)),q=a+.36*cos(t)
-    return [[s*.548,h-.024,q],[s*.782,h-.012,q],[s*(sideX(h)-.002),h,q]]
-   })
-   loft(body,liner,gap)
-   // The inner wall ends at the floor, clear of the road and tyre.
-   loft(body,liner.map(([[x,y,z]])=>[[x,y,z],[s*.48,y,z],[s*.48,.245,z]]),gap)
   }
   estateStrips({body,s,old,wagon,fw,b,c,ax,loft,bright,alloy,gap,mould})
   rounded(body,s*.845,.273,0,.048,.061,2*ax-.742,rubber)
@@ -734,7 +729,7 @@ function build(model,color){
   }
  }
  // Lower body, inset licence plate and bumper corners.
- rounded(body,0,.424,.018,1.48,.33,4.59,rubber,.062);rounded(body,0,.493,2.321,1.506,.04,.063,paint,.009);rounded(body,0,.506,-2.334,1.572,.053,.079,paint,.009)
+ rounded(body,0,.493,2.321,1.506,.04,.063,paint,.009);rounded(body,0,.506,-2.334,1.572,.053,.079,paint,.009)
  rounded(body,0,.655,-2.262,1.652,.351,.159,paint,.043,2)
  rounded(body,0,.68,wagon?2.213:old?2.209:2.245,1.672,wagon?.45:.425,.166,paint,.036,2)
  if(wagon){
@@ -920,7 +915,7 @@ function build(model,color){
   rounded(body,pipeSide*.319,.274,1.988,.516,.117,.336,mould,.052)
   if(R.isWebGLRenderer){
    for(const s of [-1,1]){
-    rounded(body,s*.565,.229,0,.083,.086,2*ax-.104,rubber,.014)
+    rounded(body,s*.565,.229,.16,.083,.086,2*ax-.424,rubber,.014)
     rounded(body,s*.79,.245,0,.018,.046,2*ax-.753,mould,.006)
     if(old){
      rounded(body,s*.87,.322,0,.016,.009,2*ax-.766,alloy,.003)
@@ -1005,7 +1000,7 @@ function build(model,color){
  // The painted PV rims follow the selected colour, with a satin finish.
  const coat=model===544?std(color,.43,.21,{side:T.DoubleSide,envMapIntensity:1.04}):null
  if(coat){coat.color=paint.color;coat.userData.shared=true}
- const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):null,band=sidewall?sidewallBand():null
+ const tyreShape=R.isWebGLRenderer?winterTyre(+isTouch):softwareTyre(),band=sidewall?sidewallBand():null
  for(let s of [-1,1])for(let z of [-ax,ax]){
   let pivot=group(car,s*halfTrack(spec,z),spec.rolling,z),wheel=group(pivot)
   wheel.scale.set(winter||modern ? spec.tyre/.2234 : vintage ? .785 : old ? .896 : .932,spec.rolling/.323,spec.rolling/.323)
@@ -1014,12 +1009,7 @@ function build(model,color){
   let N=R.isWebGLRenderer?(isTouch?28:40):24
   let rim=(r,d,m,q=0)=>{let a=cyl(wheel,s*q,0,0,r,d,m,N);a.rotation.z=pi/2}
   let tor=(r,d,m,q)=>{let a=mesh(wheel,new T.TorusGeometry(r,d,isTouch?4:6,N),m,s*q,0,0);a.rotation.y=pi/2}
-  if(tyreShape)mesh(wheel,tyreShape,rubber).rotation.x=s*.13+z
-  else{
-   rim(.322,modern?.082:.145,rubber)
-   for(let i of [-1,1])tor(.283,.039,rubber,i*.064)
-   rim(.269,modern?.092:.194,rubber);tor(.231,.033,rubber,.072);tor(.26,.003,mould,.101)
-  }
+  mesh(wheel,tyreShape,rubber).rotation.x=s*.13+z
   let stamped=model===745||model===244,classic=model===244
   if(!vintage&&!modern&&!winter){
    rim(.206,.195,alloy);rim(.194,.011,shadowTrim,.101)
@@ -1265,17 +1255,17 @@ const shared=daylight?{...climate,...daylight.uniforms,...uni,...glare,seconds}:
 const hill=daylight?rise:()=>0
 const above=(x,z)=>pack.sample(x,z)+terrain.height(x,z)+hill(x,z)
 const world=daylight?buildWorld({R,scene,coarse:isTouch,climate,uniforms:shared,textures:surfaces,plan,at:above,trees,surface}):null
-if(world&&!atLake){
+if(world&&atDepot){
  const rail=std(0x1d2534,.49,.5),face=new T.MeshBasicMaterial({color:0xffefc9,fog:false})
  scene.userData.depotSign=face
  letters(scene,'depot',16.65,4.52,.47,20.4,11.42,-74.2,face,rail);letters(scene,'Mantorp',15.8,3.04,.36,37.4,11.06,-74.16,face,rail)
-}else if(!world)(atLake?reserveLake:reserveScenery)({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees})
+}else if(!world)(atLake?reserveLake:reserveScenery)({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees,plan})
 // Slots in front of the shop: sixteen metres between the columns, cars nose to
 // nose across the line in the middle. Some have stood there since yesterday,
 // some have just been brushed off and a few have only just arrived. The dealer
 // in the south has not touched his cars all week.
 const bay=(column,side,row)=>[-58+16*column+side*2.6,-60.7+2.6*row,side*pi/2]
-const guests=[
+const guests=skogen?visitors:atLake?lakeFleet:[
  {at:bay(1,1,0),model:'saloon',name:'VIKA|1.8 GLi',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.5,snow:1,cover:'deep',askew:.03},
  {at:bay(1,-1,3),model:'estate',name:'FALKA|2.5 T',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.4,cover:'swept',askew:-.04},
  {at:bay(2,1,1),model:'van',name:'KARGA|320',side:'VINTERHJÄLPEN|SNÖRÖJNING · SANDNING · TAKSKOTTNING',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.7,cover:'deep',askew:.02},
@@ -1294,12 +1284,13 @@ const guests=[
  // Used cars in a row outside the dealer's hall.
  ...[['saloon','VIKA|2.0 GLi',0x7d1a1c,'NAO 118'],['hatch','TRANA|1.2',0x1d5a86,'OLF 604'],['estate','FALKA|2.4',0x2f3d33,'RPB 39C'],['rover','SKARV|2.5 D',0x27465c,'ESG 551'],['volt','LYS|60',0xc9ced2,'YKW 90B'],['cross','RIMNER|D',0x3a3f45,'TDH 247']]
   .map(([model,name,colour,number],i)=>({at:[116.6,173.6+5.9*i,pi/2],model,name,colour,metallic:.6,number,dirt:.35,frost:.42+.12*(i%3),snow:1,cover:'buried',askew:.03*sin(i*2.4)}))]
-const standing=obstacles.length,fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,pack,coarse:isTouch,canvas,std,rows:atLake?lakeFleet:guests})
+const standing=obstacles.length,fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,pack,coarse:isTouch,canvas,std,rows:guests})
 // What hides out there. Those who have been found are remembered.
 const FOUND='brestall-paskagg-1',hunt=createHunt({saved:(()=>{try{return JSON.parse(localStorage.getItem(FOUND))}catch{return null}})(),
  keep:list=>{try{localStorage.setItem(FOUND,JSON.stringify(list))}catch{}}})
 const secrets=world?surprises({scene,kit:world.kit,uniforms:shared,coarse:isTouch,canvas,at:above,plan,trees,obstacles,models:await cast()??{},hunt}):null
 world?.kit.flush()
+const watchers=world&&skogen?createEyes({scene,plan,trees,at:above,coarse:isTouch}):null
 if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
@@ -1309,7 +1300,7 @@ probe.layers.enable(MIRROR)
 
 let captured=false,settled=false
 const photos={snow:snowMap,asphalt:roadMap,ice:iceMap,snowNormal:surface('snow_01_nor_gl'),iceNormal:surface('Ice003_1K-JPG_NormalGL')}
-const loaded=()=>[clouds,firn,scene.userData.atlas,...Object.values(photos)].every(t=>!t||t.image)
+const loaded=()=>[clouds,firn,...atDepot?[scene.userData.atlas]:[],...Object.values(photos)].every(t=>t.image)
 // Measure the sky, aim the sun and take the picture that everything mirrors.
 // It is taken once more when the shadows of all the lamps are in place.
 function bake(){
@@ -1366,7 +1357,7 @@ function skyChange(hour,weather){
  Object.assign(climate.day,{value:day});climate.night.value=night;climate.storm.value=storm;climate.cloudCover.value=cloudCover
  climate.raySun.value.set(cos(a),max(.026,.38*sin(a)),-.56).normalize()
  climate.horizon.value.set(.34+.458*day-.259*night,.45+.413*day-.33*night,.61+.291*day-.396*night)
- scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?.0021:.00397)+storm*.0099+cloudCover*(daylight?.0005:.00137)
+ scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?skogen?.0072:.0021:.00397)+storm*.0099+cloudCover*(daylight?.0005:.00137)
  scene.background.copy(scene.fog.color)
  scene.userData.depotSign?.color.setHex(0xffe9bd).multiplyScalar(2.1).lerp(new T.Color(0x273342),T.MathUtils.smoothstep(day,.046,.928))
  hemi.color.set(0xc0d8ff).lerp(new T.Color(0xe4f0ff),day)
@@ -1567,6 +1558,10 @@ function show(on){
  clear();reset();sound(on);stage?.turn(on)
  menu.results();if(!on)menu.sweep()
 }
+// The other places, from the menu or from the settings.
+$('tag').textContent=tracks.find(t=>t.id===track).place
+document.body.classList.toggle('lake',atLake)
+for(const b of document.querySelectorAll('[data-bana]')){b.setAttribute('aria-pressed',b.dataset.bana===track);b.onclick=()=>{if(travel(b.dataset.bana)){motor?.pause();document.body.classList.add('leaving')}}}
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('view').onclick=()=>{garage?.cycleCamera();document.activeElement?.blur?.()}
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
@@ -1643,7 +1638,7 @@ dashCanvas.onclick=e=>{
 function updateBeams(dt){
  flash=indicatorPhase()
  const blink=lampRig.update(body,tails,x,z,sin(yaw),cos(yaw),cam.position,dt,
-  footBrake||(playing&&handbrake()),reverse,flash,!!film)
+  footBrake||(playing&&(handbrake()||chassis.regenLights)),reverse,flash,!!film)
  for(let i=0;i<2;i++){
   const m=rearIndicators[i],lit=max(0,blink*(i*2-1))
   // Older amber glass is dark when the filament is cold.
@@ -1720,7 +1715,7 @@ function followSnow(dt){
  body.position.y=heave
 }
 // The four challenges. They only look at how the car moves.
-const RESULTS=atLake?'brestall-ammern-1':'brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
+const RESULTS=skogen?'brestall-skogen-1':atLake?'brestall-ammern-1':'brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
  keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
 const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
 let chime=0,bang=0,pat=0
@@ -1731,7 +1726,7 @@ const BADGES='brestall-feats-1',badges=createFeats({things:(a,b)=>closeTo(a,b),p
 // They also sit as stickers on the rear window of the car.
 const vinyl=film?rearStickers({scene,coarse:isTouch,material:map=>{const m=std(0xffffff,.42,0,{map,alphaTest:.4,alphaToCoverage:true});shade.attach(m);return m}}):null
 const decorate=()=>vinyl?.apply(body,badges.saved.won)
-const spruce=world&&!atLake?lastTree({woods:world.woods,scene,std,shade,at:above,spot:[199.3,52]}):null
+const spruce=world&&atDepot?lastTree({woods:world.woods,scene,std,shade,at:above,spot:[199.3,52]}):null
 if(badges.got('granen'))spruce?.stand()
 const album=openAlbum({get:$,game:badges,onOpen(b){if($('glass').hidden)rest(b)}})
 // Dents, see damage.js. The paint is cut most finely, the inside not at all.
@@ -1923,9 +1918,8 @@ function judge(dt){
  if(score===snowmen.pins.length&&badges.got('strike'))chime=6
  // Untouched snow in front of the car, off the roads and the yards.
  const ahead=reverse?-3:3,ax=x-sin(yaw)*ahead,az=z-cos(yaw)*ahead
- // The badges about snowmen and gold belong to the car park.
- Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man:atLake?null:man,score,carts:loose?.tally.carts,torn:loose?.tally.shelters,sides:dented.size,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
-  night:climate.night.value>.9,storm:mode===3,clear:mode===0,golds:atLake?0:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
+ Object.assign(me,{spin:chassis.spin,reverse,pop:bang,man:man===null?man:man+FIRST,score,carts:loose?.tally.carts,torn:loose?.tally.shelters,sides:dented.size,model:choice,deep:plan.paved(ax,az)>.6?pack.sample(ax,az):0,busy:throttle>.05,
+  night:climate.night.value>.9,storm:mode===3,clear:mode===0,golds:trials.filter(t=>referee.saved[t.id]?.medal===3).length});bang=0
  for(const e of badges.update(dt,me)){
   if(e.kind==='won'){album.won(e.id);chime=7;pat=.8;decorate();if(e.id==='granen'){spruce?.clear();spruce?.stand()}}
   else if(e.kind==='tree'){chime||=2;badges.carrying?spruce?.load(body):spruce?.drop({...me,omega,vx0:before[0],vz0:before[1]},body)}
@@ -2405,6 +2399,7 @@ function wake(dt){
  if(!secrets)return
  cam.getWorldDirection(aimed);const half=Math.tan(cam.fov*pi/360),{p,energy}=exhaustFlash
  Object.assign(passer.flame,{x:p.x,y:p.y,z:p.z,energy})
+ watchers?.(dt,cam,x,z,climate.night.value)
  secrets.step(dt,Object.assign(passer,{x,z,vx,vz,speed,playing:playing&&!overlay,zoom:max(1,.8/half),tall:.5*R.domElement.height/half,night:climate.night.value,sky:mode}))
 }
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
@@ -2465,14 +2460,11 @@ function drawFrame(dt){
  air.render(cam);film.develop();foreground.render(dt)
 }
 
-// The car comes along from the other place.
-const brought=unpack();if(models.includes(brought.model))parked.model=brought.model
 select(max(0,models.indexOf(parked.model)))
 garage=openGarage({cars,feedback,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>{rig.view=i>2?0:i;seat=max(0,i-2)},seats:!!cockpit,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
 $('albumLink').onclick=album.open;$('contests').onclick=garage.openTrials;menu.results();decorate()
-venues({get:$,luggage:()=>({model:models[choice]})})
 // The lake from above, in a corner of the picture.
-const map_=atLake?lakeMap({get:$}):null
+const overview=atLake?lakeMap({get:$}):null
 // Optional local readout. Use unmodified frame timestamps, not the clamped
 // physics delta. The gauge is inactive by default and sends no measurements.
 function frameMeter(){
@@ -2518,13 +2510,11 @@ const demo=testing?testDrive({
 if(testing){skyChange(18,3);high=true;beam=1}
 // The way into the game: the curtain, the title and the camera of the menu.
 stage=createStage({
- cam,film,scene,coarse:isTouch,get:$,beat:()=>music?.time()??null,wake:()=>music?.wake(),uniforms:shared,textures:surfaces,halo,quick:testing,show,
+ cam,film,scene,coarse:isTouch,get:$,beat:()=>music?.time()??null,wake:()=>music?.wake(),uniforms:shared,textures:surfaces,halo,quick:testing||moved,show,
  still:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
  panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},ready:()=>film?yard.ready&&!cold:true
 })
 if(stage.leads){playing=true;aboard(true);$('menu').hidden=true}
-// Whoever comes from the other place has seen the title already.
-if(brought.model)stage.begin()
 let last=performance.now(),time=0
 function frame(now){
 if(demo){
@@ -2574,7 +2564,7 @@ for(const l of lampSites){
  const d=hypot(x-l[0],z-l[2]),e=l[3]*(l[3]>.9?1:.5)/(1+d*d*(l[3]>.9?.0021:.006))
  if(e>best){runner=first;next=best;first=l;best=e}else if(e>next){runner=l;next=e}
 }
-const eve=(1-.935*climate.day.value),under=atLake?0:cl(1-(hypot(max(0,abs(x-168)-6),max(0,abs(z-63.6)-11))/9),0,1)
+const eve=(1-.935*climate.day.value),under=cl(1-(hypot(max(0,abs(x-station.x)-6),max(0,abs(z-station.z)-11))/9),0,1)
 lamp.position.set(first[0],first[1]+.1,first[2]);fillLamp.position.set(runner[0],runner[1]+.1,runner[2])
 lamp.intensity=(first[3]>.9?1032:300)*eve*(1-under);fillLamp.intensity=(runner[3]>.9?927:270)*eve*cl(next/max(.001,best)*1.6-.25,0,1)
 if(daylight){
@@ -2582,9 +2572,9 @@ if(daylight){
  const {x:r,y:g,z:b}=glare.lampTint.value
  lamp.color.setRGB(1,g/r,b/r);fillLamp.color.copy(lamp.color);lamp.intensity*=.74;fillLamp.intensity*=.74
 }else{lamp.color.set(0xffad5f);fillLamp.color.set(0xff9852)}
-if(under>0){fillLamp.position.set(168,4.3,z<63.6?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
+if(under>0){fillLamp.position.set(station.x,4.3,z<station.z?57:70);fillLamp.color.set(0xdaefff);fillLamp.intensity=150*under*(1-.68*climate.day.value)}
 glare.lampNear.value=cl(best*1.5-.12,0,1)
-if(playing&&!stage.leads){gauge();map_?.draw(now,x,z,yaw)}
+if(playing&&!stage.leads){gauge();overview?.draw(now,x,z,yaw)}
 const pattern=body.userData.spec
  axlePoints.value.set(.5*pattern.frontTrack,.5*pattern.rearTrack,.5*pattern.base)
  const lightHeight=uni.lampFront.value.y+lift,slope=Math.tan(climb),reach=-uni.lampFront.value.z+.16
@@ -2829,7 +2819,7 @@ for(let p of poles){
  c.globalAlpha=1-climate.day.value*.91
  spot(p.x,10.48,p.y,10,'#ff912a32',true);spot(p.x,15.7,p.y,6,'#ff912adb',true)}c.globalAlpha=1
 // Soft spill around the entrance, pumps and the closed supermarket.
-if(z<0||abs(z)<30){
+if(atDepot&&(z<0||abs(z)<30)){
  c.globalAlpha=.73*(1.-climate.day.value*.84)
  for(const sx of [-64,30])spot(sx,4.27,-71.66,6.1,'#f8964045',true)
  for(const sx of [-35,4])spot(sx,1.81,-54.23,3.8,'#ffe7c42e',true)

@@ -1,8 +1,8 @@
 # Bre’ställ
 
-Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på parkeringen och vägarna runt Depot Mantorp, eller på en utstakad bana på isen på Ämmern.
+Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på parkeringen och vägarna runt Depot Mantorp, på grusvägarna i trollskogen norr om Ulrika eller på en utstakad bana på isen på Ämmern.
 
-[Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
+[Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
 ## Nio nya vinterbilar
 
@@ -18,7 +18,7 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 ## Starta spelet
 
-Version 53 är spelklar i `dist/`. Nyast är [en andra bana, på isen på Ämmern](#ämmern-i-version-53) och [de nio nya bilarna](docs/garage.md). Tidigare versioner lade till [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 56 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och tre banor. Nyast är [Ämmern, en bana på isen](#ämmern-i-version-56). Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
@@ -26,9 +26,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
-## Ämmern i version 53
+## Ämmern i version 56
 
-[Se banan från ovan](docs/ammern-karta-v53.webp) och [bilder därifrån](docs/ammern-v53.webp). Du väljer bana under loggan i startvyn. Sidan laddas om och bilen följer med.
+[Se banan från ovan](docs/ammern-karta-v56.webp) och [bilder därifrån](docs/ammern-v56.webp). Välj **Ämmern** under loggan i menyn, eller under V. Sidan laddas om vid bytet och bilen följer med. Med `?bana=ammern` i adressen kommer du direkt dit.
 
 Stränderna är ritade efter kartan över sjön Ämmern, i ungefär en niondels skala. Banan är 2,1 km lång. Den går från Opphem, genom sundet och runt ett par trånga kurvor i sydost, och tillbaka förbi Stora ön. Den är utstakad med orange käppar och smågranar.
 
@@ -40,14 +40,30 @@ Stränderna är ritade efter kartan över sjön Ämmern, i ungefär en niondels 
 | Skogsvägen | Längs södra stranden, i stället för en bit av banan |
 | Väg 134 | Plogad asfalt med räcken, förbi de trånga kurvorna |
 
-- **Två varv på tid** – Ämmern runt ger guld under 3.05, silver under 3.35 och brons under 4.15. Stora ön runt går över Genvägen och ger guld under 0.48, silver under 0.56 och brons under 1.06. Klockan startar när du kör genom porten. Vägarna i land räknas också, så länge du passerar de fyra numrerade flaggorna.
+- **Två varv på tid** – Ämmern runt ger guld under 3:05, silver under 3:35 och brons under 4:15. Stora ön runt går över Genvägen och ger guld under 0:48, silver under 0:56 och brons under 1:06. Klockan startar när du kör genom porten. Vägarna i land räknas också, så länge du passerar de fyra numrerade flaggorna.
 - **Isen** – är blank och hal där den är mörk. Där banan är vit ligger packad snö, och där fäster däcken bättre. Väg 134 fäster bäst.
 - **Backarna** – marken i land är inte platt. Bilen lutar med vägen och lättar lite om du tar ett krön för fort.
 - **Kartan** – uppe till vänster visar var du är.
 - **Käpparna** – viker sig när du kör på dem och reser sig igen. Skyltar, flaggor och tält går att köra omkull.
 - **Från parkeringen** – halmbocken, grillkiosken, snögubbarna, de parkerade bilarna, älgen och pimplaren finns här också.
 
-Varvtiderna sparas för sig. Snögubbar och guldmärken räknas bara på parkeringen. Lägg till `?bana=ammern` i adressen om du vill länka direkt till sjön.
+Varvtiderna sparas för sig. Märkena är gemensamma för alla banor, och snögubbarna vid sjön räknas med.
+
+## Trollskogen i version 54
+
+[Se bilderna](docs/trollskog-v54.webp). De är tagna i spelet med körkameran.
+
+Byt bana med **Parkeringen** och **Trollskogen** under loggan i menyn, eller under V. Sidan laddas om vid bytet och spelet minns vad du valde. Med `?bana=skogen` i adressen kommer du direkt dit.
+
+- **Vägarna** – ett varv på 1,7 km från Ulrika förbi Kävarp, Ingvastebo och Skuggebo. De är ritade efter en satellitkarta över de riktiga vägarna, i ungefär en tiondels skala, och har fått fler svängar. De är knappt sex meter breda.
+- **Underlaget** – hjulspåren är nerkörda till gruset, med en sträng av snö i mitten. I skuggan ligger is.
+- **Utanför vägen** – vid gläntor, åkrar, gårdar och på Trollmossen är plogvallen öppen, och där går det att köra ut i lössnön mellan träden. Fyra stigar går tvärs genom skogen.
+- **Skogen** – gamla granar med skägglav, döda knotiga träd, mossiga block, rotvältor och stormfällen som hänger över vägen. Dimman ligger tätare än på parkeringen. När det är mörkt är du inte ensam.
+- **Ulrikarundan** – ett varv på tid, åt vilket håll du vill, förbi åtta kontroller. Brons får du under 3:15, silver under 2:45 och guld under 2:25. Nästa varv börjar direkt.
+
+Älgen, tomten, haren, julbocken och bilen som blev kvar finns även här. Pimplaren finns inte här, och de fyra andra utmaningarna och kägelbanan finns bara vid parkeringen. Märkena är gemensamma.
+
+Kartan finns i `ulrika.js` och valet av bana i `bana.js`. Alla andra filer läser platsen genom `site.js`, som ger dem den bana som är vald. Kör `node tests/skogen.mjs` när du har ändrat något där.
 
 ## Chassin i version 46
 
@@ -540,8 +556,9 @@ Omgivningen byggs av de här modulerna.
 
 | Modul | Innehåll |
 | --- | --- |
-| `place.js`, `venues.js`, `venues.css` | Vilken bana sidan laddas med, och valet i startvyn |
-| `site.js` | Kartan: vägar, byggnader, hinder, lampor och startplatser. På sjön kommer allt från `ammern.js` under samma namn |
+| `bana.js` | Vilken bana sidan laddas med |
+| `site.js` | Kartan: vägar, byggnader, hinder, lampor och startplatser. I skogen kommer allt från `ulrika.js` och på sjön från `ammern.js`, under samma namn |
+| `ulrika.js` | Kartan över Trollskogen |
 | `ammern.js`, `outline.js` | Kartan över Ämmern: stränder, bana, vägar i land, höjder och skog |
 | `lakesnow.js`, `lakeland.js` | Snön och fästet på sjön, och marken i land |
 | `lakeside.js`, `roadside.js` | Käppar, port, hus, kyrka, bryggor, tält och räcken runt sjön |

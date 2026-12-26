@@ -1,3 +1,5 @@
+import {frontWellHalfWidth} from './chassis.js'
+
 // European MY87 cars, in metres. Volvo TP 2730 p.92 (GL with power
 // steering) and 740 NL p.37. The 240 overhang split is an estimate.
 // "nose" runs from the axle midpoint to the bumper, excluding spot lamps.
@@ -22,6 +24,27 @@ export const halfTrack=(spec,z)=>(z<0?spec.frontTrack:spec.rearTrack)*.5
 export function archLift(old,u){
  const a=clamp(Math.abs(u)),p=a*a
  return (old?.012:.044)*4*p*(1-p)
+}
+export function wingSection(old,width,h){
+ return width-(old?.028:.018)*((h-.649)*3.1)**2-.018*Math.max(0,(.449-h)*4.45)**2
+}
+// Close each 200/700 wheel housing with a liner and a stepped floor pan.
+// The hubs use world metres. Undo the subsequent calibration of body width
+// for the inboard edge of the liner and the engine bay.
+export function wheelHousings({body,model,spec,loft,rounded,gap,rubber,old,width}){
+ const ax=spec.base/2
+ const well=frontWellHalfWidth(model,{...spec,tyre:.2234*(old?.896:.932)})*1.825/spec.width
+ for(const s of [-1,1])for(const a of [-ax,ax]){
+  const inner=a<0?well:.48
+  loft(body,Array.from({length:39},(_,i)=>{
+   const t=i*Math.PI/38,h=.317+.36*Math.sin(t)+archLift(old,Math.cos(t)),z=a+.36*Math.cos(t)
+   return [[s*inner,.245,z],[s*inner,h-.024,z],[s*.548,h-.024,z],
+    [s*.782,h-.012,z],[s*(wingSection(old,width,h)-.002),h,z]]
+  }),gap)
+ }
+ for(const [a,z,x] of [[-2.277,-ax-.36,.74],[-ax-.36,-ax+.36,well+.002],
+    [-ax+.36,ax-.36,.74],[ax-.36,ax+.36,.482],[ax+.36,2.313,.74]])
+  rounded(body,0,.424,(a+z)/2,2*x,.33,z-a,rubber,.036)
 }
 // Keep the wheel centres, wheel openings and lower door stampings fixed.
 // Correct the pressed roof, pillars and bonnet together, transforming the

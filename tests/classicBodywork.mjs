@@ -12,14 +12,15 @@ import {nineties,alloyWheel} from '../dist/nineties.js'
 import {series940} from '../dist/series940.js'
 import {series850} from '../dist/series850.js'
 import {pv544} from '../dist/pv544.js'
-import {ninetiesCabin} from '../dist/cabin.js'
+import {cabin,ninetiesCabin} from '../dist/cabin.js'
 import {pillarProfile} from './pillarProfile.mjs'
-import {halfTrack} from '../dist/coachwork.js'
+import {checkSteering} from './steering.mjs'
+import {halfTrack,variants,calibrate,wheelHousings} from '../dist/coachwork.js'
 
 const powerBeam={value:0}
 const optics=[false,true].map(gpu=>createNinetiesOptics({gpu,day:{value:1},powerBeam}))
 function build(model,gpu){
- const body=new T.Group(),spec=classicSpecs[model]||nineties[model]
+ const body=new T.Group(),spec=classicSpecs[model]||nineties[model]||variants[model]
  const std=(color,roughness,metalness,extra)=>new T.MeshStandardMaterial({color,roughness,metalness,...extra})
  function mesh(parent,g,m,x=0,y=0,z=0){
   const obj=new T.Mesh(g,m)
@@ -57,6 +58,21 @@ function build(model,gpu){
   paint:mat(),glass:mat(),sidePane:mat(),gap:mat(),rubber:mat(),mould:mat(),alloy:mat(),bright:mat(),
   red:mat(),brakeChamber:mat(),backChamber:mat(),unlitRed:mat(),indicators:[mat(),mat()],headlamp:mat(),driving:mat()}
  ctx.gap.side=ctx.paint.side=ctx.glass.side=T.DoubleSide
+ if(variants[model]){
+  const old=model<500,wagon=model%10===5
+  const group=(parent,x=0,y=0,z=0)=>{
+   const child=new T.Group()
+   parent.add(child)
+   child.position.set(x,y,z)
+   return child
+  }
+  wheelHousings({...ctx,old,width:old?.884:.895})
+  cabin({...ctx,old,wagon,group,top:old?1.423:1.408,shade:gpu?{attach(){}}:null})
+  body.userData.outlet=new T.Vector3()
+  calibrate(body,spec,T)
+  body.updateMatrixWorld(true)
+  return ctx
+ }
  const make=nineties[model]?(spec.fwd?series850:series940):model===544?pv544:series140
  const kit=nineties[model]&&optics[+gpu].get(spec.fwd)
  if(kit)Object.assign(ctx,kit)
@@ -66,6 +82,14 @@ function build(model,gpu){
  body.updateMatrixWorld(true)
  return ctx
 }
+
+// The 200/700 bodies use a separate calibration pass. Check their
+// pressed wheel tubs and door cards after scaling, as in the game.
+for(const model of [244,245,744,745])for(const gpu of [false,true]){
+ const {body,spec}=build(model,gpu)
+ checkSteering({body,model,spec:{...spec,tyre:.2234*(model<500?.896:.932)}},model+(gpu?' GPU':' CPU'))
+}
+console.log('PASS 244/245/744/745 · calibrated CPU and GPU wheel housings and interior panels')
 
 // Optical landmarks in side elevation. The technical plates give
 // wheelbase and height, but not angles. Allow for line width, scan skew
@@ -83,6 +107,8 @@ for(const model of [144,145,544,940,945,850,855])for(const gpu of [false,true]){
  const ctx=build(model,gpu),{body,spec,paint}=ctx
  const paintedWidth=new T.Box3()
  const tag=model+(gpu?' GPU':' CPU')
+ // The PV and 140 use the narrower 0.785 wheel scale in game.js.
+ checkSteering({body,model,spec:{tyre:.2234*.785,...spec}},tag)
  const near=(value,target,tolerance,name)=>assert.ok(Math.abs(value-target)<=tolerance,
   tag+' '+name+': '+value+' expected '+target+' ± '+tolerance)
  if(nineties[model]){
@@ -277,7 +303,7 @@ for(const id of [940,850]){
  assert.ok(Math.abs(saloon[3].angle)>Math.abs(estate[3].angle)+15,'quarter or D pillar on '+id)
 }
 console.log('PASS 940/945/850/855 side openings, A/B/C and rear edge angles, symmetry, side UVs')
-console.log('PASS 144/145/PV544/940/945/850/855 · CPU and GPU shell dimensions, arches, plates and lamp positions')
+console.log('PASS 144/145/PV544/940/945/850/855 · CPU and GPU shell dimensions, arches, steering clearance, plates and lamp positions')
 
 // Independent millimetre targets from Volvo Section 0 and FIA 5534/5512. Don't
 // rely solely on comparing a generated body against its own input values.

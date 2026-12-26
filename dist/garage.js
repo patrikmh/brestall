@@ -3,7 +3,7 @@ import {specification,engineLabel,DIESEL} from './specifications.js'
 import {chassisLine} from './suspension.js'
 import {nineties} from './nineties.js'
 import {zones} from './site.js'
-import {trials,shown,contests as called} from './contests.js'
+import {trials,shown} from './contests.js'
 import {icons} from './scoreboard.js'
 import {paintCard} from './cards.js'
 import {allModels as models,modelName,classicSpecs} from './classics.js'
@@ -169,7 +169,7 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  function open(colors,choosing=false,trying=false){
   onPause(true);syncFeedback();results();$('glass').hidden=false
   $('carList').hidden=!choosing
-  $('caption').textContent=choosing?'Välj bil':colors?'Välj lack':trying?called:'Körmiljö'
+  $('caption').textContent=choosing?'Välj bil':colors?'Välj lack':trying?'Utmaningar':'Körmiljö'
   $('conditions').hidden=colors||choosing||trying;$('colours').hidden=!colors;$('trialCards').hidden=!trying
   $('panel').classList?.toggle('wide',choosing)
   $('panel').scrollTop=0;$('accept').focus()

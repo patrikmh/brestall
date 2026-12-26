@@ -1,5 +1,6 @@
 import {skyLightGLSL} from './daylight.js'
-import {siteGLSL,lampSites,atLake} from './site.js'
+import {siteGLSL,lampSites} from './site.js'
+import {atLake} from './bana.js'
 import {carLightGLSL} from './snowfield.js'
 
 // Snow in the air is lit by the same sky, lamps and car as snow on the ground.
