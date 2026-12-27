@@ -2,6 +2,7 @@
 // sheets (mm). See docs/nya-interiorer.md for the photographs and assumptions.
 import {winterColumns,steeringRim,spokes} from './winterSteering.js'
 import {winterModels} from './winterModels.js'
+import {winterFabrics} from './winterCabin.js'
 import {winterShapes} from './winterBody.js'
 import {modelYFrame} from './modelY.js'
 import {Sheet,scale} from './fittings.js'
@@ -9,7 +10,8 @@ import {cluster,vent,rocker,wing,radio,selector,gaiter,pedals,shift,serif} from 
 
 const {PI,sin,cos}=Math
 const dark=0x121315,chrome=0xcbd0d3,leather=0x222326,ivory='#f2f0e9'
-function cabin(id,seat,roof,cloth,lower,upper,carpet,needle){
+function cabin(id,seat,lower,upper,carpet,needle){
+ const [roof,cloth]=winterFabrics[id]
  const {width,opening:[belt,header],bPost}=winterModels[id]
  // Seat the seals just inside the actual A-pillar and rail. The Model Y has
  // a separately modelled windscreen, extending well forward of the side glass.
@@ -23,15 +25,15 @@ function cabin(id,seat,roof,cloth,lower,upper,carpet,needle){
  return {ap:{...ap,bPost,belt,top:header,crown:id===2026?.044:.025},seat:[winterColumns[id].x,...seat],roof,cloth,lower,upper,carpet,needle}
 }
 export const winterTrim={
- 1036:cabin(1036,[1.138,.184],0xb8b6af,0x4e545b,0x313237,0x222327,0x212225,0xf5f0e8),
- 1089:cabin(1089,[1.145,.19],0xb2b4b6,0x7d868d,0x646972,0x363a42,0x43454a,0xf76a28),
- 360:cabin(360,[1.17,.201],0xbfb7ab,0x55575e,0x393c42,0x282a2f,0x282a30,0xf16534),
- 1201:cabin(1201,[1.157,.197],0xc9c3b6,0x6c6358,0x3b3531,0x272528,0x473832,0xffab37),
- 1300:cabin(1300,[1.16,.203],0xbfbeba,0x706e69,0x414141,0x252627,0x383637,0xf4f3ee),
- 1079:cabin(1079,[1.132,.189],0xd4c4a6,0x9c6f47,0x62452d,0x252426,0x754f31,0xffd043),
- 2026:cabin(2026,[1.337,.092],0xacadaf,0x66696d,0x343638,0x232529,0x232326,0x5ec2ff),
- 1083:cabin(1083,[1.18,.218],0xc4b7a4,0x807365,0x4b423d,0x302c2a,0x402f29,0xffbe46),
- 960:cabin(960,[1.172,.2],0xc2bcae,0x8a8986,0x6b6a65,0x414142,0x53514d,0xff4325)
+ 1036:cabin(1036,[1.138,.184],0x313237,0x222327,0x212225,0xf5f0e8),
+ 1089:cabin(1089,[1.145,.19],0x646972,0x363a42,0x43454a,0xf76a28),
+ 360:cabin(360,[1.17,.201],0x393c42,0x282a2f,0x282a30,0xf16534),
+ 1201:cabin(1201,[1.157,.197],0x3b3531,0x272528,0x473832,0xffab37),
+ 1300:cabin(1300,[1.16,.203],0x414141,0x252627,0x383637,0xf4f3ee),
+ 1079:cabin(1079,[1.132,.189],0x62452d,0x252426,0x754f31,0xffd043),
+ 2026:cabin(2026,[1.337,.092],0x343638,0x232529,0x232326,0x5ec2ff),
+ 1083:cabin(1083,[1.18,.218],0x4b423d,0x302c2a,0x402f29,0xffbe46),
+ 960:cabin(960,[1.172,.2],0x6b6a65,0x414142,0x53514d,0xff4325)
 }
 
 // The crest, horn push and switch pads turn with the spokes.

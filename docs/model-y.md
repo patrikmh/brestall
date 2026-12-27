@@ -63,7 +63,7 @@ Spelet tänder bromsljuset i ljusledarens yttre del och i det höga mittfältet.
 
 Ljusledarens sidoväggar går in i det mörka lykthuset så att ljuset sitter ihop med karossen även snett bakifrån. Skylten sitter mot hållaren i stötfångarens försänkning.
 
-I Caradisiacs bakvy är glaset omkring 220 pixlar brett. Bakrutan sitter längre från kameran än stötfångaren, så bredden är uppskattad. I modellen är det synliga glaset 1 134 mm brett upptill och smalnar av till 1 034 mm mellan de rundade nederhörnen. Tätningen följer samma kontur som glaset och bakluckans lackerade sidor.
+I Caradisiacs bakvy är glaset omkring 220 pixlar brett. Bakrutan sitter längre från kameran än stötfångaren, så bredden är uppskattad. I [version 60](bakrutor.md) är det synliga glaset 1 084 mm brett upptill och 814 mm mellan de rundade nederhörnen. På mittlinjen går glaset från z = 1 401 till z = 2 083 mm. Tätningen följer glaset och de lackerade sidorna på luckan. Se också [ändringarna av front, speglar, dörrar och ljus](detaljer-model-y.md).
 
 Det höga bromsljuset följer bakrutans välvning nära överkanten. Under det löper 14 värmetrådar mellan två lodräta ledare. Antal och tjocklek är visuella modellval. WebGL visar trådarna och bromsljuset genom glaset. CPU-versionen har också transparent glas. Där ritas trådarna och bromsljuset på glasets utsida för att synas vid låg upplösning.
 
