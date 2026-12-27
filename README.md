@@ -4,6 +4,12 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
+## Motorljud och körkänsla i version 62
+
+Prova samma Volvo 745 med Original, Turbo och Busbygge. Lyssna vid gasuppsläpp och jämför med Model Y när den går från drivning till regenerering. [Motorer och ljudprov](docs/motorljud-v62.md) · [Referensklipp för vinterbilarna](docs/vinterljud-referenser-v62.md)
+
+[Motstyrningen](docs/styrkansla-v62.md) svarar snabbare när du byter håll. När du lättar på gasen dämpas rotationen om bakvagnen redan är på väg tillbaka för fort. En liten skakning i tummen påverkar gas och broms mindre, samtidigt som ett tydligt utslag eller släpp går igenom direkt.
+
 ## Körkänsla och banor i version 61
 
 Välj **Tesla Model Y** och växla mellan **Standard**, **Dual Motor** och **Performance**. Standard driver bak. De båda andra driver på alla fyra hjulen. Performance har fastare fjädring och skickar mer kraft bakåt i kurvor. Kraftfördelningen är kalibrerad för spelet. Bilarna delar kaross.

@@ -138,9 +138,16 @@ export function thumbsticks({get,enabled,begin,cancel}){
     peak=Math.max(peak,d);travel=delta
     return Math.sign(delta)
    }
-   // Ignore sub-pixel jitter while holding a partial pedal. Keep both
-   // limits and neutral exact, without adding a time filter on release.
-   if(Math.abs(delta-travel)>=1||Math.abs(travel)>peak)travel=delta
+   // A resting thumb can rock by a pixel in either direction. Follow
+   // only the excess instead of snapping by a whole pixel whenever it
+   // crosses that threshold. Taper the slack out at the ends and on
+   // decisive movements, with no timed delay or residual after release.
+   const change=delta-travel,step=Math.abs(change)
+   if(!travel||delta*travel<0||step>=4)travel=delta
+   else{
+    const slack=Math.min(1,(reach-dead)*.025,step,(4-step)*.5,(d-dead)/4,(peak-d)/4)
+    travel=delta-Math.sign(change)*slack
+   }
    const t=(Math.abs(stroke(travel))-dead)/(reach-dead)
    return Math.sign(travel)*t*(1-curve+curve*t)
   }

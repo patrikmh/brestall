@@ -9,7 +9,7 @@ Bilarna är bakhjulsdrivna. Spelet sköter kopplingen och växlar åt föraren �
 | Bil | Motor | kW | Nm | Växellåda | Vikt i spelet, kg |
 |---|---|---:|---:|---|---:|
 | BMW 325i E36 1993 | M50B25TU, rak sexa | 141 | 245 | Getrag 250, 5 steg | 1 405 |
-| Ford Sierra 2.0i GL 1989 | N9A, rak fyra | 88 | 171 | MT75, 5 steg | 1 245 |
+| Ford Sierra 2.0i GL 1989 | N9C, rak fyra | 88 | 171 | MT75, 5 steg | 1 245 |
 | Volvo 360 GLT 1986 | B200E, rak fyra | 82 | 157 | M47R, 5 steg | 1 135 |
 | Mercedes-Benz 190 E 2.0 KAT 1990 | M102.962, rak fyra | 87 | 172 | Manuell, 4 steg | 1 245 |
 | Opel Omega A 3000 24V 1991 | C30SE, rak sexa | 150 | 270 | R28, 5 steg | 1 540 |

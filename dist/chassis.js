@@ -100,7 +100,7 @@ export class Chassis{
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
   this.regenLights=false
   this.gear=1;this.rpm=this.engine.idle
-  this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
+  this.grip=.5;this.slide=0;this.slip=0;this.mu=.4;this.recentSlide=0
   for(const t of this.contacts){t.alpha=t.brakeSlip=t.velocity=t.angle=t.bank=t.edge=0;t.patch=null;t.grip=t.foot=.5;t.weight=.25}
  }
  rack(dt,input,rim,swipe,u){
@@ -135,14 +135,17 @@ export class Chassis{
    // Unwind quickly when the stick springs back or crosses centre.
    // The steering target remains the player's own request.
    if(input*this.steer<0){
-    rate=swipe?34:14.5
-    slew=(swipe?9.5:6.3)+1.8*counter
+    // Take up the old lock first. A decisive reversal gets more
+    // travel than a small correction, especially with binary keys.
+    const flip=clip(1.35*abs(input))
+    rate=(swipe?34:14.5)+flip*(swipe?8:6)
+    slew=(swipe?9.5:6.3)+1.8*counter+flip*(swipe?2.3:1.9)
    }else if(abs(target)<abs(this.steer)){
     rate=swipe?33:16
     slew=(swipe?7.8:5.2)+1.6*speed
    }else if(counter>0){
-    rate+=(swipe?6:1)*counter
-    slew+=(swipe?1.8:.34)*counter
+    rate+=(swipe?10:3.4)*counter
+    slew+=(swipe?2.35:.94)*counter
    }
   }
   const step=dt*slew
@@ -526,7 +529,15 @@ export class Chassis{
   // A slide on half lock settles by itself around 35 degrees with the throttle
   // open. More lock than that is a request to go all the way round.
   const greedy=clip((this.steer*sign(slip)-.45)*2.5),flick=clip((-this.steer*sign(slip)-.2)*2.5)*drift
-  const keep=hand?0:(rear.hold*clip((abs(slip)-rear.from)*1.7)*(1-ring)*(1-greedy)+rear.swap*flick)*dynamic*sign(slip)
+  // Once yaw is already bringing the tail back, winding in more
+  // counterlock should not keep adding the artificial flick impulse.
+  // Leave deliberate transitions under power alone.
+  // The tail can lag in a normal corner too. Remember a real slide
+  // until the tyres have come back in line, then fade out the catch.
+  this.recentSlide=max(clip((abs(slip)-.075)/.14),this.recentSlide-dt)
+  const closing=hand||reverse?0:this.recentSlide*dynamic*clip(1-2*this.tossed)*(1-dry)*clip(1.3-gas*2.6)*
+   clip(-yaw*clip(slip*35,-1,1)*1.8)
+  const keep=hand?0:(rear.hold*clip((abs(slip)-rear.from)*1.7)*(1-ring)*(1-greedy)+rear.swap*flick*(1-.69*closing))*dynamic*sign(slip)
   // With the throttle open the angle itself is slow to change, whatever the
   // yaw rate. It gives the driver time to place the car. Lifting lets go.
   const swing=yaw+(ay*u-ax*v)/max(speed*speed,9)
@@ -537,7 +548,12 @@ export class Chassis{
   const round=hand?whirl.turn*loose*clip((speed-1.6)/4)*(way-yaw/(whirl.rate+.8*glide))*min(1,abs(way)*1.6):0
   // The weight that swings back in a flick takes the tail with it.
   const flung=free*dry*this.swung*3.4*clip(speed/7-.5)*clip(1.5-2.4*abs(slip))*clip(this.steer*2.5+slip*2,-1,1)
-  let omega=yaw+dt*(moment/this.inertia+thrown+round+flung-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(1-this.tossed)*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
+  // Brake excess rotation over the last fraction of a second of a
+  // recovery. A slower surface needs a longer run-out. Damping can
+  // only remove angular velocity, never request a heading or steer.
+  const excess=max(0,abs(yaw)-.12-abs(slip)/(.36+.2*glide))
+  const cushion=closing*(2.9+1.4*glide)*excess*sign(yaw)
+  let omega=yaw+dt*(moment/this.inertia+thrown+round+flung-cushion-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(1-this.tossed)*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature
   const correction=(1-dynamic)*(1-exp(-dt*29))

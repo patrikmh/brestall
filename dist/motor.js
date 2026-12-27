@@ -4,9 +4,9 @@
 import {Band,clip} from './redblock.js?v=42'
 // Worklets have no document import map. Keep these URLs and their
 // nested imports in sync with the pinned URLs in index.html.
-import {Engine,rotor} from './engine.js?v=61'
-import {engines,tapeOf} from './voices.js?v=61'
-import {specification} from './specifications.js?v=61'
+import {Engine} from './engine.js?v=62'
+import {engines,tapeOf} from './voices.js?v=62'
+import {specification,charged} from './specifications.js?v=62'
 import {Road} from './road-audio.js?v=61'
 import {Crash} from './crash-audio.js?v=57'
 import {Around} from './around.js?v=58'
@@ -160,7 +160,7 @@ export class Motor{
    if(engine.blew){play('flutter',.62*engine.blew,{pitch:1.05});play('dump',.34*engine.blew,{take:0,pitch:1.1})}
    // What is left in the pipes goes off when he lets go.
    else if(engine.lifted>.35)play('bangs',.30*engine.lifted,{dull:.25,pitch:1.1,wait:.05})
-  }else if(engine.blew)play('dump',.62*engine.blew,{take:1,pitch:.95})
+  }else if(engine.blew)play('dump',.62*engine.blew*engine.voice.turbo.release,{take:1,pitch:engine.voice.turbo.hz/935})
   if(s.pop>0)play('bang',(s.trim===2?1.05:s.trim===1?.85:.62)*Math.min(1.1,s.pop),{pitch:s.trim===2?.92:1.04})
  }
  // All of it is news only once, also when there was nothing to play it with.
@@ -283,12 +283,19 @@ export function preloadMotor(model,trim){
  const tape=tapeOf(model,trim)
  return sounds().then(m=>Promise.all([m.fetchSound('winter'),tape&&m.fetchSound(tape)])).catch(()=>null)
 }
-// A short local loop for the HTMLAudioElement fallback only. The rotor
-// turns 27 times per second at loopSpeed so all orders join at zero.
-let electricLoop
-function rotorLoop(){
- if(electricLoop)return electricLoop
- const rate=24000,count=rate/3,bytes=count*2
+// HTML audio without Web Audio. Render only the selected vehicle once,
+// outside the drive loop. At 1,620 RPM ten full four-stroke cycles fill
+// exactly 12,000 samples at this rate. Overlap the seam by another cycle.
+export function backupWave(model,trim){
+ const rate=16200,count=12000,fade=1200,bytes=count*2
+ const motor=new Engine(rate),spec=specification(model,trim)
+ const s={model,trim,rpm:loopSpeed,rpmLimit:spec.engine.limit,gear:2,throttle:.65,
+  speed:12,boost:charged(trim,model)?.38:0,frontDrive:spec.frontBias??0,frontRPM:spec.awd?loopSpeed:0}
+ motor.update(s,s,true)
+ let seed=5
+ const rand=()=>(seed=(Math.imul(seed,1664525)+1013904223)|0)/2147483648
+ for(let i=0;i<3600;i++)motor.step(s,rand(),rand())
+ const x=Float32Array.from({length:count+fade},()=>motor.step(s,rand(),rand()))
  const wav=new DataView(new ArrayBuffer(44+bytes))
  const tag=(at,s)=>{for(let i=0;i<s.length;i++)wav.setUint8(at+i,s.charCodeAt(i))}
  const number=(at,x)=>wav.setUint32(at,x,true)
@@ -296,11 +303,11 @@ function rotorLoop(){
  number(20,0x10001);number(24,rate);number(28,rate*2);number(32,0x100002)
  tag(36,'data');number(40,bytes)
  for(let i=0;i<count;i++){
-  const phase=2*Math.PI*i*loopSpeed/(60*rate)
-  wav.setInt16(44+i*2,32767*rotor(phase,loopSpeed,1),true)
+  const f=i<fade?.5-.5*Math.cos(Math.PI*i/fade):1
+  const y=i<fade?x[i]*f+x[i+count]*(1-f):x[i]
+  wav.setInt16(44+i*2,32767*Math.tanh(y*1.6),true)
  }
- electricLoop=URL.createObjectURL(new Blob([wav.buffer],{type:'audio/wav'}))
- return electricLoop
+ return wav.buffer
 }
 // The media player starts on the actual tap. It keeps playing if an embedded
 // browser cannot run Web Audio. Switch only after its audio clock advances.
@@ -309,7 +316,7 @@ export function createMotor(report=()=>{}){
  let wakeTime=0,lastHeard=0,clock=0,usingMedia=false,failed=false,attempt=0
  const media=document.getElementById('backupEngine')
  const mediaOK=!!media?.play
- let mediaLoop='motor',pendingStart=false
+ let mediaLoop='motor',pendingStart=false,localURL=null,mediaElectric=false
  const scheduled=new Set()
  // Which files the mixer has got, or is about to get. Nothing waits for them:
  // it plays what it has. One that failed is asked for again with the next car.
@@ -398,6 +405,18 @@ export function createMotor(report=()=>{}){
   }
   makeQueue()
  }
+ function selectMedia(){
+  const model=latest?.model??745,trim=latest?.trim??0
+  const loop=loopFor(model,trim)
+  // A normal Web Audio unlock can use the small preloaded files. With
+  // no audio context, keep the correct motor even on the last fallback.
+  const key=failed||!loop?model+'-'+trim:loop
+  if(key===mediaLoop)return
+  const url=key===loop?null:URL.createObjectURL(new Blob([backupWave(model,trim)],{type:'audio/wav'}))
+  media.src=url??new URL('./art/'+loop+'.wav',import.meta.url).href
+  if(localURL)URL.revokeObjectURL(localURL)
+  localURL=url;mediaLoop=key;mediaElectric=!loop
+ }
  function wake(force=false){
   if(!audible())return
   if(!force&&ctx?.state==='running'&&started)return
@@ -418,14 +437,10 @@ export function createMotor(report=()=>{}){
   if(mediaOK&&(!started||failed||ctx?.state!=='running')){
    usingMedia=true
    try{
-    const loop=latest?loopFor(latest.model,latest.trim):mediaLoop
-    if(loop!==mediaLoop){
-     media.src=loop?new URL('./art/'+loop+'.wav',import.meta.url).href:rotorLoop()
-     mediaLoop=loop
-    }
+    selectMedia()
     media.loop=true;media.preservesPitch=false
     media.playbackRate=.68
-    try{media.volume=loop?(failed?.84:.19):0}catch{}
+    try{media.volume=mediaElectric?0:(failed?.84:.19)}catch{}
     const ticket=++attempt
     media.play()?.catch(()=>{if(ticket===attempt)status()})
    }catch{usingMedia=false}
@@ -467,8 +482,9 @@ export function createMotor(report=()=>{}){
     pendingStart=false
    }
    if(usingMedia)try{
+    if(other&&failed){selectMedia();media.play()?.catch(()=>status())}
     media.playbackRate=Math.max(.5,Math.min(3.6,d.rpm/loopSpeed))
-    if(!mediaLoop)media.volume=clip(d.rpm/500)*(.26+.68*d.throttle)
+    if(mediaElectric)media.volume=clip(d.rpm/500)*(.26+.68*d.throttle)
     else if(failed||performance.now()-wakeTime>520)media.volume=.56+.37*d.throttle
    }catch{}
   },

@@ -2,7 +2,7 @@
 // stroke, compression and valves are published figures. Lengths of pipe and
 // everything about silencers and iron are estimates, held against recordings.
 // Sources and measurements: docs/motorljud.md.
-import {specification,charged} from './specifications.js?v=61'
+import {specification,charged,crankTorque} from './specifications.js?v=62'
 
 const {PI,abs,cos,max,min}=Math
 const four=[1,3,4,2],five=[1,2,4,5,3],six=[1,5,3,6,2,4]
@@ -10,13 +10,13 @@ const four=[1,3,4,2],five=[1,2,4,5,3],six=[1,5,3,6,2,4]
 // edge that opens. branch: metres from each valve to where the pipes meet.
 // rattle: how much the valve gear is heard next to others of its kind.
 export const engines={
- M50B25TU:{order:six,bore:84,stroke:75,ratio:10.5,head:54,branch:[.50,.38,.32,.31,.39,.49],kind:'inline',air:'injection'},
- N9A:{order:four,bore:86,stroke:86,ratio:10.3,head:36,branch:[.45,.28,.23,.38],kind:'red',air:'injection',rattle:.82},
+ M50B25TU:{order:six,bore:84,stroke:75,ratio:10.5,head:61,branch:[.50,.38,.32,.31,.39,.49],kind:'inline',air:'injection'},
+ N9C:{order:four,bore:86,stroke:86,ratio:10.3,head:38,branch:[.45,.28,.23,.38],kind:'red',air:'injection',rattle:.82},
  B200E:{order:four,bore:88.9,stroke:80,ratio:9.2,head:35,branch:[.40,.24,.25,.38],kind:'red',air:'injection'},
- 'M102.962':{order:four,bore:89,stroke:80.2,ratio:9.1,head:39,branch:[.37,.28,.25,.37],kind:'red',air:'injection',rattle:.49},
- C30SE:{order:six,bore:95,stroke:69.8,ratio:10,head:58,branch:[.57,.38,.26,.29,.41,.56],kind:'inline',air:'injection',rattle:1.25},
+ 'M102.962':{order:four,bore:89,stroke:80.25,ratio:9.1,head:39,branch:[.37,.28,.25,.37],kind:'red',air:'injection',rattle:.49},
+ C30SE:{order:six,bore:95,stroke:69.8,ratio:10,head:60,branch:[.57,.38,.26,.29,.41,.56],kind:'inline',air:'injection',rattle:1.25},
  '20E':{order:four,bore:95,stroke:69.8,ratio:9.4,head:37,branch:[.41,.25,.24,.37],kind:'red',air:'injection',rattle:1.48},
- PRC:{order:[1,4,2,5,3,6],bore:93,stroke:68.5,ratio:9.2,head:36,branch:[.35,.26,.43,.56,.41,.64],kind:'vee',air:'injection'},
+ PRC:{order:[1,4,2,5,3,6],bore:93,stroke:68.5,ratio:9.2,head:36.1,branch:[.35,.26,.43,.56,.41,.64],kind:'vee',air:'injection'},
  B6304FS:{order:six,bore:83,stroke:90,ratio:10.7,head:54,branch:[.49,.31,.23,.24,.30,.46],kind:'inline',air:'injection',rattle:.53},
  PMSM:{kind:'electric',order:[]},
  B18A:{order:four,bore:84.14,stroke:80,ratio:8.5,head:35,branch:[.44,.25,.25,.44],kind:'rods',air:'carburettor',rattle:1.5},
@@ -97,7 +97,7 @@ kinds.vee={...kinds.rods,loud:.59,level:.64,rough:18,tick:.061,scatter:.076,
  set:[1,.66,.88,.62,.85,.78],share:[1.10,.98,1.06,.78,.92,.85]}
 // Each turbo whistles in its own register, from idle and up. A small wheel
 // spins faster. The last one has a valve that opens straight into the air.
-const turbos={kit:{hz:705,rise:1140,gain:.86},T3:{hz:787,rise:1280,gain:.76},TD04:{hz:935,rise:1660,gain:.62},'16T':{hz:1010,rise:1960,gain:.80},wild:{hz:929,rise:1790,gain:1.04,open:true}}
+const turbos={kit:{hz:705,rise:1140,gain:.86},T3:{hz:787,rise:1280,gain:.76},TD04:{hz:935,rise:1660,gain:.62},compact:{hz:1030,rise:1890,gain:.72},wild:{hz:634,rise:1510,gain:1.16,open:true}}
 // Fourier series of the gas that the pistons push out. Each valve is open a
 // little more than half a turn in two. Four such strokes follow one another
 // and boom, five overlap and six almost add up to a steady stream.
@@ -109,22 +109,94 @@ export function breath(n,open=190){
 // A second inlet resonance opens under load. A separate path for the two
 // banks of the Cologne V6 alternates with the firing order. Booth gain and
 // cutoff are for the microphone inside the cabin, not the exhaust outdoors.
-const winterSound={
+// Effective inlet lengths, cabin attenuation and resonance strengths are
+// acoustic estimates. See docs/motorljud-v62.md for the technical sources.
+// The pair of saloon and estate bodies keeps its inlet and changes the
+// rear cavity and glass. More room behind the seat in an estate lets a
+// deeper longitudinal mode through to the driver.
+const saloon={
+ 544:{low:278,high:1090,knee:2650,draw:.97,edge:1.22,overrun:.34,cutoff:2050,cabin:1.11},
+ 144:{low:201,high:798,knee:2960,draw:1.08,edge:1.14,overrun:.30,cutoff:1720,cabin:1.06},
+ 244:{low:171,high:608,knee:2970,draw:.86,edge:1.15,overrun:.23,cutoff:1430,cabin:1.02},
+ 744:{low:154,high:494,knee:3170,draw:.70,edge:.86,overrun:.16,cutoff:1210,cabin:.96},
+ 940:{low:182,high:720,knee:3590,draw:.85,edge:.75,overrun:.12,cutoff:1030,cabin:.91},
+ 850:{low:242,high:867,knee:3840,draw:1.16,edge:.83,overrun:.15,cutoff:1110,cabin:.94}
+}
+const profiles={
+ ...saloon,
+ ...Object.fromEntries([[144,145],[244,245],[744,745],[940,945],[850,855]].map(([id,wagon])=>{
+  const p=saloon[id]
+  return [wagon,{...p,cutoff:p.cutoff*.94,cabin:p.cabin+.04}]
+ })),
  1036:{low:312,high:824,knee:3520,draw:1.04,edge:.86,overrun:.17,cutoff:1270,cabin:.88},
  1089:{low:223,high:609,knee:2840,draw:.78,edge:1.19,overrun:.24,cutoff:1520,cabin:1.03},
  360: {low:175,high:528,knee:3160,draw:.98,edge:1.03,overrun:.26,cutoff:1660,cabin:1.09},
  1201:{low:212,high:684,knee:3600,draw:.62,edge:.77,overrun:.13,cutoff:980,cabin:.81},
  1300:{low:248,high:731,knee:4000,draw:1.21,edge:.94,overrun:.21,cutoff:1190,cabin:.93},
  1079:{low:265,high:920,knee:2630,draw:1.06,edge:1.42,overrun:.37,cutoff:1930,cabin:1.15},
- 1083:{low:143,high:518,knee:2420,draw:1.18,edge:1.07,overrun:.34,cutoff:1420,cabin:1.02,banks:.34},
+ 1083:{low:143,high:518,knee:2420,draw:1.18,edge:1.07,overrun:.34,cutoff:1420,cabin:1.02},
  960: {low:194,high:644,knee:3700,draw:.72,edge:.63,overrun:.09,cutoff:860,cabin:.75},
  2026:{cutoff:775,cabin:.70}
 }
+// Effective group lengths (metres), strength of the uneven component
+// and mechanical radiation. The signal follows firing events, so the
+// beating of subsets of cylinders stays locked to the crank on a lift.
+// Group numbers identify cylinders, not positions in the firing order.
+const ports={
+ B18A:     [.30,.18,1.26,[1,4]],
+ B20A:     [.37,.20,1.10,[1,4]],
+ B200E:    [.34,.19,1.05,[1,4]],
+ B230F:    [.42,.17,.89,[1,4]],
+ B230FB:   [.33,.13,.78,[1,4]],
+ B230FT:   [.29,.12,.87,[1,4]],
+ B5254F:   [.35,.51,.64,[1,2,3]],
+ B5234T:   [.28,.38,.68,[1,2,3]],
+ D24:      [.44,.22,1.12,[1,2,3]],
+ M50B25TU: [.28,.24,.71,[1,2,3]],
+ N9C:      [.36,.24,.95,[1,4]],
+ 'M102.962':[.46,.11,.61,[1,4]],
+ C30SE:    [.39,.53,.88,[1,2,3]],
+ '20E':    [.25,.29,1.38,[1,4]],
+ PRC:      [.56,.67,1.07,[1,2,3]],
+ B6304FS:  [.47,.12,.50,[1,2,3]]
+}
+function compressor(model,E,kit,wild,litre){
+ const type=wild?'wild':kit?'kit':E.kind==='white'?'compact':model<900?'T3':'TD04'
+ const T=turbos[type]
+ // For a similar air velocity larger builds need a larger compressor.
+ // Use a lower pitch for those wheels. A stock bypass vents into the inlet.
+ const scale=kit||wild?Math.sqrt(2.316/litre):1
+ return {...T,hz:T.hz*scale,rise:T.rise*scale,release:wild?1:kit?.71:.36,
+  decay:wild?6.6:kit?9.8:13.6,band:(wild?1200:kit?1530:940)*scale}
+}
+// Apply the same engine map as the chassis, including T-5 first gear.
+// This only changes radiation and mixture. Pitch stays with crank speed.
+export function filling(V,rpm,gear,boost){
+ return crankTorque(V.drive,rpm,gear,V.trim,boost)/V.drive.engine.peak
+}
+const electric=[
+ {rear:1,mesh:.0042,front:0,slip:0,lash:.021},
+ {rear:.91,mesh:.0054,front:.055,slip:.023,lash:.017},
+ {rear:1.08,mesh:.007,front:.073,slip:.034,lash:.025}
+]
 export function voice(model,trim=0){
- const spec=specification(model,trim).engine,E=engines[spec.code],K=kinds[E.kind],S=systems[model]
- const soundProfile=winterSound[model]
- if(spec.electric)return {code:spec.code,soundProfile,electric:true,idle:0,limit:spec.limit,cylinders:0,litre:0,order:[],turbo:null}
+ const drive=specification(model,trim),spec=drive.engine,E=engines[spec.code],K=kinds[E.kind],S=systems[model]
+ const profile=profiles[model]
+ if(spec.electric)return {code:spec.code,soundProfile:profile,rotors:electric[trim]??electric[0],electric:true,idle:0,limit:spec.limit,cylinders:0,litre:0,order:[],turbo:null}
  const n=E.order.length,litre=litres(E),diesel=E.air==='pump',wild=trim===2,turbo=charged(trim),kit=trim===1&&!spec.boosted
+ const [length,split,radiation,group]=ports[spec.code]
+ const groupHz=343/(4*length)*(wild?1.13:1)
+ const soundProfile={...profile,groupHz,split,radiation,
+  // Zero mean over 720 degrees, even with a 3 + 2 split on the 850.
+  branch:E.order.map(c=>Number(group.includes(c))-group.length/n),
+  low:diesel?132:profile.low*(wild?1.12:turbo?.91:1),
+  high:diesel?505:profile.high*(wild?1.24:turbo?.83:1),
+  knee:diesel?2260:spec.boosted?spec.at:profile.knee,
+  draw:diesel?.30:profile.draw*(wild?1.38:turbo?.78:1),
+  overrun:diesel?0:profile.overrun*(wild?1.7:turbo?.66:1),
+  // Estimate the first radial mode from bore. Structure and coolant
+  // transmit a much lower, broader band than the gas in the chamber.
+  ringHz:1.84*510/(PI*E.bore*.001),stroke:E.stroke*.001}
  // Hot petrol exhaust carries sound faster than the cool one of a diesel.
  const sound=diesel?[480,430,395]:[590,500,440]
  // A large cylinder with small valves takes longer to empty.
@@ -132,28 +204,28 @@ export function voice(model,trim=0){
  const mean=E.branch.reduce((a,b)=>a+b)/n
  // How fast the gas goes through the pipe at full power, in metres a second.
  const speed=litre/1000*spec.powerAt/120*(diesel?1.25:1.36)*(turbo?1.45:1)/(PI/4*((wild?63:S.bore)/1000)**2)
- const damp=turbo?wild?.88:.70:1,size=Math.sqrt(litre/n/.487)*(10.5/E.ratio)**.3
+ const damp=turbo?wild?.88:kit?.77:.66:1,size=Math.sqrt(litre/n/.487)*(10.5/E.ratio)**.3
  return {
-  code:spec.code,soundProfile,cylinders:n,order:E.order,diesel,idle:spec.idle,limit:spec.limit,litre,
+  code:spec.code,drive,trim,soundProfile,cylinders:n,order:E.order,diesel,idle:spec.idle,limit:spec.limit,litre,
   late:E.order.map(c=>2.2*(E.branch[c-1]-mean)/sound[0]),share:E.order.map(c=>K.share[c-1]),
   breath:breath(n),pedal:diesel?1:.86,idling:diesel?.16:.22,
   scatter:K.scatter*(wild?1.5:1),shake:K.scatter*.28,rough:K.rough+(wild?15:0),gurgle:K.gurgle+(wild?.5:0),
   // The numbers hold for an ordinary Volvo five, see docs/motorljud.md. The
   // others follow from how much gas comes out of each cylinder, and how fast.
   exhaust:{pipe:S.pipe,sound,back:wild?[.50,.36,.52]:[.28,.23,.29],loss:[1400,5700,2700],
-   box:S.hush.map(hz=>hz*(wild?2.1:turbo?.84:1)),leak:wild?.14:0,mouth:80,
+   box:S.hush.map(hz=>hz*(wild?2.1:kit?1.08:turbo?.80:1)),leak:wild?.14:0,mouth:80,
    fall:10+15*slow,rise:8+5*slow,burst:.66*damp*size,push:2*size,grow:3,
    roar:.21*(speed/74)**2,colour:S.ring,direct:wild?.5:0,gain:S.gain,heat:0,grit:1.14},
   block:{modes:K.modes,decay:K.decay,strike:K.strike,uneven:K.uneven,tone:K.tone,noise:K.noise,bed:K.bed},
   valves:{tick:K.tick*(E.rattle??1),bed:K.whisper*(E.rattle??1),modes:K.rattle,set:E.order.map(c=>K.set[c-1]),decay:K.tickDecay},
   intake:{modes:K.horn.map(([hz,q,g])=>[hz*S.air,q,g]),draw:K.draw*(wild?1.5:turbo?.7:1),hiss:K.hiss*(wild?1.6:1),fall:46,rise:22},
   fan:{...K.fan,gain:K.fan.gain*S.fan},whine:K.whine,engine:K.level*S.wall,calm:K.calm,near:K.near,gain:K.loud*(wild?.92:turbo?1.12:1),
-  turbo:turbo?turbos[wild?'wild':kit?'kit':E.kind==='white'?'16T':model<900?'T3':'TD04']:null
+  turbo:turbo?compressor(model,E,kit,wild,litre):null
  }
 }
 // Which of the recorded engines each one is woven together with, see weave.js.
 export function tapeOf(model,trim=0){
  const {kind}=engines[specification(model,trim).engine.code]
- if(kind==='electric'||kind==='inline'||kind==='vee')return null
+ if(kind==='electric'||kind==='inline'||kind==='vee'||model===1089||model===1201||model===1079)return null
  return kind==='oil'?'diesel':kind==='white'?'femma':trim===2?'busbygge':kind==='rods'?'b18':'b230'
 }
