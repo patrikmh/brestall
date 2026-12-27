@@ -9,19 +9,36 @@ const epsilon = 1e-6
 // installation reaches full boost by the engine's rated torque plateau.
 // Conversions are game builds. The larger Busbygge turbine wakes later.
 const spoolTune={
- B18A:[3470,8.4],B20A:[3210,8.8],B230F:[3000,9.3],B230FB:[3090,9.4],
+ B18A:[3400,7.8],B20A:[2820,9.7],B230F:[2870,10.6],B230FB:[3040,10],
  B230FT:[0,9.5],B5254F:[2900,10.2],B5234T:[0,12.5],
- M50B25TU:[3060,10.5],N9A:[2960,9.2],B200E:[3300,8.7],'M102.962':[3160,9],
- C30SE:[2790,11.1],'20E':[3300,8.6],PRC:[2860,9.7],B6304FS:[2730,10.7]
+ M50B25TU:[3270,10.8],N9A:[2690,11.3],B200E:[3200,9.2],'M102.962':[3150,8.4],
+ C30SE:[2720,11.5],'20E':[3360,8.2],PRC:[2470,11.2],B6304FS:[2750,9.9]
+}
+// Effective pedal linkage, by car and tune. A negative value gives more
+// travel for fine control, a positive value a livelier mid-stroke.
+// Standard / Turbo / Busbygge / Diesel. Electric torque has its own map.
+const linkage={
+ 544:[-.18,.02,.27],144:[-.16,.06,.24],145:[-.21,.02,.18],
+ 244:[-.05,.12,.32,-.24],245:[-.12,.06,.27,-.28],
+ 744:[.04,.30,.41],745:[-.08,.21,.37],
+ 940:[-.05,.25,.40],945:[-.13,.17,.35],
+ 850:[.04,.19,.28],855:[-.04,.14,.24],
+ 1036:[.16,.23,.39],1089:[.04,.13,.26],360:[.06,.22,.38],
+ 1201:[-.20,-.03,.15],1300:[.10,.19,.31],1079:[.18,.29,.43],
+ 1083:[-.23,-.04,.13],960:[-.25,-.06,.16]
 }
 // How far the throttle opens for a pedal position. The first few percent of the
 // travel open it to where the engine carries the car at the speed it already
 // has. Everything above that is pull, so the pedal has no dead travel at any
 // speed, and it still reaches full throttle at the end.
-export function opening(pedal,cruise=0){
+export function opening(pedal,cruise=0,model,trim=0){
  if(pedal<=0)return 0
  const take=sat(pedal/.05),floor=.97*cruise*take*take*(3-2*take)
- return floor+(1-floor)*Math.min(1,pedal)
+ const p=sat(pedal),bias=linkage[model]?.[trim]??0
+ // Same take-up, zero and full throttle. Keep fine metering at both
+ // ends. The largest adjustment, on the Ascona build, is 10.75 points.
+ const travel=p+4*bias*p*p*(1-p)*(1-p)
+ return floor+(1-floor)*travel
 }
 export class Driveline {
  constructor(model=745){this.reset(model)}
@@ -33,8 +50,8 @@ export class Driveline {
   const turbo=spoolTune[engine.code],build=spoolTune[stock.code]
   this.boostRPM=engine.boosted?engine.at:turbo?.[0]??0
   this.turbineRate=turbo?.[1]??0
-  this.buildRPM=build?build[0]+680:0
-  this.buildRate=build?build[1]*.8:0
+  this.buildRPM=build?build[0]+800:0
+  this.buildRate=build?build[1]*.76:0
   this.shaft=this.spool=0
   this.pressure=this.electric?0:-.48
   this.cooldown=0
@@ -49,7 +66,10 @@ export class Driveline {
  }
  step(dt,gas,blocked,rpm,pedal,trim,partialTrigger=false){
   if(this.electric)return 0
-  const demand=charged(trim)?sat((rpm-1350)/((trim===1?this.boostRPM:this.buildRPM)-1350))*pedal:0
+  // The larger turbine needs exhaust flow before it starts to spool.
+  const onset=trim===2?1900:1350
+  const flow=charged(trim,this.model)?sat((rpm-onset)/((trim===1?this.boostRPM:this.buildRPM)-onset)):0
+  const demand=flow*pedal
   // The turbine keeps spinning when the pedal comes up. The pressure behind it
   // is let out at once and is back as soon as the throttle opens again.
   this.shaft+=(demand-this.shaft)*(1-Math.exp(-dt*(demand>this.shaft?(trim===1?this.turbineRate:this.buildRate):1.5)))

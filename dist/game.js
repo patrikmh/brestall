@@ -49,7 +49,7 @@ import {visitors} from './ulrika.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
-import {prepareWorld} from './visibility.js'
+import {prepareWorld,staticScenery} from './visibility.js'
 import {variants,calibrate,halfTrack,stripRise,archLift,wingSection,wheelHousings} from './coachwork.js'
 import {chase} from './optics.js'
 import {parkFleet,MIRROR} from './fleet.js'
@@ -60,7 +60,7 @@ import {fingers,thumbsticks} from './thumbsticks.js'
 import {createGamepadInput} from './gamepad.js'
 import {createStage} from './stage.js'
 import {createMusic} from './music.js'
-import {createMenu,trims} from './menu.js'
+import {createMenu,trimLabel} from './menu.js'
 import {DriveFeedback} from './haptics.js'
 import {survey,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,station,wreck as stranded,rise,upon} from './site.js'
 import {lakeFleet,lakeLines} from './lakeside.js'
@@ -79,10 +79,10 @@ import {nineties,alloyWheel} from './nineties.js'
 import {series940} from './series940.js'
 import {series850} from './series850.js'
 import {classicTrim,classicWheel} from './classicTrim.js'
-import {trimsOf,charged,DIESEL} from './specifications.js'
+import {trimsOf,charged,DIESEL,specification} from './specifications.js'
 import {fitTyres} from './tyreChoice.js'
 import {Chassis,pedalRate} from './chassis.js'
-import {createCrash,formOf,crumpled,heft} from './crash.js'
+import {createCrash,formOf,crumpled,heft,bankContact,drivingClock} from './crash.js'
 import {createBreakables} from './breakables.js'
 import {createRuin,treeGives} from './ruin.js'
 import {createDrifts} from './drifts.js'
@@ -968,7 +968,7 @@ function build(model,color){
 
  }
  // Letter moulds sit between raised shoulders and bead protection.
- const sidewall=R.isWebGLRenderer?std(0xffffff,.82,.024,{map:canvas(512,512,c=>{
+ const tyreLettering=size=>canvas(512,512,c=>{
   c.translate(256,256);c.textAlign='center'
   function stamp(word,angle,step,font,r){
    c.font='900 '+font+'px Arial'
@@ -979,11 +979,12 @@ function build(model,color){
    }
   }
   stamp('NOKIAN TYRES',0,.128,25,211)
-  stamp(winter?winter.size+'  •  M+S':modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
+  stamp(winter?size+'  •  M+S':modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
   for(let k of [-1,1])for(let i=-5;i<=5;i++){
    c.save();c.rotate(k*pi*.5+.068*i);c.fillStyle=i%2?'#333741':'#1c1c21';c.fillRect(-2,-236,4,19);c.restore()
   }
- }),transparent:true,depthWrite:false,alphaTest:.1}):null
+ })
+ const sidewall=R.isWebGLRenderer?std(0xffffff,.82,.024,{map:tyreLettering(winter?.size),transparent:true,depthWrite:false,alphaTest:.1}):null
  // Sidewalls, bead, stamped steel rim, valve and five lugs.
  // Narrow vent slots run around a smooth, slightly domed GL cover.
  // The 745 keeps its exposed winter steels and separate five-bolt centre.
@@ -1149,6 +1150,18 @@ function build(model,color){
   if(body.userData.driver)batchFittings(body.userData.driver)
   batchFittings(body)
  }
+ if(model===2026){
+  const walls=[sidewall?.map]
+  body.userData.fitWheels=tr=>{
+   const setup=specification(model,tr)
+   for(const w of wheels){
+    w.radius=w.pickup.radius=setup.rolling
+    w.wheel.scale.set(setup.width/.2234,setup.rolling/.323,setup.rolling/.323)
+    w.pivot.position.y=w.radius+(w.sink||0)
+   }
+   if(sidewall)sidewall.map=walls[tr]??=tyreLettering(tr===2?'255/35 R21':'255/45 R19')
+  }
+ }
  body.userData.spec=spec
  return {car,body,wheels,tails,paint}
 }
@@ -1180,8 +1193,8 @@ if(!daylight)for(const t of trials)for(const [x,z] of t.signs)obstacles.push([x,
 for(const [x,z,,,solid] of trees)if(solid)obstacles.push([x,z,.16,.16,'tree',0])
 // How much trodden snow there is on the ground, in steps of a few metres.
 function trodden(x,z){
- const u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v),cell=(a,b)=>data[(a&511)+((b&511)<<9)]
- return cl((mix(mix(cell(i,j),cell(i+1,j),u-i),mix(cell(i,j+1),cell(i+1,j+1),u-i),v-j)-94)/36,0,1)
+ const u=x*4,v=z*4,i=Math.floor(u),j=Math.floor(v),a=i&511,b=(i+1)&511,c=(j&511)<<9,d=((j+1)&511)<<9
+ return cl((mix(mix(data[a+c],data[b+c],u-i),mix(data[a+d],data[b+d],u-i),v-j)-94)/36,0,1)
 }
 // The part of it that is still there once the wind has been. On Ämmern the plan
 // tells where that is.
@@ -1256,11 +1269,16 @@ const shared=daylight?{...climate,...daylight.uniforms,...uni,...glare,seconds}:
 const hill=daylight?rise:()=>0
 const above=(x,z)=>pack.sample(x,z)+terrain.height(x,z)+hill(x,z)
 const world=daylight?buildWorld({R,scene,coarse:isTouch,climate,uniforms:shared,textures:surfaces,plan,at:above,trees,surface}):null
+let fixedScenery
 if(world&&atDepot){
  const rail=std(0x1d2534,.49,.5),face=new T.MeshBasicMaterial({color:0xffefc9,fog:false})
  scene.userData.depotSign=face
  letters(scene,'depot',16.65,4.52,.47,20.4,11.42,-74.2,face,rail);letters(scene,'Mantorp',15.8,3.04,.36,37.4,11.06,-74.16,face,rail)
-}else if(!world)(atLake?reserveLake:reserveScenery)({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees,plan})
+}else if(!world){
+ const backdrop=new T.Group()
+ ;(atLake?reserveLake:reserveScenery)({scene:backdrop,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees,plan})
+ fixedScenery=staticScenery(backdrop)
+}
 // Slots in front of the shop: sixteen metres between the columns, cars nose to
 // nose across the line in the middle. Some have stood there since yesterday,
 // some have just been brushed off and a few have only just arrived. The dealer
@@ -1463,9 +1481,10 @@ models.forEach((id,i)=>{const t=parked.trims?.[id];if(trimsOf(id).includes(t))tu
 let fetching=0
 function tune(){
  trim=tunes[choice]
+ body.userData.fitWheels?.(trim)
  // Fetch the sound of its engine, unless he is only leafing through.
  if(typeof fetch==='function'&&!testing){clearTimeout(fetching);fetching=setTimeout(()=>preloadMotor(models[choice],trim),700)}
- $('trimName').textContent=trims[trim]
+ $('trimName').textContent=trimLabel(models[choice],trim)
  for(const o of body.userData.diesel??[])o.visible=trim===DIESEL
  menu.car(models[choice],trim)
  if(!testing)try{localStorage.setItem('brestall-car-1',JSON.stringify({model:models[choice],trims:Object.fromEntries(models.map((id,i)=>[id,tunes[i]]).filter(([,t])=>t))}))}catch{}
@@ -1537,8 +1556,8 @@ function updateMotor(ignition=false,now){
   feedback.update(now,chassis,speed,heavy,plough,impact,pop||pat,handbrake()&&!chassis.engine.electric,reverse,footBrake)
  if(motor&&!muted)motor.set({
   ...surroundings(chassis,wheels,x,z,view,footing),
-  session:trip,model:models[choice],ignition,trim,boost:charged(trim)?driveUnit.spool:0,
-  rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle:chassis.engine.electric&&footBrake?0:throttle*(1-chassis.tc),regen:chassis.regen,grip,slip,plough,heave,
+  session:trip,model:models[choice],ignition,trim,boost:charged(trim,models[choice])?driveUnit.spool:0,
+  rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle:chassis.engine.electric&&footBrake?0:throttle*(1-chassis.tc),regen:chassis.regen,frontDrive:chassis.frontDrive,frontRPM:chassis.frontRPM,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake()&&!chassis.engine.electric,high,flash:indicatorPhase(),impact,pop,
   storm:climate.storm.value,camera:rig.view,inside:rig.inside?1:0,hurt:battered(),chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,air:place.air,calls:place.take()
  })
@@ -1670,7 +1689,7 @@ function followSnow(dt){
  let wall=0,a=sin(yaw),b=cos(yaw),nose=0,tail=0,lean=0,load=0
  for(const w of wheels){
   let j=w.pivot.position.x,k=w.z,px=x+a*k+b*j,pz=z+b*k-a*j
-  let d=pack.sample(px,pz),newPath=w.lastX==null||hypot(w.lastX-px,w.lastZ-pz)>.097
+  let d=pack.sample(px,pz),newPath=w.lastX==null||(w.lastX-px)**2+(w.lastZ-pz)**2>.097**2
   w.px=px;w.pz=pz
   // Different amounts of caked snow are deposited by the left and
   // right tyres. A few wet patches wash it back off slowly.
@@ -1683,13 +1702,13 @@ function followSnow(dt){
    w.lastX=px;w.lastZ=pz
    let ahead=min(.26,.021*speed)
    let dx=vx+omega*(b*k-a*j),dz=vz-omega*(a*k+b*j)
-   let denom=max(1,hypot(dx,dz))
+   const hubSpeed=hypot(dx,dz),denom=max(1,hubSpeed)
    let virgin=max(d,pack.sample(px+dx*ahead/denom,pz+dz*ahead/denom))
    w.bank=cl((virgin-.207)*4.65,0,1)
    w.powder=cl((virgin-.034)*6.7,0,1)
    if(speed>.28){
     // Put the displaced shoulder on the outside of the actual wheel path.
-    const div=1/max(.35,hypot(dx,dz))
+    const div=1/max(.35,hubSpeed)
     pack.crush(px,pz,-dz*div,dx*div,cl((dx*b-dz*a)*.095+Math.sign(j)*.25,-.84,.84))
    }
   }
@@ -1702,7 +1721,7 @@ function followSnow(dt){
   w.bank=(w.bank||0)*Math.exp(-dt*2.7)
   wall+=w.bank
   load+=w.powder
-  let surface=pack.sample(px,pz)
+  const surface=newPath&&speed>.28?pack.sample(px,pz):d
   w.sink=approach(w.sink,surface*.76,39,dt)
   if(k<0)nose+=w.sink;else tail+=w.sink
   lean+=Math.sign(j)*w.sink
@@ -1970,7 +1989,8 @@ function stand(dt=0){
  }
  car.rotation.order='YXZ';car.position.set(x,lift,z);car.rotation.set(climb,yaw,bank)
 }
-function reset(){met.length=coming.length=0;crash?.reset();ruin?.reset();if(drifts){drifts.reset();terrain.heal();edge=0}crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;stand();body.rotation.set(0,0,0)}
+const clock120=drivingClock()
+function reset(){clock120.reset();met.length=coming.length=0;crash?.reset();ruin?.reset();if(drifts){drifts.reset();terrain.heal();edge=0}crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;stand();body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0;soot.reset();reek=sooty=0;stains?.clear()}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
@@ -2031,7 +2051,7 @@ else if(!reverse){
 const brake=gas&&u<-.4?pedal:stop&&!reverse?pressure:0
 footBrake=!!brake||!!(chassis.engine.electric&&hand)
 const open=(gas||reverse)&&!brake
-throttle=approach(throttle,open?(reverse?pressure:opening(pedal,chassis.cruise)):0,pedalRate(open),dt)
+throttle=approach(throttle,open?(reverse?pressure:opening(pedal,chassis.cruise,chassis.model,trim)):0,pedalRate(open),dt)
 const partial=pedal>0&&pedal<.87
 const spool=driveUnit.step(dt,gas,reverse||stop||(hand&&!chassis.fwd)||brake,rpm,throttle,trim,partial)
 for(let i=0;i<4;i++)chassis.contacts[i].bank=wheels[i].bank||0
@@ -2048,28 +2068,9 @@ if(heavy>.001){
 yaw+=omega*dt
 x+=vx*dt+chassis.offset*(fx+sin(yaw))
 z+=vz*dt+chassis.offset*(fz+cos(yaw))
-for(let offset of [-1.52,0,1.52]){
-let px=x+fx*offset,pz=z+fz*offset
-function hit(dx,dz){
- const d=hypot(dx,dz)
- if(d<.00001)return
- const nx=dx/d,nz=dz/d
- // Apply the impact at the struck end of the car. A side tap on the
- // rear quarter rotates it the other way to the same tap on the nose.
- const arm=-(offset-chassis.offset)*(rx*nx+rz*nz)
- const v=min(0,nx*vx+nz*vz+arm*omega)
- const impulse=-1.16*v/(1+arm*arm/chassis.inertia)
- x+=dx;z+=dz;impact=max(impact,-v);edge=max(edge,-v)
- vx+=impulse*nx;vz+=impulse*nz
- omega=cl(omega+arm*impulse/chassis.inertia,-2.36,2.36)
-}
-const out=1.05-plan.inside(px,pz)
-if(out>0){
- const dx=plan.inside(px+.5,pz)-plan.inside(px-.5,pz),dz=plan.inside(px,pz+.5)-plan.inside(px,pz-.5),n=out/max(.001,hypot(dx,dz))
- hit(dx*n,dz*n)
-}
-}
 Object.assign(mover,{x,z,yaw,vx,vz,omega})
+const wallHit=bankContact(mover,hull,plan)
+if(wallHit){impact=max(impact,wallHit);edge=max(edge,wallHit)}
 const turning=omega,struck=crash.touch(mover,hull);({x,z,vx,vz,omega}=mover)
 if(struck.length&&abs(omega-turning)>.5)chassis.tossed=1
 for(const h of struck){impact=max(impact,h.kind==='shelter'?h.force:h.speed);met.push(h)}
@@ -2100,7 +2101,7 @@ function lead(dt,p){
  followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);car.position.set(x,0,z);car.rotation.y=yaw
  for(const w of wheels){
   const front=w.z<0;w.pivot.rotation.y=front?p.lock:0
-  w.turning=(speed*(front?1:cos(slip))+(front===chassis.fwd?p.spin:0))/chassis.rolling;w.wheel.rotation.x-=dt*w.turning
+  w.turning=(speed*(front?1:cos(slip))+(chassis.awd||front===chassis.fwd?p.spin:0))/chassis.rolling;w.wheel.rotation.x-=dt*w.turning
  }
  if(body.userData.rs)body.userData.rs.rotation.z=p.lock/chassis.lock*chassis.travel
  trail()
@@ -2114,9 +2115,9 @@ function sit(dt,a){
  if(place!==shownSeat){shownSeat=place;if($('hud').dataset)$('hud').dataset.seat=place}
  if(!inside){cockpit?.leave();return}
  film.lens.set(0,0,0,0)
- cockpit.enter(body,{color:cars[choice].paint.color.getHex(),boost:charged(trim),diesel:chassis.engine.diesel})
+ cockpit.enter(body,{color:cars[choice].paint.color.getHex(),boost:charged(trim,models[choice]),diesel:chassis.engine.diesel})
  cockpit.aim(cam,dt,{mode:seat,slide:a-yaw,side:-speed*omega,push:chassis.ax,shake:rig.shake,motion:rig.intensity})
- cockpit.update(dt,{reverse,signal,power:chassis.drivePower-chassis.regenPower,assist:chassis.stability,kmh:speed*3.6,rpm,bar:charged(trim)?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
+ cockpit.update(dt,{reverse,signal,power:chassis.drivePower-chassis.regenPower,assist:chassis.stability,kmh:speed*3.6,rpm,bar:charged(trim,models[choice])?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
 }
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
 let assistLamp=false
@@ -2136,9 +2137,9 @@ function gauge(){
   spinLevel=level
   spinLamp.setAttribute?.('data-level',String(level))
  }
- if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake())
+ if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake(),delayR/.4)
  if($('hud').dataset?.size==='2'||shownSeat===1)return
- instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':chassis.engine.electric?'D':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim)?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0,Math.round((chassis.drivePower-chassis.regenPower)*chassis.engine.kw))
+ instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':chassis.engine.electric?'D':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim,models[choice])?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0,Math.round((chassis.drivePower-chassis.regenPower)*chassis.engine.kw))
 }
 const tread=canvas(128,192,(c,w,h)=>{
  let g=c.createLinearGradient(0,0,w,0)
@@ -2182,23 +2183,23 @@ let rolled=0
 function trail(){if(aloft>.4){previous=null;return}
 if(!previous||hypot(previous.x-x,previous.z-z)>3){previous={x,z,yaw};return}
 if(hypot(previous.x-x,previous.z-z)<.21)return
-const start=mark%1800
+const start=mark%1800,sn=sin(yaw),cs=cos(yaw),prevSn=sin(previous.yaw),prevCs=cos(previous.yaw)
 rolled+=hypot(previous.x-x,previous.z-z)
 for(let side of [-1,1])for(let s of [-1,1]){
 const spec=body.userData.spec,offset=side*spec.base*.5,track=halfTrack(spec,side)
-const driven=(side<0)===chassis.fwd
-let pos=(x,z,a)=>[x+sin(a)*offset+s*track*cos(a),z+cos(a)*offset-s*track*sin(a)]
-let [u,v]=pos(x,z,yaw),[a,b]=pos(previous.x,previous.z,previous.yaw)
+const driven=chassis.awd||(side<0)===chassis.fwd
+const u=x+sn*offset+s*track*cs,v=z+cs*offset-s*track*sn
+const a=previous.x+prevSn*offset+s*track*prevCs,b=previous.z+prevCs*offset-s*track*prevSn
 if(wheelMarks){
  // Angle between where the tyre points and where it is going.
- const heading=yaw+(side<0?wheels.find(w=>w.z<0&&w.pivot.position.x*s>0)?.pivot.rotation.y??0:0),way=atan2(a-u,b-v)
+ const heading=yaw+(side<0?wheels[s<0?0:2].pivot.rotation.y:0),way=atan2(a-u,b-v)
  const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=driven?chassis.powerSlip:0
- wheelMarks.add(side+1+(s+1)/2,a,b,u,v,.205+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.24+deep*4.2)*(1+skid*.9+spun*.5)))
+ wheelMarks.add(side+1+(s+1)/2,a,b,u,v,chassis.spec.width+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.24+deep*4.2)*(1+skid*.9+spun*.5)))
 }
 let o=stamp,ha=pack.sample(a,b)+hill(a,b),hb=pack.sample(u,v)+hill(u,v),length=hypot(u-a,v-b)
  o.position.set((u+a)/2,(ha+hb)*.5+.012,(v+b)/2)
  o.rotation.set(-pi/2-atan2(hb-ha,length),atan2(u-a,v-b),0)
- o.scale.set((winterModels[models[choice]]?.tyre??(classicSpecs[models[choice]]?.186:models[choice]<500?.218:.229))+.047*min(1,abs(slip)),hypot(length,hb-ha)+.038,1);o.updateMatrix();if(R.isWebGLRenderer){
+ o.scale.set(chassis.spec.width+.047*min(1,abs(slip)),hypot(length,hb-ha)+.038,1);o.updateMatrix();if(R.isWebGLRenderer){
  let onSnow=snow(u,v)
  const scuff=driven?min(1,chassis.powerSlip+abs(slip)):abs(slip)*.52
  marks.setColorAt(mark%1800,tintMark.setScalar((.082+.051*scuff)*(1-onSnow)+onSnow*(.082-.059*scuff)))}
@@ -2250,7 +2251,7 @@ function powder(dt,sn,cs){
   const side=Math.sign(w.pivot.position.x),front=w.z<0
   const depth=w.powder,fast=min(1,speed*.095)
   const drift=min(1,abs(slip)*1.18+abs(omega)*.18+.41*chassis.slide)
-  const spin=front===chassis.fwd?chassis.powerSlip:0,wall=w.bank||0
+  const spin=chassis.awd||front===chassis.fwd?chassis.powerSlip:0,wall=w.bank||0
   if(aloft>.4)continue
   const surface=snow(w.px,w.pz)
   // A pair of narrow, fast fans starts at the contact patches, even
@@ -2434,6 +2435,7 @@ if(R.isWebGLRenderer){
 }
 const updateWorld=prepareWorld(scene,cars.filter(Boolean),sky,headlight.target,!!film)
 const exhaustFlash=makeFlash(scene,glow,film&&mist.spawn)
+const noDisplayCars=[]
 let cold=!!film
 function drawFrame(dt){
  rig.update(cam,dt,playing&&!overlay,x,z,yaw,speed,time,beam,[0,.09,.63,1.24][mode])
@@ -2453,7 +2455,7 @@ function drawFrame(dt){
  }
  // The mirror and main view use the same poses. Update transforms once.
  updateWorld(car);rig.turn(wheels,playing&&!overlay)
- shade.update(cars[choice],playing?[]:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
+ shade.update(cars[choice],playing?noDisplayCars:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
  stage.loading?yard.step(8):yard.step()
@@ -2543,7 +2545,11 @@ meter.update(now)
 readControls()
 let dt=cl((now-last)/1000,0,R.isWebGLRenderer?.08:.148);last=now;time+=dt
 if(stage.leads){const steps=stage.steps(dt);for(const p of steps)lead(dt/steps.length,p)}else
-if(playing&&!overlay){if(!demo){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)drive(dt/n);judge(dt)}trail();
+if(playing&&!overlay){if(!demo){
+ const elapsed=clock120.advance(dt,drive)
+ if(elapsed>0)judge(elapsed)
+}
+trail();
 updateMotor(false,now)
 if(damage&&!damage.work(isTouch?2.5:4))while(coming.length)comeLoose(...coming.shift())
 // A little every picture, so that the first crash doesn't have to wait.
@@ -2574,7 +2580,7 @@ if(daylight){daylight.look.cloudTurn.value=(daylight.look.cloudTurn.value+dt*(.0
 // The two lamps that give most light here become real ones for the car.
 let best=0,next=0,first=lampSites[0],runner=first
 for(const l of lampSites){
- const d=hypot(x-l[0],z-l[2]),e=l[3]*(l[3]>.9?1:.5)/(1+d*d*(l[3]>.9?.0021:.006))
+ const d2=(x-l[0])**2+(z-l[2])**2,e=l[3]*(l[3]>.9?1:.5)/(1+d2*(l[3]>.9?.0021:.006))
  if(e>best){runner=first;next=best;first=l;best=e}else if(e>next){runner=l;next=e}
 }
 const eve=(1-.935*climate.day.value),under=cl(1-(hypot(max(0,abs(x-station.x)-6),max(0,abs(z-station.z)-11))/9),0,1)
@@ -2724,7 +2730,7 @@ const cullVP=new T.Frustum(),cc=new T.Matrix4(),screenMVP=new T.Matrix4(),print=
 // lights, instruments and all snow particles while the workers shade ice.
 let job=null
 function launchFloor(cam){
- chart??=siteChart(plan)
+ chart??=siteChart(plan,trees)
  if(!terrain)return
  cam.updateMatrixWorld()
  job=terrain.start(W,H,cam.position,cam.matrixWorld.elements,H*.5/Math.tan(cam.fov*Math.PI/360),x,z,-sin(yaw),-cos(yaw),beam,reverse,uni.br.value,climate.day.value,pixels,data,pack.texture,chart)
@@ -2751,11 +2757,15 @@ if(o.userData.window)return
 if(ma.userData.carFinish)return finish.draw(o)
 const pane=o.userData?.lens
 if(fast&&!ma.map&&!pane&&fast.draw(g,mvp,snorm.getNormalMatrix(m),f,tempCol.copy(ma.color).convertLinearToSRGB(),ma))return
-let pts=projected,p=temp
+// Model-view matrices are affine. Keep the inner loop in scalar
+// coordinates so there is only one perspective division per vertex.
+const pts=projected,mv=mvp.elements
 for(let i=0;i<att.count;i++){
- p.fromBufferAttribute(att,i).applyMatrix4(mvp)
- let t=pts[i]??=([0.1,0.1,0.1,0.1,0.1]),q=-1/p.z
- t[0]=W/2+p.x*f*q;t[1]=H/2-p.y*f*q;t[2]=q
+ const a=att.getX(i),b=att.getY(i),d=att.getZ(i)
+ const t=pts[i]??=([0.1,0.1,0.1,0.1,0.1]),q=-1/(mv[2]*a+mv[6]*b+mv[10]*d+mv[14])
+ t[0]=W/2+(mv[0]*a+mv[4]*b+mv[8]*d+mv[12])*f*q
+ t[1]=H/2-(mv[1]*a+mv[5]*b+mv[9]*d+mv[13])*f*q
+ t[2]=q
 }
 if(ma.map||pane){
  let tex=pane?pane():sampleMap(ma.map)
@@ -2773,6 +2783,7 @@ for(let i=0;i<(idx?idx.length:att.count);i+=3){
  tri(pts[a],pts[b],pts[d],shine,a,g.attributes.normal,ma,e)
 }}
 scene.traverseVisible(o=>{if(!o.isMesh||o==sky||o==ground||o.isInstancedMesh||!cullVP.intersectsObject(o))return;draw(o,o.matrixWorld)})
+fixedScenery?.(cullVP,draw)
 if(job){
  const target=img
  return job.then(rows=>{
@@ -2788,10 +2799,10 @@ if(visibleWindows)finish.drawWindows(visibleWindows,output)
 // Blend tyre prints only once the asynchronous ground strips have joined
 // the foreground. Reject distant and out-of-frame quads before projecting.
 for(let i=max(0,mark-450);i<mark;i++){
- marks.getMatrixAt(i%1800,print)
- temp.setFromMatrixPosition(print).applyMatrix4(mat)
+ const start=i%1800*16,d=marks.instanceMatrix.array
+ temp.fromArray(d,start+12).applyMatrix4(mat)
  if(temp.z>-.66||temp.z< -58||abs(temp.x)>1-W*.5*temp.z/f||abs(temp.y)>1-H*.5*temp.z/f)continue
- draw(marks,print)
+ draw(marks,print.fromArray(d,start))
 }
 c.putImageData(img,0,0);speedFilter()
 const modernLamps=body.userData.classicLights?.high

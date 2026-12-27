@@ -91,10 +91,13 @@ export function wheelTracks(R,coarse){
   let bend=hypot(before[0]-x0,before[1]-z0)<.02?before[2]-way:0
   bend-=2*PI*Math.round(bend/(2*PI));if(Math.abs(bend)>.9)bend=0
   before[0]=x1;before[1]=z1;before[2]=way
-  ends.set([x0,z0,x1,z1],i);press.set([width,depth,slide,rolled],i);twist.set([rolled*3.1,side,loose,bend],i)
+  ends[i]=x0;ends[i+1]=z0;ends[i+2]=x1;ends[i+3]=z1
+  press[i]=width;press[i+1]=depth;press[i+2]=slide;press[i+3]=rolled
+  twist[i]=rolled*3.1;twist[i+1]=side;twist[i+2]=loose;twist[i+3]=bend
  }
  // Move both windows with the car, then press the latest tracks into them.
  function update(x,z){
+  if(!n&&windows.every(w=>w.cx===Math.round(x/w.cell)&&w.cz===Math.round(z/w.cell)))return
   const alpha=R.getClearAlpha();R.getClearColor(shade);R.setClearColor(0,0)
   for(const w of windows){
    const i=Math.round(x/w.cell),j=Math.round(z/w.cell),half=size/2,dx=i-w.cx,dz=j-w.cz
@@ -116,7 +119,7 @@ export function wheelTracks(R,coarse){
      const X=(x0+a)*span,Z=(z0+b)*span
      let touch=false
      for(let k=0;k<n&&!touch;k++){
-      const [u,v,s,t]=ends.subarray(k*4,k*4+4)
+      const j=k*4,u=ends[j],v=ends[j+1],s=ends[j+2],t=ends[j+3]
       touch=Math.max(u,s)>X-.5&&Math.min(u,s)<X+span+.5&&Math.max(v,t)>Z-.5&&Math.min(v,t)<Z+span+.5
      }
      if(touch)jobs.push([X,Z,span,top])

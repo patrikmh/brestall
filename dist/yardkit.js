@@ -278,6 +278,15 @@ function round(r0,r1,h,n,caps){
  const g={p,n:m,f};roundCache.set(key,g);return g
 }
 
+// Only the first count instances are drawn. A hidden mesh can go several
+// camera updates without a draw, so replace any pending range.
+export function updatePrefix(attribute,count){
+ attribute.clearUpdateRanges()
+ if(!count)return
+ if(count<attribute.count)attribute.addUpdateRange(0,count*attribute.itemSize)
+ attribute.needsUpdate=true
+}
+
 export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
  const tiles=new Map,atlasSize=coarse?2048:4096
  const page=document.createElement('canvas');page.width=page.height=atlasSize
@@ -508,16 +517,21 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
  }
  // They grow out of the snow at the rim, so nobody sees them arrive.
  function gather(s,x,z){
-  if(hypot(x-s.x,z-s.z)<s.near*.05)return
+  const range=s.near*s.near
+  if((x-s.x)**2+(z-s.z)**2<range*.0025)return
   s.x=x;s.z=z
   const {m,spots,n}=s,at=m.instanceMatrix.array,own=m.geometry.attributes.instLamp,paint_=m.geometry.attributes.instTint;let k=0
   for(let i=0;i<n&&k<m.instanceMatrix.count;i++){
-   const d=hypot(spots[i*16+12]-x,spots[i*16+14]-z);if(d>s.near)continue
-   const f=min(1,(s.near-d)/(s.near*.3));for(let j=0;j<16;j++)at[k*16+j]=spots[i*16+j]*(j<12?f:1)
+   const d2=(spots[i*16+12]-x)**2+(spots[i*16+14]-z)**2
+   if(d2>range)continue
+   // Only the fading outer band needs a linear distance.
+   const f=d2<=range*.49?1:(s.near-sqrt(d2))/(s.near*.3)
+   for(let j=0;j<16;j++)at[k*16+j]=spots[i*16+j]*(j<12?f:1)
    for(let j=0;j<4;j++){own.array[k*4+j]=s.lamp[i*4+j];paint_.array[k*4+j]=s.tint[i*4+j]}
    k++
   }
-  m.count=k;m.instanceMatrix.needsUpdate=own.needsUpdate=paint_.needsUpdate=true
+  m.count=k
+  updatePrefix(m.instanceMatrix,k);updatePrefix(own,k);updatePrefix(paint_,k)
  }
  // One of the copies: where it stands, and a way to put it somewhere else.
  const piece=(m,i)=>{
@@ -530,8 +544,10 @@ export function createKit({scene,uniforms,textures,coarse,anisotropy=8}){
  function update(cam){
   const {x,z}=cam.position,zoom=min(1.4,.8/Math.tan(cam.fov*PI/360))
   for(const s of swarms)gather(s,x,z)
+  const radius2=(reach*max(1,zoom))**2
   for(const d of details){
-   d.seen=hypot(max(d.x0-x,0,x-d.x1),max(d.z0-z,0,z-d.z1))<reach*max(1,zoom)
+   const dx=max(d.x0-x,0,x-d.x1),dz=max(d.z0-z,0,z-d.z1)
+   d.seen=dx*dx+dz*dz<radius2
    if(!all)d.m.visible=d.seen
   }
  }

@@ -1,9 +1,12 @@
-import {softwareFloor,span} from './software.js?v=57'
+import {softwareFloor,span} from './software.js?v=61'
 // Interleaved rows give each worker the same mix of sky, ice and snow.
 const paint=softwareFloor()
 let pixels,mask,field,chart,lane,count,engine=null
 async function init(m){
  ;({pixels,mask,field,chart,lane,count}=m)
+ // The precompiled surface kernel uses the depot's dimensions. Other
+ // maps have their own stride and origin. Run their JS kernel in parallel.
+ if(span.w!==464*4||span.h!==560*4){self.postMessage(true);return}
  try{
   // Worker-local memory keeps the snow and terrain resident. Only this
   // frame's changed tyre depressions and the scan lines cross threads.

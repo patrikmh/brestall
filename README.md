@@ -4,6 +4,16 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
+## Körkänsla och banor i version 61
+
+Välj **Tesla Model Y** och växla mellan **Standard**, **Dual Motor** och **Performance**. Standard driver bak. De båda andra driver på alla fyra hjulen. Performance har fastare fjädring och skickar mer kraft bakåt i kurvor. Kraftfördelningen är kalibrerad för spelet. Bilarna delar kaross.
+
+Prova [däckvalen](docs/dack-v61.md) på samma kurva på Ämmern. Jämför sedan [trimnivåerna](docs/trim-v61.md) med halvgas på packad snö. På mobilen markerar ett streck när backen är på väg att läggas i.
+
+[Parkeringens 64 nya detaljer](docs/parkeringen-v61.md) · [Trollskogens 73 nya detaljer](docs/trollskogen-v61.md) · [Ämmerns 60 nya detaljer](docs/ammern-v61.md)
+
+Fysiken körs i fasta steg på 1/120 sekund. Tryck **P** för att visa faktisk bildfrekvens. Lägg till `?test=30` i speladressen för att köra ett 20 sekunder långt test med snöyra och helljus på parkeringen. Testet behåller full renderingsskala och visar även bildtider och webbläsarens takt utan spelrendering.
+
 ## Nio omarbetade bilar i version 60
 
 [Jämför bakrutorna före och efter](docs/bakrutor.md) · [Se bilarna från tre håll och läs detaljlistorna](docs/karossdetaljer.md)
@@ -32,7 +42,7 @@ De nio nya bilarnas motorljud följer belastning och varvtal. I Trollskogen och 
 
 ## Nio nya vinterbilar
 
-Öppna garaget med **G** eller tryck på bilnamnet. BMW 325i E36, Ford Sierra, Volvo 360 GLT, Mercedes-Benz 190 E, Opel Omega 3000, Opel Ascona B, Tesla Model Y Standard, Ford Granada och Volvo 960 står först i listan. Bensinbilarna har tre trimnivåer. 244 och 245 finns även med diesel. Model Y har eldrift med fast utväxling.
+Öppna garaget med **G** eller tryck på bilnamnet. BMW 325i E36, Ford Sierra, Volvo 360 GLT, Mercedes-Benz 190 E, Opel Omega 3000, Opel Ascona B, Tesla Model Y, Ford Granada och Volvo 960 står först i listan. Bensinbilarna har tre trimnivåer. 244 och 245 finns även med diesel. Model Y har eldrift med fast utväxling.
 
 [De nio bilarna framifrån, i profil och bakifrån](docs/garage-vinter.webp) · [Bakpartier och bakljus](docs/bakpartier.md) · [Stolpar och sidorutor före och efter](docs/stolpar.md) · [Fronterna före och efter](docs/fronter.md) · [Ritningar och referensbilder](docs/vinterbilar.md) · [Förarplatser](docs/nya-interiorer.md) · [Körfysik och källor](docs/nya-drivlinor.md)
 

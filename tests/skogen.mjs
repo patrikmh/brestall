@@ -67,3 +67,49 @@ assert.equal(legs([1,pts.length*.95],[1,60,true]).length,0,'put back at the star
 assert.equal(legs([1,pts.length*.95],[1,pts.length+60,true]).length,1)
 assert.equal(drive(createTrials({edge:()=>0}),1,{speed:pts.length/170}).ends[0].medal,1)
 console.log('PASS troll forest',S.lines.length,'roads',metres,'m',things.length,'obstacles',trees.length,'trees',U.glades.length,'open places, gravel',Math.round(100*gravel/loop.length)+' %, ice',Math.round(100*ice/loop.length)+' %')
+
+// Build the real forest tile batches and the printed atlas without a GPU.
+// Props in the snowbank must leave the entire surface of the lane free.
+const {forestStops,trailShelter,bendMarkers,surroundings}=await import('../dist/surroundings.js')
+assert(Object.keys(forestStops).length>=21)
+for(const [name,[x,z,r]] of Object.entries(forestStops)){
+ assert(plan.paved(x,z)>2&&plan.inside(x,z)<0,name+' must be beyond the shoulder')
+ assert(trees.every(([a,b])=>hypot(a-x,b-z)>1.65),name+' overlaps a trunk')
+ assert(Number.isFinite(r))
+}
+assert(plan.paved(trailShelter[0],trailShelter[2])>2)
+const markers=bendMarkers(plan)
+assert.equal(markers.length,13)
+for(const [x,z,r,turn] of markers)assert(plan.paved(x,z)>1.5&&abs(turn)===1&&Number.isFinite(r))
+const {Scene}=await import('../dist/three.module.js'),{createKit}=await import('../dist/yardkit.js'),{createRooms}=await import('../dist/rooms.js')
+const {props}=await import('../dist/props.js'),{outskirts}=await import('../dist/outskirts.js'),{courses}=await import('../dist/courses.js'),{scarArt}=await import('../dist/ruin.js')
+const skip=()=>{},gradient=()=>({addColorStop:skip}),words=new Set()
+const pen=new Proxy({
+ measureText:s=>({width:String(s).length*50,actualBoundingBoxAscent:72}),
+ fillText:s=>words.add(s),createLinearGradient:gradient,createRadialGradient:gradient
+},{get:(target,key)=>target[key]??skip})
+globalThis.Path2D=class {}
+globalThis.document={createElement(type){assert.equal(type,'canvas');return {getContext:()=>pen}}}
+const warnings=console.warn
+try{
+ console.warn=(...args)=>assert.fail(args.join(' '))
+ for(const coarse of [true,false]){
+  words.clear()
+  const scene=new Scene(),opts={scene,coarse,uniforms:{},textures:{}}
+  const kit=createKit(opts),rooms=createRooms(opts)
+  const world={kit,rooms,scene,coarse,plan,at:(x,z)=>pack.sample(x,z)}
+  for(const build of [props,surroundings,outskirts,courses])build(world)
+  kit.scars=scarArt(kit)
+  kit.flush();rooms.flush()
+  for(const name of ['TROLLSKOGEN','ULRIKARUNDAN','SKIDSPÅR','KÄVARPS MEJERI','INGVASTEBO SÅG','VIRKESINTAG','HONUNG','PACKARP','SPORTLOV'])assert(words.has(name),name)
+  const size=coarse?2048:4096
+  for(const {x,y,h} of kit.shelves)assert(x<=size&&y+h<=size,'forest artwork outside atlas')
+  let triangles=0
+  for(const {geometry} of scene.children){
+   for(const a of Object.values(geometry.attributes))assert(a.array.every(Number.isFinite),'invalid vertex')
+   triangles+=(geometry.index?.count??geometry.attributes.position.count)/3
+  }
+  assert(triangles<(coarse?125000:160000),'base geometry exceeded forest budget')
+  console.log('PASS forest atlas',size,'base triangles',triangles)
+ }
+}finally{console.warn=warnings}

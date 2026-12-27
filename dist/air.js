@@ -97,8 +97,8 @@ export function createAir({R,coarse,film,rig,light,ground,drift}){
  function render(cam){
   const {width,height}=film.movie,w=width+1>>1,h=height+1>>1
   if(target.width!==w||target.height!==h)target.setSize(w,h)
-  pass(R,shafts,target)
-  const auto=R.autoClear;R.autoClear=false;R.setRenderTarget(target);R.render(scene,cam);R.setRenderTarget(null);R.autoClear=auto
+  pass(R,shafts,target,true,true)
+  const auto=R.autoClear;R.autoClear=false;R.render(scene,cam);R.setRenderTarget(null);R.autoClear=auto
  }
  function prepare(cam){R.setRenderTarget(target);R.compile(scene,cam)}
  return {scene,depth,threads,subject:rig.U.subject,target,render,prepare}

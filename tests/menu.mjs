@@ -37,7 +37,7 @@ for(const model of allModels){
   if(trim===DIESEL)assert.ok(f.hk<before&&f.kg>figures(model).kg&&manner(model,trim)!==manner(model),'the diesel is weaker and heavier')
   else{assert.ok(f.hk>before,`${model}: ${trims[trim]} is no stronger`);before=f.hk}
   if(!trim||trim===DIESEL)assert.equal(f.hk,spec.engine.hk)
-  if(winterModels[model])assert.equal(about(model,trim),winterModels[model].kind+' från '+winterModels[model].year+', bakhjulsdrift')
+  if(winterModels[model])assert.equal(about(model,trim),winterModels[model].kind+' från '+winterModels[model].year+(model===2026&&trim?', fyrhjulsdrift':', bakhjulsdrift'))
   else assert.match(about(model,trim),/^(Kombi|Sedan|Tvådörrars) från 19\d\d, (fram|bak)hjulsdrift$/)
  }
 }

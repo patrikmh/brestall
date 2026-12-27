@@ -96,11 +96,21 @@
  line-height:1.12;text-align:center;white-space:nowrap
 }
 #pedalMeter[data-sign="plus"]{color:#ffc060}
-#pedalMeter[data-sign="minus"]{color:#ff9981}
+#pedalMeter[data-sign="minus"],#pedalMeter[data-sign="reverse"]{color:#ff9981}
 .pedal-track{position:relative;height:max(4px,.32em);border-radius:2px;overflow:hidden;background:#445367}
 .pedal-track::after{
  content:"";position:absolute;inset:0;
  background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#0b1424 calc(25% - 1px) 25%)
+}
+/* Mark the threshold for reverse. While the car is stopped, the
+   upper strip shows the actual time left on the brake hold. */
+#pedalMeter[data-sign="minus"] .pedal-track::before{
+ content:"";position:absolute;inset:0 auto 0 calc(50% - 1px);width:2px;background:#fff;z-index:1
+}
+#pedalMeter[data-waiting="true"]::after{
+ content:"";position:absolute;top:-5px;left:1%;width:98%;height:4px;
+ background:#fff1b1;border-radius:4px;box-shadow:0 1px 3px #020916c0;
+ transform-origin:left;transform:scaleX(var(--reverse))
 }
 #pedalLevel{display:block;height:100%;background:currentColor;transform-origin:left;transform:scaleX(0)}
 #hud #hand{

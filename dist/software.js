@@ -1,5 +1,5 @@
 import {site,lampSites,station} from './site.js?v=57'
-import {atLake} from './bana.js?v=56'
+import {atLake,atDepot} from './bana.js?v=56'
 
 // Software path for devices without WebGL2. The snow has the same grid as in
 // the real renderer, with one packed surface sample per pixel. What the plan
@@ -21,7 +21,7 @@ function rgb(r,g,b){
 }
 // Lowest byte: light from the lamps. Next: how much darker a wheel track is.
 // Then whether the plough has been here at all, or on the lake if it is ice.
-export function siteChart({W,H,ground,shore=null,across,kind}){
+export function siteChart({W,H,ground,shore=null,across,kind},trees=[]){
  const chart=new Uint32Array(W*H),lamps=[...lampSites.map(([x,,z,power])=>power>.9?[x,z,900,1.1]:[x,z,270,.85]),[station.x,station.z,240,.8]]
  for(let k=0;k<W*H;k++){
   let dark=0
@@ -37,6 +37,16 @@ export function siteChart({W,H,ground,shore=null,across,kind}){
   for(let j=max(0,floor((z-r-site.z0)*n));j<=j1;j++)for(let i=i0;i<=i1;i++){
    const q=max(0,1-((site.x0+i/n-x)**2+(site.z0+j/n-z)**2)/reach),l=min(255,round(q*q*q*power*200)),k=j*W+i
    if(l>(chart[k]&255))chart[k]=chart[k]&~255|l
+  }
+ }
+ // Soft contact shadows anchor trunks without per-pixel tree searches.
+ for(const [x,z,height,,solid] of trees){
+  if(!solid)continue
+  const cx=(x-site.x0)*n,cz=(z-site.z0)*n,r=min(2.4,.4+height*.14)*n
+  for(let j=max(0,floor(cz-r));j<=min(H-1,cz+r);j++)for(let i=max(0,floor(cx-r));i<=min(W-1,cx+r);i++){
+   const q=max(0,1-((i-cx)**2+(j-cz)**2)/(r*r)),k=j*W+i
+   const shade=max(chart[k]>>>8&255,round(46*q*q))
+   chart[k]=chart[k]&~65280|shade<<8
   }
  }
  return chart
@@ -109,7 +119,7 @@ export function softwareFloor(){
     }
     let g=(s*.59+.41)*107+min(de*117,17)-min(19,max(-19,slope*.69))+grain[offset+i]
     g-=spot>>>8&255
-    if(!atLake&&px>-73&&px<74&&pz>-63&&pz<(px<30?-7:-23)){
+    if(atDepot&&px>-73&&px<74&&pz>-63&&pz<(px<30?-7:-23)){
      // Bays in front of the shop.
      const row=abs((px+66)-16*floor((px+66)/16)-8),b=(pz+62)/2.6
      if(row<.055||row<5&&abs(b-round(b))*2.6<.055)g+=32*(1-.83*s)

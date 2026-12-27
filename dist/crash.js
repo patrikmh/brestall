@@ -148,3 +148,53 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
  function reset(){for(const p of parked){[p.x,p.z,p.yaw]=p.home;p.vx=p.vz=p.omega=p.struck=0;p.moving=false;p.hit=null}loose?.reset()}
  return {touch,settle,slide,reset,parked,loose}
 }
+
+// Resolve the soft outer bank with the current car's footprint. Each end
+// of the capsule follows its bumper, including any permanent crush. A
+// glancing blow can shed tangential speed but cannot add kinetic energy.
+export function bankContact(me,form,plan){
+ const fx=-sin(me.yaw),fz=-cos(me.yaw),rx=-fz,rz=fx
+ const radius=form.w,front=form.nose-radius,rear=radius-form.tail
+ let impact=0
+ for(let j=0;j<3;j++){
+  const along=j===0?form.offset:j===1?rear:front
+  const x=me.x+along*fx,z=me.z+along*fz,depth=radius-plan.inside(x,z)
+  if(depth<=0)continue
+  const dx=plan.inside(x+.5,z)-plan.inside(x-.5,z),dz=plan.inside(x,z+.5)-plan.inside(x,z-.5)
+  const length=hypot(dx,dz)
+  if(length<.00001)continue
+  const nx=dx/length,nz=dz/length,arm=-(along-form.offset)*(rx*nx+rz*nz)
+  me.x+=nx*depth;me.z+=nz*depth
+  const hit=-(nx*me.vx+nz*me.vz+arm*me.omega)
+  if(hit<=0)continue
+  impact=max(impact,hit)
+  const bounce=.14*(1-exp(-hit*.52))
+  const impulse=hit*(1+bounce)/(1+arm*arm/form.turn)
+  me.vx+=impulse*nx;me.vz+=impulse*nz
+  me.omega+=arm*impulse/form.turn
+  // Tangential impulse at the same point, bounded by the normal impulse.
+  const lever=(along-form.offset)*(rx*nz-rz*nx)+radius
+  const slide=me.vz*nx-me.vx*nz+lever*me.omega
+  const scuff=limitFriction(slide/(1+lever*lever/form.turn),.18*impulse)
+  me.vx+=nz*scuff;me.vz-=nx*scuff
+  me.omega=max(-2.36,min(2.36,me.omega-lever*scuff/form.turn))
+ }
+ return impact
+}
+const limitFriction=(v,limit)=>max(-limit,min(limit,v))
+
+// Fractional time is retained across frames, not rounded up at each vsync.
+// The renderer limits the duration of a stall before feeding this clock.
+export function drivingClock(){
+ let ticks=0
+ return {
+  reset(){ticks=0},
+  advance(dt,step){
+   ticks+=dt*120
+   const count=Math.floor(ticks+1e-8)
+   ticks-=count
+   for(let j=0;j<count;j++)step(1/120)
+   return count/120
+  }
+ }
+}

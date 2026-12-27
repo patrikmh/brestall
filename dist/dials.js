@@ -70,9 +70,9 @@ function angle(kmh,old){
 }
 const manifoldAngle=bar=>-128+256*clamp((bar+.5)/2)
 // The game's optional HUD is separate from the Model Y's centre screen.
-// Show actual rotor speed up to 14,000 rpm, without the combustion red band,
+// Show actual rotor speed up to 16,000 rpm, without the combustion red band,
 // afterfire notch or the oil pressure and fuel gauges.
-const rotorScale=14000
+const rotorScale=16000
 const rotorAngle=rpm=>-126+252*clamp(rpm/rotorScale)
 function electricFace(c,{w,h,tx,ty,solo}){
  const {box,stroke,ring,at,label}=drawing(c)

@@ -5,7 +5,7 @@ const elements={},captures=new Set()
 function get(id){
  const classes=new Set()
  return elements[id]??={
-  dataset:{},style:{},classList:{
+  dataset:{},style:{setProperty(k,v){this[k]=v}},classList:{
    add:k=>classes.add(k),remove:k=>classes.delete(k),
    toggle:(k,on)=>on?classes.add(k):classes.delete(k)
   },
@@ -187,6 +187,97 @@ assert.equal(get('driveZone')['aria-valuenow'],'-65')
 assert.equal(get('hand')['aria-pressed'],'true')
 assert.deepEqual(state(),[0,0,false],'controller feedback does not latch touch input')
 console.log('Twin sticks, proportional pedals, handbrake and pointer ownership OK')
+
+// A little more room for mid-pedal corrections in the two longer profiles.
+// The first 25.6 px are still calibrated as tested above.
+for(const [profile,full] of [76.8,62.4,48.8].entries()){
+ s.setPedalFeel(profile)
+ right('down',21,720,280)
+ for(const dir of [1,-1]){
+  const drag=px=>right('move',21,720,280-dir*px)
+  drag(0)
+  drag(full-2)
+  assert.ok(dir*s.pedal<1)
+  drag(full)
+  assert.equal(s.pedal,dir)
+  drag(0)
+  drag(2.9)
+  assert.equal(s.pedal,0,'small tremor at rest')
+ }
+ right('up',21)
+}
+// A diagonal slide from HAND to the centre should not suddenly open the
+// throttle. Test a pedal swipe and a fresh press on HAND.
+for(const startOnButton of [false,true]){
+ if(startOnButton)hand('down',24,630,180)
+ else{
+  right('down',24,720,280)
+  right('move',24,630,180)
+ }
+ assert.ok(s.hand)
+ const move=startOnButton?hand:right
+ move('move',24,668,219)
+ assert.equal(s.pedal,0)
+ move('move',24,691,248)
+ if(startOnButton)get('hand').onlostpointercapture({pointerId:24,type:'lostpointercapture'})
+ assert.deepEqual(state(),[0,0,false])
+ right('move',24,720,280)
+ assert.equal(s.pedal,0)
+ right('move',24,720,315)
+ assert.ok(s.pedal<-.5)
+ s.draw(0,s.pedal,false,false,.35)
+ assert.equal(meter.dataset.waiting,'true')
+ assert.equal(meter.style['--reverse'],'0.35')
+ s.draw(0,s.pedal,true,false,1)
+ assert.equal(meter.dataset.waiting,'')
+ assert.equal(meter.dataset.sign,'reverse')
+ right('up',24)
+ assert.ok(!s.held&&meter.hidden)
+ s.clear()
+}
+// Sliding back onto the arrow should not change from zero to full gas
+// just because the thumb crossed a single pixel higher.
+for(const profile of [0,1,2]){
+ s.setPedalFeel(profile)
+ for(let px=38,last=0;px<=74;px++){
+  hand('down',27,630,180)
+  hand('move',27,720,280-px)
+  assert.ok(!s.hand&&s.pedal>=last&&s.pedal-last<.12,'smooth rejoin at '+px)
+  last=s.pedal
+  right('up',27)
+ }
+}
+// HAND under a different finger never commandeers an active pedal.
+hand('down',25,630,180)
+right('down',26,720,218)
+hand('move',25,720,280)
+assert.deepEqual(state(),[0,1,true])
+right('up',26)
+hand('move',25,720,210)
+assert.deepEqual(state(),[0,0,true])
+hand('up',25)
+assert.equal(captures.size,0)
+// Smooth initial steering across the old cap/arrow boundary in both directions.
+for(const dir of [1,-1]){
+ let last=0
+ for(let px=0;px<=56;px++){
+  left('down',22,100-dir*px,280)
+  const turn=dir*s.steer
+  assert.ok(turn>=last&&turn-last<.07,'smooth initial steering at '+px)
+  last=turn
+  left('up',22)
+ }
+ assert.equal(last,1)
+ left('down',23,100,280)
+ left('move',23,100-dir*90,280)
+ assert.equal(s.steer,dir)
+ left('move',23,100-dir*80,280)
+ assert.ok(dir*s.steer<1&&dir*s.steer>.85,'immediate unwind')
+ left('move',23,100,280)
+ assert.equal(s.steer,0)
+ left('up',23)
+}
+console.log('PASS fine pedal travel, reverse indication, hand-to-pedal gestures and steering recovery')
 
 // The controls are only on the screen for those who use their fingers.
 {

@@ -68,3 +68,38 @@ export function prepareWorld(scene,cars,sky,beamTarget,webgl){
   if(webgl)beamTarget.updateMatrixWorld()
  }
 }
+
+// CPU fallback only. Nothing in this separate scenery root moves. Compute
+// exact world bounds once and reject whole blocks before projecting objects.
+// Moving vehicles, people and lights are deliberately outside this index.
+export function staticScenery(root){
+ root.updateMatrixWorld(true)
+ const cells=new Map()
+ root.traverseVisible(o=>{
+  if(!o.isMesh||o.isInstancedMesh)return
+  const g=o.geometry
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  const ball=g.boundingSphere.clone().applyMatrix4(o.matrixWorld)
+  const key=Math.floor(ball.center.x/24)*65536+Math.floor(ball.center.z/24)
+  let cell=cells.get(key)
+  if(!cell){
+   cell={bounds:new T.Box3(),items:[]}
+   cells.set(key,cell)
+  }
+  const r=ball.radius,c=ball.center
+  cell.bounds.expandByPoint(new T.Vector3(c.x-r,c.y-r,c.z-r))
+  cell.bounds.expandByPoint(new T.Vector3(c.x+r,c.y+r,c.z+r))
+  cell.items.push({o,ball})
+ })
+ const chunks=[...cells.values()]
+ return (frustum,draw)=>{
+  for(let i=0;i<chunks.length;i++){
+   const {bounds,items}=chunks[i]
+   if(!frustum.intersectsBox(bounds))continue
+   for(let j=0;j<items.length;j++){
+    const {o,ball}=items[j]
+    if(frustum.intersectsSphere(ball))draw(o,o.matrixWorld)
+   }
+  }
+ }
+}

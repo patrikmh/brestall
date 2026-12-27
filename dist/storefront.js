@@ -33,6 +33,22 @@ export function storefront({kit,rooms,coarse}){
   kit.box(x,top+.55,z,2.1,.7,2.1,cream);kit.cap(x,top+.9,z,2,2,.24,{nx:4,nz:4})
  }
  fine.icicles([5.2,top-.02,front+.2],[53.8,top-.02,front+.2],coarse?70:150,.55,3)
+ // Braces behind the raised lettering in game.js. Hang lights below
+ // the baseline so that the letters stay legible in silhouette.
+ const rail=kit.at(29,0,front+.16)
+ rail.box(0,8.98,0,34,.13,.14,frame,{r:0})
+ for(let i=-3;i<=3;i++){
+  const u=i*5.45
+  rail.box(u,8.8,0,.13,1.58,.15,frame,{r:0})
+  rail.bar([u,9.43,0],[u,8.2,-2.36],.076,alloy,5)
+  const sag=x=>8.94-1.6*x*(1-x)
+  if(i===3)continue
+  for(let j=0;j<8;j++){
+   const t=j/8,v=(j+1)/8
+   rail.bar([u+t*5.45,sag(t),.1],[u+v*5.45,sag(v),.1],.017,frame,4)
+   rail.cyl(u+t*5.45,sag(t)-.084,.1,.058,.17,P.warm,{n:5})
+  }
+ }
  // ── Plinth, columns and glass ──
  for(const [a,b] of [[left,-6.5],[4.8,54.2],[65.4,right]])kit.box((a+b)/2,.22,front+.12,b-a,.44,.34,stone)
  for(const [x0,x1,kind] of [[5,54,0],[65.6,right-.2,0]]){
@@ -106,6 +122,13 @@ export function storefront({kit,rooms,coarse}){
  end.box(0,0,.13,8.5,2.1,.26,frame)
  end.print(0,0,.273,8.34,1.93,896,pharmacy,{glow:.87})
  end.cap(0,1.05,.14,8.52,.32,.16,{nz:2})
+ // A double-sided pharmacy cross over the pedestrian approach.
+ const cross=kit.at(-15.94,4.52,front+1.83,-Math.PI/2)
+ cross.box(-.76,0,0,1.46,.13,.15,frame,{r:0})
+ for(const [w,h] of [[1.48,.5],[.5,1.48]]){
+  cross.box(.2,0,0,w,h,.26,frame,{r:0})
+  for(const s of [-1,1])cross.quad(.2,0,s*(w>h?.135:.14),w-.07,h-.07,paint(0x49ff86,.4,0,'light',{glow:1.55}),{ry:s<0?Math.PI:0})
+ }
  // A deep red return around the sports shop and a row of skis in the window.
  // Its two glazing bays begin at the same structural joint as the display.
  const sport=kit.at(49.1,0,front+.6)
@@ -129,6 +152,21 @@ export function storefront({kit,rooms,coarse}){
    ski.box(0,0,.058,.094,.32,.08,P.iron,{rz:a})
   }
  }
+ // Condensation along the bottoms of the winter display windows.
+ const frost=(c,W,H)=>{
+  const wash=c.createLinearGradient(0,0,0,H)
+  wash.addColorStop(0,'#defaff00');wash.addColorStop(1,'#e5f6ffff')
+  c.fillStyle=wash;c.fillRect(0,0,W,H)
+  c.strokeStyle='#e2f6ff';c.lineWidth=2
+  for(let i=0;i<11;i++){
+   c.save();c.translate((i+.5)*W/11,H*(.58+.31*Math.sin(i*9)))
+   for(let j=0;j<6;j++){
+    c.rotate(Math.PI/3);c.beginPath();c.moveTo(0,0);c.lineTo(0,-12);c.moveTo(-4,-10);c.lineTo(0,-6);c.lineTo(4,-10);c.stroke()
+   }
+   c.restore()
+  }
+ }
+ for(const s of [-1,1])sport.print(s*1.94,.81,-.19,3.8,.57,512,frost)
  // ── Portals ──
  for(const [i,x] of doorways.entries()){
   const z=front+1.5,w=i?10.4:11,h=i?10.6:11.4,open=6.4,high=4.7
@@ -169,6 +207,19 @@ export function storefront({kit,rooms,coarse}){
   for(const s of [-1,1])for(const k of [2.7,3.7]){
    kit.cyl(x+s*k,.5,z+2.9,.085,1,P.steel,{n:14});kit.cyl(x+s*k,.82,z+2.9,.088,.09,P.reflex,{n:14});fine.cap(x+s*k,1,z+2.9,.17,.17,.07,{nx:3,nz:3,over:.01})
   }
+  // Sliding door sensor, kick-plates and warning diamonds.
+  const gate=kit.at(x,0,front-.32)
+  gate.box(0,2.4,.03,.49,.13,.19,P.iron,{rx:.23,r:.02})
+  gate.quad(0,2.39,.14,.12,.028,P.lamp)
+  for(const s of [-1,1]){
+   gate.box(s*1.42,.26,0,1.34,.26,.026,alloy,{r:0})
+   for(let j=-2;j<=2;j++)gate.quad(s*1.42+j*.23,1.14,0,.114,.114,P.reflex,{rz:Math.PI/4})
+  }
+  const board=kit.at(x+(i?-1:1)*4.2,2.26,z)
+  board.box(0,0,.074,1.38,1.96,.14,frame,{r:.034})
+  board.print(0,.61,.151,1.24,.53,224,lettering(i?'TACK!':'VÄLKOMMEN','#112e56','#ffce21'),{glow:.55})
+  board.print(0,-.04,.151,1.19,.4,224,lettering(i?'KÖR FÖRSIKTIGT':'ALLA DAGAR','#fffbe2','#194574'),{glow:.6})
+  board.print(0,-.6,.151,1.19,.52,192,lettering(i?'P  →':'7 – 21','#fffbe2','#194574'),{glow:.6})
   // Waste bin, sand for the steps and a notice board.
   kit.at(x+(i?-1:1)*4.7,0,z+.75).loose({kind:'bin',mass:16,hold:.8,metal:1,round:.34,boxes:[[0,.5,0,.24,.47,.24]]},g=>{
    g.cyl(0,.46,0,.24,.86,P.iron,{n:16});g.cyl(0,.93,0,.26,.08,alloy,{n:16});g.cap(0,.96,0,.42,.42,.09,{nx:5,nz:5,over:.01})
@@ -220,11 +271,19 @@ export function storefront({kit,rooms,coarse}){
     g.cyl(X,1.35,.61,.215,.06,alloy,{rx:Math.PI/2,n:16})
     g.cyl(X,1.35,.647,.17,.025,P.black,{rx:Math.PI/2,n:16})
     g.box(X,.75,.61,.5,.3,.03,P.black)
+    g.box(X,.81,.65,.38,.04,.05,P.zinc,{r:0})
+    if(i===3)g.box(X,.74,.7,.16,.17,.008,P.white,{rx:-.52,r:0})
+    g.quad(X+.32,1.37,.62,.094,.094,P.yellow)
     g.box(X+.32,1.62,.61,.18,.12,.02,paint(0x9fe8c0,.3,0,'light',{glow:1.1}))
    }
   }else{
    g.print(0,2.38,.565,w-.2,.69,512,lettering('PAKETBOX','#fefefe','#007fae'),{glow:.76})
    g.print(0,1.08,.57,4.82,1.76,768,postbox,{glow:.26})
+   const scan=g.at(0,1.28,.6)
+   scan.box(0,0,.045,.51,.84,.12,P.iron,{r:.032})
+   scan.print(0,.155,.112,.44,.28,160,lettering('HÄMTA','#fff','#00578b'),{glow:1})
+   scan.box(0,-.145,.15,.41,.13,.12,P.black,{rx:-.2,r:.014})
+   scan.quad(0,-.143,.224,.28,.014,paint(0xf33724,.4,0,'light',{glow:2}))
    for(let i=0;i<5;i++)g.box(1.205*(i-2),1.08,.58,.035,1.76,.04,alloy)
   }
   fine.icicles([x-w/2,2.92,front+1.2],[x+w/2,2.92,front+1.2],coarse?10:22,.34,x+40);kit.light(x,2.6,front+1.9,.35,1)
@@ -238,6 +297,18 @@ export function storefront({kit,rooms,coarse}){
   g.box(0,.09,.5,1.6,.18,.95,stone);g.print(0,1.62,.106,.5,.22,192,(c,W,H)=>{c.fillStyle='#1a7d46';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.font='900 44px Arial';c.textAlign='center';c.fillText('UTRYMNING',W/2,58,W-24)})
  }
  for(let z=-190;z<-78;z+=14)for(const x of [left-.12,right+.12]){kit.cyl(x,4.1,z,.055,7.8,P.dull,{n:8});if(x>0)fine.icicles([x,7.8,z-.4],[x,7.8,z+.4],4,.4,z)}
+ // East service wall. The numbers increase towards the loading area.
+ const east=kit.at(right,0,-135,Math.PI/2)
+ east.box(0,4,.09,118,.12,.15,frame,{r:0})
+ for(const s of [-1,1]){
+  const face=east.at(s*29,0,0)
+  face.box(0,5.75,.13,14,1.54,.21,frame,{r:0})
+  face.print(0,5.75,.245,13.8,1.39,640,lettering(s>0?'VARUMOTTAGNING  →':'←  KUNDENTRÉ','#fff6df','#173557'),{glow:.41})
+  for(let i=-2;i<=2;i++){
+   face.box(i*2.7,3.05,.06,2.33,1.06,.12,P.iron,{r:0})
+   for(let j=0;j<4;j++)face.quad(i*2.7,2.72+j*.22,.14,2.32,.11,P.dull,{rx:.39})
+  }
+ }
  // ── Loading bays at the back ──
  for(const [i,x] of [8,20,32,44,56].entries()){
   const g=kit.at(x,0,back-.02,Math.PI)
@@ -248,6 +319,19 @@ export function storefront({kit,rooms,coarse}){
   g.box(0,4.62,.34,4,.62,.66,P.rubber,{r:.08});g.cap(0,4.93,.36,4,.7,.2,{cell:.4})
   g.box(0,1.16,.5,2.2,.1,.9,P.dull)
   g.print(0,5.5,.06,.95,.72,192,(c,W,H)=>{c.fillStyle='#f6c22c';c.fillRect(0,0,W,H);c.fillStyle='#16181c';c.font='900 118px Arial';c.textAlign='center';c.fillText(String(i+1),W/2,116)},{glow:.35})
+  // Raised dock shelters have white centring lines and a recessed
+  // inspection window. Keep the impact stops outside the door aperture.
+  for(const s of [-1,1]){
+   g.quad(s*1.71,2.65,.676,.093,2.48,P.reflex)
+   g.quad(s*.77,2.86,.132,1.03,.32,frame)
+   g.quad(s*.77,2.86,.136,.91,.235,i===1||i===4?P.warm:P.iron)
+   g.quad(s*.77,2.86,.14,.043,.25,alloy)
+  }
+  g.box(0,.88,.29,2.17,.42,.09,frame,{r:0})
+  for(let k=-4;k<=4;k++)g.quad(k*.224,.88,.34,.11,.44,P.yellow,{rz:-.4})
+  g.box(-2.31,1.46,.085,.38,.61,.16,P.zinc,{r:0})
+  g.quad(-2.31,1.55,.17,.29,.21,P.iron)
+  g.cyl(-2.31,1.34,.185,.054,.047,P.red,{rx:Math.PI/2,n:7})
   // Traffic light for the drivers: green on two of the bays.
   const go=i===1||i===4;g.box(2.2,3.5,.12,.2,.46,.14,P.black);g.cyl(2.2,3.61,.2,.062,.03,paint(go?0x3a0a08:0xff2a18,.3,0,'light',{glow:go?0:4}),{rx:Math.PI/2,n:12});g.cyl(2.2,3.41,.2,.062,.03,paint(go?0x34ff74:0x0a2a14,.3,0,'light',{glow:go?3.4:0}),{rx:Math.PI/2,n:12})
  }
@@ -265,8 +349,22 @@ export function storefront({kit,rooms,coarse}){
   })
  }
  for(let i=0;i<5;i++)kit.at(60.2+i*.78-3*(i>3),0,-197.1+.12*(i%2),.03*i).loose({kind:'cage',mass:34,hold:.4,metal:1,grip:.2,boxes:[[0,.92,0,.35,.8,.39]],middle:[0,.6,0]},s=>{for(const a of [-.33,.33])for(const b of [-.37,.37])s.cyl(a,.92,b,.014,1.6,P.zinc,{n:6});for(let k=0;k<8;k++)for(const b of [-.37,.37])s.at(0,0,0).fine().box(0,.24+k*.2,b,.66,.012,.012,P.zinc,{r:0});s.box(0,.17,0,.7,.04,.78,P.zinc)})
+ const dock=kit.at(32,6.99,back-.08,Math.PI)
+ dock.box(0,0,.085,18.3,1.35,.17,frame,{r:0})
+ dock.print(0,0,.18,18,1.17,768,lettering('VARUMOTTAGNING  ·  1 – 5','#ffe58c','#18263c',{wide:true}),{glow:.67})
+ const waste=crush.at(0,1.4,-2.72,Math.PI)
+ waste.print(0,.26,.02,1.96,.58,288,lettering('WELLPAPP','#fff','#13523c',{rim:.04}),{glow:.16})
+ waste.box(0,-.24,.08,2.4,.12,.14,P.zinc,{r:0})
+ for(const a of [-1,1])waste.box(a*.89,-.27,.14,.12,.51,.12,P.yellow,{r:0})
+ const ladder=T_.at(-3.74,0,-4.06,Math.PI)
+ for(const x of [-.39,.39])ladder.box(x,5.47,.3,.073,10.36,.06,P.zinc,{r:0})
+ for(let i=0;i<31;i++)ladder.box(0,.54+i*.32,.3,.79,.055,.05,P.dull,{r:0})
+ for(let i=0;i<4;i++)for(const a of [-1,1])ladder.box(a*.39,.84+i*2.92,.13,.065,.09,.34,alloy,{r:0})
  // ── The garden hall along the left side ──
  for(const [x,z,w,d,h] of [halls.annex,halls.annexFront]){
+  const garden=kit.at(x-w-.05,h-.82,z,-Math.PI/2)
+  garden.box(0,0,.086,10,1.075,.17,frame,{r:0})
+  garden.print(0,0,.18,9.87,.95,512,lettering('TRÄDGÅRD','#f6efd5','#124a36',{wide:true,rim:.038}),{glow:.44})
   const pale=paint(0xd5d8d6,.5,.25,'cladding')
   wall(z-d,z+d,0,h,0,pale,{side:x-w,step:3});wall(x-w,x+w,0,h,z+d,pale);wall(x-w,x+w,0,h,z-d,pale,{flip:true})
   kit.box(x,h+.04,z,w*2+.4,.22,d*2+.4,cream);kit.cap(x,h+.15,z,w*2+.2,d*2+.2,.34,{cell:1.4});fine.icicles([x-w-.2,h-.06,z-d],[x-w-.2,h-.06,z+d],Math.round(d*(coarse?.9:2)),.5,z)

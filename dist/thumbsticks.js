@@ -1,17 +1,19 @@
 // Screen controls deliberately have one axis each. Vertical movement on the
 // left cannot upset the steering and sideways motion never changes the pedal.
 const limit=x=>Math.max(-1,Math.min(1,x))
+const blend=t=>Math.max(0,Math.min(1,t))
 const axis=(distance,radius)=>{
  const dead=Math.max(2,radius*.057)
  if(Math.abs(distance)<=dead)return 0
  return limit((distance-Math.sign(distance)*dead)/(radius-dead))
 }
-// Stroke as a fraction of the disc radius, then the amount of curvature.
-// Only touch uses this transfer function. Leave the engine and pad alone.
+// Keep the familiar light pedal calibration. Add room in the second
+// half of a drag for balancing power and braking around 50%. Tapping
+// the arrows and the quick linear profile still have the short stroke.
 const pedals=[
- {stroke:.82,curve:.56},
- {stroke:.71,curve:.30},
- {stroke:.61,curve:0}
+ {stroke:.82,extra:.14,curve:.56},
+ {stroke:.71,extra:.07,curve:.30},
+ {stroke:.61,extra:0,curve:0}
 ]
 // The controls on the screen are for fingers. A phone has them from the start and
 // a computer never does, however narrow its window is. A tablet with a keyboard
@@ -29,7 +31,14 @@ export function fingers({root,touch,listen,busy=()=>false}){
 export function thumbsticks({get,enabled,begin,cancel}){
  const hand=get('hand'),rim=get('steerIcon'),low=get('lowLabel')
  const meter=get('pedalMeter'),readout=get('pedalReadout'),level=get('pedalLevel')
- let feel=pedals[0],shown=''
+ let feel=pedals[0],shown='',progress=0
+ function waitForReverse(value){
+  const step=Math.round(100*blend(value))
+  if(step===progress)return
+  progress=step
+  meter.dataset.waiting=step?'true':''
+  meter.style.setProperty('--reverse',String(step/100))
+ }
  let handId=null,overHand=false,buttonOn=false,wheelAngle=0,back=false
  function pressed(on){
   if(buttonOn===on)return
@@ -50,7 +59,8 @@ export function thumbsticks({get,enabled,begin,cancel}){
  function bind(side,vertical){
   const area=get(side+'Zone'),base=get(side+'Base'),cap=get(side+'Cap')
   let owner=null,origin=0,rest=0,reach=1,amount=0,last=0,hx=0,hy=0,hr=0
-  let curve=0,dead=0,travel=0,peak=0
+  let curve=0,dead=0,travel=0,peak=0,extent=0
+  let cx=0,cy=0,radius=0,returning=false
   function display(v){
    const percent=Math.sign(v)*Math.round(Math.abs(v)*100)
    if(vertical){
@@ -60,7 +70,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
      shown=text
      area.setAttribute('aria-valuetext',text)
      readout.textContent=text
-     meter.dataset.sign=percent>0?'plus':percent<0?'minus':''
+     meter.dataset.sign=percent>0?'plus':percent<0?(back?'reverse':'minus'):''
      level.style.transform='scaleX('+value/100+')'
     }
    }
@@ -72,21 +82,48 @@ export function thumbsticks({get,enabled,begin,cancel}){
    area.setAttribute('aria-valuenow',String(vertical?percent:-percent))
    base.dataset.sign=percent>0?'plus':percent<0?'minus':''
   }
+  // Keep the pedal released after sliding off HAND. In the gap between
+  // the buttons the thumb is still well above the gas arrow. Only rejoin
+  // the pedal on its own track, with no throttle pulse on a return to zero.
+  function onTrack(e){
+   return Math.abs(e.clientX-cx)<.46*radius&&Math.abs(e.clientY-cy)<radius
+  }
+  function rejoin(e){
+   origin=cy;travel=0;peak=extent
+   // A diagonal return starts at zero. Blend in power only when the
+   // thumb lands on the gas arrow, without a sudden jump at its edge.
+   const up=Math.max(0,cy-e.clientY)
+   const arrow=blend((up/radius-.54)/.28)*blend((.46-Math.abs(e.clientX-cx)/radius)/.2)
+   rest=cy-up*(1-arrow)
+   returning=false
+  }
   function move(e){
    if(owner===null||owner!==e.pointerId)return
    if(vertical){
-    // Crossing into the separate button is an alternative to a third finger.
-    // A little hysteresis keeps the boundary from chattering in a slide.
     const near=hr>0&&Math.hypot(e.clientX-hx,e.clientY-hy)<hr*(overHand?1.23:1.04)
     if(near!==overHand){
      overHand=near
-     meter.hidden=near
-     if(near){cancel();travel=0;peak=reach;rest=origin}
+     if(near){cancel();waitForReverse(0);returning=true}
      pressed(overHand||handId!==null)
     }
+    if(returning&&!near&&onTrack(e))rejoin(e)
+    if(meter.hidden!==returning)meter.hidden=returning
+    amount=returning?0:pedal(e.clientY)
+   }else{
+    // Do not get stuck at full lock after a big swipe. A movement back
+    // towards the centre should unwind the steering immediately.
+    const delta=origin-e.clientX,d=Math.abs(delta)
+    if(d<=reach/2||travel*delta<0)peak=reach
+    peak=Math.max(peak,d)
+    travel=delta
+    amount=axis(stroke(delta),reach)
    }
-   amount=vertical?overHand?0:pedal(e.clientY):axis(origin-e.clientX,reach)
    display(amount)
+  }
+  function stroke(delta){
+   const half=reach*.5,d=Math.abs(delta)
+   if(d<=half||peak===reach)return delta
+   return Math.sign(delta)*(half+half*(d-half)/(peak-half))
   }
   // The inner half of each stroke stays calibrated even after a hard
   // stop. Stretch only the outer half on overshoot, so the first move
@@ -95,8 +132,8 @@ export function thumbsticks({get,enabled,begin,cancel}){
   function pedal(y){
    rest=y<origin?Math.max(y,Math.min(origin,rest,y+1.4*reach)):origin
    const delta=rest-y,d=Math.abs(delta),half=reach*.5
-   if(d<=half||delta*travel<0)peak=reach
-   if(d<=dead){travel=0;return 0}
+   if(d<=half||delta*travel<0)peak=extent
+   if(d<=dead||(travel===0&&d<=dead+.65)){travel=0;return 0}
    if(d>=peak-1e-6){
     peak=Math.max(peak,d);travel=delta
     return Math.sign(delta)
@@ -104,9 +141,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
    // Ignore sub-pixel jitter while holding a partial pedal. Keep both
    // limits and neutral exact, without adding a time filter on release.
    if(Math.abs(delta-travel)>=1||Math.abs(travel)>peak)travel=delta
-   const pos=Math.abs(travel)
-   const stroke=pos<=half?pos:half+half*(pos-half)/(peak-half)
-   const t=(stroke-dead)/(reach-dead)
+   const t=(Math.abs(stroke(travel))-dead)/(reach-dead)
    return Math.sign(travel)*t*(1-curve+curve*t)
   }
   function startPedal(e,x,y,r){
@@ -114,29 +149,37 @@ export function thumbsticks({get,enabled,begin,cancel}){
    // A thumb landing near the cap sets its own zero. Blend into a
    // direct arrow press instead of jumping to two-thirds throttle.
    const radial=Math.hypot(e.clientX-x,offset)/r
-   const button=Math.max(0,limit((Math.abs(offset)/r-.26)/.46))*
-    Math.max(0,limit((1.14-radial)/.15))
+   const button=blend((Math.abs(offset)/r-.26)/.46)*blend((1.14-radial)/.15)
    origin=e.clientY-button*offset
    rest=origin;travel=0;curve=feel.curve
    const stroke=Math.max(30,Math.min(78,r*feel.stroke))
    reach=stroke+button*(Math.min(stroke,r*.72)-stroke)
-   peak=reach
+   peak=extent=reach+r*feel.extra*(1-button)
    dead=curve?Math.max(3,reach*.07):Math.max(2,reach*.057)
    meter.hidden=false
   }
-  area.onpointerdown=e=>{
+  function locate(){
+   const rect=base.getBoundingClientRect()
+   radius=Math.max(1,rect.width*.5);cx=rect.left+radius;cy=rect.top+radius
+  }
+  function start(e,fromHand=false){
    if(owner!==null||!capture(area,e))return
    owner=e.pointerId
-   const rect=base.getBoundingClientRect(),r=Math.max(1,rect.width*.5)
-   const x=rect.left+r,y=rect.top+r
+   if(!fromHand)locate()
    if(vertical){
-    startPedal(e,x,y,r)
+    canTransfer=false
+    startPedal(e,cx,cy,radius)
+    if(fromHand){handId=null;pressed(false);rejoin(e)}
     const b=hand.getBoundingClientRect()
     hr=b.width*.5;hx=b.left+hr;hy=b.top+b.height*.5
    }else{
-    const edge=Math.abs(e.clientX-x)>.405*r&&Math.hypot(e.clientX-x,e.clientY-y)<=1.11*r
-    origin=edge?x:e.clientX
-    reach=Math.max(30,Math.min(68,r*.61))
+    // A landing just outside the cap used to jump from zero to 64%.
+    // Blend in the arrow press and preserve relative steering off-disc.
+    const offset=e.clientX-cx,radial=Math.hypot(offset,e.clientY-cy)/radius
+    const button=blend((Math.abs(offset)/radius-.32)/.32)*blend((1.14-radial)/.15)
+    origin=e.clientX-button*offset
+    peak=reach=Math.max(30,Math.min(68,radius*.61))
+    travel=0
    }
    base.classList.add('held')
    move(e)
@@ -147,7 +190,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
    owner=null;amount=0
    if(vertical){
     if(e&&e.type!=='pointerup')cancel()
-    meter.hidden=true;travel=0
+    meter.hidden=true;travel=0;returning=false;waitForReverse(0)
     overHand=false
     pressed(handId!==null)
    }
@@ -155,14 +198,25 @@ export function thumbsticks({get,enabled,begin,cancel}){
    display(0)
    free(area,id)
   }
+  area.onpointerdown=e=>start(e)
   area.onpointermove=move
   area.onpointerup=area.onpointercancel=area.onlostpointercapture=release
-  return {get value(){return amount},get held(){return owner!==null},release,display}
+  return {get value(){return amount},get held(){return owner!==null},release,display,locate,onTrack,start}
  }
  const left=bind('steer',false),right=bind('drive',true)
+ // A thumb that started on HAND can roll directly onto the pedal too.
+ // Keep a separate third finger independent when the pedal is occupied.
+ let canTransfer=false
  hand.onpointerdown=e=>{
   if(handId!==null||!capture(hand,e))return
   handId=e.pointerId;pressed(true)
+  canTransfer=!right.held
+  if(canTransfer)right.locate()
+ }
+ hand.onpointermove=e=>{
+  if(handId===null||e.pointerId!==handId||!canTransfer)return
+  if(right.held)canTransfer=false
+  else if(right.onTrack(e))right.start(e,true)
  }
  function releaseHand(e){
   if(handId===null||e&&e.pointerId!==handId)return
@@ -171,11 +225,12 @@ export function thumbsticks({get,enabled,begin,cancel}){
   free(hand,id)
  }
  hand.onpointerup=hand.onpointercancel=hand.onlostpointercapture=releaseHand
- function draw(steer,pedal,reverse,braking){
+ function draw(steer,pedal,reverse,braking,reverseProgress=0){
   // Echo keyboard and physical controller movements on the same instruments.
   if(!left.held)left.display(steer)
   if(back!==reverse){back=reverse;low.textContent=back?'BACK':'BROMS'}
   right.display(right.held?right.value:pedal)
+  waitForReverse(!meter.hidden&&!reverse&&!braking&&right.value<0?reverseProgress:0)
   pressed(braking)
   const angle=Math.round(-steer*112)
   if(wheelAngle!==angle){wheelAngle=angle;rim.style.transform='rotate('+angle+'deg)'}
