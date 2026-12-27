@@ -49,11 +49,27 @@ export function windSheets({scene,depth},light,firn,field,coarse){
      y=8.5+.5*t-6.8*t*t;size=vec2(2.6+4.*t+2.*r,.7+3.4*t);
      alpha=(.05+.34*storm)*smoothstep(.55,.95,gust+storm*.3)*(1.-t*.6);
     }else{
-     // The ribbons live in a square that is always centred on the camera.
+     ${atDepot?`
      p=cameraPosition.xz-65.+mod(p+vec2(seconds*(2.2+5.*storm),seconds*.4)-cameraPosition.xz+65.,130.);
      y=.07+.714*texture2D(field,fieldUV(p)).r+t*.2*(1.+storm);
      size=vec2(6.5+r*9.,.26+.42*r+.5*storm);
-     alpha=(.05+.23*storm)*(.35+.65*gust);
+     alpha=(.05+.23*storm)*(.35+.65*gust);`:`
+     // Keep some of the ribbons close enough to see the snow lift off a bank.
+     // The same wind drives the thin streaks on the ground in air.js.
+     const vec2 way=vec2(.963,.27);
+     float span=gl_InstanceID%2==0?32.5:65.;
+     p=cameraPosition.xz-span+mod(p+way*seconds*(2.6+6.*storm)*(.89+.22*r)-cameraPosition.xz+span,2.*span);
+     // A short trail of powder hangs in the lee of the crest, then settles.
+     float h=.714*texture2D(field,fieldUV(p)).r;
+     float up=.714*texture2D(field,fieldUV(p-.65*way)).r;
+     float tail=.714*texture2D(field,fieldUV(p-1.42*way)).r;
+     float carried=max(h,max(.86*up,.58*tail)),lee=smoothstep(.03,.24,carried-h);
+     float loose=smoothstep(.015,.16,carried),openSky=texture2D(yardMap,siteUV(p)).a;
+     float across=abs(dot(way,vec2(viewMatrix[0].x,viewMatrix[2].x)));
+     y=carried+.055+t*(.09+.13*storm+.09*lee);
+     size=vec2((4.8+r*6.)*(.44+.56*across),.21+.23*r+.23*storm+.18*lee);
+     alpha=(.052+.22*storm)*(.35+.65*gust)*(.32*storm+.65*loose+.64*lee)*(.42+.58*openSky);
+     alpha*=1.-smoothstep(.74*span,span,length(p-cameraPosition.xz));`}
     }
     vec4 mv=viewMatrix*vec4(p.x,y,p.y,1.);
     float d=-mv.z,close=curtain>.5?smoothstep(5.,16.,d):smoothstep(3.,13.,d);

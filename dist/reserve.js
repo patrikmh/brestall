@@ -20,7 +20,9 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
  const artworkMaps=new Map()
  function mark(group,x,y,z,w,h,draw,ry=0){
   if(!artworkMaps.has(draw)){
-   const width=w>6?768:w<1.6?192:384,height=Math.round(width*h/w)
+   // The broad plank doors do not contain lettering. Reserve those
+   // texels for the finer evergreen needles and bark along the road.
+   const width=w>6?768:skogen&&w>3?240:w<1.6?192:384,height=Math.round(width*h/w)
    artworkMaps.set(draw,canvas(width,height,draw))
   }
   board(group,x,y,z,w,h,artworkMaps.get(draw)).rotation.y=ry
@@ -276,14 +278,92 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   }
  }
  // ── Snowbank at the end of the track, and some of the trees ──
- if(skogen)for(const {line,verge,kind} of lines)for(let i=1;i<line.length;i++){
-  const [ax,az,w]=line[i-1],[bx,bz]=line[i],l=Math.hypot(bx-ax,bz-az);if(kind==='trail')continue
-  for(const s of [-1,1]){const o=s*(w/2+verge+1.6),x=(ax+bx)/2-(bz-az)/l*o,z=(az+bz)/2+(bx-ax)/l*o,open=plan.inside(x,z);if(open>.4)continue;const m=mesh(scene,banks[i%3],drift,x,0,z);m.scale.set(1.34,.69+.13*Math.sin(i*4.31),l*.55);m.rotation.y=Math.atan2(bx-ax,bz-az)+(s>0?0:PI)}
- }
+ if(skogen)ploughedEdges({scene,mesh,canvas,T,plan})
  if(!skogen)for(let i=0;i<limit.length;i++){
   const [ax,az]=limit[i],[bx,bz]=limit[(i+1)%limit.length],l=Math.hypot(bx-ax,bz-az),m=mesh(scene,banks[i%3],drift,(ax+bx)/2,0,(az+bz)/2);m.scale.set(1.38,.84,l*.55);m.rotation.y=Math.atan2(bx-ax,bz-az)
  }
  reserveTrees({trees,T,mesh,scene,canvas},false)
+}
+
+// A continuous windrow follows each verge. Neighbours now share their
+// entire cross section, including the worn toe and the leeward slope.
+// Bake the light and grit into one narrow picture shared by both sides.
+function ploughedEdges({scene,mesh,canvas,T,plan}){
+ const {sin,cos,hypot,min,max,abs}=Math
+ const material=new T.MeshBasicMaterial({map:canvas(288,80,(c,w,h)=>{
+  const ramp=c.createLinearGradient(0,0,0,h)
+  for(const [t,col] of [[0,'#8599b0'],[.12,'#bacad8'],[.29,'#e1eaf2'],[.38,'#d7e3ed'],[.55,'#95abc4'],[.67,'#8198b2'],[.83,'#a6b0bd'],[.94,'#73849a'],[1,'#93a5b9']])ramp.addColorStop(t,col)
+  c.fillStyle=ramp;c.fillRect(0,0,w,h)
+  let seed=3411
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+  // Old cuts show through below the fresh powder. Short dragged lines
+  // and loose chunks catch a bright upper edge above a blue shadow.
+  for(let i=0;i<148;i++){
+   const x=w*rand(),y=h*(.38+.53*rand()),l=7+rand()*62
+   c.strokeStyle=i%2?'#f5fbff30':'#34465b26';c.lineWidth=.5+rand()
+   c.beginPath();c.moveTo(x,y);c.lineTo(x+l*.37,y-1.6*rand());c.lineTo(x+l,y+3*rand()-1);c.stroke()
+  }
+  for(let i=0;i<1280;i++){
+   const x=w*rand(),y=h*rand(),r=.4+rand()**3*3
+   c.fillStyle=y>h*.79?'#4c443c65':'#5168824c';c.fillRect(x,y,r*1.6,r)
+   c.fillStyle='#f6fdff60';c.fillRect(x,y-r*.6,r*1.2,r*.66)
+  }
+ })})
+ for(const {line,verge,kind} of lines)if(kind!=='trail')for(const s of [-1,1]){
+  const sections=[]
+  let points=[],uv=[],faces=[]
+  function flush(){
+   if(!faces.length)return
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   g.setIndex(faces);g.computeVertexNormals();mesh(scene,g,material)
+   points=[];uv=[];faces=[]
+  }
+  function add(row){
+   for(const [d,h,t] of row.profile){
+    points.push(row.x+d*row.u,h*row.h,row.z+d*row.v);uv.push(row.ink,t)
+   }
+  }
+  function section(i,t){
+   const a=line[i],b=line[min(i+1,line.length-1)]
+   const [x,z,r]=a.map((q,j)=>q+t*(b[j]-q))
+   const [ax,az]=line[max(0,i-1)],dx=b[0]-ax,dz=b[1]-az,len=hypot(dx,dz)
+   if(!len)return
+   const u=-s*dz/len,v=s*dx/len,edge=r*.5+verge
+   const open=plan.inside(x+u*(edge+.68),z+v*(edge+.68))
+   const exposed=min(1,max(0,-open/.65))
+   const lump=sin(.96*x+1.35*z+s*4),cut=cos(x*2.39-z*1.9+s*2)
+   const h=exposed*(.64+.16*sin(.26*x-.20*z+s)+.12*lump+.075*cut)
+   const profile=[
+    [edge-.67+cut*.13,0,.01],[edge-.17+lump*.1,.18+.08*cut,.17],
+    [edge+.25+cut*.10,.74+.08*lump,.49],[edge+.68+lump*.22,1,.7],
+    [edge+1.38+cut*.19,.73-.11*lump,.86],[edge+2.42+lump*.31,0,1]
+   ]
+   // The outer flank can reach a joining road even when the crown
+   // is well clear. Run down to zero one section before that crossing.
+   const clear=profile.every(([d])=>plan.paved(x+d*u,z+d*v)>.32)
+   sections.push({x,z,u,v,h,clear,ink:abs((i+t)/3%2-1),profile})
+  }
+  for(let i=0;i<line.length;i++){
+   section(i,0)
+   if(i%5===1&&i+1<line.length)section(i,.44)
+  }
+  let last=null
+  for(const [i,row] of sections.entries()){
+   if(!row.clear||!last?.clear||!sections[i+1]?.clear)row.h=0
+   if(last&&(row.h||last.h)){
+    if(!points.length)add(last)
+    const n=points.length/3
+    add(row)
+    for(let k=n;k<n+5;k++)faces.push(k-6,k,k-5,k-5,k,k+1)
+    // Break the strip into cullable lengths of roughly 20 metres.
+    if(faces.length>=210)flush()
+   }else flush()
+   last=row
+  }
+  flush()
+ }
 }
 
 // CPU scenery sits on a plane without a depth texture. Use only the half
@@ -324,42 +404,140 @@ export function bankShapes(T){
  return {ice:mound(12,1),stone:mound(6,3),banks:[ridge(-1),ridge(.5),ridge(.9)]}
 }
 
-// Three silhouettes share the same crown geometry. Branches carry a band
-// of fresh snow on their upper side. Two intersecting panels keep the trees
-// legible from both roads at a junction, even when approaching from behind.
+// Small canvases are drawn once, then reused by every tree of the same
+// kind. A spruce has hanging sprays, a pine has a bare lower trunk, and
+// the leafless birches along the shore let the sky through their crowns.
+function winterTree(c,k){
+ let seed=127+k*431
+ const {sin,cos,max,min,sqrt}=Math,rand=()=>((seed=seed*16807%2147483647)/2147483647)
+ const pine=k===2,birch=k===3,dead=k===4
+ const line=(x,y,u,v,r,ink)=>{
+  c.strokeStyle=ink;c.lineWidth=r;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
+ }
+ // One uneven clump of needles, snow, or beard lichen.
+ const clump=(x,y,w,h,ink)=>{
+  c.fillStyle=ink;c.beginPath();c.moveTo(x-w,y)
+  c.lineTo(x-w*.55,y-h*.81);c.lineTo(x+w*.16,y-h);c.lineTo(x+w*.79,y-h*.61)
+  c.lineTo(x+w,y+h*.32);c.lineTo(x+w*.33,y+h*.67);c.lineTo(x-w*.63,y+h*.51);c.fill()
+ }
+ c.lineCap='round'
+ const trunk=y=>60+(1-y/256)*(dead?9*sin(y*.048):birch?5*sin(y*.038):2*sin(y*.04+k))
+ const root=birch?'#464d52':'#312c29'
+ const crown=dead?22:5
+ for(let i=0;i<16;i++){
+  const y=256-i*16,b=max(crown,y-16),x=trunk(y),u=trunk(b),w=(16-i)*.54+.7
+  if(y<=b)break
+  line(x,y,u,b,w,root)
+  line(x-w*.15,y,u-w*.15,b,w*.55,birch?'#d4d7d2':pine&&i>5?'#97573d':'#776051')
+  line(x-w*.4,y,u-w*.4,b,max(.8,w*.17),birch?'#eceeed':'#a39787')
+  for(let n=0;n<4;n++){
+   const j=y-(y-b)*rand(),q=trunk(j)
+   line(q-w*.3,j,q+w*(rand()-.1),j+(birch?1:4*rand()),.8+rand(),'#36373a')
+  }
+ }
+ // A flared base, half buried by grey wind-packed snow.
+ for(const s of [-1,1]){
+  for(let i=0;i<4;i++){
+   const x=60+s*(2+3*i)
+   line(60+s*2,237+rand()*12,x,256,4,root)
+   line(60+s,246+rand()*6,x-1,255,1.8,'#746658')
+   clump(x,255+rand()*2,3,2+rand()*3,i%2?'#8597ab':'#b0c1d0')
+  }
+ }
+ if(birch||dead){
+  // Forked limbs carry hoar frost on the tops, dark catkins or strands
+  // of lichen below. Do not use the silhouette of a leafy summer birch.
+  for(let i=0;i<(dead?14:28);i++){
+   const t=i/(dead?14:28),y=194-t*156+8*rand(),x=trunk(y),s=i%2?1:-1
+   const l=(11+37*sin(t*3.1))*(.57+.43*rand()),u=x+s*l*.54,v=y-(dead?12:32)*rand()
+   const b=min(113,max(7,x+s*l)),end=max(8+rand()*14,v-(dead?32*(rand()-.4):10+rand()*34)),w=(dead?4:2.1)*(1-.59*t)
+   line(x,y,u,v,w,root);line(u,v,b,end,w*.65,root);line(x,y-1,u,v-1,1,'#c7ced1')
+   for(let j=0;j<(dead?4:9);j++){
+    const a=rand(),r=u+(b-u)*a,h=v+(end-v)*a,o=r+s*14*(rand()-.39),q=dead?h+7+15*rand():max(4,h-4-16*rand())
+    line(r,h,o,q,dead?1.6:.85,dead?'#686f5d':'#616770')
+    if(dead){clump(o,q-6,1.3,5,'#868c7b');clump(r,h-1,2.4,1.1,'#b0c1c9')}
+    else line(o,q,o-7*s*rand(),max(1,q-7*rand()),.8,'#b1bec8')
+   }
+  }
+  return
+ }
+ const dark=['#16292e','#1a2c31','#1c3238'][k],green=['#36534e','#304c48','#3b5555'][k]
+ if(pine)for(let i=0;i<10;i++){
+  const y=134+rand()*63
+  line(trunk(y),y,trunk(y)+(i%2?-1:1)*(3+rand()*8),y+17*(rand()-.5),1.7,'#60483e')
+ }
+ // Layer separate tiered boughs from the back forward. Snow falls in
+ // broken pillows, leaving the drooping underside and the tips exposed.
+ const levels=pine?16:26
+ for(let i=levels;i>=0;i--)for(const s of [-1,1]){
+  const t=i/levels,y=7+t*(pine?119:k?182:203)+rand()*7,x=trunk(y)
+  const reach=(pine?8+44*sin(t*2.66):4+49*sqrt(t))*(.57+.43*rand())
+  const fall=pine?-min((y-9)*.58,rand()*33):.31*reach+rand()*12
+  const load=(k===1?.36:.65)+rand()*.32
+  line(x,y,x+s*reach,y+fall,2,dark)
+  for(let j=0;j<reach;j+=2.4){
+   const f=j/reach,u=x+s*j,v=y+fall*f+sin(f*3)*(pine?2:-2)
+   const size=(pine?10:4+10*t)*(.68+.6*rand())*(1-.38*f)
+   clump(u,v+size*.22,4,size*.61,dark)
+   for(let n=0;n<4;n++){
+    const q=s*(rand()-.23),h=size*(.35+.85*rand())
+    line(u,v,u+q*h*.55,v+h,1.5+rand(),n%2?green:dark)
+   }
+   if(rand()<load){
+    const r=2+size*.3
+    clump(u,v-1,r,r*.75,'#6c8291')
+    clump(u,v-2,r*.92,r*.62,rand()<.6?'#afc2d0':'#96adbe')
+    line(u-r*.5,v-r*.84,u+r*.31,v-r*.9,1.1,'#d8e2eb')
+   }
+  }
+  // Boughs that come forward break up the centre seam.
+  const u=x+s*(rand()-.34)*reach*.52,v=y+fall*.48
+  for(let j=0;j<7;j++){
+   const r=u+(rand()-.5)*(pine?18:reach*.42),h=v+rand()*7
+   line(r,h,r+rand()*4-2,h+4+rand()*9,2.4,j%2?dark:green)
+   if(rand()<load)clump(r,h,2+rand()*3,1+rand()*2,'#91a7b5')
+  }
+ }
+}
+
+// The low triangles have their own, narrow footprint. A broad panel
+// grazing the camera's near plane must not take the trunk away with it.
 export function reserveTrees({trees,T,mesh,scene,canvas},lake){
+ if(!trees.length)return
  const shape=new T.BufferGeometry(),pts=[],uv=[],index=[]
  for(let i=0;i<2;i++){
   const w=i?.216:0,d=i?0:.216,k=i*7
-  pts.push(-w,.13,-d,w,.13,d,w,1,d,-w,1,-d,-w*.086,0,-d*.086,w*.086,0,d*.086,0,.4,0)
-  uv.push(0,.13,1,.13,1,1,0,1,.46,0,.54,0,.5,.4);index.push(k,k+1,k+2,k,k+2,k+3,k+4,k+5,k+6)
+  pts.push(-w,.13,-d,w,.13,d,w,1,d,-w,1,-d,-w*.28,0,-d*.28,w*.28,0,d*.28,0,.4,0)
+  uv.push(0,.13,1,.13,1,1,0,1,.36,0,.64,0,.5,.4);index.push(k,k+1,k+2,k,k+2,k+3,k+4,k+5,k+6)
  }
  shape.setAttribute('position',new T.Float32BufferAttribute(pts,3))
  shape.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  shape.setIndex(index);shape.computeVertexNormals()
- const clothes=[0,1,2].map(j=>new T.MeshBasicMaterial({map:canvas(84,196,(c,w,h)=>{
-  const pine=j===2
-  c.scale(w/88,h/200)
-  c.fillStyle='#372f30';c.fillRect(40,8,8,192)
-  c.fillStyle='#62544b';c.fillRect(41,32,2,168)
-  const ink=['#182f31','#263f3e','#284743'][j]
-  let seed=127+j
-  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
-  const steps=pine?10:21
-  for(let k=steps;k>=0;k--)for(const s of [-1,1]){
-   const y=4+k*(pine?7.2:7.7)+rand()*3,reach=(6+Math.sqrt(k/steps)*(pine?29:37))*(.67+.33*rand())
-   const tip=44+s*reach,drop=y+4+(pine?7:13)*rand()+.17*reach
-   c.fillStyle=k%3?ink:'#193039';c.beginPath();c.moveTo(44,y-3);c.lineTo(tip,drop)
-   c.lineTo(tip-s*1.5,drop+6);c.lineTo(tip-s*7,drop+1);c.lineTo(tip-s*6,drop+9)
-   c.lineTo(43,drop+4);c.fill()
-   c.fillStyle=['#a6b8c5','#c6d4df','#8da6b6'][j]
-   c.beginPath();c.moveTo(44,y-2);c.lineTo(44+s*reach*.66,drop-6)
-   c.lineTo(tip,drop);c.lineTo(44+s*reach*.52,drop-1);c.fill()
-  }
- })}))
+ const clothes=new Map()
  trees.forEach(([x,z,a,kind,solid],i)=>{
   if(!solid&&(kind===2||kind===4||i%(lake?16:14)))return
-  const m=mesh(scene,shape,clothes[kind===3?2:i%2],x,0,z)
-  m.scale.setScalar(a);m.rotation.y=i*2.4
+  const k=kind===1?3:kind===3?2:kind===5?4:i%2
+  if(!clothes.has(k))clothes.set(k,new T.MeshBasicMaterial({map:canvas(120,256,c=>winterTree(c,k))}))
+  const m=mesh(scene,shape,clothes.get(k),x,0,z)
+  const w=a*(.98+.15*Math.sin(x*5.7+z*2.1))
+  m.scale.set(w,a,w);m.rotation.y=i*2.4
  })
+ if(lake){
+  // The actual reed patches are part of the track plan. Share a single
+  // image and thin out the stand, keeping the open ice entirely clear.
+  const reed=new T.PlaneGeometry(1.7,1).translate(0,.5,0)
+  const straw=new T.MeshBasicMaterial({map:canvas(96,64,c=>{
+   for(let i=0;i<47;i++){
+    const u=9+(i*29%78),v=6+29*Math.sin(i*3.34)**2,lean=(u-48)*.14+4*Math.sin(i)
+    c.lineWidth=1.3;c.strokeStyle=i%3?'#92816a':'#baa481'
+    c.beginPath();c.moveTo(u,64);c.lineTo(u+lean,v);c.stroke()
+    c.lineWidth=2.2;c.strokeStyle='#cbb99d';c.beginPath();c.moveTo(u+lean,v);c.lineTo(u+lean*1.1,v-5);c.stroke()
+   }
+  })})
+  const rushes=trees.filter(t=>t[3]===4)
+  for(let i=0;i<rushes.length;i+=Math.ceil(rushes.length/98)){
+   const [x,z,h]=rushes[i],m=mesh(scene,reed,straw,x,0,z)
+   m.scale.setScalar(h);m.rotation.y=i*2.4
+  }
+ }
 }

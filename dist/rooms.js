@@ -1,11 +1,63 @@
 import * as T from './three.module.js'
 import {hazeGLSL,skyLightGLSL} from './daylight.js'
 import {snowGLSL,carLightGLSL} from './snowfield.js'
+import {atLake} from './bana.js'
+
+// A gable window can be many metres above the ice. Trace the cottage in
+// metres from its own sill instead of using the elevation of the village.
+const cottage=atLake?`
+  vec3 cottageRoom(vec3 q,float seed,float deep,bool loft){
+   vec2 p=(pane-.5)*(loft?vec2(.80,.95):vec2(1.10,1.22));
+   p.y+=loft?1.24:1.62;
+   float roof=loft?2.16:2.68,side=loft?1.63:2.32;
+   float back=deep/q.z,wall=(side-sign(q.x)*p.x)/max(.001,abs(q.x));
+   float level=(q.y>0.?roof-p.y:p.y)/max(.001,abs(q.y)),t=min(back,min(wall,level));
+   vec2 hit=p+t*q.xy;
+   float pick=fract(seed*.317),lampX=(pick-.5)*1.44;
+   vec3 tint=mix(vec3(.63,.28,.11),vec3(.84,.55,.31),pick);
+   float height=hit.y/roof;
+   vec3 c=tint*(.48+.38*height)*(wall<back?.67:1.);
+   if(level<t+.001)c=tint*(q.y>0.?1.18:.27);
+   else {
+    // Painted panelling, a dado and the dark edge of the sideboard.
+    float u=wall<back?t*q.z:hit.x;
+    if(hit.y<.89)c*=.44+.05*cos(u*34.);
+    if(abs(hit.y-.89)<.04)c*=.32;
+    if(wall>=back){
+     vec2 frame=vec2(hit.x+lampX,hit.y-1.52);
+     if(abs(frame.x)<1.07&&hit.y<1.01)c=tint*(hit.y>.96?.49:.13);
+     if(abs(frame.x)<.52&&abs(frame.y)<.34){
+      c=vec3(.14,.059,.023);
+      if(abs(frame.x)<.47&&abs(frame.y)<.29){
+       c=tint*mix(vec3(.20,.25,.31),vec3(.88,.96,1.31),step(.055*cos(12.*frame.x+seed),frame.y));
+      }
+     }
+    }
+    c*=.64+.36*smoothstep(.0,.32,roof-hit.y);
+   }
+   // The cord and spun shade move in front of the room as you pass.
+   float shade=(loft?1.15:1.68)/q.z;
+   vec2 d=p+q.xy*shade-vec2(lampX,roof-.63);
+   if(shade<t){
+    if(abs(d.x)<.009&&d.y>.14)c*=.16;
+    if(abs(d.x)<.204-.43*d.y&&abs(d.y)<.146)c=vec3(2.4,1.36,.52)*(1.-2.4*d.y)*(.9+.10*cos(d.x*119.));
+    if(abs(d.x)<.27&&abs(d.y+.14)<.01)c=tint*.20;
+    c+=vec3(.45,.19,.052)/(1.+12.*dot(d,d));
+   }
+   // Side curtains are close enough to mask the far wall at a grazing angle.
+   float edge=abs(p.x+.09*q.x/q.z)/(loft?.40:.55);
+   float draw=.77-.18*pick-.41*abs(pane.y-.34);
+   float pleat=(.74+.18*cos(min(1.2,edge)*32.))*(1.-.56*smoothstep(draw,1.,edge));
+   vec3 cloth=mix(vec3(.31,.059,.028),vec3(.94,.65,.36),step(.46,pick));
+   return mix(c,cloth*pleat,smoothstep(draw,draw+.045,edge))*(.62+.59*eve);
+  }
+`:''
 
 // Windows with a room behind them. The pixel follows its line of sight in
 // through the glass and finds shelves, tills, ceiling lamps or parked cars,
 // so everything shifts as you drive past although there is only a flat pane.
-// kinds: 0 supermarket, 1 grill kitchen, 2 car showroom, 3 office, 4 furniture, 5 sportswear
+// kinds: 0 supermarket, 1 grill kitchen, 2 car showroom, 3 office, 4 furniture,
+// 5 sportswear, 6 cottage, 7 loft
 export function createRooms({scene,uniforms,textures,coarse}){
  const p=[],n=[],a=[],f=[],list=[]
  let blows=null
@@ -50,8 +102,10 @@ export function createRooms({scene,uniforms,textures,coarse}){
    shelf=mix(shelf,vec3(.95,.8,.2),step(y,.055)*step(.72,chance(floor(u.x/.31),row+seed)));
    return mix(shelf,c*(.65+.5*x),body);
   }
+  ${cottage}
   // p on the glass, q pointing inwards along z. Returns linear light.
   vec3 inside(vec3 p,vec3 q,float kind,float seed,float deep,float roof){
+   ${atLake?'if(kind>5.5)return cottageRoom(q,seed,deep,kind>6.5);':''}
    float t=deep/q.z;vec3 c=vec3(.0),hit=p+q*t;float lamp=1.;
    vec3 wall=kind<.5?vec3(.62,.58,.5):kind<1.5?vec3(.7,.7,.68):kind<2.5?vec3(.72,.74,.76):kind<3.5?vec3(.5,.48,.44):vec3(.66,.60,.52);
    c=wall*(.4+.4*hit.y/roof);

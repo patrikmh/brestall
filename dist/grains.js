@@ -2,6 +2,7 @@ import * as T from './three.module.js'
 import {depthGLSL} from './air.js'
 import {gradeGLSL} from './film.js'
 import {snowRadiance,chunkGLSL} from './snowlight.js'
+import {skogen,atDepot} from './bana.js'
 
 // Things in front of the finished picture: falling flakes, loose grains that
 // rush past and the crumbs and lumps that the tyres throw. They are drawn last,
@@ -77,22 +78,30 @@ export function landing(x,y,z,vx,vy,vz,own,storm,ground){
 export function makeGrains({above:{scene,uniforms},light,most}){
  const store=new T.InterleavedBuffer(new Float32Array(most*8),8).setUsage(T.DynamicDrawUsage),data=store.array,geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.InterleavedBufferAttribute(store,3,0));geo.setAttribute('birth',new T.InterleavedBufferAttribute(store,1,3));geo.setAttribute('sent',new T.InterleavedBufferAttribute(store,4,4))
+ // Gravel has a few larger, matt fragments. The smaller ice chips catch
+ // light as they turn. Keep the snow-only shader for the car park.
+ const chipSize=atDepot?'':skogen?
+  '   if(sent.w<0.){lump=step(.78,own);size=.009+.017*own*own;}\n':
+  '   if(sent.w<0.){lump=0.;size=.005+.009*own;}\n'
+ const chipLight=atDepot?'':skogen?
+  '   if(sent.w<0.){c*=mix(vec3(.093,.071,.055),vec3(.52,.46,.39),fract(own*17.));flash*=.15;}\n':
+  '   if(sent.w<0.){c*=vec3(.79,.92,1.);flash*=1.24;}\n'
  const points=new T.Points(geo,new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{...light,...uniforms},
   vertexShader:snowRadiance+above+`attribute float birth;attribute vec4 sent;varying vec3 form;varying float lump;
   void main(){
    float age=seconds-birth,own=fract(float(gl_VertexID)*.618034);
-   if(age<0.||age>sent.w){gl_Position=vec4(0.,2.,0.,1.);gl_PointSize=1.;return;}
+   if(age<0.||age>${atDepot?'sent.w':'abs(sent.w)'}){gl_Position=vec4(0.,2.,0.,1.);gl_PointSize=1.;return;}
    // Small grains are soon carried by the wind, lumps fly on.
    float k=.34+1.6*(1.-own),slow=exp(-k*age),e=(1.-slow)/k,sink=exp(-.27*age);
    vec3 wind=vec3(.74+storm*3.23,0.,-storm),p=position+wind*(age-e)+sent.xyz*e,v=wind+(sent.xyz-wind)*slow;
    p.y=position.y+sent.y*(1.-sink)/.27-36.333*(age-(1.-sink)/.27);v.y=(sent.y+36.333)*sink-36.333;
    lump=step(.66,own);float large=max(0.,own-.66)/.34,size=mix(.007+.016*own,.015+.028*large*large+.045*pow(large,9.),lump),wide,away;
-   if(!put(p,v,size,1.15,wide,away))return;
+${chipSize}   if(!put(p,v,size,1.15,wide,away))return;
    float phase=own*741.+age*(4.+own*9.);form=vec3(phase,own*517.,sin(phase*.7));
    vec3 c=scatterAt(p,.10);
    // Facets that catch a lamp or the sun for a moment.
    float flash=pow(.5+.5*sin(phase*2.3),18.)*(1.-lump);
-   tone=vec4(c*(1.1+1.6*flash),tone.a*smoothstep(.6,1.6,away)*(lump>.5?1.:.8));
+${chipLight}   tone=vec4(c*(1.1+1.6*flash),tone.a*smoothstep(.6,1.6,away)*(lump>.5?1.:.8));
    if(lump<.5||wide<5.)tone.rgb=grade(tone.rgb,gl_Position.xy/gl_Position.w*.5+.5);
   }`,
   fragmentShader:`uniform float day,softness;uniform vec2 screen;${gradeGLSL}${spot}${chunkGLSL}varying vec3 form;varying float lump;
@@ -107,8 +116,10 @@ export function makeGrains({above:{scene,uniforms},light,most}){
  store.onUpload(()=>{fresh=0})
  return {
   own:()=>head*.618034%1,
-  spawn(x,y,z,vx,vy,vz,life){
-   const i=head*8;data[i]=x;data[i+1]=y;data[i+2]=z;data[i+3]=now;data[i+4]=vx;data[i+5]=vy;data[i+6]=vz;data[i+7]=life
+  spawn(x,y,z,vx,vy,vz,life,chip=false){
+   // The sign marks a small chip. Keep eight floats per point, including
+   // its lifetime, and the same expiry time for the whole batch.
+   const i=head*8;data[i]=x;data[i+1]=y;data[i+2]=z;data[i+3]=now;data[i+4]=vx;data[i+5]=vy;data[i+6]=vz;data[i+7]=chip?-life:life
    head=(head+1)%most;fresh=Math.min(most,fresh+1);until=Math.max(until,now+life)
   },
   update(time){

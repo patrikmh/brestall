@@ -30,7 +30,28 @@ export function outskirts({kit,coarse,at,plan}){
  const rings=v=>(c,W,H)=>{
   c.clearRect(0,0,W,H);c.translate(W/2,H/2);c.fillStyle='#3d2c20';c.beginPath();c.arc(0,0,W*.495,0,7);c.fill();c.fillStyle='#d9b27c';c.beginPath();c.arc(0,0,W*.455,0,7);c.fill();c.fillStyle='#b98552';c.beginPath();c.arc(W*.02,0,W*.24,0,7);c.fill()
   for(let i=1;i<13;i++){c.strokeStyle=i%3?'#8a5f3a55':'#6d472999';c.lineWidth=W*.010;c.beginPath();for(let a=0;a<6.4;a+=.3){const r=W*.036*i*(1+.05*sin(a*2+v)+.03*sin(a*5+i));c.lineTo(W*.02*(1-i/13)+r*cos(a),r*sin(a))}c.stroke()}
-  c.strokeStyle='#4a3220';for(let i=0;i<4;i++){const a=i*1.7+v,l=W*(.16+.22*((i*.618+v*.37)%1));c.lineWidth=W*.012;c.beginPath();c.moveTo(0,0);c.lineTo(l*cos(a),l*sin(a));c.stroke()}
+  if(skogen){
+   // Saw teeth run across the growth rings. Leave a few strips of bark
+   // on the sapwood, with short splits working inward from the rim.
+   c.strokeStyle='#ffead02a';c.lineWidth=W*.006
+   for(let i=-16;i<=16;i++){
+    const y=W*(i+.22*sin(i*43))*.026,x=sqrt((W*.44)**2-y*y)
+    c.beginPath();c.moveTo(-x,y);c.lineTo(x,y);c.stroke()
+   }
+   for(let i=0;i<23;i++){
+    const a=i*2.4+v,r=W*(.432+.022*sin(i*71))
+    c.lineWidth=.043*W;c.strokeStyle=i%3?'#57381caf':'#85664dcb'
+    c.beginPath();c.arc(0,0,r,a,a+.18+.1*cos(i*27));c.stroke()
+   }
+  }
+  c.strokeStyle='#4a3220'
+  for(let i=0;i<4;i++){
+   const a=i*1.7+v,l=W*(.16+.22*((i*.618+v*.37)%1));c.lineWidth=W*.012;c.beginPath()
+   if(skogen){
+    c.moveTo(W*.47*cos(a),W*.47*sin(a));c.lineTo(W*.38*cos(a+.045),W*.38*sin(a+.045))
+   }else c.moveTo(0,0)
+   c.lineTo(l*cos(a),l*sin(a));c.stroke()
+  }
  }
  const wood=paint(0x857a6c,.85,0,'wood'),fresh=paint(0xc09a66,.8,0,'wood'),bark=paint(0x4a382b,.95,0,'bark'),grey=paint(0x6d675f,.9,0,'wood')
  // ── Bales in white plastic ──
@@ -64,7 +85,13 @@ export function outskirts({kit,coarse,at,plan}){
    for(const s of [-1,1])for(const q of [-1.2,1.2])g.bar([s*(l/2+.05),0,q],[s*(l/2-.25),1.7,q],.06,bark,6)
   }
   // Long along the stem and thin across it.
-  const m=kit.logs=kit.repeat(log,rows.map(r=>r.slice(0,7)),{cast:true}),M=new T.Matrix4,S=new T.Matrix4
+  // Roll each log around its own long axis. Vary heartwood and bark
+  // without spending another sign-atlas slot or breaking off the ends.
+  const m=kit.logs=kit.repeat(log,rows.map((r,i)=>{
+   const pose=r.slice(0,7)
+   if(skogen)pose[6]=i*2.39996
+   return pose
+  }),{cast:true,tones:skogen?[0xfff9eb,0xe3d1ba,0xf5ebdf,0xe0d5c9,0xffffff,0xdfc9b9,0xe2dfd7]:null}),M=new T.Matrix4,S=new T.Matrix4
   rows.forEach((r,i)=>{m.getMatrixAt(i,M);m.setMatrixAt(i,M.multiply(S.makeScale(r[7],r[7],r[8])))});m.instanceMatrix.needsUpdate=true
  }
  // ── The hunting tower, with nobody in it ──
@@ -95,6 +122,23 @@ export function outskirts({kit,coarse,at,plan}){
   for(let i=0;i<m.count;i++){const q=m.getX(i)*5.1+v,t=max(0,min(1,(up[i]-.50+.09*sin(q)*sin(m.getZ(i)*4.3+v)+.05*sin(q*2.7))/.24)),l=t*t*(3-2*t);m.setXYZ(i,m.getX(i)*(.88+.14*l),(m.getY(i)-.42)*(.88+.12*l)+.42+.12*l,m.getZ(i)*(.88+.14*l))}
   s.computeVertexNormals();p.mesh(s,P.snow)
  }),stones=[0,2,5].map(v=>boulder(v,coarse?3:6)),pebbles=[0,2,5].map(v=>boulder(v,coarse?1:2))
+ // Bake the colour into the rock half of each prototype, before it
+ // is instanced. The snow half has the same topology and stays clean.
+ if(skogen||atLake)for(const [v,stone] of [...stones,...pebbles].entries()){
+  const {position:p,tint,normal}=stone.attributes
+  for(let i=0;i<p.count/2;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+   // Inclined pale veins cross the exposed faces. Lichen gathers on
+   // the shoulders and the wet foot at the snow line stays dark.
+   const bedding=y+.27*x-.13*z+.055*sin(z*5+v)+.03*sin(x*11+z*4)
+   const vein=max(0,1-abs(bedding-.39-.11*sin(v*4))*12)
+   const patch=sin(x*7+v)*sin(z*8-y*5)+.46*cos(y*17+x*3+v)
+   const lichen=min(1,max(0,patch+.54*normal.getY(i)-.23))
+   const value=.70+.30*min(1,max(0,y*2.4))+.09*sin(bedding*29+v)
+   tint.setXYZ(i,tint.getX(i)*value+.13*vein+.086*lichen,
+    tint.getY(i)*value+.12*vein+.089*lichen,tint.getZ(i)*value+.12*vein-.044*lichen)
+  }
+ }
  {
   const piles=[[],[],[]];rocks.forEach(([x,z,r],i)=>piles[i%3].push([x,upon(at,x,z,.4)-.12*r,z,i*2.1,r*.92]))
   // They lie all round the lake, so there only the closest are drawn.
@@ -146,7 +190,14 @@ export function outskirts({kit,coarse,at,plan}){
  }
  // ── What lies about in the wood: stumps, windfalls and twigs ──
  {
-  const stump=kit.prototype(p=>{p.cyl(0,.18,0,.24,.42,bark,{r2:.19,n:9,caps:0});p.cyl(0,.39,0,.19,.012,fresh,{n:9});p.cap(0,.39,0,.36,.36,.16,{nx:5,nz:5,over:.03})})
+  const stump=kit.prototype(p=>{
+   p.cyl(0,.18,0,.24,.42,bark,{r2:.19,n:9,caps:0});p.cyl(0,.39,0,.19,.012,fresh,{n:9})
+   if(skogen||atLake)for(let i=0;i<(coarse?3:5);i++){
+    const a=i*2.4,q=a+.34,r=.34+.09*sin(i*14)
+    p.bar([.17*cos(a),.25+.06*sin(i),.17*sin(a)],[r*cos(q),-.03,r*sin(q)],.069,bark,4)
+   }
+   p.cap(0,.39,0,.36,.36,.16,{nx:5,nz:5,over:.03})
+  })
   const windfall=kit.prototype(p=>{p.cyl(0,.19,0,.17,1,bark,{r2:.12,n:8,rx:PI/2});p.cap(0,.32,0,.24,.98,.05,{nx:3,nz:7,over:.0})}),stumps=[],trunks=[]
   const cut=glades.filter(g=>g.kind==='glanta').map(g=>g.line),wooded=skogen?(x,z)=>plan.paved(x,z)>3.5&&(plan.inside(x,z)<-1.5||cut.some(l=>polygon(l,x,z)<-1)):(x,z)=>(atLake?plan.inside(x,z)<-2:x<-90&&z>-34||z<-186&&x<70||z>146&&x<-70)&&plan.paved(x,z)>3.5
   for(let i=0;i<(skogen?5000:900)&&stumps.length<(skogen?90:54);i++){const x=site.x0+3+(skogen?site.w-6:atLake?site.w-10:260)*rand(),z=site.z0+3+(site.h-6)*rand();if(!wooded(x,z)||plan.inside(x,z)<-14)continue;stumps.push([x,upon(at,x,z,.5)-.06,z,rand()*7,.7+.7*rand()])}
@@ -183,7 +234,22 @@ export function outskirts({kit,coarse,at,plan}){
    const [a,c]=line[k],[u,v]=line[k+1],s=n%2?1:-1,g=kit.at(a,0,c,atan2(u-a,v-c)+PI/2+.25*sin(n*2.2)).at(0,0,0,0,0,0),X=t=>[.2*sin(t*3+n),-.2+(t*s+1)/2*9.2,t*11.5]
    for(let i=0;i<8;i++){const p=X(-1+i/4),q=X(-1+(i+1)/4),t=(i+.5)/8,w=.27*(s>0?1-.62*t:.38+.62*t);g.bar(p,q,w,bark,8);g.bar([p[0],p[1]+w*.42,p[2]],[q[0],q[1]+w*.42,q[2]],w*.82,P.snow,6)}
    // Broken branches, and moss and lichen that hang down over the road.
-   for(let i=0;i<(coarse?34:80);i++){const t=-.8+1.7*rand(),p=X(t),e=rand()<.5?-1:1,l=.4+1.7*rand();if(p[1]<2.2)continue;g.bar(p,[p[0]+e*l,p[1]+(rand()-.35)*l,p[2]+.8*(rand()-.5)],.034,bark,4);const m=.25+.55*rand(),o=[p[0]+e*l*rand(),p[1]-.05,p[2]+.1*(rand()-.5)];g.bar(o,[o[0]+.05*(rand()-.5),max(1.9,o[1]-m),o[2]],.026,moss,4);if(rand()<.7)g.bar([p[0],p[1]-.1,p[2]+.15],[p[0]+.04,max(1.9,p[1]-.2-m),p[2]+.15],.02,moss,4)}
+   for(let i=0;i<(coarse?34:80);i++){
+    const t=-.8+1.7*rand(),p=X(t),e=rand()<.5?-1:1,l=.4+1.7*rand()
+    if(p[1]<2.2)continue
+    const delta=[e*l,(rand()-.35)*l,.8*(rand()-.5)]
+    const along=u=>p.map((x,j)=>x+u*delta[j])
+    g.bar(p,along(1),.034,bark,4)
+    // Both ends of the snow strip and the start of the hanging moss
+    // follow the actual limb, including its out-of-plane tilt.
+    if(i%5===0){
+     const a=along(.09),b=along(.79);a[1]+=.028;b[1]+=.028
+     g.bar(a,b,.029,P.snow,4)
+    }
+    const m=.25+.55*rand(),o=along(.25+.7*rand()),r=.016+.013*rand(),tip=o[0]+.05*(rand()-.5)
+    if(o[1]>2)g.bar(o,[tip,max(1.9,o[1]-m),o[2]],r,moss,4)
+    if(rand()<.7)g.bar(p,[p[0]+.04,max(1.9,p[1]-.2-m),p[2]],.02,moss,4)
+   }
   })
  }
  // ── The dealer has a sale on ──
