@@ -53,12 +53,10 @@ export class Chassis{
   this.fwd=!!spec.fwd
   this.inertia=yawRadius[model]**2
   this.dragArea=airArea[model]??(model===544?.87:model<500?.89:this.fwd?.65:.77)+(model%10===5?.04:0)
-  this.base=base;this.frontTrack=frontTrack
-  this.rearTrack=rearTrack
-  this.track=(frontTrack+rearTrack)/2
+  this.base=base;this.stockFront=frontTrack;this.stockRear=rearTrack
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
-   this.contacts.push({front,driven:front===this.fwd,s,x:s*(front?frontTrack:rearTrack)*.5,
+   this.contacts.push({front,driven:front===this.fwd,s,x:0,
     arm:0,angle:0,velocity:0,grip:.5,foot:.5,patch:null,edge:0,weight:.25,bank:0,alpha:0})
   }
   this.reset()
@@ -70,9 +68,13 @@ export class Chassis{
  }
  configure(trim){
   const spec=this.spec=specification(this.model,trim)
+  this.frontTrack=spec.frontTrack??this.stockFront
+  this.rearTrack=spec.rearTrack??this.stockRear
+  this.track=(this.frontTrack+this.rearTrack)/2
   this.awd=!!spec.awd
   this.frontDrive=this.frontRPM=0
   for(const t of this.contacts){
+   t.x=t.s*(t.front?this.frontTrack:this.rearTrack)*.5
    t.driven=this.awd||t.front===this.fwd
    t.driveForce=0
   }
@@ -91,6 +93,18 @@ export class Chassis{
   for(const t of this.contacts)t.arm=(t.front?1:-1)*this.base*.5-this.offset
   this.steeringRatio=steeringRatio
   this.travel=PI*turns
+  // A similar hand speed moves a short steering rack further per tick.
+  // Limit the spread for fast slides on the slowest steering boxes.
+  this.rackSpeed=clip(3.5/turns,.80,1.35)
+  // Load per unit tread width approximates contact length at similar
+  // pressure. Longer patches and larger rolling radii build lateral
+  // force over more distance. Sidewall compliance is in tune.relax.
+  for(const t of this.contacts){
+   const width=t.front?spec.width:(spec.rearWidth??spec.width)
+   const load=mass*(t.front?share:1-share)
+   const patch=(load/width)/(750/.195)
+   t.relax=clip(sqrt(.31/(rolling*patch)),.86,1.16)
+  }
   this.lock=atan(this.base/turnRadius(this.base,this.frontTrack,spec))
  }
  reset(trim=0){
@@ -98,6 +112,7 @@ export class Chassis{
   this.wasOpen=false;this.kickTime=0;this.lastSpeed=null;this.roadAccel=0
   this.powerSlip=this.driveUtil=this.settled=this.straight=this.jab=this.eager=this.pressed=this.cruise=this.tossed=this.swung=this.leaned=this.squeeze=0;this.steer=this.omega=this.ax=this.ay=this.surge=this.sway=this.spin=0
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
+  this.curvature=this.roadAngle=0
   this.regenLights=false
   this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4;this.recentSlide=0;this.unwinding=0
@@ -126,10 +141,15 @@ export class Chassis{
    // Change the turn-in effort without changing the factory turning
    // circle or slowing down recovery when the driver countersteers.
    const feel=1+(this.tune.turn-1)*(1-counter)
-   target*=1+(feel-1)*(1-abs(input))
+   // Near centre a thumb movement represents a similar hand movement
+   // across cars. Blend out towards full rack travel and on counterlock.
+   const decisive=swipe?clip((abs(input)-.75)*4)*counter:0
+   const hands=1+(this.rackSpeed-1)*(1-counter)
+   const centreGain=swipe?.56*feel+.44*hands:feel
+   target*=1+(centreGain-1)*(1-abs(input))
    // Digital input is already filtered more slowly than a thumbstick.
    // Preserve the driver's ability to cross to the other lock in time.
-   const response=swipe?feel:max(.90,feel)
+   const response=swipe?hands*sqrt(feel):max(.90,feel)
    rate*=response
    slew*=response
    // Unwind quickly when the stick springs back or crosses centre.
@@ -140,12 +160,15 @@ export class Chassis{
     const flip=clip(1.35*abs(input))
     rate=(swipe?34:14.5)+flip*(swipe?8:6)
     slew=(swipe?9.5:6.3)+1.8*counter+flip*(swipe?2.3:1.9)
+    // Only a deliberate change towards counterlock gets this extra speed.
+    slew+=2.6*decisive
    }else if(abs(target)<abs(this.steer)){
-    rate=swipe?33:16
-    slew=(swipe?7.8:5.2)+1.6*speed
+    const unwind=swipe?clip(sqrt(this.rackSpeed*feel),.87,1.22):1
+    rate=(swipe?33:16)*unwind
+    slew=((swipe?7.8:5.2)+1.6*speed)*unwind
    }else if(counter>0){
     rate+=(swipe?10:3.4)*counter
-    slew+=(swipe?2.35:.94)*counter
+    slew+=(swipe?2.35:.94)*counter+1.45*decisive
    }
   }
   const step=dt*slew
@@ -153,8 +176,8 @@ export class Chassis{
   if(abs(this.steer)<.0008&&!input)this.steer=0
   // Match ratio at centre and kerb-to-kerb turning circle at the stops.
   const near=this.travel/this.steeringRatio
-  const angle=this.steer*(near+(this.lock-near)*this.steer**2)
-  this.curvature=tan(angle)/this.base
+  this.roadAngle=this.steer*(near+(this.lock-near)*this.steer**2)
+  this.curvature=tan(this.roadAngle)/this.base
   for(const t of this.contacts)if(t.front)t.angle=atan2(this.base*this.curvature,1+t.x*this.curvature)
  }
  // Position origin is the axle midpoint. u and v are forward and right
@@ -393,7 +416,7 @@ export class Chassis{
    const c=t.angle?cos(t.angle):1,s=t.angle?sin(t.angle):0,along=c*du-s*dv,across=s*du+c*dv
    const locked=!t.front&&hand
    const alpha=atan2(across,max(1.4,abs(along)))
-   t.alpha=approach(t.alpha,alpha,(17+min(44,5*abs(along)))*tune.relax*(1+.18*t.edge),dt)
+   t.alpha=approach(t.alpha,alpha,(17+min(44,5*abs(along))*t.relax)*tune.relax*(1+.18*t.edge),dt)
    const a=abs(t.alpha)
    const peak=(.126+.109*t.grip)*(t.front?tune.bend:tune.tail)*(1-.13*t.edge)
    const norm=clip(a/peak)

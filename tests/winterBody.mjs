@@ -514,6 +514,11 @@ for(const model of winterOrder)for(const gpu of [false,true]){
  const ctx=build(model,gpu),tag=ctx.spec.name+(gpu?' GPU':' CPU')
  checkBody(ctx,tag)
  checkSteering(ctx,tag)
+ if(model===2026){
+  checkSteering(ctx,tag+' Standard',0)
+  checkSteering(ctx,tag+' Dual Motor',1)
+  checkSteering(ctx,tag+' Performance',2)
+ }
  checkFront(ctx,tag)
  checkRear(ctx,tag)
  checkScreen(ctx,tag,false)

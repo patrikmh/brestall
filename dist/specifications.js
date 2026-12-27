@@ -130,27 +130,27 @@ export function converterSlipRPM(spec,gear,speed,gas){
 // Mass in kg with driver. Wheels use an effective rolling radius (metres)
 // independent of the slightly oversized visual snow tyres. Half-width is
 // used for the outside front tyre's kerb-to-kerb turning circle.
-const pv={...m40,year:1964,engine:B18A,rolling:.315,width:.150,turns:3.75,steeringRatio:15.5,circle:9.8}
-const early={...bw,year:1971,engine:B20A,rolling:.313,width:.165,turns:4,steeringRatio:18.4,circle:9.25}
+const pv={...m40,year:1964,engine:B18A,rolling:.315,width:.150,turns:3.25,steeringRatio:15.5,circle:9.8}
+const early={...bw,year:1971,engine:B20A,rolling:.313,width:.165,turns:4,steeringRatio:17.5,circle:9.25}
 const two={...aw70,year:1987,engine:B230F,rolling:.301,width:.185,turns:3.5,steeringRatio:17.3,circle:9.8}
 const seven={...two,steeringRatio:16.9,circle:9.9}
 const nine={...seven,...aw71l,year:1994,engine:B230FB,rolling:.311,width:.195}
 const eight={...aw50,year:1994,engine:B5254F,rolling:.302,width:.195,turns:3.2,steeringRatio:16.8,circle:10.2}
 const stock={
  1036:{...stick,year:1993,engine:m50,inertia:.214,shiftTime:.15,rpmResponse:1.16,box:'Getrag 250',gears:[4.04,4.23,2.52,1.66,1.22,1],final:3.15,stall:2160,
-  mass:1405,share:.51,rolling:.305,width:.205,turns:3.4,steeringRatio:15.4,circle:10.4},
+  mass:1405,share:.51,rolling:.305,width:.205,turns:3.4,steeringRatio:16.8,circle:10.4},
  1089:{...stick,year:1989,engine:sierra,inertia:.148,efficiency:.952,shiftTime:.15,rpmResponse:1.05,box:'MT75',gears:[3.51,3.89,2.08,1.34,1,.82],final:3.92,stall:1800,
-  mass:1245,share:.534,rolling:.290,width:.185,turns:3.6,steeringRatio:17.1,circle:10},
+  mass:1245,share:.534,rolling:.290,width:.185,turns:3.5,steeringRatio:16.77,circle:10},
  360:{...stick,year:1986,engine:b200,efficiency:.946,inertia:.168,shiftTime:.185,rpmResponse:.95,box:'M47R',gears:[3.683,3.705,2.159,1.369,1,.826],final:3.64,stall:1920,
   mass:1135,share:.502,rolling:.284,width:.175,turns:4.4,steeringRatio:20.1,circle:9.35},
  1201:{...stick,year:1990,engine:m102,efficiency:.95,inertia:.16,shiftTime:.18,rpmResponse:.96,box:'4-växlad',gears:[3.78,3.91,2.17,1.37,1],final:3.23,stall:1710,
   mass:1245,share:.538,rolling:.302,width:.185,turns:3.32,steeringRatio:16.66,circle:10.56},
  1300:{...stick,year:1991,engine:c30,efficiency:.945,inertia:.19,shiftTime:.15,rpmResponse:1.08,box:'R28',gears:[3.403,3.808,2.106,1.337,1,.814],final:3.70,stall:1970,
-  mass:1540,share:.551,rolling:.315,width:.205,turns:3.3,steeringRatio:16.1,circle:11},
+  mass:1540,share:.551,rolling:.315,width:.205,turns:3.3,steeringRatio:15,circle:11},
  1079:{...stick,year:1979,engine:cih,efficiency:.95,inertia:.145,shiftTime:.18,rpmResponse:1.04,box:'4-växlad',gears:[3.317,3.428,2.156,1.366,1],final:3.44,stall:2010,
-  mass:1055,share:.54,rolling:.286,width:.185,turns:3.9,steeringRatio:18.9,circle:10.1},
+  mass:1055,share:.54,rolling:.286,width:.185,turns:3.9,steeringRatio:20,circle:10.1},
  2026:{year:2026,engine:pmsm,box:'Reduktionsväxel',gears:[1,1],final:9,efficiency:.96,inertia:.035,
-  mass:1981,share:.47,rolling:.349,width:.235,turns:2.4,steeringRatio:11.8,circle:12.13},
+  mass:1981,share:.47,rolling:.349,width:.235,frontTrack:1.655,rearTrack:1.655,turns:2.4,steeringRatio:11.8,circle:12.13},
  1083:{...stick,year:1983,engine:cologne,inertia:.22,shiftTime:.195,rpmResponse:.91,box:'Typ 9',gears:[3.665,3.36,1.81,1.26,1,.825],final:3.64,stall:1700,
   mass:1417,share:.55,rolling:.306,width:.195,turns:3.55,steeringRatio:17.54,circle:11.2},
  960:{...auto,year:1996,engine:b6304,efficiency:.905,lockup:{3:58,4:80},slipRPM:345,shiftTime:.13,rpmResponse:.95,box:'AW30-40',gears:[2.393,2.804,1.532,1,.754],final:3.73,stall:2230,
@@ -199,9 +199,9 @@ function dualMotor(kw,peak,limit){
 const modelY=[
  {...stock[2026],variant:'Standard'},
  {...stock[2026],variant:'Dual Motor',awd:true,engine:dualMotor(385,493,13900),
-  mass:2072,share:.49,rolling:.348,width:.255,inertia:.057,frontBias:.42,launch:1.074},
+  mass:2072,share:.49,rolling:.348,width:.255,frontTrack:1.636,rearTrack:1.636,inertia:.057,frontBias:.42,launch:1.074},
  {...stock[2026],variant:'Performance',awd:true,engine:dualMotor(461,741,15800),
-  mass:2108,share:.485,rolling:.347,width:.255,inertia:.068,frontBias:.32,launch:.98,circle:12.1}
+  mass:2108,share:.485,rolling:.347,width:.255,rearWidth:.275,frontTrack:1.636,rearTrack:1.622,inertia:.068,frontBias:.32,launch:.98,circle:12.1}
 ]
 // In the order that the button goes through them.
 export const trimsOf=model=>diesel[model]?[0,DIESEL,1,2]:[0,1,2]

@@ -4,6 +4,12 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
+## Styrning i version 67
+
+Välj **Styrning på pekskärm** under väderknappen. **Normal** ger mer utrymme för små korrigeringar. **Precision** har längst rörelse och **Direkt** kortast. Tryck på en pil för fullt spakutslag. Mätaren ovanför vänster tumme visar hur långt framhjulen svängt. Inställningen för gas och broms sparas separat.
+
+Prova att vända en Volvo 144 och en Tesla Model Y mellan samma två linjer. Teslan reagerar snabbare på spaken men behöver mer plats för att vända. [Styrdata, källor och mätningar för hela garaget](docs/styrning-v67.md)
+
 ## Motorljud och körkänsla i version 62
 
 Prova samma Volvo 745 med Original, Turbo och Busbygge. Lyssna vid gasuppsläpp och jämför med Model Y när den går från drivning till regenerering. [Motorer och ljudprov](docs/motorljud-v62.md) · [Referensklipp för vinterbilarna](docs/vinterljud-referenser-v62.md)

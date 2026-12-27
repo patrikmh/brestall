@@ -10,7 +10,7 @@ const bodies={...variants,...classicSpecs,...nineties}
 const close=(a,b,tol=1e-6)=>assert(Math.abs(a-b)<=tol,`${a} vs ${b}`)
 const ratings=[
  // Model, trim, Nm, rpm, kW, rpm, final drive, turns lock-to-lock
- [544,0,132.4,2600,50,4500,4.10,3.75],
+ [544,0,132.4,2600,50,4500,4.10,3.25],
  [144,0,157,2300,60.3,4700,4.10,4],
  [145,0,157,2300,60.3,4700,4.10,4],
  [244,0,185,2750,85,5400,3.73,3.5],

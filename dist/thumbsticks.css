@@ -86,7 +86,7 @@
 .stick-base[data-sign="plus"] .plus,.stick-base[data-sign="minus"] .minus{color:var(--lit)}
 /* Keep the reading above the thumb and entirely to the right of HAND.
    The dial still owns the centre even on a narrow phone. */
-#pedalMeter{
+#steerMeter,#pedalMeter{
  position:absolute;pointer-events:none;right:var(--edgeR);bottom:calc(var(--floor) + 1.22*var(--diam));
  width:min(8.4em,calc(1.09*var(--diam) - var(--button)*.5 - 5px));
  display:grid;gap:.32em;padding:.35em .32em .4em;border:1px solid #c5dcf357;border-radius:6px;
@@ -95,6 +95,14 @@
  font-size:clamp(11px,calc(var(--diam)*.103),18px);font-variant-numeric:tabular-nums;
  line-height:1.12;text-align:center;white-space:nowrap
 }
+/* Show the road-wheel angle above the thumb. Keep clear of the slip lamp. */
+#steerMeter{left:var(--edgeL);right:auto;color:#ffc060}
+.steer-track{position:relative;height:max(4px,.32em);border-radius:2px;background:#445367}
+.steer-track::after{
+ content:"";position:absolute;inset:-1px 0;
+ background:linear-gradient(90deg,transparent calc(50% - 1px),white calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))
+}
+#steerLevel{display:block;width:50%;margin-left:50%;height:100%;background:currentColor;transform-origin:left;transform:scaleX(0)}
 #pedalMeter[data-sign="plus"]{color:#ffc060}
 #pedalMeter[data-sign="minus"],#pedalMeter[data-sign="reverse"]{color:#ff9981}
 .pedal-track{position:relative;height:max(4px,.32em);border-radius:2px;overflow:hidden;background:#445367}
@@ -159,8 +167,8 @@ html:not(.fingers) #spinLamp{left:var(--edgeL);bottom:var(--floor);transform:non
 /* The signs then hang below the buttons and not below the instruments. */
 html:not(.fingers) :is(#trial,#feat){--under:calc(max(env(safe-area-inset-top),15px) + 43px)}
 
-/* The response choice applies only to the pedal on a touch screen. */
-html:not(.fingers) :is(#pedalLabel,#pedalFeel,#pedalHint){display:none}
-#pedalFeel button{min-height:44px}
-#pedalFeel button:focus-visible{outline-color:var(--accent);outline-offset:-3px}
-#pedalHint{margin:8px 0 0;color:#c7d7e9;font-size:14px;line-height:1.3}
+/* Separate touch calibrations for each thumb. */
+html:not(.fingers) :is(#pedalLabel,#pedalFeel,#pedalHint,#steerLabel,#steerFeel,#steerHint){display:none}
+:is(#pedalFeel,#steerFeel) button{min-height:44px}
+:is(#pedalFeel,#steerFeel) button:focus-visible{outline-color:var(--accent);outline-offset:-3px}
+:is(#pedalHint,#steerHint){margin:8px 0 0;color:#c7d7e9;font-size:14px;line-height:1.3}
