@@ -12,6 +12,13 @@ import {trials} from './laps.js'
 // boards, and then the villages, the church and the big road.
 const {sin,cos,PI,min,abs,hypot,floor,atan2}=Math
 
+// Keep the ochre houses and the shuttered cottages on the same shoreline
+// in the software renderer. Values are wall colour and indoor light level.
+export const lakeCottages={farm:[0x7c1f18,1.1],rectory:[0xb98a3c,1.1]}
+for(const [i,level] of [1,.9,0,1,1,.08,1,.9,1,.1,1].entries()){
+ lakeCottages['cabin'+'ABCDEFGHIJK'[i]]=[i%5===3?0xcfd2c9:i%5===1?0xb98a3c:0x7c1f18,level]
+}
+
 // Spectators and people who fish have parked out on the ice.
 export const lakeFleet=[
  {at:[-227.4,-291.6,.05],model:'estate',name:'FALKA|2.5 T',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.5,cover:'swept',askew:.03},
@@ -66,6 +73,18 @@ export const lakeBanner=(c,W,H)=>{
  const blue=c.createLinearGradient(0,0,0,H)
  blue.addColorStop(0,'#1c5eaa');blue.addColorStop(.60,'#0e3972');blue.addColorStop(1,'#0a1c39')
  c.fillStyle=blue;c.fillRect(0,0,W,H)
+ // Blue spruce silhouettes below the lettering, with the far bank above
+ // the near one. The two sides of the actual cloth share this atlas patch.
+ for(let pass=0;pass<2;pass++){
+  c.fillStyle=pass?'#0c2850':'#204c84'
+  c.beginPath();c.moveTo(0,H)
+  for(let i=0;i<130;i++){
+   const x=W*i/129,y=H*(.59+.14*pass+.09*sin(i*.158+pass)+.08*cos(i*.29))
+   const h=H*(.055+.16*abs(sin(i*7.26+pass)))
+   c.lineTo(x-H*.064,y);c.lineTo(x,y-h);c.lineTo(x+H*.064,y)
+  }
+  c.lineTo(W,H);c.fill()
+ }
  c.fillStyle='#ffcb2e';c.fillRect(0,0,W,H*.055);c.fillRect(0,H*.945,W,H*.055)
  for(const side of [-1,1]){
   c.save();c.translate(side<0?W:0,0);c.scale(side,1)
@@ -80,11 +99,25 @@ export const lakeBanner=(c,W,H)=>{
   }
   c.restore()
  }
- c.textAlign='center';c.font='italic 900 '+H*.67+'px Arial'
+ c.textAlign='center';c.font='italic 900 '+H*.64+'px Arial'
  c.fillStyle='#061d43';c.fillText('ÄMMERN RUNT',W/2+3,H*.71,W*.54)
  c.fillStyle='#f9fcff';c.fillText('ÄMMERN RUNT',W/2,H*.68,W*.54)
  c.fillStyle='#ffcb2e';c.font='900 '+H*.20+'px Arial';c.fillText('START  /  MÅL',W/2,H*.895)
  for(const s of [-1,1])c.fillRect(W/2+s*H*1.66-H*.68,H*.81,H*1.36,H*.032)
+ // Light and dark folds radiate from the top ties. Stitch the hem and
+ // shade the metal edges of the eyelets once, when the atlas is made.
+ const folds=c.createLinearGradient(0,0,W,H*.86)
+ for(let i=0;i<=36;i++)folds.addColorStop(i/36,i%2?'rgba(0,12,43,.12)':'rgba(197,235,255,.07)')
+ c.fillStyle=folds;c.fillRect(0,0,W,H)
+ const ties=18
+ for(const edge of [H*.03,H*.97]){
+  for(let i=0;i<=ties;i++){
+   const x=H*.07+i*(W-H*.14)/ties
+   for(const [r,tone] of [[.031,'#97731d'],[.026,'#f3f5ef'],[.016,'#111f35']]){
+    c.beginPath();c.arc(x,edge,r*H,0,2*PI);c.fillStyle=tone;c.fill()
+   }
+  }
+ }
 }
 
 export const lakeSleeve=(c,W,H)=>{
@@ -97,16 +130,32 @@ export const lakeSleeve=(c,W,H)=>{
 }
 
 export const lakeArrows=way=>(c,W,H)=>{
- c.fillStyle='#ffcb32';c.fillRect(0,0,W,H)
- c.fillStyle='#101d31';c.fillRect(4,4,W-8,H-8)
+ const gold=c.createLinearGradient(0,0,0,H),blue=c.createLinearGradient(0,0,0,H)
+ gold.addColorStop(0,'#fff291');gold.addColorStop(.32,'#ffcb32');gold.addColorStop(1,'#ef981e')
+ blue.addColorStop(0,'#325078');blue.addColorStop(.2,'#192a43');blue.addColorStop(1,'#0b1528')
+ c.fillStyle=gold;c.fillRect(0,0,W,H)
+ c.fillStyle=blue;c.fillRect(4,4,W-8,H-8)
  for(let i=0;i<3;i++){
   const x=W*(.19+.31*i),q=way*H
-  c.fillStyle='#ffcf32';c.beginPath()
+  c.fillStyle=gold;c.beginPath()
   for(const [u,v] of [[-.35,.10],[.02,.10],[.35,.50],[.02,.90],[-.35,.90],[-.02,.50]])c.lineTo(x+u*q,v*H)
   c.fill()
  }
  c.fillStyle='#bcc4c9'
  for(const x of [10,W-10])for(const y of [10,H-10]){c.beginPath();c.arc(x,y,2,0,PI*2);c.fill()}
+}
+
+// Direction and wording must match even when only the CPU is drawing.
+export const lakeBranch=(word,way)=>(c,W,H)=>{
+ c.fillStyle='#15181c';c.fillRect(0,0,W,H)
+ c.fillStyle='#ffc23c';const q=H*.05;c.fillRect(q,q,W-q*2,H-q*2);c.fillStyle='#15181c'
+ c.font='italic 900 '+H*.62+'px Arial';c.textAlign=way<0?'right':way>0?'left':'center'
+ const m=H*.95;c.fillText(word,way<0?W-H*.24:way>0?H*.24:W/2,H*.72,W-(way?m+H*.3:H*.4))
+ if(way){
+  c.save();c.translate(way<0?H*.6:W-H*.6,H/2);c.scale(way*H/100,H/100)
+  c.beginPath();for(const [x,y] of [[-34,-10],[2,-10],[2,-30],[36,0],[2,30],[2,10],[-34,10]])c.lineTo(x,y)
+  c.closePath();c.fill();c.restore()
+ }
 }
 
 export function lakeBends(plan){
@@ -131,20 +180,30 @@ export function lakeside({kit,rooms,coarse,at,plan}){
  const springy=[],ball=r=>new T.SphereGeometry(r,coarse?7:11,coarse?5:8)
  const wood=paint(0x6d5138,.8,0,'wood'),plank=paint(0x8b7355,.82,0,'wood'),falu=paint(0x7c1f18,.85,0,'wood'),trim=paint(0xe9e6dc,.6),grey=paint(0x9aa2a6,.5,.3,'cladding')
  const tile=paint(0x8c3b26,.8,0,'tiles'),slate=paint(0x30343a,.7,0,'tiles'),lime=paint(0xe6e2d6,.86,0,'render'),stone=paint(0x6f6e6c,.92,0,'concrete'),dark=paint(0x3a4249,.45,.3)
- const board=(draw,bg='#ffc23c')=>(c,W,H)=>{c.fillStyle='#15181c';c.fillRect(0,0,W,H);c.fillStyle=bg;const q=H*.05;c.fillRect(q,q,W-q*2,H-q*2);c.fillStyle='#15181c';draw(c,W,H)}
 
  // ── The staked course ──
  // Orange sticks with bands that shine in the headlamps, every third place a
  // small spruce, the way winter roads across a lake have always been marked.
- const n=coarse?5:7
+ const n=coarse?5:7,orange=paint(0xeb4611,.5,0,'paint',{night:.18})
  const stick=kit.prototype(p=>{
-  p.cyl(0,.77,0,.032,1.76,paint(0xeb4611,.5,0,'paint',{night:.18}),{n,caps:0})
-  p.cyl(0,1.47,0,.035,.23,P.reflex,{n,caps:0})
-  p.cyl(0,1.16,0,.035,.09,P.reflex,{n,caps:0})
+  p.cyl(0,.77,0,.039,1.76,orange,{n,caps:1,r2:.033})
+  p.cyl(0,1.47,0,.038,.23,P.reflex,{n,caps:0})
+  p.cyl(0,1.16,0,.038,.09,P.reflex,{n,caps:0})
  })
- const needle=paint(0x33452c,.95,0,'leaf'),twig=kit.prototype(p=>{
+ // Tiers of boughs droop at the tips. Leave a small collar around the
+ // trunk instead of collapsing a whole ring of triangles into one point.
+ const needle=paint(0x294331,.95,0,'leaf'),frost=paint(0x647b71,.98,0,'leaf')
+ const twig=kit.prototype(p=>{
   p.cyl(0,.6,0,.014,1.3,paint(0x4a3524,.9,0,'bark'),{n:4,caps:0})
-  for(let j=0;j<4;j++){const y=.24+j*.26,r=.36-.075*j,m=coarse?7:9;p.sheet([[0,.34],[1,0]].map(([o,up])=>Array.from({length:m+1},(_,i)=>{const a=(i%m)/m*2*PI+j,q=o*r*(i%2?1:.72);return [cos(a)*q,y+up-(i%2?.05:0)*o,sin(a)*q]})),needle,{flip:true,flat:true})}
+  const m=coarse?8:10
+  for(let j=0;j<4;j++){
+   const y=.26+j*.26,r=.41-.084*j
+   p.sheet([0,1].map(edge=>Array.from({length:m+1},(_,i)=>{
+    const k=i%m,a=k/m*2*PI+j*2.39
+    const q=edge?r*(k%2?1:.61)*(.96+.12*sin(2*a)):.012
+    return [cos(a)*q,y+(edge?.034*cos(3*a)-.087*(k%2):.34),sin(a)*q]
+   })),j%2?frost:needle,{flat:true})
+  }
  })
  const sticks=[],twigs=[]
  function stake(line,closed,every,skip=0){
@@ -169,7 +228,16 @@ export function lakeside({kit,rooms,coarse,at,plan}){
  const bends=lakeBends(plan)
  for(const way of [-1,1]){
   const draw=lakeArrows(way),rows=bends.filter(row=>row[3]===way).map(([x,z,ry])=>[x,low(x,z,.5),z,ry])
-  const shape=kit.prototype(p=>{for(const s of [-1,1])p.box(s*.59,.52,-.04,.05,1.32,.04,P.zinc,{r:0});p.box(0,1,0,1.72,.66,.05,P.dull,{r:.008});p.print(0,1,.028,1.70,.64,320,draw,{glow:.14,night:.54})})
+  const shape=kit.prototype(p=>{
+   for(const s of [-1,1]){
+    p.box(s*.59,.52,-.05,.05,1.32,.04,P.zinc,{r:0})
+    p.quad(s*.59,.55,-.028,.051,.14,P.reflex)
+    p.box(0,1+s*.19,-.077,1.47,.043,.023,P.iron,{r:0})
+   }
+   p.box(0,1,0,1.72,.66,.05,P.dull,{r:.008})
+   p.print(0,1,.028,1.70,.64,320,draw,{glow:.14,night:.54})
+   p.cap(0,1.33,0,1.65,.084,.085,{nx:coarse?4:8,nz:2,over:.022})
+  })
   if(rows.length)springy.push({mesh:kit.repeat(shape,rows,{cast:false}),rows})
  }
  // Distance boards count down along the main ice course, regardless of
@@ -209,11 +277,7 @@ export function lakeside({kit,rooms,coarse,at,plan}){
    g.cyl(s*(w/2-.24),.71,-.03,.04,.24,P.reflex,{n:6,caps:0})
    g.box(0,1.86+s*.21,-.073,w-.23,.055,.05,P.dull,{r:0})
   }
-  g.print(0,1.86,.02,w,.62,Math.round(110+word.length*44),board((c,W,H)=>{
-   c.font='italic 900 '+H*.62+'px Arial';c.textAlign=way<0?'right':way>0?'left':'center'
-   const m=H*.95;c.fillText(word,way<0?W-H*.24:way>0?H*.24:W/2,H*.72,W-(way?m+H*.3:H*.4))
-   if(way){c.save();c.translate(way<0?H*.6:W-H*.6,H/2);c.scale(way*H/100,H/100);c.beginPath();c.moveTo(-34,-10);c.lineTo(2,-10);c.lineTo(2,-30);c.lineTo(36,0);c.lineTo(2,30);c.lineTo(2,10);c.lineTo(-34,10);c.fill();c.restore()}
-  }),{glow:.1,night:.34})
+  g.print(0,1.86,.02,w,.62,Math.round(110+word.length*44),lakeBranch(word,way),{glow:.1,night:.34})
   })
  }
  // Check points: a tall flag on each side with its number.
@@ -292,7 +356,15 @@ export function lakeside({kit,rooms,coarse,at,plan}){
   }
   for(const y of [4.86,5.42])for(const b of [-.24,.24])g.bar([-w,y,b],[w,y,b],.028,pipe,7)
   for(let u=-w+.4;u<w-.3;u+=.8)for(const b of [-.24,.24])g.bar([u,4.86,b],[u+.4,5.42,b],.013,pipe,4).bar([u+.4,5.42,b],[u+.8,4.86,b],.013,pipe,4)
-  for(const q of [0,PI])g.print(0,4.12,q?-.27:.27,w*2-.7,1.42,1536,lakeBanner,{ry:q,rough:.8,glow:.08,night:.55})
+  for(const q of [0,PI]){
+   const cloth=g.at(0,4.12,q?-.27:.27,q),half=w-.35
+   cloth.print(0,0,0,2*half,1.42,1536,lakeBanner,{rough:.8,glow:.08,night:.55})
+   // A narrow lower edge and tie-offs connect the banner to each tower.
+   cloth.bar([-w,-.71,-.03],[w,-.71,-.03],.019,pipe,5)
+   for(const s of [-1,1])for(const y of [-.66,0,.66]){
+    cloth.bar([s*(half-.094),y,.008],[s*(w-.24),y*1.08,-.03],.014,P.white,4)
+   }
+  }
   g.cap(0,5.44,0,w*2,.5,.13,{nz:3,nx:coarse?20:40});f.icicles([-w+.4,4.84,.25],[w-.4,4.84,.25],coarse?20:60,.3,4)
   for(let u=-w+1.2;u<w;u+=(2*w-2.4)/5)for(const b of [-1,1]){g.box(u,4.8,b*.42,.34,.16,.24,P.iron,{r:.02});g.box(u,4.71,b*.42,.28,.02,.18,P.lamp,{r:0})}
   // Sagging string of bulbs above the cloth. No extra light sources.
@@ -326,7 +398,8 @@ export function lakeside({kit,rooms,coarse,at,plan}){
  // ── Houses ──
  const smoke=[]
  const glazed=(house,[x,y,z,ry],lx,ly,lz,w,h,turn,o={})=>{
-  const c=cos(ry),s=sin(ry),out=.03;rooms.pane(x+(lx+out*sin(turn))*c+(lz+out*cos(turn))*s,y+ly,z-(lx+out*sin(turn))*s+(lz+out*cos(turn))*c,w,h,ry+turn,3,{deep:5,level:.95,...o})
+  const c=cos(ry),s=sin(ry),out=.03,loft=ly>2.5
+  rooms.pane(x+(lx+out*sin(turn))*c+(lz+out*cos(turn))*s,y+ly,z-(lx+out*sin(turn))*s+(lz+out*cos(turn))*c,w,h,ry+turn,loft?7:6,{deep:loft?3.4:5,level:.95,...o})
   const q=house.at(lx,ly,lz,turn);for(const e of [-1,1]){q.box(e*w/2,0,.03,.1,h+.14,.08,trim);q.box(0,e*h/2,.03,w+.12,.1,.08,trim)}q.box(0,0,.03,.05,h,.05,trim);q.box(0,h*.12,.03,w,.045,.05,trim);q.cap(0,-h/2-.04,.09,w+.1,.16,.07,{nz:2,nx:5,over:.02})
  }
  // The same little six-pane light is fitted to every porch door. Reuse
@@ -343,6 +416,19 @@ export function lakeside({kit,rooms,coarse,at,plan}){
   const [x,z,w,d,h]=halls[name],[u,v]=fronts[name],y=rise(x,z),wide=u?d:w,deep=u?w:d,ry=atan2(u,v),rises=.62*deep+.7
   const g=gabledHall(kit,coarse,[x,z,wide,deep,h],{wall,roof,trim,rise:rises,over:.42,y,ry}),f=g.at(0,0,0).fine(),seat=[x,y,z,ry]
   for(const a of [-1,1])for(const b of [-1,1])g.box(a*(wide+.01),h/2,b*(deep+.01),.16,h,.16,trim,{r:0})
+  // White bargeboards follow the pitch of each gable. Narrow battens on
+  // the exposed ends stop the red timber reading as a solid flat wall.
+  const over=deep+.42,fall=over*rises/deep
+  const batten={...wall,c:wall.c.map((u,i)=>i===3?u:Math.round(u*.78))}
+  for(const s of [-1,1]){
+   const end=g.at(s*wide,0,0,s*PI/2)
+   for(const side of [-1,1])end.box(side*over/2,h+rises-fall/2-.023,.42,hypot(over,fall)+.04,.22,.07,trim,{rz:-side*atan2(fall,over),r:0})
+   const face=end.fine(),spacing=deep/Math.round(deep/.26)
+   for(let i=1;i*spacing<deep-.14;i++)for(const side of [-1,1]){
+    const offset=i*spacing,top=h+rises*(1-offset/deep)-.06
+    face.quad(side*offset,.5+(top-.5)*.5,.012,.032,top-.5,batten)
+   }
+  }
   // Door with a small roof, in the middle of the side that faces the lake.
   const o=wide>5?-.6:.2;g.box(o,1.02,deep+.04,.98,2.04,.08,paint(0x2f4a3c,.6,0,'wood'));for(const s of [-1,1])g.box(o+s*.55,1.06,deep+.05,.12,2.14,.1,trim,{r:0});g.box(o,2.13,deep+.05,1.22,.12,.1,trim,{r:0})
   g.box(o,.12,deep+.62,1.9,.24,1.2,plank);g.cap(o,.24,deep+.62,1.86,1.16,.12,{nx:6,nz:4});g.box(o,2.46,deep+.6,1.9,.08,1.3,roof,{rx:.16});g.cap(o,2.5,deep+.6,1.86,1.24,.2,{nx:7,nz:5,rx:.16});for(const s of [-1,1])g.box(o+s*.82,1.3,deep+1.1,.09,2.3,.09,trim,{r:0})
@@ -364,15 +450,20 @@ export function lakeside({kit,rooms,coarse,at,plan}){
   for(const s of [-1,1]){glazed(g,seat,s*wide,1.62,-deep*.2,1,1.2,s*PI/2,{seed:seed+s*3,level:level*.9});if(rises>2.4)glazed(g,seat,s*wide,h+rises*.32,0,.8,.95,s*PI/2,{seed:seed+s*5,level:level*(s>0?.9:.15)})}
   glazed(g,seat,-.4,1.62,-deep,1.1,1.2,PI,{seed:seed+9,level:level*.6})
   const cx=wide*.38;g.box(cx,h+rises+.35,-.2,.62,1.5,.62,paint(0x8d3f2c,.85,0,'brick'),{r:.01});g.box(cx,h+rises+1.12,-.2,.74,.1,.74,dark);g.cap(cx,h+rises+1.16,-.2,.7,.7,.2,{nx:5,nz:5})
-  if(level>.5)smoke.push([x+cx*cos(ry)-.2*sin(ry),h+rises+1.4,z-cx*sin(ry)-.2*cos(ry),.8])
+  if(level>.5){
+   g.cyl(cx,h+rises+1.31,-.2,.154,.33,dark,{n:8,caps:0})
+   g.cyl(cx,h+rises+1.47,-.2,.18,.049,P.iron,{n:8,caps:0})
+   smoke.push([x+cx*cos(ry)-.2*sin(ry),h+rises+1.48,z-cx*sin(ry)-.2*cos(ry),.8])
+  }
   // A path has been shovelled and the firewood is stacked by the wall.
   const pile=g.at(-wide-.55,0,-deep*.1,PI/2);pile.box(0,1.45,.1,3.2,.06,1,roof,{rx:-.12});pile.cap(0,1.48,.1,3.16,.96,.2,{nx:8,nz:4,rx:-.12});if(!coarse)for(let a=0;a<13;a++)for(let b=0;b<6;b++)pile.fine().cyl(-1.4+a*.235,.14+b*.2,.1+.04*((a*3+b)%3),.095,.62,paint((a+b*2)%3?0x9a7a50:0xb8935f,.85,0,'wood'),{rx:PI/2,n:6});else pile.box(0,.68,.1,3,1.3,.6,paint(0x9a7a50,.85,0,'wood'))
   kit.light(x+u*(deep+.7)+v*1.5,y+2.3,z+v*(deep+.7)+u*-1.5,.5,1)
   return g
  }
- const ochre=paint(0xb98a3c,.85,0,'wood'),pale=paint(0xcfd2c9,.85,0,'wood')
- cottage('farm',{level:1.1});cottage('rectory',{wall:ochre,level:1.1})
- for(const [i,name] of ['cabinA','cabinB','cabinC','cabinD','cabinE','cabinF','cabinG','cabinH','cabinI','cabinJ','cabinK'].entries())cottage(name,{wall:i%5===3?pale:i%5===1?ochre:falu,roof:i%3?tile:slate,level:[1,.9,0,1,1,.08,1,.9,1,.1,1][i]})
+ for(const [name,[tone,level]] of Object.entries(lakeCottages)){
+  const roof=name.startsWith('cabin')&&(name.charCodeAt(5)-65)%3===0?slate:tile
+  cottage(name,{wall:tone===0x7c1f18?falu:paint(tone,.85,0,'wood'),roof,level})
+ }
  {
   // The barn, with its big doors.
   const [x,z,w,d,h]=halls.barn,y=rise(x,z),g=gabledHall(kit,coarse,halls.barn,{wall:falu,roof:slate,trim,rise:4.4,over:.5,y})

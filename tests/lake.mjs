@@ -198,3 +198,6 @@ assert(clock(183.46)==='3:03,4'&&clock(59.99)==='0:59,9'&&clock(8)==='0:08,0')
  }finally{console.warn=warn;globalThis.document=doc;globalThis.Path2D=path}
 }
 console.log('PASS Ämmern,',lapLength.toFixed(),'m of course,',ashore.toFixed(),'m of road on land, steepest 1 in',(1/steepest).toFixed(),'·',things.length,'obstacles',trees.length,'trees ·','snow cm',(mean(course)*100).toFixed(1),(mean(land)*100).toFixed(1),'· room',tight.toFixed(1),'m')
+
+const {checkSurfaces}=await import('./winterSurfaces.mjs')
+checkSurfaces(plan)
