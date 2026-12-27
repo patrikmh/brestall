@@ -160,7 +160,7 @@ vec3 iceLamps(vec3 w,vec3 eye,vec3 n,float grit){
 
 // The snow is kept in squares of a quarter of a metre. A cubic spline through
 // them gives round shapes, where straight lines would show every square.
-const splineGLSL=`
+export const splineGLSL=`
 float smoothDepth(vec2 uv){
  vec2 n=SITE.zw*4.,t=uv*n-.5,i=floor(t),f=t-i,o=1.-f;
  vec2 w0=o*o*o/6.,w1=2./3.-f*f*(2.-f)*.5,w3=f*f*f/6.,g=w0+w1,a=(i-.5+w1/g)/n,b=(i+1.5+w3/(1.-g))/n;

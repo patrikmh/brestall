@@ -2,6 +2,9 @@
 // check the same surfaces in the mesh, the snow physics and the CPU renderer.
 import assert from 'node:assert/strict'
 import {checkTyreSpray} from './tyreSpray.mjs'
+import {checkTrackPrints} from './trackPrints.mjs'
+import {vergeDetail} from '../dist/verge.js'
+import {Scene} from '../dist/three.module.js'
 import {track as name,skogen,atDepot} from '../dist/bana.js'
 import {site,lines,zones} from '../dist/site.js'
 import {makeSnowpack} from '../dist/winter.js'
@@ -13,9 +16,50 @@ import {siteChart,softwareFloor,span,packMaps} from '../dist/software.js'
 export function checkSurfaces(plan){
  checkMaterials()
  checkTyreSpray(plan)
- if(!atDepot){
+ checkTrackPrints()
+ if(atDepot)assert.equal(vergeDetail({}),null)
+ else{
   checkBanks(plan)
   checkSoftware()
+ }
+}
+
+function checkVerge(plan,footing){
+ const [x,z]=zones[skogen?2:0].at
+ for(const coarse of [true,false]){
+  const scene=new Scene(),uniforms={}
+  const {mesh,prepare,finish}=vergeDetail({scene,plan,footing,uniforms,coarse})
+  const geo=mesh.geometry,buffer=geo.getAttribute('anchor').data
+  assert.equal(scene.children.length,1)
+  assert.equal(mesh.material.uniforms,uniforms)
+  assert(!mesh.visible)
+  const visit=(x,z)=>{
+   prepare({position:{x,z}})
+   assert.equal(mesh.visible,geo.instanceCount>0)
+   const copy=buffer.array.slice(0,8*geo.instanceCount)
+   finish()
+   assert(!mesh.visible)
+   return copy
+  }
+  const first=visit(x,z),version=buffer.version
+  assert(geo.instanceCount>50&&geo.instanceCount<buffer.count)
+  assert(first.every(Number.isFinite))
+  assert.deepEqual(visit(x,z),first)
+  assert.equal(buffer.version,version,'stationary camera re-uploaded the verge')
+  let stones=0
+  for(let i=0;i<first.length;i+=8){
+   const [u,v,r,material,c,s]=first.subarray(i,i+6)
+   assert(r>0&&r<.24&&Math.abs(c*c+s*s-1)<1e-6)
+   if(material<0){
+    stones++
+    assert(r<.05&&plan.paved(u,v)<-.36)
+   }else assert(Math.abs(plan.paved(u,v))<2)
+  }
+  assert.equal(stones>0,skogen)
+  assert.notDeepEqual(visit(x+38,z-17),first)
+  assert.deepEqual(visit(x,z),first,'verge changed on the return trip')
+  console.log('PASS',name,coarse?'mobile':'desktop',geo.instanceCount-stones,'snow fragments and',stones,'gravel chips')
+  mesh.material.dispose();geo.dispose()
  }
 }
 
@@ -61,7 +105,9 @@ function checkBanks(plan){
    mask[i]+=strength*mix(mix(at(a,b),at(a+1,b),f),mix(at(a,b+1),at(a+1,b+1),f),z-b)
   }
  }
- const pack=makeSnowpack(mask,plan,createFooting(rng(5077),plan))
+ const footing=createFooting(rng(5077),plan)
+ checkVerge(plan,footing)
+ const pack=makeSnowpack(mask,plan,footing)
  for(const {name,at:[x,z]} of zones){
   for(const [u,v] of [[0,0],[1,1],[1,-1],[-1,1],[-1,-1]])assert.equal(pack.sample(x+u,z+v),0,name+' spawn')
  }

@@ -14,6 +14,7 @@ import {finishRegistration} from './registration.js'
 import {cabin,seatDriver,ninetiesCabin} from './cabin.js'
 import {winterTyre,softwareTyre,sidewallBand} from './tyres.js'
 import {windSheets} from './spindrift.js'
+import {vergeDetail} from './verge.js'
 import {createTrials,trials} from './contests.js'
 import {sprayedLines,springPoles} from './courses.js'
 import {scoreboard} from './scoreboard.js'
@@ -1349,6 +1350,7 @@ if(daylight){
  ground.material=snowfield({coarse:isTouch,climate,light:daylight,yard,textures:surfaces,field:pack.texture,relief:terrain.texture,plan:maps,tracks:wheelMarks,car:uni,
   centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{axlePoints,seconds,...glare}})
 }
+const verge=daylight&&vergeDetail({scene,plan,footing,uniforms:ground.material.uniforms,coarse:isTouch})
 const lightField={...climate,...shared,lampSites:lampField,center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
 // The picture of the world, the air in front of it and what flies closest to
 // the lens. See film.js, air.js and grains.js.
@@ -2197,7 +2199,20 @@ if(wheelMarks){
  // Angle between where the tyre points and where it is going.
  const heading=yaw+(side<0?wheels[s<0?0:2].pivot.rotation.y:0),way=atan2(a-u,b-v)
  const skid=abs(sin(way-heading)),deep=pack.sample(u,v),spun=driven?chassis.powerSlip:0
- wheelMarks.add(side+1+(s+1)/2,a,b,u,v,chassis.spec.width+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,cl(sin(way-heading)*1.4,-.8,.8)*-1,min(1.25,(.24+deep*4.2)*(1+skid*.9+spun*.5)))
+ const push=cl(sin(heading-way)*1.4,-.8,.8),loose=min(1.25,(.24+deep*4.2)*(1+skid*.9+spun*.5))
+ if(atDepot)wheelMarks.add(side+1+(s+1)/2,a,b,u,v,chassis.spec.width+.15*skid,min(1,.8+deep*1.6),min(1,skid*1.3+spun),rolled,push,loose)
+ else{
+  // The wheel mesh and the four chassis contacts are ordered FL, RL, FR, RR.
+  // Use actual rotation so the inner and outer wheels roll different lengths.
+  const index=s+1+(side+1)/2,t=chassis.contacts[index],w=wheels[index]
+  const locked=w.turning===0&&speed>.7,slide=locked?1:min(1,skid*1.3+spun+(t.brakeSlip||0))
+  const ice=(atLake?plan.ice(u,v)>.65:footing.at(u,v)<-.32)?cl(1-(deep-.002)/.026,0,1):0
+  const score=(chassis.tyre==='ice'?.40:chassis.tyre==='studded'?.29:.18)+.21*slide
+  const pressure=mix(min(1,.80+deep*1.6),score,ice)
+  const roll=-w.wheel.rotation.x*chassis.rolling
+  // The stamp’s right edge becomes the car’s left edge in reverse.
+  wheelMarks.add(index,a,b,u,v,chassis.spec.width,pressure,slide,roll,cos(heading-way)<0?-push:push,loose*(1-ice),chassis.tyre)
+ }
 }
 let o=stamp,ha=pack.sample(a,b)+hill(a,b),hb=pack.sample(u,v)+hill(u,v),length=hypot(u-a,v-b)
  o.position.set((u+a)/2,(ha+hb)*.5+.012,(v+b)/2)
@@ -2487,13 +2502,13 @@ function drawFrame(dt){
  reflect()
  frontUnit.aim(cam,body)
  world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
- land.prepare(cam)
+ land.prepare(cam);verge?.prepare(cam)
  film.resize()
  // Build every shader while the menu shows. The first push on the throttle
  // must not wait for the one that draws the snow.
  if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam);air.prepare(cam);foreground.prepare()}
  R.setRenderTarget(film.movie);R.render(scene,cam);R.setRenderTarget(null)
- land.finish()
+ verge?.finish();land.finish()
  scene.matrixWorldAutoUpdate=true
  air.render(cam);film.develop();foreground.render(dt)
 }

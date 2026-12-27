@@ -68,7 +68,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 **Ämmern.** Snön blåser i stråk tvärs över körbanan. Där isen ligger bar syns repor efter plogen, luftbubblor och frost kring sprickorna. Vrid kameran för att se hur sprickans undre kant förskjuts. På blankis syns hjulspåren bäst som matta stråk i speglingarna. På läsidan av vallarna lyfter vinden lössnö från krönet.
 
-På båda banorna har vallarna en brant plogkant, skikt av hårt packad snö och en lägre rygg bakom krönet. Kör ett hjul över kanten och vänd tillbaka för att se var snön har tryckts ihop.
+På båda banorna har vallarna en brant plogkant, skikt av hårt packad snö och en lägre rygg bakom krönet. I WebGL 2 syns också kantiga snöklumpar nedanför krönet och löst grus längs hjulspåren i skogen. Kör ett hjul över kanten och vänd tillbaka för att se var snön har tryckts ihop.
+
+**Jämför däckspåren.** Rulla sakta från gruset ut i snön. Lås bakhjulen en kort stund med handbromsen. Mönstret följer varje hjuls rotation och smetas ut när hjulet glider. Prova friktionsdäck, dubbdäck och isdäck på samma ställe. På blankis är det lättast att se dubbarnas repor i lågt ljus.
 
 ## Ämmern i version 56
 
