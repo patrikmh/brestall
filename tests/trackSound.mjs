@@ -8,7 +8,7 @@ if(!process.argv[2]){
 }else{
  process.env.BANA=process.argv[2]
  const {survey,lines,halls,shore}=await import('../dist/site.js')
- const {createAround,places}=await import('../dist/around.js')
+ const {createAround,places,placeFile,brook,snag,lairs}=await import('../dist/around.js')
  const {surroundings}=await import('../dist/road-audio.js')
  const {Motor}=await import('../dist/motor.js')
  const {samples,real}=await import('./tapes.mjs')
@@ -37,6 +37,16 @@ if(!process.argv[2]){
   assert(trees.count('twigs')>0&&trees.count('raven')>0)
   assert(!trees.count('crack')&&!trees.count('song')&&!trees.level('lake'))
   assert(take(road,{night:1},90).count('owl')>0)
+  // Each thing is heard where it stands, and at the right hour.
+  const {forestStops}=await import('../dist/surroundings.js')
+  assert(Math.hypot(brook[0]-forestStops.drain[0],brook[1]-forestStops.drain[1])<.1&&Math.hypot(snag[0]-forestStops.snag[0],snag[1]-forestStops.snag[1])<.1)
+  assert(take(brook).level('brook')>.1&&take(road).level('brook')<.02)
+  const mill=[halls.mill[0]-20,halls.mill[1]],work=take(mill,{},300),rest=take(mill,{night:1},300)
+  assert(work.level('saw')>.08&&work.count('cut')>4&&!rest.level('saw')&&!rest.count('cut'))
+  assert(work.count('woodpecker')>2&&work.count('tit')>4&&!work.count('wolf')&&!work.count('troll'))
+  assert(rest.count('wolf')>0&&rest.count('frost')>3&&!rest.count('woodpecker')&&!rest.count('tit'))
+  assert(take(lairs[2],{night:1},300).count('troll')>2)
+  assert(take([halls.tower[0],halls.tower[1]+20],{},300).count('bell')>1&&!work.count('bell'))
  }else{
   assert(shore(...road)<-20&&shore(...shoreOrField)>16)
   assert(here.level('lake')>.1&&!there.level('lake'))
@@ -46,6 +56,30 @@ if(!process.argv[2]){
   assert(!take(shoreOrField,{speed:18},120).count('crack'))
   const fast=take(road,{speed:18},120),slow=take(road,{speed:6},120)
   assert(fast.count('crack')>2*slow.count('crack')&&slow.count('crack')>0)
+  assert(slow.count('rumble')>1&&!take(shoreOrField,{},120).count('rumble'))
+  const {camp,gate}=await import('../dist/ammern.js')
+  assert(take([camp[0]+3,camp[1]]).level('camp')>.3&&!(take(road).level('camp')>.02))
+  const kiosk=take([halls.kiosk[0]-7,halls.kiosk[1]]);for(const k of ['crowd','grill','power'])assert(kiosk.level(k)>.04&&take(road).level(k)<.005,k)
+  // The loudspeakers say one thing at a time, and those who look on cheer for a
+  // medal. Nobody hears them on the far side of the lake.
+  const area=createAround(()=>.5),near={x:gate.x+12,z:gate.z,plan,view:0};area.step(1/30,near);area.announce('gold',3);area.announce('go')
+  assert.deepEqual(area.take().map(c=>c[0]),['gold','cheer']);for(let i=0;i<150;i++)area.step(1/30,near)
+  area.take();area.announce('done');assert.deepEqual(area.take().map(c=>c[0]),['done'])
+  assert(take([gate.x+30,gate.z],{},200).count('hello')>1&&!take(road,{},200).count('hello'))
+  for(const k of ['hello','go','done','bronze','silver','gold','record','cheer'])assert(banks.find(b=>b.name===placeFile).shots[k],k)
+ }
+ // Whatever can be heard anywhere on this track is in the file that comes with
+ // it, by day and by night, in a storm and when the goat burns.
+ {
+  const bank=banks.find(b=>b.name===placeFile),winter=banks.find(b=>b.name==='winter');assert.equal(bank.kind,'around')
+  const {site}=await import('../dist/site.js');let s=11;const rnd=()=>{s=(Math.imul(s,1664525)+1013904223)|0;return .5+s/4294967296}
+  const area=createAround(rnd),said=new Set
+  for(let i=0;i<4000;i++){
+   const hour=i>>8,at={x:site.x0+site.w*rnd(),z:site.z0+site.h*rnd(),plan,view:0,night:hour&1,storm:hour%5===4?1:0,fire:hour&2?1:0,speed:9}
+   for(let k=0;k<4;k++)area.step(1.5,at)
+   places.forEach((k,j)=>assert(!(area.air[2*j]>.0012)||bank.loops[k],k+' is not in '+placeFile));for(const c of area.take()??[]){said.add(c[0]);assert(bank.shots[c[0]]??winter.shots[c[0]],c[0]+' is not in '+placeFile)}
+  }
+  assert(said.size>(forest?10:6),[...said].join())
  }
  // The tree line switches ears when the camera turns.
  const edge=forest?[-101,-82]:[90,30]
@@ -76,5 +110,15 @@ if(!process.argv[2]){
  const difference=Math.sqrt(special.reduce((s,v,i)=>s+(v-plain[i])**2,0)/plain.length)
  assert(difference>.003,'road audio difference '+difference)
  assert.deepEqual(run(snow),run({...snow,...neutral}))
+ // The ground has recordings of its own here. The snow gives way to them, and
+ // on gravel there are stones that hit the floor.
+ {
+  const m=new Motor(48000,banks),out=new Float32Array(2400),ground=forest?{gravelL:1,gravelR:1}:{lakeL:1,lakeR:1},stones=banks.find(b=>b.name===placeFile).shots.pebble
+  let hits=0;const play=m.shots.play.bind(m.shots);m.shots.play=(b,name,...more)=>{hits+=name==='pebble';return play(b,name,...more)}
+  const go=more=>{for(let i=0;i<60;i++){m.set({speed:15,rpm:2600,gripL:.4,gripR:.4,...more});m.write(out)}return {own:[...m.road.left.ownGain],gain:[...m.road.left.gain],hits}}
+  const snowy=go({}),{own,gain}=go(ground)
+  assert(snowy.own.every(v=>v<.002)&&snowy.hits===0);assert(own[forest?0:3]>.2,own);assert(gain[0]<.5*snowy.gain[0])
+  if(forest){const side=go({...ground,slide:.8,slip:.7});assert(side.own[2]>.5&&side.hits>8&&stones.length>1);assert(go({...ground,speed:2.5}).own[1]>.05)}else assert(!hits&&!stones)
+ }
  console.log('PASS',process.env.BANA,'spatial ambience, walls, tyre mix and powder masking, PCM delta',difference.toFixed(4))
 }
