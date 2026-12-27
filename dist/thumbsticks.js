@@ -1,12 +1,13 @@
 // Screen controls deliberately have one axis each. Vertical movement on the
 // left cannot upset the steering and sideways motion never changes the pedal.
-const limit=x=>Math.max(-1,Math.min(1,x))
 const blend=t=>Math.max(0,Math.min(1,t))
-const axis=(distance,radius)=>{
- const dead=Math.max(2,radius*.057)
- if(Math.abs(distance)<=dead)return 0
- return limit((distance-Math.sign(distance)*dead)/(radius-dead))
-}
+// Thumb travel in disc radii. Shape the short motions here, before
+// speed, slip and steering geometry are applied by the car.
+const steering=[
+ {stroke:.91,curve:.34},
+ {stroke:.76,curve:.16},
+ {stroke:.61,curve:0}
+]
 // Keep the familiar light pedal calibration. Add room in the second
 // half of a drag for balancing power and braking around 50%. Tapping
 // the arrows and the quick linear profile still have the short stroke.
@@ -30,8 +31,10 @@ export function fingers({root,touch,listen,busy=()=>false}){
 }
 export function thumbsticks({get,enabled,begin,cancel,listen}){
  const hand=get('hand'),rim=get('steerIcon'),low=get('lowLabel')
+ const gauge=get('steerMeter'),degrees=get('steerReadout'),bar=get('steerLevel')
+ let lastDegree=0,lastPosition=0
  const meter=get('pedalMeter'),readout=get('pedalReadout'),level=get('pedalLevel')
- let feel=pedals[0],shown='',progress=0
+ let steeringFeel=steering[1],feel=pedals[0],shown='',progress=0
  // Pointer capture is the primary input path. Keep a second record of the
  // physical touch, because a browser can deliver touchend while the matching
  // pointerup is missing or sent to a different element. Touch.identifier and
@@ -93,7 +96,7 @@ export function thumbsticks({get,enabled,begin,cancel,listen}){
  function bind(side,vertical){
   const area=get(side+'Zone'),base=get(side+'Base'),cap=get(side+'Cap')
   let owner=null,origin=0,rest=0,reach=1,amount=0,last=0,hx=0,hy=0,hr=0
-  let curve=0,dead=0,travel=0,peak=0,extent=0
+  let leftReach=1,curve=0,dead=0,travel=0,peak=0,extent=0
   let cx=0,cy=0,radius=0,returning=false
   function display(v){
    const percent=Math.sign(v)*Math.round(Math.abs(v)*100)
@@ -143,16 +146,39 @@ export function thumbsticks({get,enabled,begin,cancel,listen}){
     if(returning&&!near&&onTrack(e))rejoin(e)
     if(meter.hidden!==returning)meter.hidden=returning
     amount=returning?0:pedal(e.clientY)
-   }else{
-    // Do not get stuck at full lock after a big swipe. A movement back
-    // towards the centre should unwind the steering immediately.
-    const delta=origin-e.clientX,d=Math.abs(delta)
-    if(d<=reach/2||travel*delta<0)peak=reach
-    peak=Math.max(peak,d)
-    travel=delta
-    amount=axis(stroke(delta),reach)
-   }
+   }else amount=steeringInput(e.clientX)
    display(amount)
+  }
+  function steeringInput(x){
+   const delta=origin-x,d=Math.abs(delta)
+   // Keep the original zero even after passing the rim. Use the
+   // available distance on the screen side of an off-centre landing.
+   reach=delta>0?leftReach:extent
+   const half=reach*.5
+   if(delta*travel<=0)peak=reach
+   if(d<=dead){travel=0;peak=reach;return 0}
+   if(d>=peak){
+    peak=d;travel=delta
+    return Math.sign(delta)
+   }
+   // Ignore subpixel chatter at a held position. No time-based filter:
+   // a deliberate correction or a crossing takes effect on this event.
+   const change=delta-travel,step=Math.abs(change)
+   if(!travel||delta*travel<0||step>=4)travel=delta
+   else{
+    const slack=Math.min(.9,step,(4-step)*.5,(d-dead)*.3,(peak-d)*.3)
+    travel=delta-Math.sign(change)*slack
+   }
+   let distance=Math.abs(travel)
+   if(distance<=half)peak=reach
+   else if(peak>reach){
+    // Stretch only the outer half. Even a very long swipe unwinds on
+    // the first move back, without changing fine control near centre.
+    const u=(distance-half)/(peak-half)
+    distance=half+half*u/(1+(peak/reach-1)*(1-u))
+   }
+   const t=blend((distance-dead)/(reach-dead))
+   return Math.sign(delta)*t*(1-curve+curve*t)
   }
   function stroke(delta){
    const half=reach*.5,d=Math.abs(delta)
@@ -219,7 +245,12 @@ export function thumbsticks({get,enabled,begin,cancel,listen}){
     const offset=e.clientX-cx,radial=Math.hypot(offset,e.clientY-cy)/radius
     const button=blend((Math.abs(offset)/radius-.32)/.32)*blend((1.14-radial)/.15)
     origin=e.clientX-button*offset
-    peak=reach=Math.max(30,Math.min(68,radius*.61))
+    // A direct arrow tap still requests full lock on all profiles.
+    const span=Math.max(30,Math.min(86,radius*steeringFeel.stroke))
+    extent=span+button*(Math.min(span,radius*.61)-span)
+    leftReach=Math.min(extent,Math.max(12,origin-5))
+    curve=steeringFeel.curve
+    dead=Math.max(2,extent*.057)
     travel=0
    }
    base.classList.add('held')
@@ -322,7 +353,23 @@ export function thumbsticks({get,enabled,begin,cancel,listen}){
   left.check();right.check()
   if(handId!==null&&lost(hand,handId))releaseHand(abort(handId))
  }
- function draw(steer,pedal,reverse,braking,reverseProgress=0){
+ function draw(steer,pedal,reverse,braking,reverseProgress=0,roadAngle=0,lock=1){
+  // The thumb cap shows the request. The gauge follows the actual
+  // bicycle-equivalent road wheel, including the return to centre.
+  const position=Math.round(-100*roadAngle/lock)
+  const hidden=!left.held&&!position
+  if(gauge.hidden!==hidden)gauge.hidden=hidden
+  if(!hidden){
+   const value=Math.round(-roadAngle*180/Math.PI)
+   if(value!==lastDegree||!degrees.textContent){
+    degrees.textContent=(value<0?'← ':'')+Math.abs(value)+'°'+(value>0?' →':'')
+    lastDegree=value
+   }
+   if(lastPosition!==position){
+    bar.style.transform='scaleX('+position/100+')'
+    lastPosition=position
+   }
+  }
   // Echo keyboard and physical controller movements on the same instruments.
   if(!left.held)left.display(steer)
   if(back!==reverse){back=reverse;low.textContent=back?'BACK':'BROMS'}
@@ -340,6 +387,7 @@ export function thumbsticks({get,enabled,begin,cancel,listen}){
   get steer(){return left.value},get steering(){return left.held},
   get pedal(){return right.value},get hand(){return handId!==null||overHand},
   get held(){return left.held||right.held||handId!==null},
+  setSteerFeel(index){steeringFeel=steering[index]??steering[1]},
   setPedalFeel(index){feel=pedals[index]??pedals[0]},
   clear,check,draw
  }

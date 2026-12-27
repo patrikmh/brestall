@@ -4,9 +4,9 @@
 import {Band,clip} from './redblock.js?v=42'
 // Worklets have no document import map. Keep these URLs and their
 // nested imports in sync with the pinned URLs in index.html.
-import {Engine} from './engine.js?v=63'
-import {engines,tapeOf} from './voices.js?v=62'
-import {specification,charged} from './specifications.js?v=62'
+import {Engine} from './engine.js?v=67'
+import {engines,tapeOf} from './voices.js?v=67'
+import {specification,charged} from './specifications.js?v=67'
 import {Road} from './road-audio.js?v=64'
 import {Crash} from './crash-audio.js?v=57'
 import {Around} from './around.js?v=58'

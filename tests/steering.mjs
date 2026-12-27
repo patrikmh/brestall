@@ -6,10 +6,15 @@ import {Chassis} from '../dist/chassis.js'
 // Sample the inner 80% of each tyre width from below the hub to the
 // crown, where a door panel can cut through the tread between vertices.
 // Rear wheels keep the same angle and need just one pass.
-export function checkSteering({body,model,spec},tag){
+export function checkSteering({body,model,spec},tag,trim){
  const car=new Chassis(model,spec),ray=new T.Raycaster()
- const {base,rolling,tyre,arch=.38}=spec
- assert.ok(tyre>0&&rolling>0&&arch>0,tag+' tyre dimensions')
+ const {base,arch=.38}=spec
+ // Check the original body mesh as built, then the fitted wheels and
+ // contact locations after selecting a Model Y trim in the garage.
+ if(trim!==undefined)car.reset(trim)
+ const setup=trim===undefined?null:car.spec
+ const rolling=setup?.rolling??spec.rolling,tyre=setup?.width??spec.tyre,rear=setup?.rearWidth??tyre
+ assert.ok(tyre>0&&rear>0&&rolling>0&&arch>0,tag+' tyre dimensions')
  const parts=[],axles=[-base/2,base/2]
  body.traverse(o=>{
   if(!o.isMesh)return
@@ -18,11 +23,11 @@ export function checkSteering({body,model,spec},tag){
    parts.push({o,box})
  })
  assert.ok(parts.length,tag+' missing wheel housings')
- ray.far=.8*tyre
  for(const steer of [-1,-.5,0,.5,1]){
   car.steer=steer
   car.rack(0,steer,true,false,0)
   for(const {front,angle,x} of car.contacts)if(front||steer===0){
+   ray.far=.8*(front?tyre:rear)
    const c=Math.cos(angle),s=Math.sin(angle)
    ray.ray.direction.set(c,0,-s)
    for(const end of [-1,1])for(const h of [-.25,0,.25,.65,.90,.96]){

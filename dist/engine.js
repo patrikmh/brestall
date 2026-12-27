@@ -5,7 +5,7 @@
 // from another is in voices.js. Recordings are woven into it as soon as they
 // have arrived, see weave.js.
 import {Band,clip} from './redblock.js?v=42'
-import {voice,tapeOf,filling} from './voices.js?v=62'
+import {voice,tapeOf,filling} from './voices.js?v=67'
 import {Weave,Start} from './weave.js?v=57'
 
 const tau=Math.PI*2,{abs,exp,max,min,sin}=Math

@@ -97,6 +97,7 @@ console.log('PASS touch pedal profiles, repeatability, meter and arrow transitio
 // The short, linear profile keeps the old reach. Exercise pointer
 // ownership with steering and accelerator intentionally matched.
 s.setPedalFeel(2)
+s.setSteerFeel(2)
 left('down',0,100,280)
 right('down',1,720,280)
 left('move',0,102,108)

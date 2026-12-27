@@ -980,12 +980,13 @@ function build(model,color){
    }
   }
   stamp('NOKIAN TYRES',0,.128,25,211)
-  stamp(winter?size+'  •  M+S':modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
+  stamp(size?size+'  •  M+S':modern?(modern.fwd?'205/50 R16  •  M+S':'195/65 R15  •  M+S'):model===544?'5.90–15  •  M+S':vintage?'165 SR15  •  M+S':old?(wagon?'185 R14  •  M+S':'185/70 R14  •  M+S'):'185/65 R15  •  M+S',pi,.082,17,216)
   for(let k of [-1,1])for(let i=-5;i<=5;i++){
    c.save();c.rotate(k*pi*.5+.068*i);c.fillStyle=i%2?'#333741':'#1c1c21';c.fillRect(-2,-236,4,19);c.restore()
   }
  })
  const sidewall=R.isWebGLRenderer?std(0xffffff,.82,.024,{map:tyreLettering(winter?.size),transparent:true,depthWrite:false,alphaTest:.1}):null
+ const rearWall=model===2026&&sidewall?sidewall.clone():sidewall
  // Sidewalls, bead, stamped steel rim, valve and five lugs.
  // Narrow vent slots run around a smooth, slightly domed GL cover.
  // The 745 keeps its exposed winter steels and separate five-bolt centre.
@@ -1113,7 +1114,7 @@ function build(model,color){
   if(glCap)cyl(wheel,s*.126,.16,.026,.0048,.033,rubber,8).rotation.z=pi/2
   else if(!modern&&!winter)cyl(wheel,s*.112,.178,.018,.005,.029,rubber,8).rotation.z=pi/2
   if(sidewall){
-   mesh(wheel,band,sidewall).rotation.y=s*pi*.5
+   mesh(wheel,band,z>0?rearWall:sidewall).rotation.y=s*pi*.5
    box(wheel,s*.125,-.198,0,.014,.013,.052,alloy)
    box(wheel,s*.134,-.196,.006,.003,.016,.009,steel)
   }
@@ -1151,16 +1152,29 @@ function build(model,color){
   if(body.userData.driver)batchFittings(body.userData.driver)
   batchFittings(body)
  }
- if(model===2026){
-  const walls=[sidewall?.map]
+ if(model===2026||modern?.fwd||model===744||model===745){
+  const walls=new Map()
+  if(sidewall&&winter)walls.set(winter.size,sidewall.map)
+  const lettering=size=>{
+   if(!walls.has(size))walls.set(size,tyreLettering(size))
+   return walls.get(size)
+  }
   body.userData.fitWheels=tr=>{
    const setup=specification(model,tr)
    for(const w of wheels){
-    w.radius=w.pickup.radius=setup.rolling
-    w.wheel.scale.set(setup.width/.2234,setup.rolling/.323,setup.rolling/.323)
+    const front=w.z<0,width=front?setup.width:setup.rearWidth??setup.width
+    const track=front?setup.frontTrack:setup.rearTrack
+    if(track)w.pivot.position.x=Math.sign(w.pivot.position.x)*track/2
+    if(model===2026)w.radius=w.pickup.radius=setup.rolling
+    w.wheel.scale.set(width/.2234,w.radius/.323,w.radius/.323)
     w.pivot.position.y=w.radius+(w.sink||0)
    }
-   if(sidewall)sidewall.map=walls[tr]??=tyreLettering(tr===2?'255/35 R21':'255/45 R19')
+   if(sidewall){
+    const size=model===2026?[winter.size,'255/45 R19','255/35 R21'][tr]:
+     modern?.fwd?(tr===1?'205/50 R16':'195/60 R15'):(tr===1?'195/60 R15':'185/70 R14')
+    sidewall.map=lettering(size)
+    if(model===2026)rearWall.map=tr===2?lettering('275/35 R21'):sidewall.map
+   }
   }
  }
  body.userData.spec=spec
@@ -2143,7 +2157,7 @@ function gauge(){
   spinLevel=level
   spinLamp.setAttribute?.('data-level',String(level))
  }
- if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake(),delayR/.4)
+ if(!testing)sticks.draw(steer,pedalDisplay,reverse,handbrake(),delayR/.4,chassis.roadAngle,chassis.lock)
  if($('hud').dataset?.size==='2'||shownSeat===1)return
  instruments(choice,models[choice]<500||models[choice]===544,speed*3.6,rpm,reverse?'R':chassis.engine.electric?'D':'D'+gear,handbrake(),high,kilometres[choice],flash,charged(trim,models[choice])?driveUnit.pressure:null,$('hud').dataset?.mode==='rpm',chassis.engine.diesel?chassis.engine.powerAt+200:0,Math.round((chassis.drivePower-chassis.regenPower)*chassis.engine.kw))
 }
@@ -2515,7 +2529,7 @@ function drawFrame(dt){
 }
 
 select(max(0,models.indexOf(parked.model)))
-garage=openGarage({cars,feedback,onPedalFeel:sticks.setPedalFeel,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>{rig.view=i>2?0:i;seat=max(0,i-2)},seats:!!cockpit,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
+garage=openGarage({cars,feedback,onPedalFeel:sticks.setPedalFeel,onSteerFeel:sticks.setSteerFeel,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>{rig.view=i>2?0:i;seat=max(0,i-2)},seats:!!cockpit,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
 $('albumLink').onclick=album.open;$('contests').onclick=garage.openTrials;menu.results();decorate()
 // The lake from above, in a corner of the picture.
 const overview=atLake?lakeMap({get:$}):null
@@ -2635,7 +2649,7 @@ if(under>0){fillLamp.position.set(station.x,4.3,z<station.z?57:70);fillLamp.colo
 glare.lampNear.value=cl(best*1.5-.12,0,1)
 if(playing&&!stage.leads){gauge();overview?.draw(now,x,z,yaw)}
 const pattern=body.userData.spec
- axlePoints.value.set(.5*pattern.frontTrack,.5*pattern.rearTrack,.5*pattern.base)
+ axlePoints.value.set(wheels[2].pivot.position.x,wheels[3].pivot.position.x,.5*pattern.base)
  const lightHeight=uni.lampFront.value.y+lift,slope=Math.tan(climb),reach=-uni.lampFront.value.z+.16
 headlight.position.set(x-sin(yaw)*reach,lightHeight+slope*reach,z-cos(yaw)*reach)
 headlight.target.position.set(x-sin(yaw)*18,lightHeight-1.6+beam*1.44+cl(pitch+snowPitch,-.037,.037)*8.+slope*18,z-cos(yaw)*18)
