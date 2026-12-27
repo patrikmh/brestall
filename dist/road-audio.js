@@ -33,6 +33,9 @@ export function surroundings(chassis,wheels,x,z,view,footing){
  return {
   gravelL:skogen?left:0,gravelR:skogen?right:0,lakeL:atLake?left:0,lakeR:atLake?right:0,
   spin:chassis.spin,slide:chassis.slide,spinRate:chassis.omega,shifting:chassis.shift>0,
+  shiftLeft:chassis.shift,drivePower:chassis.drivePower,regenPower:chassis.regenPower,driveUtil:chassis.driveUtil,jab:chassis.jab,
+  frontRecovery:chassis.awd&&chassis.regen>0?clip((-lf.driveForce-rf.driveForce)/Math.max(.0001,-lf.driveForce-rf.driveForce-lr.driveForce-rr.driveForce)):0,
+  tyre:chassis.tyre,wheelbase:chassis.base,trackWidth:chassis.track,
   gripL:(lf.grip+lr.grip)*.5,gripR:(rf.grip+rr.grip)*.5,
   fwd:chassis.fwd,
   driveGripL:chassis.awd?lr.grip+chassis.frontDrive*(lf.grip-lr.grip):(chassis.fwd?lf:lr).grip,
@@ -81,6 +84,7 @@ class Track{
  more(bank){this.asphalt=bank?['wet','squeal'].map((k,i)=>new Texture(bank,k,this.rate,this.side?.51+.07*i:.03*i)):null}
  resetSpin(){
   this.drive=this.pack=this.pulse=this.travel=0
+  this.bias=this.biasTarget=0
   this.gravel=this.lake=this.gravelTarget=this.lakeTarget=0
   this.spacing=this.side?.039:.044
  }
@@ -94,9 +98,16 @@ class Track{
   const locked=(s.hand&&!s.fwd)||s.brake
   const spin=locked?0:s.spin
   this.driveTarget=clip((spin-.9)/8.5)**.66
+  this.stud=s.tyre==='friction'?0:s.tyre==='ice'?1:.64
   this.driveRate=locked?this.lock:this.spinAttack
   this.advance=spin*this.dt
   const driven=(right?s.driveGripR:s.driveGripL)??grip
+  // Both wheels share a simulated driveline speed. Weight the audible
+  // scrub towards the less grippy patch, without inventing independent
+  // wheel speeds. Freeze small variations around a straight run.
+  const across=(right?s.driveGripL:s.driveGripR)??driven
+  const spread=across-driven
+  this.biasTarget=Math.sign(spread)*clip((Math.abs(spread)-.055)*1.55)
   this.packTarget=clip(driven+.64*powder)
   const speed=s.speed
   const movement=clip(speed*.31+spin*.21)
@@ -118,7 +129,7 @@ class Track{
   this.hit=Math.max(this.hit,clip((ridge-(this.previous??0))*1.18)*movement)
   this.previous=ridge
  }
- step(n,v){
+ step(n,v,breakaway){
   const a=this.attack
   this.roll+=a*(this.rollTarget-this.roll)
   this.scrape+=a*(this.scrapeTarget-this.scrape)
@@ -131,6 +142,7 @@ class Track{
   // Their rate follows distance scrubbed across the surface, even when
   // the car itself is barely moving. No pitched tyre squeal.
   this.drive+=this.driveRate*(this.driveTarget-this.drive)
+  this.bias+=a*(this.biasTarget-this.bias)
   this.pack+=a*(this.packTarget-this.pack)
   this.travel+=this.advance
   this.pulse*=this.shed
@@ -139,7 +151,7 @@ class Track{
    this.spacing=.043+.011*n
    this.pulse=1+.39*v
   }
-  const churn=this.drive*(.69+.87*this.pulse)
+  const churn=this.drive*(.69+.87*this.pulse)*(1+.37*this.bias)
   const rasp=churn*(1-this.pack),spray=churn*this.pack
   const eventRate=(44*roll+98*scrape)*(ice+.29)+this.hit*175+390*rasp
   this.hard*=this.shed
@@ -149,8 +161,9 @@ class Track{
   // The rattle of the studs and the hiss of packed snow grow faster than the
   // speed. They carry on a phone, where the low rumble is not heard at all.
   const pace=roll*roll*roll
-  const crunch=this.crust.step(v)*(.064*roll+.86*pace+.088*scrape+.143*snow+.26*this.hit+.25*churn+.13*spray)
-  const skitter=this.skate.step(n)*(.019*roll*ice+.46*pace+(.10+.217*ice)*scrape+.37*rasp)
+  const grain=this.crust.step(v),edge=this.skate.step(n)
+  const crunch=grain*(.064*roll+.86*pace+.088*scrape+.143*snow+.26*this.hit+.25*churn+.13*spray)
+  const skitter=edge*(.019*roll*ice+.46*pace+(.10+.217*ice)*scrape+.37*rasp)
   let sound=bass+crunch+skitter+pattern*(.09*roll+.36*pace+.11*scrape+.09*this.hit+.33*rasp+.11*spray)
   if(this.textures){
    if(this.heard<1)this.heard=Math.min(1,this.heard+this.dt*3)
@@ -164,10 +177,20 @@ class Track{
    // The noise that is worked out only keeps the edge, which a phone needs.
    sound=sound*(1-.60*this.heard)+1.28*real*this.heard
   }
+  // The first loading of the tread is brief. Only the driven patch
+  // colours this release. Reuse the two broad noise bands, with more
+  // upper edge from studs on glass and a softer crunch on packed snow.
+  if(breakaway>.001){
+   const hard=(1-this.pack)*(.52+.48*this.stud)
+   sound+=breakaway*(1+.34*this.bias)*((.63-.38*hard)*grain+(.14+.72*hard)*edge)
+  }
   // A low ring under the studs on the lake. On gravel the individual
   // impacts in the arches stand out even before the recordings arrive.
-  if(this.lake>.001)sound+=this.lake*this.plate.step(n*(.11*roll+.24*scrape+.48*this.hard))
+  if(this.lake>.001)sound+=this.lake*this.plate.step(n*(.11*roll+.24*scrape+.48*this.hard)*(.55+.70*this.stud))
   if(this.gravel>.001)sound+=this.gravel*pattern*(.16*roll+.37*scrape+.24*churn)
+  // Studs tap on the hard surface, not through loose powder. Let the
+  // taps follow distance scrubbed even while the car hardly moves.
+  if(ice>.1)sound+=ice*(1-this.loose)*this.stud*(.042*roll+.19*churn)*pattern
   this.hit*=this.letGo
   return sound
  }
@@ -177,11 +200,12 @@ class Track{
   const slow=clip(ground*1.3)*(1-clip((ground-4.5)/8)),rolls=roll*(1-.45*scrape)
   gain[0]=soft*rolls*(.08+.70*quick)+.18*loose*roll
   gain[1]=(.30*soft+.55*loose)*slow*(1-.5*scrape)
-  gain[2]=ice*roll*(.14+.56*quick)*(1-.35*scrape)
+  gain[2]=ice*roll*(.14+.56*quick)*(1-.35*scrape)*(.16+1.15*this.stud)
   gain[3]=scrape*soft*(.20+1.05*quick)+.26*snow*loose*quick
   gain[4]=scrape*ice*(.24+.95*quick)
-  gain[5]=drive*(.16+.84*pack)*.42
-  gain[6]=drive*(1-pack)*.40
+  const spinLevel=drive*(1+.37*this.bias)
+  gain[5]=spinLevel*(.16+.84*pack)*.42
+  gain[6]=spinLevel*(1-pack)*.40
   pace[0]=(.74+.46*quick)*side;pace[1]=(.70+.055*Math.min(ground,9))*side;pace[2]=(.72+.62*quick)*side
   pace[3]=(.80+.38*quick)*side;pace[4]=(.82+.40*quick)*side
   const turning=clip(spun/12);pace[5]=(.74+.58*turning+.05*this.pulse)*side;pace[6]=(.80+.66*turning)*side
@@ -225,6 +249,8 @@ export class Road{
   this.relax=1-Math.exp(-18/rate)
   this.slow=1-Math.exp(-3.8/rate)
   this.release=Math.exp(-17/rate)
+  this.peelDecay=Math.exp(-25/rate)
+  this.peelAttack=1-Math.exp(-440/rate)
   this.tick=Math.exp(-122/rate)
   this.dt=1/rate
   this.gust=this.windMix=this.squall=this.speed=this.pan=0
@@ -239,7 +265,7 @@ export class Road{
   // What happened just now, for the sounds that Motor plays.
   this.news={pull:0,drop:0,gear:0,press:0,tick:0,tock:0,click:0,bump:0,bank:0}
   this.hand=this.hit=this.clutch=this.clack=this.brakeTick=this.bump=this.catch=0
-  this.spinPeak=0
+  this.spinPeak=this.peel=this.edge=this.seat=this.intensity=0
   this.left.resetSpin();this.right.resetSpin()
   this.left.previous=this.right.previous=0
   this.left.roll=this.right.roll=this.left.scrape=this.right.scrape=0
@@ -253,13 +279,28 @@ export class Road{
    if(!s.electric&&s.gear!==prev.gear){this.clutch=s.gear===-1||prev.gear===-1?.79:.61;news.gear=this.clutch}
    if(!s.electric&&s.hand!==prev.hand){this.hand=s.hand?1:.62;if(s.hand)news.pull=1;else news.drop=1}
    if(s.brake&&!prev.brake){this.brakeTick=.38;news.press=1}
-   // Match the haptic release and recovery thresholds. A short axle
-   // shudder on regaining grip varies with the peak excess tread speed.
-   if((s.hand&&!s.fwd)||s.brake||s.shifting||s.gear!==prev.gear||s.gear<0)this.spinPeak=0
-   else if(s.spin>2.1&&s.throttle>.35)this.spinPeak=Math.max(s.spin,this.spinPeak)
-   else if(this.spinPeak&&s.spin<=.9){
-    if(s.speed>1.6)this.catch=.37+.63*clip(this.spinPeak/8)
-    this.spinPeak=0
+   // Use actual driven tread overspeed, not a throttle edge. Partial
+   // gas on ice can break traction well before the full haptic pulse.
+   // Crossing the lower threshold rearms it. One cue per loss of grip.
+   if((s.hand&&!s.fwd)||s.brake||s.shifting||s.gear!==prev.gear||s.gear<0){
+    this.spinPeak=this.peel=this.catch=0
+   }else{
+    const crossing=(prev.spin<=.72&&s.spin>.72)||(prev.spin<=2.1&&s.spin>2.1)
+    if(!this.spinPeak&&crossing&&s.throttle>.025){
+     this.peel=1
+     this.spinPeak=s.spin
+    }
+    if(this.spinPeak){
+     const peak=this.spinPeak=Math.max(s.spin,this.spinPeak)
+     // A short soft take-up on a partial lift. On a long burnout
+     // recover at the haptic threshold. Avoid announcing a straight
+     // car when the driven axle is still sliding sideways.
+     if(s.spin<=(peak>2.1?.9:.38)){
+      const pull=peak>2.1?.37+.63*clip(peak/8):.52*clip((peak-.72)/1.38)
+      if(s.speed>1.6)this.catch=pull*(1-.64*clip(s.slide))
+      this.spinPeak=this.peel=0
+     }
+    }
    }
    if(s.flash!==prev.flash){this.clack=s.flash?.76:.44;if(s.flash)news.tick=1;else news.tock=1}
    if(s.high!==prev.high){this.clack=.94;news.click=1}
@@ -272,6 +313,7 @@ export class Road{
    if(wall-before>.10&&s.speed>2)news.bank=Math.max(news.bank,clip((wall-before)*2.2)*clip(s.speed/9))
   }
   if(s.impact>0)this.hit=Math.max(this.hit,clip(s.impact/8))
+  this.intensity=clip((this.spinPeak-.72)/1.38)**.52
   this.left.update(s);this.right.update(s)
   // Air passing the body follows ground speed, even when the rear tyres
   // spin in place. Most of the rush is there at 40 km/h, where the slides
@@ -291,7 +333,9 @@ export class Road{
   this.brakeTarget=s.brake&&!s.hand?clip(s.speed*.7)*clip(1.37-s.speed*.16):0
  }
  step(s,n,v,w,q){
-  const l=this.left.step(n,v),r=this.right.step(w,q)
+  this.peel*=this.peelDecay
+  this.edge+=this.peelAttack*(this.peel*this.intensity-this.edge)
+  const l=this.left.step(n,v,this.edge),r=this.right.step(w,q,this.edge)
   const a=this.relax
   this.pan+=a*(this.panTarget-this.pan)
   this.windMix+=a*(this.windTarget-this.windMix)
@@ -318,12 +362,18 @@ export class Road{
   this.gearAngle+=tau*this.dt*(this.speed*(this.reverse*68+19)+31)
   if(this.gearAngle>tau)this.gearAngle-=tau
   const whine=s.electric?0:Math.sin(this.gearAngle)*(.026*this.reverse+.004*clip(s.speed/11))*clip(this.speed*.38)
+  // No sample replaces this axle shake. Keep it even after the
+  // recordings load. Round its leading edge and include body noise
+  // above the bass roll-off of small speakers.
+  this.seat+=this.peelAttack*(this.catch-this.seat)
   const shift=this.clutch*.99
-  const bottom=this.thud.step(n)*(.4*s.plough+2.6*this.hit+shift+1.6*this.bump+1.4*this.catch)
-  const click=this.latch.step(v)*(.87*this.hand+.68*this.hit+.41*this.brakeTick+.23*this.catch*this.catch)
+  const hub=this.thud.step(n)
+  const bottom=hub*(.4*s.plough+2.6*this.hit+shift+1.6*this.bump)
+  const click=this.latch.step(v)*(.87*this.hand+.68*this.hit+.41*this.brakeTick)
   const relay=this.relay.step(n)*this.clack
+  const bite=this.seat*(1.34*hub+.33*glass)
   // Recorded clicks and thuds take over from these when they are there.
-  const real=this.air?.3:1,common=wind+hiss+grit+whine+bottom*real+(click+relay)*real*(this.air?.35:1)
+  const real=this.air?.3:1,common=wind+hiss+grit+whine+bite+bottom*real+(click+relay)*real*(this.air?.35:1)
   let airL=0,airR=0
   if(this.air&&this.windMix>.002){const g=this.windMix*(.24+.34*this.windMix),p=.78+.40*this.windMix;airL=g*this.air[0].step(p);airR=g*this.air[1].step(p*1.02)}
   const cross=l*.31+r*.31,side=(r+l+rush)*this.pan+.16*frame*(glass-.29*edge)
