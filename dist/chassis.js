@@ -563,7 +563,13 @@ export class Chassis{
   // only remove angular velocity, never request a heading or steer.
   const excess=max(0,abs(yaw)-.12-abs(slip)/(.36+.2*glide))
   const guard=max(closing*(2.9+1.4*glide),unwind*(7.5+2*glide))
-  const cushion=guard*excess*sign(yaw)
+  // Just past straight ahead a little lock left on the stick can turn
+  // a catch into a second skid as the driven tyres spin up. Only damp
+  // yaw opening the new angle. Fade out over the last 100 ms of the
+  // catch and free a deliberate turn above 16% of actual rack travel.
+  const rebound=this.unwinding>0&&yaw*slip>0?roadHold*clip(this.unwinding*6)*
+   clip(yaw*slip*500)*clip((.16-abs(this.steer))*10)*clip((.18-abs(slip))*8):0
+  const cushion=guard*excess*sign(yaw)+8*rebound*yaw
   let omega=yaw+dt*(moment/this.inertia+thrown+round+flung-cushion-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(1-this.tossed)*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature

@@ -56,9 +56,11 @@ for(const rate of [24000,44100,48000])for(const banks of [[],real.length?real:sa
   assert(rms(difference(strong.bite[i],high.bite[i]))>2*delta('bite'))
   assert(rms(difference(sideways.bite[i],broad.bite[i]))<.75*delta('bite'))
  }
- // The loaded left wheel is on glass, the right on packed snow.
- // Only that left contact changes its release texture with the studs.
- const l=rms(difference(a.first[0],soft.first[0])),r=rms(difference(a.first[1],soft.first[1]))
+ // Isolate breakaway from the continuous stud ticks on both axles.
+ // Only the left driven contact is on ice in this test.
+ const quiet=pass(rate,banks,'friction',1.35,0,false)
+ const onset=i=>rms(difference(difference(a.first[i],b.first[i]),difference(soft.first[i],quiet.first[i])))
+ const l=onset(0),r=onset(1)
  assert(l>.002&&l>2*r)
  if(rate===48000)console.log(banks.length?'recorded':'dry','onset and regrip RMS',
   ...['first','bite'].map(part=>rms(difference(a[part][0],b[part][0])).toFixed(4)))
@@ -87,3 +89,32 @@ assert(m.road.catch>0)
 m.set({spin:1.3})
 assert.equal(m.road.peel,1)
 console.log('PASS partial wheelspin on mixed grip, finite transient, rearm and cancellation')
+
+// A sustained slide must still reveal tyre choice after the release
+// transient has passed. Keep the two channels matched on equal grip.
+for(const banks of [[],real.length?real:samples]){
+ const rate=48000,unit=new Motor(rate,banks)
+ const listen=(m,data)=>{
+  m.set({speed:13,spin:5,grip:.12,throttle:.49,lakeL:1,lakeR:1,...data})
+  const frames=new Float32Array(rate/4)
+  for(let i=-rate/4;i<frames.length;i++){
+   m.road.step(m.controls,m.rand(),m.rand(),m.rand(),m.rand())
+   if(i>=0)frames[i]=m.road.l
+  }
+  return frames
+ }
+ const heard=tyre=>listen(new Motor(rate,banks),{tyre})
+ const soft=heard('friction'),studs=heard('studded'),ice=heard('ice')
+ assert(rms(difference(studs,soft))>.001)
+ assert(rms(difference(ice,studs))>.0005)
+ const {left,right}=unit.road
+ for(const sign of [1,-1,0]){
+  listen(unit,{driveGripL:.5-.4*sign,driveGripR:.5+.4*sign})
+  assert(Math.abs(left.bias-sign)<.001&&Math.abs(right.bias+sign)<.001)
+  if(banks.length&&sign){
+   const sum=t=>t.gain[5]+t.gain[6]
+   assert(sign===1?sum(left)>1.6*sum(right):sum(right)>1.6*sum(left))
+  }
+ }
+}
+console.log('PASS sustained spin, tyre tone and transfer of drive noise')

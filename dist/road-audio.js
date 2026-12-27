@@ -84,6 +84,7 @@ class Track{
  more(bank){this.asphalt=bank?['wet','squeal'].map((k,i)=>new Texture(bank,k,this.rate,this.side?.51+.07*i:.03*i)):null}
  resetSpin(){
   this.drive=this.pack=this.pulse=this.travel=0
+  this.bias=this.biasTarget=0
   this.gravel=this.lake=this.gravelTarget=this.lakeTarget=0
   this.spacing=this.side?.039:.044
  }
@@ -101,6 +102,12 @@ class Track{
   this.driveRate=locked?this.lock:this.spinAttack
   this.advance=spin*this.dt
   const driven=(right?s.driveGripR:s.driveGripL)??grip
+  // Both wheels share a simulated driveline speed. Weight the audible
+  // scrub towards the less grippy patch, without inventing independent
+  // wheel speeds. Freeze small variations around a straight run.
+  const across=(right?s.driveGripL:s.driveGripR)??driven
+  const spread=across-driven
+  this.biasTarget=Math.sign(spread)*clip((Math.abs(spread)-.055)*1.55)
   this.packTarget=clip(driven+.64*powder)
   const speed=s.speed
   const movement=clip(speed*.31+spin*.21)
@@ -135,6 +142,7 @@ class Track{
   // Their rate follows distance scrubbed across the surface, even when
   // the car itself is barely moving. No pitched tyre squeal.
   this.drive+=this.driveRate*(this.driveTarget-this.drive)
+  this.bias+=a*(this.biasTarget-this.bias)
   this.pack+=a*(this.packTarget-this.pack)
   this.travel+=this.advance
   this.pulse*=this.shed
@@ -143,7 +151,7 @@ class Track{
    this.spacing=.043+.011*n
    this.pulse=1+.39*v
   }
-  const churn=this.drive*(.69+.87*this.pulse)
+  const churn=this.drive*(.69+.87*this.pulse)*(1+.37*this.bias)
   const rasp=churn*(1-this.pack),spray=churn*this.pack
   const eventRate=(44*roll+98*scrape)*(ice+.29)+this.hit*175+390*rasp
   this.hard*=this.shed
@@ -174,12 +182,15 @@ class Track{
   // upper edge from studs on glass and a softer crunch on packed snow.
   if(breakaway>.001){
    const hard=(1-this.pack)*(.52+.48*this.stud)
-   sound+=breakaway*((.63-.38*hard)*grain+(.14+.72*hard)*edge)
+   sound+=breakaway*(1+.34*this.bias)*((.63-.38*hard)*grain+(.14+.72*hard)*edge)
   }
   // A low ring under the studs on the lake. On gravel the individual
   // impacts in the arches stand out even before the recordings arrive.
-  if(this.lake>.001)sound+=this.lake*this.plate.step(n*(.11*roll+.24*scrape+.48*this.hard))
+  if(this.lake>.001)sound+=this.lake*this.plate.step(n*(.11*roll+.24*scrape+.48*this.hard)*(.55+.70*this.stud))
   if(this.gravel>.001)sound+=this.gravel*pattern*(.16*roll+.37*scrape+.24*churn)
+  // Studs tap on the hard surface, not through loose powder. Let the
+  // taps follow distance scrubbed even while the car hardly moves.
+  if(ice>.1)sound+=ice*(1-this.loose)*this.stud*(.042*roll+.19*churn)*pattern
   this.hit*=this.letGo
   return sound
  }
@@ -189,11 +200,12 @@ class Track{
   const slow=clip(ground*1.3)*(1-clip((ground-4.5)/8)),rolls=roll*(1-.45*scrape)
   gain[0]=soft*rolls*(.08+.70*quick)+.18*loose*roll
   gain[1]=(.30*soft+.55*loose)*slow*(1-.5*scrape)
-  gain[2]=ice*roll*(.14+.56*quick)*(1-.35*scrape)
+  gain[2]=ice*roll*(.14+.56*quick)*(1-.35*scrape)*(.16+1.15*this.stud)
   gain[3]=scrape*soft*(.20+1.05*quick)+.26*snow*loose*quick
   gain[4]=scrape*ice*(.24+.95*quick)
-  gain[5]=drive*(.16+.84*pack)*.42
-  gain[6]=drive*(1-pack)*.40
+  const spinLevel=drive*(1+.37*this.bias)
+  gain[5]=spinLevel*(.16+.84*pack)*.42
+  gain[6]=spinLevel*(1-pack)*.40
   pace[0]=(.74+.46*quick)*side;pace[1]=(.70+.055*Math.min(ground,9))*side;pace[2]=(.72+.62*quick)*side
   pace[3]=(.80+.38*quick)*side;pace[4]=(.82+.40*quick)*side
   const turning=clip(spun/12);pace[5]=(.74+.58*turning+.05*this.pulse)*side;pace[6]=(.80+.66*turning)*side
