@@ -2,11 +2,21 @@ import * as T from './three.module.js'
 import {pass} from './film.js'
 import {airDepth,overlay} from './air.js'
 import {snowRadiance,cloudLight,crumbVertex,crumbFragment} from './snowlight.js'
-import {masts} from './site.js'
-import {atLake} from './bana.js'
+import {masts,site} from './site.js'
+import {atLake,skogen,atDepot} from './bana.js'
 
 const {min,max,cos,sin,sqrt,abs,hypot,exp}=Math
 const lerp=(x,y,t)=>x+(y-x)*t
+
+// Read the incoming snow, before the tyre compacts it. The grit belongs
+// only on a scraped gravel lane, never in the forest's icy patches or yards.
+// On Ämmern the same small particles are chips of ice, clear of the shore.
+export function throwsChips(plan,footing,x,z,metres){
+ if(atLake)return metres<.018&&plan.ice(x,z)>.65
+ if(!skogen||metres>=.024||footing.at(x,z)<.36||plan.paved(x,z)>-.48)return false
+ const k=Math.round((z-site.z0)*2)*plan.W+Math.round((x-site.x0)*2)
+ return plan.kind[k*4]>127
+}
 
 // Snow smoke and exhaust. The clouds come from a flow simulation, see
 // native/powder: two that billow and two that shoot out from the left, sixteen
@@ -37,7 +47,7 @@ export function makePowder({R,air,coarse,light,ground,loader}){
    varying vec4 tile,info,sun,lamps,beams,lampWay,beamWay,skyA,skyB,skyC;varying vec3 skyD,skyE,skyF,sunWay;
    vec2 cell(float n){return vec2(mod(n,8.),7.-floor(n/8.));}
    void main(){
-    float age=seconds-born.w,t=age/sent.w,soot=step(23.5,made.z),fire=step(15.5,made.z)*(1.-soot),vapour=step(7.5,made.z)*(1.-fire),kind=mod(made.z,8.),shoots=step(1.5,kind)*(1.-vapour),own=made.w;
+    float age=seconds-born.w,t=age/sent.w,soot=step(23.5,made.z),fire=step(15.5,made.z)*(1.-soot),vapour=step(7.5,made.z)*(1.-fire),kind=mod(made.z,${atDepot?'8.':'4.'}),shoots=step(1.5,kind)*(1.-vapour),own=made.w;
     if(age<0.||t<0.||t>=1.){gl_Position=vec4(0.,2.,0.,1.);return;}
     // The air slows it down, then the wind takes over.
     float k=mix(2.5,2.16,vapour)-.76*soot,e=(1.-exp(-k*age))/k;
@@ -84,7 +94,13 @@ export function makePowder({R,air,coarse,light,ground,loader}){
     // With the lamps of the car goes how crumbly the cloud is. Young snow smoke
     // is full of grains, later only the finest dust is left.
     // Below zero means that it is soot.
-    beams=vec4(carLight,soot>.5?-1.:(1.-vapour)*(1.-fire)*(1.-t)*(1.-t)*smoothstep(.05,.45,made.y));
+    beams=vec4(carLight,soot>.5?-1.:(1.-vapour)*(1.-fire)*(1.-t)*(1.-t)*smoothstep(.05,.45,made.y));${atDepot?'':`
+    // The thin veil at a hard contact keeps its material as it drifts.
+    if(made.z>=4.&&made.z<6.){
+     vec3 tint=${skogen?'vec3(.39,.30,.22)':'vec3(.77,.90,1.)'};
+     skyA.rgb*=tint;skyB.rgb*=tint;skyC.rgb*=tint;skyD*=tint;skyE*=tint;skyF*=tint;
+     sun.rgb*=tint;lamps.rgb*=tint;beams.rgb*=tint;
+    }`}
     // Where in the threads this spot lies, in metres, so that they are as fine
     // in a large cloud as in a small one. Jets draw them out along their way.
     // It rides along with three of the colours: fifteen is all a phone has to
@@ -135,8 +151,8 @@ export function makePowder({R,air,coarse,light,ground,loader}){
   const store=new T.InstancedInterleavedBuffer(new Float32Array(most*CLOUD),CLOUD,1).setUsage(T.DynamicDrawUsage),data=store.array,geo=new T.InstancedBufferGeometry()
   geo.index=quad.index;geo.setAttribute('position',quad.attributes.position)
   // Place and time of birth. Speed and length of life. Size, strength, picture
-  // (0 and 1 billow, 2 and 3 shoot, 8 more for vapour, 16 more for fire, 24 more
-  // for soot) and a number of its own.
+  // (0 and 1 billow, 2 and 3 shoot, 4 and 5 drift just above gravel or ice,
+  // 8 more for vapour, 16 more for fire, 24 more for soot) and a number of its own.
   for(const [i,name] of ['born','sent','made'].entries())geo.setAttribute(name,new T.InterleavedBufferAttribute(store,4,i*4))
   geo.instanceCount=most
   const batch=new T.Mesh(geo,material);batch.frustumCulled=false;batch.renderOrder=order;air.scene.add(batch)
@@ -180,7 +196,7 @@ export function makeMist(light){
  let head=0
  function spawn(steam,x,y,z,vx,vy,vz,lifetime,strength,span,kind=0){
   const p=pool[head++%count]
-  p.position.set(x,y,z);p.v.set(vx,vy,vz);p.life=p.total=lifetime;p.steam=steam;p.soot=steam&&kind>15;p.base=strength;p.size=span;p.angle=random()*6.28
+  p.position.set(x,y,z);p.v.set(vx,vy,vz);p.life=p.total=lifetime;p.steam=steam;p.soot=steam&&kind>15;p.chips=!steam&&(kind===4||kind===5);p.base=strength;p.size=span;p.angle=random()*6.28
  }
  function update(dt,x,z,sn,cs,brake){
   for(const p of pool){
@@ -193,7 +209,7 @@ export function makeMist(light){
    p.radius=p.size*(steam?.075+.82*t**.7:.15+1.0*sqrt(t))
    p.alpha=p.base*(1-t)**(steam?1.82:1.4)*min(1,.32+age*18)
    const fx=(r.x-x)*cs-(r.z-z)*sn,fz=(r.x-x)*sn+(r.z-z)*cs,warm=masts.some(([a,b])=>hypot(r.x-a,r.z-b)<13),tail=fz>2&&fz<4.2&&abs(fx)<1.64&&r.y<1.4
-   p.shade=p.soot?'#1b1916':tail&&brake?'#ff5a37':tail&&light.back.value?'#fffbd8':warm?'#ffd3a0':fz< -2&&abs(fx)<2.1?'#fff3c9':'#c6daed'
+   p.shade=p.soot?'#1b1916':tail&&brake?'#ff5a37':tail&&light.back.value?'#fffbd8':p.chips?(skogen?'#92816e':'#aed3e9'):warm?'#ffd3a0':fz< -2&&abs(fx)<2.1?'#fff3c9':'#c6daed'
   }
  }
  return {pool,spawn,update,clear(){for(const p of pool)p.life=0;head=0}}

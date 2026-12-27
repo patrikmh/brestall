@@ -98,7 +98,7 @@ import {surroundings} from './road-audio.js'
 import {badgeGeometry,makeMedallion} from './badges.js'
 import {makeSnowpack} from './winter.js'
 import {createFooting} from './footing.js'
-import {makePowder,makeMist,makeCrumbs} from './powder.js'
+import {makePowder,makeMist,makeCrumbs,throwsChips} from './powder.js'
 import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
@@ -1208,7 +1208,9 @@ function snow(x,z){
 // What the tyres have to hold on to there, see footing.js.
 const hold=(x,z)=>footing.hold(x,z,packed(x,z),lyingAt(x,z))
 // Compacted tyre ribbons and arcs left by traffic before the snowfall.
-const worn=canvas(2048,2048,(c,w,h)=>{
+// The forest and lake bake their own detail in these channels. Skip both
+// the 2048² canvas and its upload outside the depot.
+const worn=atDepot?canvas(2048,2048,(c,w,h)=>{
  c.fillStyle='#000';c.fillRect(0,0,w,h)
  c.scale(16,16);c.translate(64,64)
  const draw=(pts,al)=>{
@@ -1226,8 +1228,8 @@ const worn=canvas(2048,2048,(c,w,h)=>{
     c.strokeStyle='rgba(255,0,0,.21)';c.lineWidth=.2;c.beginPath();c.moveTo(X+s*.77,-64)
     c.bezierCurveTo(X+s*.77,-24,Y+s*.77,21,X+s*.77,64);c.stroke()}}
  previousTraffic(c)
-})
-worn.wrapS=worn.wrapT=T.RepeatWrapping;worn.anisotropy=4;worn.colorSpace=T.NoColorSpace
+}):null
+if(worn){worn.wrapS=worn.wrapT=T.RepeatWrapping;worn.anisotropy=4;worn.colorSpace=T.NoColorSpace}
 
 // Everything about the car that lights or shades its surroundings.
 const lampRig=makeLampRig()
@@ -1704,6 +1706,7 @@ function followSnow(dt){
    let dx=vx+omega*(b*k-a*j),dz=vz-omega*(a*k+b*j)
    const hubSpeed=hypot(dx,dz),denom=max(1,hubSpeed)
    let virgin=max(d,pack.sample(px+dx*ahead/denom,pz+dz*ahead/denom))
+   if(!atDepot)w.chips=throwsChips(plan,footing,px,pz,virgin)
    w.bank=cl((virgin-.207)*4.65,0,1)
    w.powder=cl((virgin-.034)*6.7,0,1)
    if(speed>.28){
@@ -2218,19 +2221,21 @@ const flying=film?makeGrains({above:foreground,light:lightField,most:isTouch?420
 const crumbs=film?makeCrumbs({scene,light:lightField,focal:foreground.uniforms.focal,most:isTouch?420:1200}):null
 // The processor moves its own crumbs one by one.
 const grains=film?0:isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
+const grainChip=grains&&!atDepot?new Uint8Array(grains):null
 let speck=0,breath=0,roofFlakes=0,roofMist=0
 // A computer has room for more snow smoke than a phone. The plain round clouds
 // of the processor have to be larger to hang together.
 const dust=isTouch?1:1.25,plump=film?1:1.35
 // A crumb leaves the tyre. Where and when it comes down is known at once, so
 // after this only the graphics card has to think about it.
-function fling(px,py,pz,ax,ay,az){
+function fling(px,py,pz,ax,ay,az,chip=false){
  if(!film){
-  const i=speck++%grains*3;grainPos[i]=px;grainPos[i+1]=py;grainPos[i+2]=pz;grainVel[i]=ax;grainVel[i+1]=ay;grainVel[i+2]=az;return
+  const i=speck++%grains*3;if(grainChip)grainChip[i/3]=chip
+  grainPos[i]=px;grainPos[i+1]=py;grainPos[i+2]=pz;grainVel[i]=ax;grainVel[i+1]=ay;grainVel[i+2]=az;return
  }
  const own=flying.own(),rest=landing(px,py,pz,ax,ay,az,own,climate.storm.value,above)
- flying.spawn(px,py,pz,ax,ay,az,rest.time)
- if(own>.93||own>.62&&own<.70)crumbs.drop(rest.x,rest.y,rest.z,time+rest.time)
+ flying.spawn(px,py,pz,ax,ay,az,rest.time,chip)
+ if(!chip&&(own>.93||own>.62&&own<.70))crumbs.drop(rest.x,rest.y,rest.z,time+rest.time)
 }
 // A ball of rolled snow is hit: a cloud, a shower of grains and a few jets the
 // way the car is going.
@@ -2258,21 +2263,29 @@ function powder(dt,sn,cs){
   // before the car gets moving. Clear ice throws fewer, finer grains.
   const thrown=spin*(.16+.49*surface)
   let force=min(1.52,depth*1.32+surface*((front?.043:.089)+drift*(front?.28:.65))+thrown+(front?.07:.17)*drift)
+  // A hard contact dislodges only a little material, mostly under slip.
+  // Sample each tyre separately when two wheels cut into a bank.
+  const chips=w.chips
+  if(chips)force=min(force,(skogen?.04:.023)*fast+.16*drift+.14*spin)
   if(force<.025)continue
   let ejection=(fast+.39*heavy+.46*spin)*(.24+force)
   // Incoming loose snow goes over the shoulders of the tyres. A sliding
   // axle throws most of the powder toward the outside of its track.
   let slide=(vx*cs-vz*sn+omega*w.z)
   let amount=force*min(1.37,fast+.38*heavy+.85*spin)
+  if(chips)amount*=skogen?.33:.54
   w.specks+=dt*amount*(isTouch?1500:2700)
   // A cloud for every half metre makes the trail hang together at speed.
-  w.air+=dt*(film?(min(front?30:50,amount*(front?34:54)*(1-.42*spin))+speed*(front?.7:1.7)*min(1,force*7))*dust:amount*(front?55:74)*(1-.26*spin))
-  w.jet=(w.jet||0)+dt*min(1.2,amount*1.5)*(front?9:28)*dust
+  if(chips)w.air+=dt*amount*(front?25:42)*dust
+  else{
+   w.air+=dt*(film?(min(front?30:50,amount*(front?34:54)*(1-.42*spin))+speed*(front?.7:1.7)*min(1,force*7))*dust:amount*(front?55:74)*(1-.26*spin))
+   w.jet=(w.jet||0)+dt*min(1.2,amount*1.5)*(front?9:28)*dust
+  }
   const jet=spin*min(12,chassis.spin)
   // The driven front tyres throw snow along their steering angle.
   const lateralJet=front?jet*sin(w.pivot.rotation.y)*(reverse?-1:1):0
   // The clouds count their height from the ground, the grains from the ice.
-  let base=.073+w.sink+depth*.097,up=hill(w.px,w.pz)
+  let base=chips?.038+w.sink:.073+w.sink+depth*.097,up=hill(w.px,w.pz)
   while(w.specks>=1){
    w.specks--
    let scatter=rnd(),off=(rnd()-.5)*.24
@@ -2283,8 +2296,10 @@ function powder(dt,sn,cs){
    let sideKick=side*(.91+(1.97+3.1*depth+drift*1.4+3.3*bow)*rnd())-slide*.57
    let back=(reverse?-1:1)*((.18+rnd()*.67)*speed+jet*(.58+.49*scatter))-bow*4.2
    sideKick+=side*spin*(.72+1.34*scatter)+lateralJet*(.58+.49*scatter)
-   fling(w.px+sn*off+cs*side*(.08+rnd()*.073),base+up+rnd()*.16,w.pz+cs*off-sn*side*(.08+rnd()*.073),
-    sn*back+cs*sideKick+vx*.49,.46+(1.07+2.24*ejection+1.26*depth+drift*.85+bow*2+spin*(.7+surface))*scatter**(clump?1.18:1.75),cs*back-sn*sideKick+vz*.49)
+   const lift=chips?.18+(.65+ejection+.33*drift+.39*spin)*scatter*scatter:
+    .46+(1.07+2.24*ejection+1.26*depth+drift*.85+bow*2+spin*(.7+surface))*scatter**(clump?1.18:1.75)
+   fling(w.px+sn*off+cs*side*(.08+rnd()*.073),base+up+rnd()*(chips?.052:.16),w.pz+cs*off-sn*side*(.08+rnd()*.073),
+    sn*back+cs*sideKick+vx*.49,lift,cs*back-sn*sideKick+vz*.49,chips)
   }
   // Sheets of snow straight from the tyre.
   while(w.jet>=1){
@@ -2299,6 +2314,14 @@ function powder(dt,sn,cs){
    let kick=side*(.82+rnd()*1.78+depth*(1.06+3.67*rnd())+drift*1.31+wall*1.2)-slide*.49
    let back=(reverse?-1:1)*((.12+rnd()*.41)*speed+jet*.64)-wall*(front?2:0)
    kick+=side*spin*.96+lateralJet*.64
+   if(chips){
+    // Damp grit settles at once. The finer spray off the ice hangs a
+    // fraction longer, always below the snow fan from an adjacent bank.
+    mist.spawn(false,w.px+cs*side*.17,base+.04,w.pz-sn*side*.17,
+     sn*back+cs*kick+vx*.38,.15+.46*rnd(),cs*back-sn*kick+vz*.38,
+     (skogen?.28:.41)+.21*rnd(),(.088+.43*force)*(front?.68:1),(.48+.42*rnd())*plump,4+(rnd()<.5))
+    continue
+   }
    mist.spawn(false,w.px+cs*side*.17,base+.04,w.pz-sn*side*.17,
     sn*back+cs*kick+vx*.38,.25+(film?.72:1)*(.84+depth*3.1+spin*1.22+wall*1.44)*rnd(),cs*back-sn*kick+vz*.38,
     (film?.82:1.05)+depth*.6+rnd()*.7-.15*spin,min(1,.12+.95*force)*(.62+.55*rnd())*(front?.72:1),(1.15+depth*1.2-.2*spin)*(.65+.8*rnd())*plump)
@@ -2885,9 +2908,15 @@ for(let puff of mist.pool)if(puff.life>0){
  spot(p.x,p.y,p.z,puff.radius*.5,puff.shade||'#d7e1ef',puff.steam)}
 {
  c.globalAlpha=.78;c.fillStyle='#e2edfa'
+ let prevChip=0
  for(let i=0;i<grainPos.length;i+=6)if(grainPos[i+1]>0){
   let [u,v,q]=proj(temp.fromArray(grainPos,i).applyMatrix4(mat))
-  if(q>0&&q<1&&u>=0&&u<W&&v>=0&&v<H&&q>depth[(v|0)*W+(u|0)])c.fillRect(u,v,1.7,1.7)
+  if(q>0&&q<1&&u>=0&&u<W&&v>=0&&v<H&&q>depth[(v|0)*W+(u|0)]){
+   const chip=grainChip&&grainChip[i/3]
+   if(grainChip&&chip!==prevChip){prevChip=chip;c.fillStyle=chip?(skogen?'#897965':'#bde0f7'):'#e2edfa'}
+   const size=chip?(skogen?1.35:1.05):1.7
+   c.fillRect(u,v,size,size)
+  }
  }
 }
 c.globalAlpha=1;c.fillStyle=climate.day.value>.1?'rgba(234,245,255,'+(.25*climate.day.value)+')':'rgba(0,7,24,'+(.42*climate.night.value)+')';c.fillRect(0,0,W,H);c.fillStyle='#fffd'

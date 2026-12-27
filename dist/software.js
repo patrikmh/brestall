@@ -79,16 +79,36 @@ function aggregate(tex){
   }
  }
 }
+// The depot photo includes boot prints. Stretching those across a drift
+// produces metre-long soles. Keep only the fine grain and form a seamless
+// wind crust at two scales in the same red channel, once at load time.
+function windCrust(){
+ let seed=9107
+ const field=Float32Array.from({length:128*128},()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)-.5)
+ function gust(x,z,mask){
+  const i=x|0,j=z|0,a=(j&mask)*128,b=((j+1)&mask)*128,l=i&mask,r=(i+1)&mask
+  const u=x-i,v=z-j,f=u*u*(3-2*u),t=v*v*(3-2*v)
+  return mix(mix(field[a+l],field[a+r],f),mix(field[b+l],field[b+r],f),t)
+ }
+ return (j,grain)=>{
+  const x=j&1023,z=j>>10
+  const chop=gust(x/8+43,z/8+71,127)
+  const drift=gust(1+x/32+.48*chop,1+z/32+.28*chop,31)
+  const rim=max(0,1-abs(drift+.22*chop)*8)
+  return 181+drift*38+chop*16+rim*12+max(-23,min(23,grain-185))*.52
+ }
+}
 export function packMaps(pixels){
  const tex=new Uint32Array(1024*1024)
  const {snow,road,ice}=pixels
+ const wind=atDepot?null:windCrust()
  for(let j=0;j<tex.length;j++){
   const i=j*4
   // Pack a second grain frequency into the unused high byte. It remains
   // attached to the world when the car rotates or slides.
   const k=4*((j*5+(j>>10)*159)&1048575)
   const crust=min(255,max(0,128+(road[k+1]-103)*1.32+(snow[k]-185)*1.12))
-  tex[j]=snow[i]|road[i]<<8|ice[i+1]<<16|crust<<24
+  tex[j]=(wind?wind(j,snow[k]):snow[i])|road[i]<<8|ice[i+1]<<16|crust<<24
  }
  if(skogen)aggregate(tex)
  pixels.snow=pixels.road=pixels.ice=null
@@ -160,8 +180,10 @@ export function softwareFloor(){
       s=1-sat((.075-de)*19)*max(sweep,rut)*sat((109-abs(side-128))*.05)
       warm=dry*(1-s)*(.55+.45*rut)
      }else if(de<.34){
-      // Grit thrown sideways stains only the foot of the ploughed bank.
-      warm=sat((de-.075)*20)*sat((.34-de)*5)*sat((abs((spot>>>24)-128)-48)/20)*(.26+noise*.047)
+      // Stain the foot of the bank. Fade before the outer edge of the
+      // road chart, or the grit ends in visible half-metre steps.
+      const offset=abs((spot>>>24)-128)/32
+      warm=sat((de-.075)*20)*sat((.34-de)*5)*sat((1.1-abs(offset-2.4))*1.6)*(.26+noise*.047)
      }
     }else if(de<1/24&&(spot&65536)){
      if(atLake)s=de*24

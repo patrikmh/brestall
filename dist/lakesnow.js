@@ -16,9 +16,15 @@ export function ploughBank(d,load,roll,block,crumb,ice=false,wind=0){
  const t=d-crest+.12*(clod-.5),face=ease((t+.98)/.87)
  const tail=1-ease((t+.16)/(1.46+.33*push+(ice?.38+.36*wind:0)))
  const height=.169+.14*load+.15*push+.10*clod+.115*(crumb-.5)+(ice?.067:0)
- const back=1-abs(t-1.08-.32*(block-.5))/.72
- const spill=1-abs(t+.93+.2*(crumb-.5))/.5
- return max(height*face*tail,(.11+.18*clod+.08*push)*ease(back),(.027+.11*clod)*ease(spill)*ease((d+1.3)/.45))
+ // Chunks break loose at intervals, exposing a steeper face with a
+ // broader fan of debris below it. Keep the last of it inside the apron.
+ const split=ease((crumb+.42*(block-.5)-.50)/.22)
+ const ledge=1-abs(t+.36+.14*(roll-.5))/.34
+ const back=1-abs(t-1.08-.32*(block-.5))/(.65+.19*push)
+ const spill=1-abs(t+.93+.33*(crumb-.5))/(.36+.18*split)
+ return max(height*face*tail+split*(.09*ease(ledge)-.029*ease(back)),
+  (.10+.18*clod+.09*push)*ease(back),
+  (.019+.076*clod+.098*split)*ease(spill)*ease((d+1.3)/.45))
 }
 
 export function lakeSnow({depth,plan,noise,seedNoise,roundDepth,W,H,X0,Z0}){

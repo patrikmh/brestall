@@ -1,6 +1,7 @@
 // Imported after each suite has selected a map. Reuse its road survey and
 // check the same surfaces in the mesh, the snow physics and the CPU renderer.
 import assert from 'node:assert/strict'
+import {checkTyreSpray} from './tyreSpray.mjs'
 import {track as name,skogen,atDepot} from '../dist/bana.js'
 import {site,lines,zones} from '../dist/site.js'
 import {makeSnowpack} from '../dist/winter.js'
@@ -11,6 +12,7 @@ import {siteChart,softwareFloor,span,packMaps} from '../dist/software.js'
 
 export function checkSurfaces(plan){
  checkMaterials()
+ checkTyreSpray(plan)
  if(!atDepot){
   checkBanks(plan)
   checkSoftware()
@@ -29,9 +31,9 @@ function checkMaterials(){
    }}
   const shade=carShade({R,coarse,climate:{}})
   const photos={snow:{image:{width:1024,height:1024}},asphalt:{},iceNormal:{}},noise={}
-  const maps=mixSurfaces(R,photos,{image:{width:2048,height:2048}},noise,coarse)
+  const maps=mixSurfaces(R,photos,atDepot?{image:{width:2048,height:2048}}:null,noise,coarse)
   assert.deepEqual(passes,[[0,photos.asphalt],[1,photos.iceNormal],[2,noise]])
-  assert.equal(maps.traffic.image.width,name==='skogen'&&coarse?1024:2048)
+  assert.equal(maps.traffic.image.width,!atDepot&&coarse?1024:2048)
   const material=snowfield({coarse,light:{},yard:{map:{},sunMap:{}},textures:{},plan:{},tracks:{},grid:80,shade})
   const names=new Set()
   for(const [,list] of material.fragmentShader.matchAll(/uniform\s+(?:(?:lowp|mediump|highp)\s+)?sampler\w+\s+([^;]+);/g)){
@@ -111,8 +113,8 @@ function checkBanks(plan){
 }
 
 function checkSoftware(){
- // A straight, level stretch. Hold texture brightness constant except for
- // the faceted stone baked by the software renderer.
+ // A straight, level stretch. Hold source brightness constant to isolate
+ // the faceted stones and wind crust baked by the software renderer.
  const n=skogen?2:1,W=site.w*n,H=site.h*n,N=W*H
  const plan={W,H,ground:new Float32Array(N),across:new Float32Array(N),along:new Float32Array(N),
   shore:skogen?null:new Float32Array(N).fill(10),kind:new Uint8Array(N*4)}
@@ -126,6 +128,15 @@ function checkSoftware(){
  const flat=c=>new Uint8Array(1024*1024*4).fill(c)
  const terrain=packMaps({snow:flat(185),road:flat(100),ice:flat(89)})
  if(skogen)assert(terrain.some(p=>(p>>>24)!==(terrain[0]>>>24)))
+ // Compare the wrap at both edges with the variation across a wind ripple.
+ const snow=i=>terrain[i]&255
+ let seam=0,ripple=0
+ for(let i=0;i<1024;i++){
+  const j=i*1024
+  seam+=Math.abs(snow(j)-snow(j+1023))+Math.abs(snow(i)-snow(i+1023*1024))
+  ripple+=Math.abs(snow(j)-snow(j+32))+Math.abs(snow(i)-snow(i+32*1024))
+ }
+ assert(ripple>2048*4&&seam<ripple*.2,'wind crust is textured and wraps smoothly')
  const w=160,h=12,mid=w*h/2+w/2,eye={x:0,y:3,z:4}
  const e=[1,0,0,0,0,.8,-.6,0,0,.6,.8,0,0,0,0,1]
  const draw=(chart,lane=0,count=1)=>{

@@ -64,11 +64,11 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## Grus och snö i Trollskogen och på Ämmern
 
-**Trollskogen.** Prova Skuggebo i dagsljus. I hjulspåren ligger mörkt, fuktigt fingrus. Större stenar samlas längs kanterna. Mellan spåren finns en sträng av snö som däcken kan platta till. I skymningen syns gruset i bakljusens sken.
+**Trollskogen.** Prova Skuggebo i dagsljus. I hjulspåren ligger mörkt, fuktigt fingrus. Större stenar samlas längs kanterna. Mellan spåren ligger en sträng av snö. Prova att lägga ett hjul på den och ett på gruset. På hårt grus kastar hjulet ut små stenar längs marken. På snö reser sig en högre plym.
 
-**Ämmern.** Snön blåser i stråk tvärs över körbanan. Där isen ligger bar syns repor efter plogen och frost kring sprickorna. På läsidan av vallarna sträcker sig snön längre ut över isen.
+**Ämmern.** Snön blåser i stråk tvärs över körbanan. Där isen ligger bar syns repor efter plogen, luftbubblor och frost kring sprickorna. Vrid kameran för att se hur sprickans undre kant förskjuts. På blankis syns hjulspåren bäst som matta stråk i speglingarna. På läsidan av vallarna lyfter vinden lössnö från krönet.
 
-På båda banorna har vallarna en brant plogkant och en lägre rygg bakom krönet. Kör ett hjul över kanten och vänd tillbaka för att se var snön har tryckts ihop.
+På båda banorna har vallarna en brant plogkant, skikt av hårt packad snö och en lägre rygg bakom krönet. Kör ett hjul över kanten och vänd tillbaka för att se var snön har tryckts ihop.
 
 ## Ämmern i version 56
 
