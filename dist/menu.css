@@ -80,7 +80,7 @@ body:has(#panel.wide):has(#glass:not([hidden])) #menu header{opacity:0}
 #cars button:hover,#finish:hover,#contests:hover{background:#1a2942d9;color:#fff}
 #tune{display:flex;background:#0b1526b8;border:1px solid var(--line);overflow:hidden}
 #tune button{padding:0 clamp(12px,1.15vw,22px);font-size:clamp(15px,1.12vw,20px);color:#dfe8f6}
-#tune button span{display:block}
+#tune button span{display:block;white-space:nowrap}
 #tune button[aria-pressed=true]{background:#f3f6fb;color:#0c1626}
 #tune button:not([aria-pressed=true]):hover{background:#1a2942;color:#fff}
 #finish{padding:0 clamp(12px,1.1vw,22px);background:#0b1526b8;border:1px solid var(--line);font-size:clamp(15px,1.12vw,20px);white-space:nowrap}
@@ -127,17 +127,17 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
 }
 @media(max-width:760px) and (min-aspect-ratio:1/1){
  #finish #paintName{display:none}#tune button{padding-inline:10px}#go{min-width:140px}
- /* The 240 has a tune more than the others. */
- #setup:has([data-trim="3"]:not([hidden])) #tune button{padding-inline:6px}
+ /* Make room for the four 240 tunes and the longer Model Y names. */
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]) #tune button{padding-inline:6px}
 }
 /* The smallest ones, and a browser that keeps its bars. */
 @media(max-width:660px) and (min-aspect-ratio:1/1){
  #menu h1{width:26vw}#card{width:212px}#sky i{display:none}
  #cars button{width:38px}#tune button{padding-inline:8px;font-size:14px}#finish{padding:0 10px}
  #go{min-width:0;font-size:28px}#contests{padding:0 12px}
- #setup:has([data-trim="3"]:not([hidden])){gap:6px}
- #setup:has([data-trim="3"]:not([hidden])) #cars button{width:34px}
- #setup:has([data-trim="3"]:not([hidden])) #tune button{padding-inline:4px;font-size:13px}
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]){gap:6px}
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]) #cars button{width:34px}
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]) #tune button{padding-inline:4px;font-size:13px}
 }
 /* Shift the tyre shortcut beside the tracks, clear of the weather button. */
 @media(max-height:350px) and (min-aspect-ratio:1/1),(max-width:740px) and (min-aspect-ratio:1/1){
@@ -165,13 +165,13 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
  #cars button{width:42px}
  #tune{flex:1}#tune button{flex:1;padding:0 4px;font-size:15px}
  #finish{padding:0 11px}#paintName{display:none}
- /* Four tunes get a row of their own, above the arrows, which stay put. */
- #setup:has([data-trim="3"]:not([hidden])){height:auto;flex-wrap:wrap}
- #setup:has([data-trim="3"]:not([hidden])) #tune{order:-1;flex:1 0 100%}
- #setup:has([data-trim="3"]:not([hidden]))>*{height:46px}
- #setup:has([data-trim="3"]:not([hidden])) #finish{flex:1}
- #setup:has([data-trim="3"]:not([hidden])) #paintName{display:inline}
- #setup:has([data-trim="3"]:not([hidden])) #finish>span{justify-content:center}
+ /* Long rows of choices get a row of their own, above the arrows, which stay put. */
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]){height:auto;flex-wrap:wrap}
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]) #tune{order:-1;flex:1 0 100%}
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"])>*{height:46px}
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]) #finish{flex:1}
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]) #paintName{display:inline}
+ #setup:has([data-trim="3"]:not([hidden]),[data-electric="true"]) #finish>span{justify-content:center}
  #start{grid-template-columns:auto 1fr;justify-items:stretch;align-items:stretch;margin-inline:.45em}
  #go{min-width:0;font-size:36px}#contests{height:auto;padding:0 12px}#contests>span{display:grid;justify-items:start;gap:6px}
 }

@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {updatePrefix} from './yardkit.js'
 import {CAST} from './yardlight.js'
 import {skogen} from './bana.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
@@ -83,6 +84,37 @@ export function treeArt(big){
  }
  c.restore()
  return art
+}
+
+// Keep the cards in front-to-back order without sorting the entire
+// forest on every camera move. Each radial bin contains a short list
+// in exact distance order. The bins never quantise a tree's distance.
+export function treeOrder(trees,limit=Infinity){
+ const bins=4096,head=new Int32Array(bins),next=new Int32Array(trees.length)
+ const ranked=new Array(trees.length),cut=limit*limit
+ let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
+ for(const t of trees){
+  x0=min(x0,t.x);x1=max(x1,t.x);z0=min(z0,t.z);z1=max(z1,t.z)
+ }
+ return (x,z)=>{
+  head.fill(-1)
+  const radius=min(limit,hypot(max(abs(x-x0),abs(x-x1)),max(abs(z-z0),abs(z-z1))))
+  const scale=(bins-1)/max(1,radius)
+  for(let i=trees.length-1;i>=0;i--){
+   const t=trees[i],dx=t.x-x,dz=t.z-z,d2=dx*dx+dz*dz
+   if(d2>cut)continue
+   const d=t.d=sqrt(d2),bucket=min(bins-1,floor(d*scale))
+   let j=head[bucket],prev=-1
+   while(j>=0&&trees[j].d<d){prev=j;j=next[j]}
+   next[i]=j
+   if(prev<0)head[bucket]=i
+   else next[prev]=i
+  }
+  let n=0
+  for(let i=0;i<bins;i++)for(let j=head[i];j>=0;j=next[j])ranked[n++]=trees[j]
+  ranked.length=n
+  return ranked
+ }
 }
 
 export function forest({R,scene,uniforms,trees,at,coarse}){
@@ -379,6 +411,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   g.setAttribute('instInfo',new T.InstancedBufferAttribute(d,4).setUsage(T.DynamicDrawUsage));m.count=0;m.frustumCulled=false;m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m);return {m,d}
  })
  const M=new T.Matrix4,Q=new T.Quaternion,P=new T.Vector3,S=new T.Vector3,Y=new T.Vector3(0,1,0)
+ const ranked=treeOrder(all,skogen?(coarse?190:260):Infinity)
  let ox=1e9,oz=1e9,stale=false
  // Nearest first: the closest ones are built from branches as far as there is
  // room for them, and the pictures behind are hidden before they are shaded.
@@ -386,20 +419,16 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   const {x,z}=cam.position;if(!stale&&hypot(x-ox,z-oz)<1.2)return
   stale=false
   ox=x;oz=z
-  for(const t of all)t.d=hypot(t.x-x,t.z-z)
-  all.sort((a,b)=>a.d-b.d)
   for(const c of crew)c.m.count=0
   let n=0
-  for(const t of all){
-   // Nobody sees far in a closed forest.
-   if(skogen&&t.d>(coarse?190:260))break
+  for(const t of ranked(x,z)){
    const {m,d}=crew[t.kind]
-   if(t.d<t.near&&m.count<m.instanceMatrix.count){d.set([t.lamp,t.turn,0,0],m.count*4);Q.setFromAxisAngle(Y,t.turn);if(t.lean)Q.premultiply(t.lean);m.setMatrixAt(m.count++,M.compose(P.set(t.x,t.y,t.z),Q,S.setScalar(t.h)))}
+   if(t.d<t.near&&m.count<m.instanceMatrix.count){d[m.count*4]=t.lamp;d[m.count*4+1]=t.turn;Q.setFromAxisAngle(Y,t.turn);if(t.lean)Q.premultiply(t.lean);m.setMatrixAt(m.count++,M.compose(P.set(t.x,t.y,t.z),Q,S.setScalar(t.h)))}
    // The pictures stand upright, so one that has fallen is left out.
    else if(!t.down){spot[n*4]=t.x;spot[n*4+1]=t.y;spot[n*4+2]=t.z;spot[n*4+3]=t.h;info[n*4]=t.lamp;info[n*4+1]=t.kind;info[n*4+2]=t.flip;info[n*4+3]=t.size;n++}
   }
-  for(const {m} of crew){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.instInfo.needsUpdate=true}
-  flat.instanceCount=n;spots.needsUpdate=infos.needsUpdate=true
+  for(const {m} of crew){m.visible=m.count>0;updatePrefix(m.instanceMatrix,m.count);updatePrefix(m.geometry.attributes.instInfo,m.count)}
+  flat.instanceCount=n;updatePrefix(spots,n);updatePrefix(infos,n)
  }
  // Whole stands of trees, one behind the other up the hills. All of them share
  // two long pictures that join up with themselves at the ends.

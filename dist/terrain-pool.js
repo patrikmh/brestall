@@ -5,9 +5,10 @@ import {track,atLake} from './bana.js'
 // Each frame uses the same camera and compressed snow as the foreground.
 export function terrainPool(){
  const cores=globalThis.navigator?.hardwareConcurrency??2
- // The module that the threads run is made for the size of the depot.
- if(atLake||typeof Worker==='undefined'||cores<3)return null
- const count=cores>=6?3:2
+ // Each worker owns a strip of the same view. All tracks use the pool.
+ if(typeof Worker==='undefined'||cores<3)return null
+ // Limit the copies of the large lake map on small devices.
+ const count=cores>=6&&(!atLake||(globalThis.navigator?.deviceMemory??4)>=4)?3:2
  const crew=[],rows=[]
  let ready=0,waiting=0,finish,timer,failed=false,patch=null,revision=-1
  function settle(result){
@@ -26,7 +27,7 @@ export function terrainPool(){
   try{
    revision=texture.version
    for(let lane=0;lane<count;lane++){
-    const worker=new Worker(new URL('./terrain-thread.js?v=57&bana='+track,import.meta.url),{type:'module'})
+    const worker=new Worker(new URL('./terrain-thread.js?v=61&bana='+track,import.meta.url),{type:'module'})
     crew.push(worker)
     worker.onerror=worker.onmessageerror=fail
     worker.onmessage=({data})=>{

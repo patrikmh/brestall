@@ -1,4 +1,4 @@
-import {paint,paints as P} from './yardkit.js'
+import {paint,paints as P,lettering} from './yardkit.js'
 
 // Local interpretations of the shop signs. All artwork is drawn once on the
 // yard's print sheet. Reuse the same painters for different sizes and faces.
@@ -83,6 +83,17 @@ export function furnitureFront(g,w,d,south){
   f.box(x,1.85,.055,.17,2.85,.13,frame)
   f.bar([x,2.61,.12],[x,3.28,1.45],.04,frame)
  }
+ // Stagger the pendant lamps in the two shop windows.
+ const display=face.at(south?-6.6:6.6,0,.26)
+ for(let j=-1;j<=1;j++){
+  const u=j*.82,h=1.94+(j+1)*.28
+  display.box(u,(h+3.26)/2,0,.024,3.26-h,.024,charcoal,{r:0})
+  display.cyl(u,h,0,.31,.327,south?bronze:P.red,{r2:.086,n:9})
+  display.cyl(u,h-.165,0,.28,.036,P.warm,{n:9})
+ }
+ const banner=face.at(south?6.6:-6.6,0,.175)
+ banner.print(0,1.97,0,3.52,1.26,320,lettering(south?'BELYSNING':'VINTERREA','#fff3cd',south?'#17342d':'#ab171b',{size:.62,rim:.029}),{glow:.55})
+ for(const a of [-1,1])banner.box(a*1.52,2.95,0,.02,.69,.02,P.dull,{r:0})
  // The inner bay has a pair of glazed doors instead of a display sill.
  const entrance=south?2.2:-2.2
  const door=face.at(entrance,0,.1)
@@ -112,6 +123,11 @@ export function travFront(g,w,d){
  door.box(0,2.55,.67,2.64,.18,1.4,charcoal)
  door.cap(0,2.64,.67,2.68,1.44,.2,{cell:.36})
  door.box(0,2.45,.99,.75,.035,.16,P.lamp)
+ const entry=g.at(w,0,-18,Math.PI/2)
+ entry.print(0,2.93,.117,6.32,.81,384,lettering('STALL  •  SPORT  •  FRITID','#e5c082','#142435'),{glow:.43})
+ const shoe=door.at(0,3.36,.174)
+ shoe.tube(Array.from({length:11},(_,i)=>{const a=(i-5)*.424;return [.46*Math.sin(a),-.46*Math.cos(a),0]}),.082,bronze,{step:1,n:6})
+ for(const s of [-1,1])shoe.box(s*.392,.281,0,.24,.093,.173,bronze,{r:.017})
  const f=door.at(0,0,0).fine()
  for(const x of [-.9,.9])f.bar([x,1.84,.045],[x,2.51,1.06],.043,P.white)
  f.box(0,1.55,.204,.044,1.07,.04,charcoal)
@@ -130,6 +146,20 @@ export function showroomFront(face,direction){
  const end=19.6*direction
  face.sheet([[[end,.15,.19],[end-3.1*direction,.15,.19]],[[end,4.08,.19],[end-.02*direction,4.08,.19]]],showroomMetal,{flip:direction>0})
  face.bar([end-3.1*direction,.15,.2],[end,4.08,.2],.062,P.steel)
+ // Winter wheels with five-spoke rims in the display stand.
+ const rack=face.at(-direction*9.68,0,.382)
+ rack.box(0,.39,0,2.56,.155,.38,charcoal,{r:0})
+ for(const u of [-.78,0,.78]){
+  rack.cyl(u,.812,0,.361,.235,P.rubber,{rx:Math.PI/2,n:16})
+  rack.cyl(u,.812,.126,.241,.021,P.steel,{rx:Math.PI/2,n:14})
+  rack.cyl(u,.812,.142,.206,.014,P.iron,{rx:Math.PI/2,n:12})
+  for(let i=0;i<5;i++){
+   const a=i*Math.PI*.4
+   rack.quad(u-.095*Math.sin(a),.812+.095*Math.cos(a),.158,.065,.247,P.zinc,{rz:a})
+  }
+ }
+ rack.print(0,1.58,-.16,2.59,.48,256,lettering('VINTERHJUL','#fff','#174368'),{glow:.57})
+ face.print(direction*6.86,2.82,.21,2.51,.64,256,lettering('PROVKÖR','#212732','#ffcb2b'),{glow:.53})
  // Paired showroom doors, brush seals and brushed steel pulls.
  const door=face.at(0,0,.14)
  for(const i of [-1,1]){

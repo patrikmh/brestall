@@ -53,7 +53,7 @@ const test=(model,trim,foot,kind,hz=120)=>{
  if(kind==='launch'){
   assert(launch>0&&launch<17,model)
   assert.equal(shifts===0,!!car.engine.electric)
-  if(foot===1)assert(spin>.25,model)
+  if(foot===1)assert(car.awd?spin>.05&&spin<.95:spin>.25,model)
  }
  if(flick)assert(peak>.07&&Math.abs(car.slip)<.08,`${model} t${trim} peak ${peak} final ${car.slip}`)
  if(back)assert(u<-1)
@@ -94,7 +94,7 @@ for(const id of winterOrder){
  assert.equal(spec.width,body.tyre)
  assert(spec.rolling<body.rolling&&spec.rolling>.94*body.rolling)
  assert.equal(spec.gears.length,ratios+1)
- assert.deepEqual(trimsOf(id),id===2026?[0]:[0,1,2])
+ assert.deepEqual(trimsOf(id),[0,1,2])
  const full=rpm=>crankTorque(spec,rpm,1,0,0)
  close(full(e.at),nm);close(full(e.powerAt)*Math.PI*e.powerAt/30000,kW)
  for(let rpm=e.idle;rpm<=e.limit;rpm+=20){
@@ -110,10 +110,11 @@ for(const id of winterOrder){
   assert.equal(sound.cylinders,cyl);close(sound.litre*1000,cc,4)
   const chassis=new Chassis(id,body)
   chassis.reset(trim)
-  assert(chassis.contacts.every(t=>t.driven!==t.front))
+  const drive=specification(id,trim)
+  assert(chassis.contacts.every(t=>t.driven===(!t.front||!!drive.awd)))
   for(let i=0;i<120;i++)chassis.rack(1/120,1,true,false,0)
-  close(2*body.base/Math.sin(chassis.contacts[2].angle)+spec.width,spec.circle)
-  assert.equal(suspension(id,trim).lock===1,trim===2)
+  close(2*body.base/Math.sin(chassis.contacts[2].angle)+drive.width,drive.circle)
+  assert.equal(suspension(id,trim).lock===1,trim===2&&id!==2026)
   const {launch}=test(id,trim,1,'launch')
   assert(launch<last,'slower tuning '+id)
   last=launch
@@ -164,4 +165,4 @@ assert.equal(motor.bang,0);assert.equal(motor.engine.start.on,false)
 for(let i=0;i<2000;i++)assert.equal(motor.engine.step(motor.controls,.7,.2),0)
 assert(test(2026,0,1,'coast').u<test(1036,0,1,'coast').u)
 close(test(2026,0,2,'launch').launch,7.2,.15)
-console.log('PASS 9 winter cars, 25 setups, torque, yaw, reverse, braking, audio and electric drive')
+console.log('PASS 9 winter cars, 27 setups, torque, yaw, reverse, braking, audio and electric drive')

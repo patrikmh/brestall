@@ -113,3 +113,45 @@ for(const type of types){
  assert.ok(peak>20,type+' handbrake entry '+peak)
 }
 console.log('PASS tyre selection per track, 20 cars, slide recovery, split grip and handbrake')
+// A straight stop, a standing start and one smooth turn with the same input.
+// Initialise the contact patches so a newly spawned car does not spend the
+// first metres transitioning from default snow onto the test surface.
+function measure(type,patch,test,hz=120){
+ const car=new Chassis(745,specs[745]),surface=()=>patch,h=1/hz
+ car.setTyre(type)
+ for(const t of car.contacts)t.foot=patch
+ const launch=test==='launch',brake=test==='brake'
+ let u=launch?0:40/3.6,v=0,distance=0,peak=0
+ for(let i=1;i<=15*hz;i++){
+  car.rack(h,test==='corner'?.35:0,false,true,u)
+  car.step(h,u,v,0,0,0,1,surface,launch?1:0,0,0,brake,false,false,0)
+  const d=car.omega*h,dx=u+h*car.ax,dy=v+h*car.ay
+  distance+=(u+dx)*.5*h
+  u=cos(d)*dx-sin(d)*dy;v=sin(d)*dx+cos(d)*dy
+  if(brake&&u<=.1)return distance
+  if(launch&&u>=30/3.6)return i*h
+  peak=max(peak,abs(car.ay))
+  if(test==='corner'&&i>=.8*hz)return peak
+ }
+ assert.fail(type+' '+test+' timed out on '+patch)
+}
+for(const patch of [-.45,-.08,.32,.65,1.5]){
+ for(const test of ['brake','launch','corner']){
+  const data=types.map(type=>measure(type,patch,test))
+  const [plain,stud,race]=data,tag=test+' on '+patch
+  for(const [i,type] of types.entries()){
+   assert.ok(abs(data[i]/measure(type,patch,test,180)-1)<.015,type+' unstable '+tag)
+  }
+  if(patch===1.5){
+   assert.equal(plain,stud,tag);assert.equal(stud,race,tag)
+  }else if(test==='brake'){
+   // Keep the gap on snow too, where the previous compounds were close.
+   const fraction=patch<0?.80:.92
+   assert.ok(stud<plain*fraction&&race<stud*fraction,tag)
+  }else if(patch<0){
+   if(test==='launch')assert.ok(stud<plain*.88&&race<stud*.80,tag)
+   if(test==='corner')assert.ok(stud>plain*1.25&&race>stud*1.15,tag)
+  }
+  console.log('745',tag,data.map(n=>n.toFixed(2)))
+ }
+}

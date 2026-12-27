@@ -5,7 +5,7 @@
 // from another is in voices.js. Recordings are woven into it as soon as they
 // have arrived, see weave.js.
 import {Band,clip} from './redblock.js?v=42'
-import {voice,tapeOf} from './voices.js?v=58'
+import {voice,tapeOf} from './voices.js?v=61'
 import {Weave,Start} from './weave.js?v=57'
 
 const tau=Math.PI*2,{abs,exp,max,min,sin}=Math
@@ -65,7 +65,7 @@ export class Engine{
    this.start.stop();this.weave.use(null)
    this.rpm=this.phase=this.gas=this.turbo=this.vent=this.blew=this.lifted=0
    this.turns=this.cold=this.pop=this.cut=0
-   this.warning=this.reverseMix=this.recovery=this.whirr=0
+   this.warning=this.reverseMix=this.recovery=this.whirr=this.frontPhase=this.frontLevel=0
    this.shaftNoise=new Band(1760,1.4,rate)
    return
   }
@@ -218,7 +218,14 @@ export class Engine{
    const p=this.whirr
    const warning=this.warning*(sin(p)+.48*sin(2*p+r)+(.14+.24*r)*sin(3*p))
    const air=this.shaftNoise.step(n)*clip(this.rpm/2400)*(.006+.021*this.gas+.013*this.recovery)
-   return rotor(this.phase,this.rpm,this.gas,this.recovery)+air+warning*(s.inside?.27:1)
+   // A second rotor order follows the front axle under load. Keep it
+   // independent from the rear wheels on a split-friction surface.
+   const rpm=abs(s.frontRPM??0)
+   this.frontPhase+=tau*rpm*dt/60
+   if(this.frontPhase>=tau)this.frontPhase-=tau
+   this.frontLevel+=this.gasLag*(clip(s.frontDrive??0)*clip(rpm/800)*this.gas-this.frontLevel)
+   const front=.026*this.frontLevel*sin(6*this.frontPhase)
+   return rotor(this.phase,this.rpm,this.gas,this.recovery)+front+air+warning*(s.inside?.27:1)
   }
   const boost=V.turbo?clip(s.boost):0
   this.turbo+=(boost>this.turbo?this.spinUp:this.spinDown)*(boost-this.turbo)

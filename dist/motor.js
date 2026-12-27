@@ -4,10 +4,10 @@
 import {Band,clip} from './redblock.js?v=42'
 // Worklets have no document import map. Keep these URLs and their
 // nested imports in sync with the pinned URLs in index.html.
-import {Engine,rotor} from './engine.js?v=58'
-import {engines,tapeOf} from './voices.js?v=58'
-import {specification} from './specifications.js?v=58'
-import {Road} from './road-audio.js?v=58'
+import {Engine,rotor} from './engine.js?v=61'
+import {engines,tapeOf} from './voices.js?v=61'
+import {specification} from './specifications.js?v=61'
+import {Road} from './road-audio.js?v=61'
 import {Crash} from './crash-audio.js?v=57'
 import {Around} from './around.js?v=58'
 import {Shots,Texture} from './sampler.js?v=42'
@@ -108,7 +108,11 @@ export class Motor{
    s.pop=0
    if(s.hand){s.hand=false;s.brake=true}
   }
-  if(!s.electric||s.model!==prev.model&&data.regen===undefined)s.regen=0
+  if(!s.electric||s.model!==prev.model||s.trim!==prev.trim)s.regen=s.electric?data.regen??0:0
+  if(!s.electric||!s.trim)s.frontDrive=s.frontRPM=0
+  else if(s.model!==prev.model||s.trim!==prev.trim){
+   s.frontDrive=data.frontDrive??0;s.frontRPM=data.frontRPM??0
+  }
   this.crash.turn++
   if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
   this.crash.alarm=s.alarm;this.crash.siren=s.siren
@@ -152,7 +156,7 @@ export class Motor{
   if(news.click)play('switch',.22)
   if(news.bump)play('bump',.35+.75*news.bump,{pitch:1.05-.15*news.bump})
   if(news.bank)play('bank',.30+.85*news.bank,{pan:.45*Math.sign(road.right.previous-road.left.previous),pitch:1.08-.2*news.bank})
-  if(s.trim===2){
+  if(!s.electric&&s.trim===2){
    if(engine.blew){play('flutter',.62*engine.blew,{pitch:1.05});play('dump',.34*engine.blew,{take:0,pitch:1.1})}
    // What is left in the pipes goes off when he lets go.
    else if(engine.lifted>.35)play('bangs',.30*engine.lifted,{dull:.25,pitch:1.1,wait:.05})

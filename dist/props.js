@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {paint,paints as P} from './yardkit.js'
+import {paint,paints as P,lettering} from './yardkit.js'
 import {skogen,atLake} from './bana.js'
 import {makeMedallion} from './badges.js'
 import {cityGross} from './retail.js'
@@ -26,6 +26,17 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
    m.box(0,3.02,s*.17,.62,.78,.03,P.dull,{r:.012})
    m.print(0,3.02,s*.187,.6,.76,256,parking,{ry:s<0?PI:0,glow:.16})
    m.cap(0,3.4,s*.165,.6,.07,.08,{nz:2,nx:8,over:.02});for(const y of [2.75,3.28])f.box(0,y,s*.09,.34,.035,.16,P.zinc)
+  }
+  if(!atLake){
+   const code='ABC'[Math.floor(i/3)]+(i%3+1)
+   const area=lettering(code,'#ffec80','#102e56',{size:.76,rim:.038})
+   for(const a of [-1,1]){
+    const face=m.at(0,4.24,.146*a,a<0?PI:0)
+    face.box(0,0,.03,1.13,.97,.075,P.iron,{r:0})
+    face.print(0,0,.075,1.05,.89,128,area,{glow:.6})
+    face.quad(0,-.565,.06,.91,.072,P.reflex)
+   }
+   for(let j=0;j<4;j++)m.cyl(0,.15+.104*j,0,.458-.01*j,.052,j%2?P.black:P.yellow,{n:10,caps:0})
   }
   f.print(0,1.68,.137,.2,.13,128,(c,w,h)=>{c.fillStyle='#ffc93c';c.fillRect(0,0,w,h);c.fillStyle='#14171d';c.font='900 66px Arial';c.textAlign='center';c.fillText('P'+(i+1),w/2,64)})
   m.cyl(0,15.83,0,.1,.24,P.zinc,{n:12})
@@ -114,6 +125,16 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
    for(const s of [-1,1]){g.box(0,2.36,s*1.5,5.5,.12,.09,hood);f.icicles([-2.7,2.3,s*1.58],[2.7,2.3,s*1.58],coarse?9:26,.38,x+s*7)}
    g.box(0,2.6,1.56,4.1,.52,.1,P.iron)
    g.print(0,2.6,1.62,4,.45,1024,trolleySign,{glow:.65})
+   // Rear-facing header stays with the vaulted roof when struck.
+   const back=g.at(0,2.57,-1.56,PI)
+   back.box(0,0,0,4.94,.44,.08,hood,{r:0})
+   back.print(0,0,.047,4.79,.38,480,lettering('←  LÄMNA VAGNEN PÅ ANDRA SIDAN  →','#fff','#103971'),{glow:.48})
+   for(const s of [-1,1]){
+    const corners=g.at(s*2.39,2.58,1.53)
+    corners.box(0,0,0,.57,.53,.095,mark,{r:0})
+    for(const a of [-1,1])corners.quad(0,a*.095,.055,.29,.098,P.reflex,{rz:s*a*.72})
+    g.box(s*2.23,2.294,1.54,.56,.05,.08,P.warm,{r:0})
+   }
    g.cap(0,2.86,1.57,4.1,.13,.1,{nz:2,nx:20})
    for(const s of [-1,1]){g.box(s*1.21,2.62,.28,1.45,.06,.17,P.iron);g.box(s*1.21,2.58,.28,1.38,.03,.12,P.tube)}
   })
@@ -122,11 +143,25 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
     const f=g.at(0,0,0).fine()
     for(const b of [-1.42,1.42]){g.box(s*2.62,1.2,b,.08,2.4,.08,P.zinc);g.box(s*2.62,.08,b,.2,.02,.2,P.zinc);f.cap(s*2.62,.1,b,.22,.22,.09,{nx:3,nz:3});g.box(s*2.62,1.0,b,.086,.2,.086,P.reflex)}
     g.box(s*2.62,.3,0,.05,.06,2.8,P.zinc);g.box(s*2.62,1.18,0,.05,.15,2.8,mark);g.box(s*2.62,1.28,0,.052,.035,2.8,P.yellow)
+    // The impact brace ends on the frame, leaving the glass free.
+    g.bar([s*2.62,.29,-1.39],[s*2.62,1.1,1.39],.034,P.zinc,5)
+    const stop=g.at(s*2.62,0,1.48)
+    stop.box(0,.44,0,.14,.67,.11,P.rubber,{r:.02})
+    for(const y of [.36,.49])stop.quad(0,y,.06,.124,.068,P.yellow,{rz:-.28})
+    if(s>0){
+     stop.box(0,1.62,0,.39,.61,.143,mark,{r:.024})
+     stop.print(0,1.73,.077,.32,.229,96,lettering('10 kr','#153464','#ffda4c'),{glow:.37})
+     stop.box(0,1.52,.087,.27,.112,.054,P.zinc,{r:0})
+     stop.quad(0,1.52,.12,.17,.029,P.black)
+    }
     // A small enamel badge on the side rail, visible on the way out.
     const rail=g.at(s*2.664,1.2,0,s*PI/2)
     rail.box(0,0,0,1.48,.41,.05,mark);rail.print(0,0,.029,1.42,.362,384,cityGross,{ink:plate,glow:.18})
    })
-   g.loose({kind:'glass',group,mass:20,boxes:[[s*2.6,1.42,0,.01,1.05,1.36]]},g=>g.pane(s*2.6,1.42,0,2.72,2.1,.62,{ry:s*PI/2}))
+   g.loose({kind:'glass',group,mass:20,boxes:[[s*2.6,1.42,0,.01,1.05,1.36]]},g=>{
+    g.pane(s*2.6,1.42,0,2.72,2.1,.62,{ry:s*PI/2})
+    for(let i=-5;i<=5;i++)g.quad(s*2.606,1.74,i*.24,.16,.066,P.white,{ry:s*PI/2})
+   })
    kit.light(x+s*1.21,2.5,z+.28,.34,1)
   }
   for(let u=-2.1;u<2.2;u+=1.4)g.loose({kind:'glass',group,mass:14,boxes:[[u,1.35,-1.46,.68,.95,.01]]},g=>g.pane(u,1.35,-1.46,1.36,1.9,.7))
@@ -217,6 +252,30 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   for(let i=0;i<4;i++){
    g.at(-4.6+i*3.1,0,d+4.2+.6*(i%2),.12*i).loose({kind:'table',mass:46,hold:.8,wood:1,boxes:[[0,.76,0,.9,.03,.39],[0,.46,-.72,.9,.03,.14],[0,.46,.72,.9,.03,.14],[-.7,.4,0,.04,.38,.4],[.7,.4,0,.04,.38,.4]]},t=>{t.box(0,.76,0,1.8,.05,.78,P.wood);for(const s of [-1,1]){t.box(0,.46,s*.72,1.8,.045,.28,P.wood);t.box(s*.7,.4,0,.08,.75,.1,P.wood);t.box(s*.7,.4,0,.07,.06,1.5,P.wood);t.cap(0,.485,s*.72,1.76,.27,.13,{cell:.2,over:.02})}t.cap(0,.785,0,1.78,.76,.2,{cell:.2,over:.03})})
   }
+  if(!atLake){
+   // Coffee service and pickup hatch. Everything sits within the
+   // counter footprint, including the lip of the cup tray.
+   back.print(0,2.97,.111,5.22,.5,480,lettering('VARM KORV   •   NYBRYGGT KAFFE','#fff0d5','#b70719'),{glow:.92})
+   const hatch=g.at(0,0,d+.1)
+   hatch.box(0,2.38,.056,1.68,.29,.095,P.iron,{r:0})
+   hatch.print(0,2.38,.113,1.56,.225,256,lettering('HÄMTA HÄR','#ffdf77','#561517'),{glow:1.04})
+   hatch.box(0,1.85,.06,1.7,.063,.17,P.steel,{r:0})
+   hatch.box(.48,1.99,.105,.43,.057,.05,P.iron,{r:0})
+   hatch.box(-1.72,.91,.084,.48,.068,.266,red,{r:.017})
+   for(const s of [-1,1]){
+    const u=-1.72+s*.096
+    hatch.cyl(u,1.038,.082,.062,.197,s<0?red:P.yellow,{n:8})
+    hatch.cyl(u,1.164,.082,.04,.055,trim,{r2:.009,n:7})
+    hatch.cyl(.16*s,.96,.095,.058,.176,trim,{r2:.079,n:8})
+    hatch.cyl(.16*s,.96,.095,.071,.087,red,{r2:.077,n:8,caps:0})
+    hatch.cyl(.16*s,1.054,.095,.087,.021,P.iron,{n:8})
+    hatch.box(s*1.76,2.535,.32,1.3,.09,.26,P.iron,{r:0})
+    hatch.box(s*1.76,2.48,.33,1.17,.028,.16,P.warm,{r:0})
+   }
+   const clock=g.at(-w-.121,1.91,-4.47,-PI/2)
+   clock.box(0,0,0,1.72,.77,.17,P.iron,{r:.045})
+   clock.print(0,0,.092,1.61,.64,256,lettering('ÖPPET','#ffde79','#751120',{size:.7,rim:.039}),{glow:1.54})
+  }
   // Bulbs on a wire between two poles.
   for(const u of [-6.6,6.4])g.cyl(u,1.7,d+6.6,.045,3.4,P.wood,{n:7});g.tube([[-6.6,3.3,d+6.6],[-3,2.85,d+6.6],[0,2.72,d+6.6],[3,2.85,d+6.6],[6.4,3.3,d+6.6]],.008,P.black,{n:4,step:3})
   const bulb=paint(0xffc36b,.3,0,'light',{night:7});for(let i=1;i<18;i++){const u=-6.6+13*i/18,t=(u+.1)/6.5;f.cyl(u,2.66+.56*t*t,d+6.6,.035,.07,bulb,{n:7})}kit.light(x,2.6,z+d+6.5,.5,1)
@@ -306,6 +365,18 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   // Contour tape, marker lamps, axles, side guards and rear lights.
   for(const s of [-1,1]){for(let z=-l+.3;z<l-.2;z+=.5)g.box(s*(w+.028),y0+.16,z,.006,.05,.4,P.reflex,{r:0});for(let z=-l+1;z<l;z+=2.4)g.box(s*(w+.03),y0-.02,z,.03,.05,.1,paint(0xff9a1e,.3,0,'light',{night:.8}))
    g.box(s*w,.72,-l*.18,.04,.34,l*.8,P.dull);g.box(s*.98,.78,l+.02,.42,.16,.06,paint(0x7a0d0a,.2,.1,'light',{night:.12}));for(let y=0;y<4;y++)g.box(s*(w-.04),y0+.5+y*.6,l+.062,.05,.42,.006,P.reflex,{r:0})}
+  // Rear markers and the deep side box seen between the wheel sets.
+  if(!atLake)for(const s of [-1,1]){
+   const door=g.at(s*(w+.04),.73,-l*.18,s*PI/2)
+   door.box(0,0,0,1.46,.51,.095,P.iron,{r:0})
+   door.quad(0,0,.051,1.38,.44,P.zinc)
+   for(const a of [-1,1])door.quad(a*.48,.094,.057,.13,.06,P.black)
+   const v=g.at(s*.73,.77,l+.063)
+   v.quad(s*.14,0,.002,.088,.12,P.yellow)
+   v.quad(-s*.12,0,.002,.104,.12,P.reflex)
+   g.quad(s*.74,.55,l+.02,.78,.077,P.reflex)
+   for(let i=0;i<3;i++)g.quad(s*1.02,.37+i*.069,l-.23,.29,.034,P.iron)
+  }
   g.box(0,.98,0,.9,.22,l*2-.6,P.iron);g.box(0,.55,l-.05,2.3,.14,.12,P.zinc)
   for(const z of l>5?[l-3.4,l-2.1,l-.9]:[l-1.2])for(const s of [-1,1])wheel(g,s*1.02,z,.5,.38)
   for(const s of [-1,1])g.box(s*.7,.5,-l+2.2,.12,1,.12,P.dull)

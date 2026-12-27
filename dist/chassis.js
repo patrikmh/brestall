@@ -1,6 +1,6 @@
 import {specification,crankTorque,charged,converterSlipRPM} from './specifications.js'
 import {behaviour,driveSystem} from './suspension.js'
-import {compounds} from './tyreChoice.js'
+import {compounds,winterBite} from './tyreChoice.js'
 
 // Estimated yaw radii of gyration (m). All forces below are per kg.
 const yawRadius={144:1.203,145:1.267,544:1.106,244:1.235,245:1.308,
@@ -59,21 +59,26 @@ export class Chassis{
   this.contacts=[]
   for(const s of [-1,1])for(const front of [true,false]){
    this.contacts.push({front,driven:front===this.fwd,s,x:s*(front?frontTrack:rearTrack)*.5,
-    arm:0,angle:0,velocity:0,grip:.5,foot:.5,edge:0,weight:.25,bank:0,alpha:0})
+    arm:0,angle:0,velocity:0,grip:.5,foot:.5,patch:null,edge:0,weight:.25,bank:0,alpha:0})
   }
   this.reset()
  }
  setTyre(id){
   if(!Object.hasOwn(compounds,id))throw new RangeError('Unknown tyre '+id)
   this.tyre=id
-  this.tyreBite=compounds[id].bite
+  this.compound=compounds[id]
  }
  configure(trim){
   const spec=this.spec=specification(this.model,trim)
-  if(spec.engine.electric)trim=0
+  this.awd=!!spec.awd
+  this.frontDrive=this.frontRPM=0
+  for(const t of this.contacts){
+   t.driven=this.awd||t.front===this.fwd
+   t.driveForce=0
+  }
   this.trim=trim
   // A tuned car also has more to spin its wheels with.
-  this.tuned=charged(trim)?trim:0
+  this.tuned=charged(trim,this.model)?trim:0
   const {mass,share,rolling,engine,gears,final,steeringRatio,turns}=spec
   this.mass=mass;this.share=share;this.rolling=rolling
   this.engine=engine;this.gears=gears;this.final=final
@@ -96,7 +101,7 @@ export class Chassis{
   this.regenLights=false
   this.gear=1;this.rpm=this.engine.idle
   this.grip=.5;this.slide=0;this.slip=0;this.mu=.4
-  for(const t of this.contacts){t.alpha=t.brakeSlip=t.velocity=t.angle=t.bank=0;t.grip=t.foot=.5;t.weight=.25}
+  for(const t of this.contacts){t.alpha=t.brakeSlip=t.velocity=t.angle=t.bank=t.edge=0;t.patch=null;t.grip=t.foot=.5;t.weight=.25}
  }
  rack(dt,input,rim,swipe,u){
   // Match a short thumb stroke to the long lock-to-lock travel. At
@@ -153,10 +158,10 @@ export class Chassis{
  // velocities at the CG. Positive steer and yaw rate turn to the left.
  step(dt,u,v,x,z,sn,cs,surface,gas,spool,trim,brake,hand,reverse,plough){
   if(trim!==this.trim)this.configure(trim)
-  const V=abs(u),speed=Math.hypot(u,v),tune=this.tune,tuned=this.tuned
+  const V=abs(u),speed=sqrt(u*u+v*v),tune=this.tune,tuned=this.tuned
   // A held Park request on the Model Y is an emergency stop, not the
   // mechanical lever of a 740. Feed the brake controller and cut propulsion.
-  const ev=this.engine.electric
+  const ev=this.engine.electric,awd=this.awd,sport=awd&&trim===2
   if(ev&&hand){hand=false;brake=1}
   // The handbrake locks the rear axle, even on a front-drive car.
   // The 850 can still pull and turn on the throttle with the lever up.
@@ -178,10 +183,17 @@ export class Chassis{
   this.tossed=abs(this.omega)<.4?0:max(0,this.tossed-dt*.45)
   const live=clip((speed+.45*churn+1.7*this.tossed*abs(this.omega)-.65)/2.5),dynamic=live*live*(3-2*live)
   let rearCap=0,frontCap=0,driveCap=0,hold=0,snow=0,driveSnow=0,foot=0,winterGrip=0
+  // Integrate the tyre's relaxation over a linear ramp between successive
+  // surface samples. Using only the latest value makes a boundary act up
+  // to a step early. All four contacts share the rate, never the history.
+  const span=(17+1.6*speed)*dt,keepFoot=exp(-span),takeFoot=1-keepFoot
+  const previous=span>1e-6?takeFoot/span-keepFoot:span*.5
+  const axleX=sn*fwd,axleZ=cs*fwd
   for(const t of this.contacts){
-   const zOff=t.front?-fwd:fwd
-   let patch=surface(x+cs*t.x+sn*zOff,z-sn*t.x+cs*zOff)
-   t.foot=approach(t.foot,patch,17+1.6*speed,dt);t.grip=clip(t.foot);foot+=t.foot*.25
+   const patch=surface(x+cs*t.x+(t.front?-axleX:axleX),z-sn*t.x+(t.front?-axleZ:axleZ))
+   t.foot+=takeFoot*(patch-t.foot)+previous*((t.patch??patch)-patch)
+   t.patch=patch
+   t.grip=clip(t.foot);foot+=t.foot*.25
    const weight=(t.front?frontShare:1-frontShare)*.5-t.s*latTransfer*(t.front?tune.carried:1-tune.carried)
    t.weight=weight
    // Distinct peak, breakaway and recovery on each patch, with a small
@@ -189,21 +201,22 @@ export class Chassis{
    // Extra bite is largest on polished ice and fades to zero on bare
    // asphalt. Keep the actual surface for snow, audio and wheel spray.
    const load=9.81*weight*(1-.235*(weight-.25))
-   const extra=this.tyreBite*(.72*clip(1-t.foot/1.2)+.28*clip(-t.foot/.45))
+   const extra=winterBite(this.compound,t.foot)
    t.cap=load*(friction(t.foot)+extra)
-   // Express the gain as a fraction of 0.20 for the slide response.
-   t.edge=extra/.20
+   // Limit the slide correction even with long ice studs.
+   t.edge=min(1,extra/.225)
    winterGrip+=t.edge*.25
    // The existing low-speed launch floor already helps driven wheels.
-   // Add only part of the gain there, keeping wheelspin available.
-   t.driveCap=!t.driven?t.cap:load*(friction(max(-.02,t.foot))+.65*extra)*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
+   // Below the launch floor cap the stud bonus too. Polished ice
+   // must not give more thrust than the rougher ice beside it.
+   t.driveCap=!t.driven?t.cap:load*(friction(max(-.02,t.foot))+this.compound.drive*min(extra,this.compound.glaze))*(1+bite*(.68+.32*t.grip)+studs*(1-t.grip)**2)
    if(t.front)frontCap+=t.cap
    else rearCap+=t.cap
    // Hold is the torque threshold for wheelspin. Do not add the launch
    // floor to it or the car can no longer break away on polished ice.
    if(t.driven){
     driveCap+=t.driveCap
-    driveSnow+=t.grip*.5
+    driveSnow+=t.grip*(awd?.25:.5)
     hold+=t.cap*(.218+.335*t.grip)/(.258+.295*t.grip)*(1+bite*(.68+.32*t.grip))
    }
    snow+=t.grip
@@ -243,8 +256,9 @@ export class Chassis{
   // off idle. Its leverage fades as the converter couples.
   // Effective low-speed current cap on the RWD Standard. The full 220 kW
   // motor envelope is available only after it has gathered speed.
-  const current=engine.electric ? .66+.34*clip(this.rpm/5000) : 1
-  const opening=engine.electric?gas*current:gas*(1+.68*(1-gas)*clip(1-V/7))
+  const current=awd?min(spec.launch,engine.kw*30000/(PI*max(1,this.rpm)*max(.01,torque))):
+    ev?.66+.34*clip(this.rpm/5000):1
+  const opening=ev?gas*current*(1+(sport?.32:awd?.07:0)*(1-gas)):gas*(1+.68*(1-gas)*clip(1-V/7))
   // Accelerating the wheels and rotating driveline takes part of the
   // available torque. Reflect their estimated inertia through the current
   // ratio. Only the road-coupled fraction follows chassis acceleration.
@@ -268,18 +282,30 @@ export class Chassis{
   // Request corrective yaw only for excess rotation, not ordinary turn-in.
   // The available lateral acceleration limits what a steering input can ask.
   const left=this.contacts[this.fwd?0:1],right=this.contacts[this.fwd?2:3]
-  const splitGrip=abs(left.cap-right.cap)/max(.01,left.cap+right.cap)
+  const lf=this.contacts[0],lr=this.contacts[1],rf=this.contacts[2],rr=this.contacts[3]
+  const frontDriveCap=lf.driveCap+rf.driveCap,rearDriveCap=lr.driveCap+rr.driveCap
+  const splitGrip=awd?(abs(lf.cap-rf.cap)+abs(lr.cap-rr.cap))/max(.01,frontCap+rearCap):
+    abs(left.cap-right.cap)/max(.01,left.cap+right.cap)
   if(ev){
    const maxRate=9.81*this.mu/max(V,2)
    const request=clip(u*this.curvature,-maxRate,maxRate)
    const error=sign(this.omega)*max(0,abs(this.omega)-max(0,request*sign(this.omega)))
    const oversteer=this.slip*sign(u)+.30*error
-   const apply=clip((abs(oversteer)-.068)*4.3)*clip((V-1.6)/3)
+   const apply=clip((abs(oversteer)-(sport?.105:.068))*4.3)*clip((V-1.6)/3)
    this.esc=approach(this.esc,sign(oversteer)*apply,17,dt)
    // Limit torque near the tyre's peak. Allow a short chirp while the
    // controller responds. On mixed surfaces prefer the wheel with grip.
    const corner=clip(abs(this.slip)*3+.6*cornering+abs(this.esc))
-   const safe=traction*(.94-.27*corner)*(1-.16*splitGrip)
+   // The front motor can pull the car out of oversteer. Under hard
+   // acceleration bias towards the axle with more available traction.
+   if(awd){
+    const load=clip(demand/traction)
+    const preferred=spec.frontBias-.15*(1-load)+.14*abs(this.esc)
+    const blend=clip((load-.6)*2+splitGrip)*.88
+    const front=preferred+(frontDriveCap/driveCap-preferred)*blend
+    this.frontDrive=clip(front,sport?.16:.22,.59)
+   }
+   const safe=traction*((sport?1.025:.94)-(sport?.20:.27)*corner)*(1-.16*splitGrip)
    const reduce=clip(1-safe/max(.001,demand))
    this.tc=max(.9*(1-driveSnow)*reduce,approach(this.tc,reduce,reduce>this.tc?17:28,dt))
    demand*=1-this.tc
@@ -316,7 +342,7 @@ export class Chassis{
   // car is already turning to. The throw is over in a third of a second and
   // fades as the car comes round, so a long slide is still up to the driver.
   const free=reverse||hand||brake?0:1
-  const tailDrive=this.fwd?0:free
+  const tailDrive=this.fwd?0:free*(1-this.frontDrive)
   this.settled=approach(this.settled,breakaway,breakaway>this.settled?4.2:9,dt)
   // Hold the wheel straight for a moment and the car goes straight, also with
   // full throttle over patches of ice. A slide takes a movement of the wheel.
@@ -343,7 +369,10 @@ export class Chassis{
   const rpmDrag=clip((this.rpm-engine.idle)/3000)
   // Lift-off torque is limited by the weaker rear contact and is reduced
   // in a slide. A low-speed roll-off lets the car settle without reversing.
-  const recovery=ev?min(2.05*clip(V/3.5),(.95+.45*driveSnow)*min(left.cap,right.cap))*(1-.72*abs(this.esc)):0
+  const rearRecovery=min(left.cap,right.cap),frontRecovery=awd?min(lf.cap,rf.cap):0
+  const regenShare=awd?clip(frontRecovery/(frontRecovery+rearRecovery),.22,.58):0
+  const available=awd?min(frontRecovery/regenShare,rearRecovery/(1-regenShare)):rearRecovery
+  const recovery=ev?min(2.05*clip(V/3.5),(.95+.45*driveSnow)*available)*(1-.72*abs(this.esc)):0
   const coasting=ev?recovery:(.09+.39*rpmDrag)*coast[this.model]*(ratio/9)*(1400/this.mass)
   const engineDrag=coasting*dragPedal
   const yaw=this.omega
@@ -353,15 +382,18 @@ export class Chassis{
   const transfer=ev?.92:max(.21+.58*tune.lock,this.crossLock*(tracs?.85:1))
   const contrast=clip(abs(left.foot-right.foot)*1.5)
   const weak=min(left.driveCap,right.driveCap)
+  // Translational drag is handled by the snow model. Apply its yaw moment
+  // here at each wheel, with the same straight-line limit as before.
+  const bankRate=speed>1.34/.085?1.34/speed:.085
   for(const t of this.contacts){
    // Ackermann geometry, longitudinal and transverse velocity at each hub.
    const du=u+yaw*t.x,dv=v-yaw*t.arm
-   const c=cos(t.angle),s=sin(t.angle),along=c*du-s*dv,across=s*du+c*dv
+   const c=t.angle?cos(t.angle):1,s=t.angle?sin(t.angle):0,along=c*du-s*dv,across=s*du+c*dv
    const locked=!t.front&&hand
    const alpha=atan2(across,max(1.4,abs(along)))
-   t.alpha=approach(t.alpha,alpha,(17+min(44,5*abs(along)))*tune.relax,dt)
+   t.alpha=approach(t.alpha,alpha,(17+min(44,5*abs(along)))*tune.relax*(1+.18*t.edge),dt)
    const a=abs(t.alpha)
-   const peak=(.126+.109*t.grip)*(t.front?tune.bend:tune.tail)
+   const peak=(.126+.109*t.grip)*(t.front?tune.bend:tune.tail)*(1-.13*t.edge)
    const norm=clip(a/peak)
    const brush=(1-(1-norm)**3)*(1-(.24-.13*t.grip)*(1-.42*t.edge)*clip((a-peak)*2.5))
    let fx=0
@@ -369,13 +401,18 @@ export class Chassis{
    // of longitudinal grip in use, even on mixed surfaces.
    const longitudinal=locked?t.cap:brake?t.cap*tune.brake:t.driven?t.driveCap*biteOnIce:t.cap
    t.brakeSlip=0
+   t.driveForce=0
+   const axle=awd?(t.front?this.frontDrive:1-this.frontDrive):1
+   const recoveryAxle=awd?(t.front?regenShare:1-regenShare):1
    if(locked)fx=-.83*t.cap*clip(along*1.8,-1,1)
    else if(brake){
     // At high pedal pressure an early axle can lock, especially on ice.
     // ABS meters each patch individually and leaves room to steer. No
     // extra steering reserve or electronics are added to the old drums.
     const load=this.squeeze*(t.front?tune.pads.front:.81)
-    const threshold=.68+.12*t.grip+.15*dry
+    // The dry front tyre must not lock sooner just because the other
+    // side is on ice. Resolve the onset of lock-up at this contact.
+    const threshold=.68+.12*t.grip+.15*clip((t.foot-.92)/.5)
     const excess=clip((load-threshold)*5)*clip((abs(along)-.65)/1.8)
     const release=absBrakes?excess*(.05+.19*norm):0
     if(absBrakes)this.absActive=max(this.absActive,excess)
@@ -387,20 +424,26 @@ export class Chassis{
     // Let a spinning front tyre scrub off some forward pull at high
     // slip angles. Keep enough side force to steer out of a skid.
     const scrub=t.front?.15*norm*breakaway:0
-    const limit=(.865+.061*breakaway+.015*tuned-scrub+shove)*longitudinal
+    const limit=(.865+.061*breakaway+.015*tuned-scrub+shove+(sport?.09*(1-dry):0))*longitudinal
     // An open axle shares torque. A limited slip or welded one allows the
     // tyre with better grip to take more on a split ice/snow surface.
-    const split=.5+transfer*(t.driveCap/driveCap-.5)
+    const axleCap=awd?(t.front?frontDriveCap:rearDriveCap):driveCap
+    const split=axle*(.5+transfer*(t.driveCap/axleCap-.5))
     // An open differential is torque-limited by the unloaded side. Use
     // road friction here so ordinary lateral weight transfer is unaffected.
-    const coupling=1-contrast*(1-transfer)*(1-weak/t.driveCap)
-    fx=(reverse?-1:1)*min(demand*split,limit*coupling)-engineDrag*clip(along,-1,1)*.5
+    const coupling=awd?1:1-contrast*(1-transfer)*(1-weak/t.driveCap)
+    fx=(reverse?-1:1)*min(demand*split,limit*coupling)-engineDrag*clip(along,-1,1)*.5*recoveryAxle
     fx=clip(fx,-limit,limit)
+    t.driveForce=fx
    }
    // Braking the outside front wheel creates a real counter-moment.
    // Its longitudinal force consumes grip from the same ellipse below.
-   if(ev&&t.front&&this.esc*along*t.x>0)
-    fx=-sign(along)*min(longitudinal*.94,abs(fx)+.69*abs(this.esc)*t.cap)
+   if(ev&&t.front&&this.esc*along*t.x>0){
+    // Cut positive motor force before selective braking. The friction
+    // brake itself never contributes to the recovered electrical power.
+    if(t.driveForce*along>0)t.driveForce=0
+    fx=-sign(along)*min(longitudinal*.94,(cut?abs(fx):abs(t.driveForce))+.69*abs(this.esc)*t.cap)
+   }
    let budget=t.cap*sqrt(max(0,1-(fx/longitudinal)**2))
    if(!absBrakes)budget*=1-.78*t.brakeSlip
    if(t.driven&&asked){
@@ -412,20 +455,23 @@ export class Chassis{
    }
    // Loose snow thrown backwards pushes the car on. It keeps the speed up in
    // a slide and gives a quicker start. There is nothing to throw on ice.
-   if(t.driven&&free){
+   if(t.driven&&free&&!awd){
     const dig=9.81*t.weight*rear.dig*breakaway*t.grip*(1-.77*clip((speed-7)/8))
     fx+=min(dig,max(0,demand*.5-fx))
    }
    // Only the longitudinal braking that reaches a driven contact counts.
    // Snow banks, air drag and a sideways skid cannot light the stop lamps.
-   if(engine.electric&&t.driven&&!cut&&!reverse&&engineDrag>0)regen-=fx
+   if(engine.electric&&t.driven&&!cut&&!reverse&&engineDrag>0)regen-=t.driveForce
    const loose=clip(this.driveUtil-breakaway)
-   const fy=-sign(t.alpha)*brush*budget*(locked?.138+.32*dry:t.driven?1-.47*loose:1)
+   const fy=-sign(t.alpha)*brush*budget*(locked?.138+.32*clip((t.foot-.92)/.5):t.driven?1-.47*loose:1)
    const F=fx*c+fy*s,B=fy*c-fx*s
-   const bank=t.bank*min(1.34,.085*speed)
-   ax+=F;ay+=B;moment+=F*t.x-B*t.arm-bank*t.x*sign(u)
+   ax+=F;ay+=B;moment+=F*t.x-B*t.arm
+   // A broadside impact on the front and rear shoulders turns the car
+   // in opposite directions. Hub velocity includes rotation, so even a
+   // car pivoting in place sheds yaw energy in deep snow.
+   if(t.bank)moment-=t.bank*bankRate*(du*t.x-dv*t.arm)
    t.velocity=locked?0:along*(1-t.brakeSlip)+(t.driven&&!cut?(reverse?-1:1)*this.spin:0)
-   if(ev&&t.driven&&!cut)shaftPower+=fx*t.velocity
+   if(ev&&t.driven&&!cut)shaftPower+=t.driveForce*t.velocity
    skid=max(skid,a*(t.front?.53:1))
   }
   // fx is in N/kg. Signed wheel power distinguishes propulsion (including
@@ -520,6 +566,7 @@ export class Chassis{
   if(engine.electric){
    // The rotor cannot idle, flare or decouple from the rear axle.
    this.rpm=min(engine.limit,.5*abs(left.velocity+right.velocity)*crank)
+   this.frontRPM=awd?min(engine.limit,.5*abs(lf.velocity+rf.velocity)*crank):0
    return
   }
   const stall=engine.idle+gas*(spec.stall-engine.idle+130*tuned)

@@ -73,7 +73,11 @@ function build(model){
 const heavy={front:20.3,bars:[21,0]}
 export function suspension(model,trim=0){
  const car=original[model]
- if(model===2026)return car
+ if(model===2026){
+  if(trim===2)return {...car,front:47,rear:54,bars:[30,25],low:.016,damp:.88,wall:.089}
+  if(trim===1)return {...car,front:39,rear:41,bars:[28,21],wall:.115}
+  return car
+ }
  if(trim===DIESEL)return {...car,...heavy}
  return trim===2?build(model):trim===1?{...car,...turbo[model]}:car
 }

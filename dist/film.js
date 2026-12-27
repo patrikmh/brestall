@@ -46,10 +46,10 @@ float unsharp(float z){return clamp(max(max(1.-lens.y/z,lens.x/z-1.)*lens.z,lens
 // A full-screen pass. One quad and one scene are shared by all of them.
 const stage=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
 const quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;stage.add(quad)
-export function pass(R,material,target,clear=true){
+export function pass(R,material,target,clear=true,chain=false){
  const auto=R.autoClear
  quad.material=material;R.autoClear=clear
- R.setRenderTarget(target);R.render(stage,lens);R.setRenderTarget(null)
+ R.setRenderTarget(target);R.render(stage,lens);if(!chain&&target)R.setRenderTarget(null)
  R.autoClear=auto
 }
 
@@ -83,10 +83,18 @@ export function createFilm({R,coarse,rig,climate}){
   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,
   uniforms:{source:{value:null},texel:{value:new T.Vector2},share:{value:.8}},
   fragmentShader:`varying vec2 vUV;uniform sampler2D source;uniform vec2 texel;uniform float share;
-  vec3 at(float x,float y){return texture2D(source,vUV+vec2(x,y)*texel).rgb;}
+  // At a fractional texel f, the old three taps with weights 1:2:1
+  // have four contributions (1-f, 2-f, 1+f, f). Pair adjacent texels
+  // with the hardware linear sampler. Works at odd mip sizes as well.
   void main(){
-   vec3 s=at(0.,0.)*4.+(at(-1.,0.)+at(1.,0.)+at(0.,-1.)+at(0.,1.))*2.+at(-1.,-1.)+at(1.,-1.)+at(-1.,1.)+at(1.,1.);
-   gl_FragColor=vec4(s*share*.0625,0.);
+   vec2 f=fract(vUV/texel-.5);
+   vec2 b=1.+2.*f, a=4.-b;
+   vec2 lo=vUV-texel*(f+(1.-f)/a);
+   vec2 hi=vUV+texel*(1.-f+f/b);
+   vec2 t=b*.25;
+   vec3 row0=mix(texture2D(source,lo).rgb,texture2D(source,vec2(hi.x,lo.y)).rgb,t.x);
+   vec3 row1=mix(texture2D(source,vec2(lo.x,hi.y)).rgb,texture2D(source,hi).rgb,t.x);
+   gl_FragColor=vec4(mix(row0,row1,t.y)*share,0.);
   }`})
  // Lamps and signs behind the car melt into round discs. The samples lie on a
  // spiral that is turned a little for every pixel. What is in focus keeps its
@@ -199,13 +207,13 @@ export function createFilm({R,coarse,rig,climate}){
   stack.forEach((to,i)=>{
    shrink.uniforms.source.value=from.texture;shrink.uniforms.first.value=i===0
    shrink.uniforms.texel.value.set(1/from.width,1/from.height)
-   pass(R,shrink,to);from=to
+   pass(R,shrink,to,true,true);from=to
   })
-  if(lens.value.z+lens.value.w>0)pass(R,melt,soft)
+  if(lens.value.z+lens.value.w>0)pass(R,melt,soft,true,true)
   for(let i=levels-1;i>0;i--){
    spread.uniforms.source.value=stack[i].texture;spread.uniforms.share.value=share
    spread.uniforms.texel.value.set(1/stack[i].width,1/stack[i].height)
-   pass(R,spread,stack[i-1],false)
+   pass(R,spread,stack[i-1],false,true)
   }
   pass(R,film,null)
  }

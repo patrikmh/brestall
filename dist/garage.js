@@ -141,13 +141,14 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
   choices.forEach((b,i)=>{
    const id=displayOrder[i],tr=trimFor(models.indexOf(id)),car=specification(id,tr)
    const {engine}=car
-   const info=tr===2?'Busbygge':tr===1&&!engine.boosted?'Turbobygge':(engine.electric?'≈ ':engine.diesel?'Diesel · ':'')+engine.hk+' hk · '+Math.round(engine.peak)+' Nm'
+   const info=car.variant?car.variant+' · ≈ '+engine.hk+' hk':tr===2?'Busbygge':tr===1&&!engine.boosted?'Turbobygge':(engine.electric?'≈ ':engine.diesel?'Diesel · ':'')+engine.hk+' hk · '+Math.round(engine.peak)+' Nm'
    ratings[i].textContent=info
    b.title=engineLabel(id,tr)+' · '+car.box+' · '+car.mass+' kg med förare'
   })
   const tr=trimFor(choice()),car=specification(model,tr)
-  const title=modelName(model)+' ('+car.year+') · '+engineLabel(model,tr)+' · '+car.box+' · '+car.mass+' kg med förare'
-  $('driftModel').textContent=title+' · '+(tr===DIESEL?'Dieseln drar redan från tomgång och tar slut tidigt. Ställ ut bakänden innan den varvar ur och håll sedan full gas genom sladden.':spec?.tip??[
+  const title=modelName(model)+(car.variant?' '+car.variant:'')+' ('+car.year+') · '+engineLabel(model,tr)+' · '+car.box+' · '+car.mass+' kg med förare'
+  const evTip=car.awd?(tr===2?'Performance har fastare fjädring och mer kraft på bakhjulen i kurvan. Börja med små gaspådrag. ':'Frammotorn hjälper till att dra bilen ur kurvan. Lätta på gasen före instyrningen och öka när du rätar upp. '):''
+  $('driftModel').textContent=title+' · '+evTip+(tr===DIESEL?'Dieseln drar redan från tomgång och tar slut tidigt. Ställ ut bakänden innan den varvar ur och håll sedan full gas genom sladden.':spec?.tip??[
    'Den långa kombin behöver lite tid för att börja rotera. Styr emot tidigt när den väl släpper.',
    'Den kortare hjulbasen gör att bilen svarar snabbt. Prova små rattutslag och korta gaspådrag.',
    'Kombin har mer vikt över bakhjulen än 244. Ge den lite mer gas när du vill få ut bakänden.',

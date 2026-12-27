@@ -146,4 +146,55 @@ for(const t of trials){assert(t.medals.length===3&&t.medals[0]>t.medals[1]&&t.me
 assert(clock(183.46)==='3:03,4'&&clock(59.99)==='0:59,9'&&clock(8)==='0:08,0')
 // The car waits in front of the line and looks along the course.
 {const [x,z,yaw]=A.grid,d=(x-start.x)*start.u+(z-start.z)*start.v;assert(d<-10&&d>-26);assert(abs(atan2(Math.sin(atan2(-start.u,-start.v)-yaw),Math.cos(atan2(-start.u,-start.v)-yaw)))<PI/8)}
+// Grid arrows must stay within the ploughed lane. Each checkpoint line
+// matches the colour of the flags for its own lap.
+{
+ const {lakeLines,lakeside,lakeBends}=await import('../dist/lakeside.js')
+ const lines=[]
+ lakeLines((ends,width,colour)=>lines.push({ends,width,colour}),(a,b)=>[a,b])
+ const checks=lines.filter(({ends:[[x,z],[a,b]]})=>hypot(a-x,b-z)>4)
+ assert.deepEqual(checks.map(q=>q.colour),trials.flatMap((t,i)=>t.gates.map(()=>i?'orange':'blue')))
+ for(const {ends,width,colour} of lines){
+  assert(width>0&&ends.flat().every(Number.isFinite))
+  if(colour==='blue'&&!checks.some(line=>line.ends===ends))for(const [x,z] of ends)assert(plan.paved(x,z)<0,'start marking beyond the lane')
+ }
+
+ const boards=lakeBends(plan)
+ assert(boards.some(b=>b[3]===1)&&boards.some(b=>b[3]===-1))
+ for(const [x,z,ry] of boards){
+  const p=spot(alongLap(x,z).s-18)
+  const facing=((p.x-x)*Math.sin(ry)+(p.z-z)*Math.cos(ry))/hypot(p.x-x,p.z-z)
+  assert(facing>.90,'bend board turned away from the approaching driver')
+  assert(plan.paved(x,z)>1,'bend board in a lane')
+ }
+ // Fit the whole lake into the same sign atlas and batches as in buildWorld.
+ const {Scene}=await import('../dist/three.module.js'),{createKit}=await import('../dist/yardkit.js'),{createRooms}=await import('../dist/rooms.js')
+ const {props}=await import('../dist/props.js'),{outskirts}=await import('../dist/outskirts.js'),{scarArt}=await import('../dist/ruin.js')
+ const noop=()=>{},gradient=()=>({addColorStop:noop})
+ const pen=new Proxy({measureText:s=>({width:String(s).length*50,actualBoundingBoxAscent:72}),createLinearGradient:gradient,createRadialGradient:gradient},{get:(target,key)=>target[key]??noop})
+ const warn=console.warn,doc=globalThis.document,path=globalThis.Path2D
+ try{
+  console.warn=(...args)=>assert.fail(args.join(' '))
+  globalThis.Path2D=class {}
+  globalThis.document={createElement:()=>({getContext:()=>pen})}
+  for(const coarse of [true,false]){
+   const scene=new Scene(),opts={scene,coarse,uniforms:{},textures:{}}
+   const kit=createKit(opts),rooms=createRooms(opts),world={kit,rooms,scene,coarse,plan,at:S.rise}
+   props(world);outskirts(world)
+   const {course}=lakeside(world)
+   const signs=kit.things.filter(t=>t.remaining)
+   assert(signs.length>=7&&signs.at(-1).remaining===50,'missing finish countdown')
+   for(const {x,z,yaw,remaining} of signs){
+    const from=spot(A.startAt+lapLength-remaining-22)
+    const facing=((from.x-x)*Math.sin(yaw)+(from.z-z)*Math.cos(yaw))/hypot(from.x-x,from.z-z)
+    assert(facing>.99&&plan.paved(x,z)>1.9,'distance board hidden or inside a lane')
+   }
+   kit.scars=scarArt(kit);kit.flush();rooms.flush()
+   assert.equal(course.slice(2).reduce((sum,q)=>sum+q.rows.length,0),boards.length)
+   const size=kit.sheetMap.image.width
+   for(const {x,y,h} of kit.shelves)assert(x<=size&&y+h<=size,'lake sign outside atlas')
+   for(const {geometry} of scene.children)if(geometry)for(const attribute of Object.values(geometry.attributes))assert(attribute.array.every(Number.isFinite),'invalid lake vertex')
+  }
+ }finally{console.warn=warn;globalThis.document=doc;globalThis.Path2D=path}
+}
 console.log('PASS Ämmern,',lapLength.toFixed(),'m of course,',ashore.toFixed(),'m of road on land, steepest 1 in',(1/steepest).toFixed(),'·',things.length,'obstacles',trees.length,'trees ·','snow cm',(mean(course)*100).toFixed(1),(mean(land)*100).toFixed(1),'· room',tight.toFixed(1),'m')

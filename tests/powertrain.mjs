@@ -31,7 +31,7 @@ for(const model of allModels)for(const trim of trimsOf(model)){
  else assert.ok(converterSlipRPM(spec,1,4,1)>0)
  if(!spec.engine.electric)assert.ok(spec.shiftTime>0&&spec.rpmResponse>0)
  const spool=charge(model,trim,4000)
- if(charged(trim)){
+ if(charged(trim,model)){
   assert.ok(spool>.45&&spool<1,model+' trim '+trim+' has no boost response')
   assert.ok(Math.abs(spool-charge(model,trim,4000,180))<.01)
  }else assert.equal(spool,0)

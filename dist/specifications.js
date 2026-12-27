@@ -189,25 +189,67 @@ const diesel={
 // Busbygge and turbo conversions on the older cars are fictional builds.
 // Retain the original transmission and avoid stacking boost on a factory turbo.
 export const DIESEL=3
+// One reduction per axle. The two-motor curves are combined estimates.
+// A separate front share controls how much torque reaches each axle.
+function dualMotor(kw,peak,limit){
+ const powerAt=Math.ceil(kw*nmPerKW/peak)
+ return {...pmsm,kw,peak,hk:Math.round(kw/.7355),powerAt,limit,
+  curve:[[0,peak],[powerAt-1,peak],atPower(kw,powerAt),atPower(kw,limit)]}
+}
+const modelY=[
+ {...stock[2026],variant:'Standard'},
+ {...stock[2026],variant:'Dual Motor',awd:true,engine:dualMotor(385,493,13900),
+  mass:2072,share:.49,rolling:.348,width:.255,inertia:.057,frontBias:.42,launch:1.074},
+ {...stock[2026],variant:'Performance',awd:true,engine:dualMotor(461,741,15800),
+  mass:2108,share:.485,rolling:.347,width:.255,inertia:.068,frontBias:.32,launch:.98,circle:12.1}
+]
 // In the order that the button goes through them.
-export const trimsOf=model=>stock[model]?.engine.electric?[0]:diesel[model]?[0,DIESEL,1,2]:[0,1,2]
-export const charged=trim=>trim===1||trim===2
+export const trimsOf=model=>diesel[model]?[0,DIESEL,1,2]:[0,1,2]
+export const charged=(trim,model)=>model!==2026&&(trim===1||trim===2)
 export function specification(model,trim=0){
+ if(model===2026)return modelY[trim]??modelY[0]
  return trim===DIESEL&&diesel[model]||trim===1&&turbo[model]||stock[model]
 }
 export function engineLabel(model,trim){
  const {engine}=specification(model,trim)
- if(engine.electric)return engine.code+' · El · En växel'
+ if(engine.electric)return (specification(model,trim).awd?'PMSM bak + induktionsmotor fram':'PMSM bak')+' · En växel'
  if(trim===2)return engine.code+' · Busbygge'
  if(trim===1&&!engine.boosted)return engine.code+' · Turbobygge'
  return engine.code+' · '+engine.hk+' hk · '+Math.round(engine.peak)+' Nm'
 }
+// The Turbo conversions favour the middle of the rev range. Busbygge
+// uses a larger turbine, hotter cams and a stronger bottom end. The
+// extra Nm rise across a wider range, especially on the sixes. These
+// are workshop choices, not ratings for factory engines.
+// [rpm for full breathing, Turbo off/boost gain, Busbygge off/boost gain]
+const workshop={
+ B18A:     [3200,1.14,.28,1.38,.80],
+ B20A:     [2900,1.16,.33,1.47,.67],
+ B230F:    [3750,1.20,.32,1.45,.99],
+ B230FB:   [4050,1.15,.39,1.45,.91],
+ B5254F:   [4400,1.12,.34,1.34,.88],
+ M50B25TU: [4650,1.11,.48,1.31,1.09],
+ N9A:      [3350,1.14,.40,1.44,.78],
+ B200E:    [4000,1.13,.53,1.38,1.05],
+ 'M102.962':[3800,1.15,.29,1.40,.63],
+ C30SE:    [4400,1.13,.39,1.37,.90],
+ '20E':    [3700,1.13,.41,1.34,1.00],
+ PRC:      [3450,1.16,.31,1.49,.62],
+ B6304FS:  [4150,1.15,.29,1.44,.66]
+}
 export function crankTorque(spec,rpm,gear,trim,spool){
  const {engine}=spec
  const full=torqueAt(engine,rpm)
- if(engine.electric||!charged(trim))return full
- if(trim===2)return full*(1.47+.47*spool)
- if(!engine.boosted)return full*(1.16+.26*spool)
+ if(engine.electric||engine.diesel||!charged(trim))return full
+ if(!engine.boosted){
+  const [rpmAt,low,gain,built,bigGain]=workshop[engine.code]
+  // Smooth roll-in above idle. Spool is the pressure actually reached
+  // by the turbine. Breathing also limits the effect of this pressure
+  // when the driver reopens at lower rpm with the turbine still hot.
+  const blend=Math.max(0,Math.min(1,(rpm-1850)/(rpmAt-1850)))
+  const flow=blend*blend*(3-2*blend)
+  return full*(trim===2?built+bigGain*(.56+.44*flow)*spool:low+gain*(.83+.17*flow)*spool)
+ }
  const torque=full*(.68+.32*spool)
  return gear===1&&engine.firstLimit?Math.min(torque,engine.firstLimit):torque
 }

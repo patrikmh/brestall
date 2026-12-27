@@ -433,7 +433,28 @@ void main(){
    float a=fissure(p+jag,.0068,.46,fine_),b=fissure(p-dive*.11+jag,.0068,.46,fine_),c=fissure(p.yx*1.03+jag*.7+31.,.0151,.52,fine_+1.1);
    float line=1.-smoothstep(.006,.022+pixel*.8,a),deep=(1.-smoothstep(.01,.11+pixel,b))*.45,hair=(1.-smoothstep(.002,.010+pixel*.6,c))*.55;
    float cloud=smoothstep(.42,.74,wide*.7+veins*.35+(drift.b-.5)*.2),bubble=smoothstep(.72,.9,texture2D(mixed,p/1.9).b)*close;
-   vec3 lake=mix(vec3(.0065,.017,.024),vec3(.030,.066,.082),cloud)*(.8+.6*veins);
+   vec3 lake=mix(vec3(.0065,.017,.024),vec3(.030,.066,.082),cloud)*(.8+.6*veins);${atLake?`
+   // Flecks of crushed ice catch on the margins of a fissure and at
+   // the foot of a drift. Let the thin branch lines fade below one pixel.
+   hair*=min(1.,.017/max(pixel,.001));
+   float rim=(1.-smoothstep(.025,.135,a))*(1.-line)*middle;
+   float lace=smoothstep(.002,.012,low)*(1.-smoothstep(.015,.040,low));
+   float frost=(.57*rim+.43*lace)*(.24+.76*drift.a)*(.65+.7*grain.b);
+   // The map's lateral coordinate follows the bends. Broken grooves run
+   // with it, at two slight angles, only where the plough has been.
+   float nick=0.;
+   if(pixel<.08&&plan.x<-.8){
+    vec2 cuts=abs(fract(plan.zz*vec2(3.23,5.87)+plan.ww*vec2(.041,-.027)+.15*cross_.xy)-.5)*vec2(.31,.17);
+    nick=1.-smoothstep(.001,.007+.48*pixel,min(cuts.x,cuts.y));
+    nick*=min(1.,.011/max(pixel,.001))*(1.-smoothstep(.035,.080,pixel));
+    nick*=(1.-smoothstep(-2.,-.8,plan.x))*smoothstep(.26,.65,veins+.42*fine)*(1.-cut.r);
+   }
+   // plan.y is the footing under the car. Polished patches stay darker
+   // and smoother than the surrounding ice, even on a cloudy day.
+   float polished=1.-smoothstep(-.23,-.025,plan.y);
+   lake*=1.-.24*polished;
+   lake+=vec3(.19,.28,.33)*(.36*nick+.57*frost);
+   cloud=cloud*(1.-.4*polished)+.85*nick+frost;`:''}
    lake+=vec3(.40,.50,.56)*clamp(line*min(1.,.05/max(pixel,.012))+deep*.55*vec3(.55,.85,1.)+hair*.5+bubble*.35,0.,1.)*.62;
    ice=mix(ice,lake,frozen);white=mix(white,cloud*.10+line*.3,frozen);
   }
@@ -449,7 +470,12 @@ void main(){
  float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packedSnow*(1.-loose);
  vec3 snow=mix(vec3(.83,.865,.905),vec3(.60,.635,.675),packedSnow*.72);
  snow*=.955+.09*(drift.b*.55+cross_.b*.45)+.08*(grain.b-.5)*close;
- snow*=mix(1.,photo,(.12+.36*packedSnow)*middle);
+ snow*=mix(1.,photo,(.12+.36*packedSnow)*middle);${atLake||skogen?`
+ // Show the wind crust already baked into the drift maps. On the sheltered
+ // sides of snow banks the troughs retain the cool light of the sky.
+ float crest=(drift.a-.35)*.72+(cross_.a-.35)*.28;
+ float intact=(1.-packedSnow)*(1.-cut.r)*middle;
+ snow*=1.+intact*(.115*crest-vec3(.080,.038,.006)*bank*(1.-slabs));`:''}
  // Glazed where tyres have spun, brown with sand where cars have turned.
  snow*=1.+(streak*.30+scraped*.36)*packedSnow*(.4+.6*middle);
  snow=mix(snow,vec3(.215,.19,.165),clamp(dirt,0.,.82)*.62);

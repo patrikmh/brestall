@@ -4,6 +4,7 @@ import {masters,trend,travshop,dealer} from './neighbours.js'
 import {preem,bear,prices,priceSignYaw} from './fuelstation.js'
 import {skogen} from './bana.js'
 import {coats,stops} from './ulrika.js'
+import {trailShelter,trailMap,bendMarkers} from './surroundings.js'
 import {trials,poles as courses} from './trials.js'
 import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,station,limit,lines,bales,timber,tower,rocks,fences,walls,jetty,goat,angler} from './site.js'
 
@@ -11,7 +12,6 @@ import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,
 // triangle there, so each thing is only a few boxes in the right place.
 export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T,artwork,trees,plan}){
  const {PI}=Math,snow=0xe7f0ff,steel=std(0x858993,.4,.4),dark=0x232a33,white=flat(0xfff3cf)
- const wallMap=artwork('mantorp'),orange=artwork('foyer')
  // The software rasterizer skips triangles that cross the near plane.
  // Split wide signs so the visible end survives a close pass along the wall.
  const board=(g,x,y,z,w,h,tex)=>mesh(g,new T.PlaneGeometry(w,h,Math.ceil(w/4)),new T.MeshBasicMaterial({map:tex}),x,y,z)
@@ -39,6 +39,7 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
  }
  if(skogen)hamlets();else{
  // ── Depot ──
+ const wallMap=artwork('mantorp'),orange=artwork('foyer')
  const [cx,cz,w,d,h]=halls.depot,shop=group(scene,cx,0,cz+d)
  box(shop,0,h/2,-d,w*2,h,d*2,0x5c6874);box(shop,0,h+.1,-d,w*2+.4,.2,d*2+.4,snow);board(shop,0,h/2,.1,w*2,h,wallMap)
  for(let i=-15;i<=15;i++)box(shop,i*3,h/2,.16,.055,h,.09,dark)
@@ -102,10 +103,119 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   box(scene,x-a-.55,2.78,z+1.6,1.1,.15,7,snow)
  }
  }
- // The houses along the way round by Ulrika.
+ // The same locations and information board as the detailed forest.
+ // Only the shelter, eaves and supports need depth. Bake the joinery into
+ // reusable pictures so a row of lit windows costs two triangles per window.
  function hamlets(){
-  const colour={falu:0x7c1f1a,vit:0xdedcd0,gul:0xc99a3e}
-  for(const [name,[x,z,a,b,c]] of Object.entries(halls)){box(scene,x,c/2,z,a*2,c,b*2,colour[coats[name]]??0xe2dfd4);const roof=mesh(scene,new T.CylinderGeometry(.01,1,1,4),std(snow,.9,0),x,c+.9,z);roof.rotation.y=PI/4;roof.scale.set(a*1.5,name==='tower'?7:2,b*1.5)}
+  const colour={falu:0x7c1f1a,vit:0xdedcd0,gul:0xc99a3e},pine=0x24493a
+  function litWindow(c,w,h){
+   c.fillStyle='#f8edd3';c.fillRect(0,0,w,h)
+   c.fillStyle='#472f27';c.fillRect(.06*w,.06*h,.88*w,.88*h)
+   for(let i=0;i<2;i++)for(let j=0;j<3;j++){
+    c.fillStyle=j===2?'#e89b48':'#ffda8f'
+    c.fillRect((.1+.43*i)*w,(.1+.28*j)*h,.37*w,.24*h)
+   }
+  }
+  function barnDoor(c,w,h){
+   c.fillStyle='#521b15';c.fillRect(0,0,w,h)
+   c.fillStyle='#932e21'
+   for(let i=0;i<16;i++)c.fillRect(i*w/16,0,w*.052,h)
+   c.strokeStyle='#eee1ce';c.lineWidth=w*.038
+   for(const a of [.02,.98]){
+    c.beginPath();c.moveTo(.5*w,.98*h);c.lineTo(a*w,.98*h);c.lineTo(a*w,.02*h)
+    c.lineTo(.5*w,.02*h);c.lineTo(.5*w,.98*h);c.lineTo(a*w,.02*h);c.stroke()
+   }
+  }
+  function shutter(c,w,h){
+   c.fillStyle='#e7e4cf';c.fillRect(0,0,w,h)
+   c.fillStyle='#324248';c.fillRect(.04*w,0,w*.92,h)
+   c.fillStyle='#506969'
+   for(let i=0;i<14;i++)c.fillRect(.04*w,i*h/14,w*.92,h*.061)
+   c.fillStyle='#ffcc70'
+   for(const x of [.13,.55])c.fillRect(x*w,.26*h,.32*w,.08*h)
+   for(const x of [0,.94])for(let i=0;i<7;i++){
+    c.fillStyle=i%2?'#151d24':'#ffbf25';c.fillRect(x*w,h*(.65+i*.05),.06*w,.052*h)
+   }
+  }
+  // An open, pitched roof. The walls reach the ridge on both ends.
+  const roof=new T.BufferGeometry(),ends=new T.BufferGeometry()
+  const ridge=[-1,0,-1,1,0,-1,-1,1,0,1,1,0,-1,0,1,1,0,1]
+  roof.setAttribute('position',new T.Float32BufferAttribute(ridge,3));roof.setIndex([0,2,1,2,3,1,2,4,3,4,5,3]);roof.computeVertexNormals()
+  ends.setAttribute('position',roof.attributes.position);ends.setIndex([0,4,2,1,3,5]);ends.computeVertexNormals()
+  for(const [name,[x,z,w,d,h]] of Object.entries(halls)){
+   const g=group(scene,x,0,z),paint=colour[coats[name]]??0xe2dfd4
+   box(g,0,h/2,0,w*2,h,d*2,paint)
+   if(name==='tower'){
+    const top=mesh(g,new T.ConeGeometry(4.4,8,4),dark,0,h+4,0);top.rotation.y=PI/4
+    for(const a of [0,PI/2,PI,-PI/2]){
+     const side=group(g);side.rotation.y=a
+     for(const u of [-.7,.7])box(side,u,9.6,d,.93,2.4,.09,dark)
+    }
+    continue
+   }
+   const barn=/^(hay|barn|mill)$/.test(name),church=name==='church',rise=church?4.8:barn?3.3:2.1
+   mesh(g,ends,paint,0,h,0).scale.set(w,rise,d)
+   mesh(g,roof,snow,0,h-.3,0).scale.set(w+.36,rise+.3,d*(1+.3/rise))
+   for(const side of [-1,1]){
+    const face=group(g,0,0,side*(d+.035));if(side<0)face.rotation.y=PI
+    if(barn)mark(face,0,1.8,0,3.58,3.54,barnDoor)
+    else for(const q of [-1,1])mark(face,q*w*.65,h*.5,0,1.18,church?3.3:1.26,litWindow)
+    if(name==='school'&&side<0)label(face,0,2.74,.01,3.6,.46,'ULRIKA SKOLA','#fff5dc','#183b52')
+    if(name==='mill'&&side<0){
+     const bay=group(g,-w,0,0);bay.rotation.y=-PI/2
+     mark(bay,0,2.02,.08,4.87,4.04,shutter)
+     box(bay,0,4.25,.42,5.56,.21,.94,snow)
+     label(bay,0,5.14,.28,6.38,.92,'INGVASTEBO SÅG','#ffedc5','#17433d')
+    }else if(!barn)mark(g,side*(w+.035),h*.5,0,1.18,1.26,litWindow,side*PI/2)
+   }
+  }
+  const [x,y,z,angle]=trailShelter,g=group(scene,x,y,z);g.rotation.y=angle
+  box(g,0,.105,0,2.52,.69,1.24,0xaab4c2)
+  box(g,-.25,.04,.77,1.42,.45,.32,0xc0c7ce)
+  box(g,-.25,.27,.77,1.4,.045,.32,snow)
+  box(g,0,1.45,-.57,2.56,2.05,.11,colour.falu)
+  for(const s of [-1,1]){
+   box(g,s*1.22,1.02,-.18,.1,1.23,.86,colour.falu)
+   box(g,s*1.22,1.45,.47,.14,2.06,.14,snow)
+   box(g,s*.84,.65,-.16,.11,.44,.43,0x916742)
+  }
+  box(g,0,.9,-.16,2.25,.08,.54,0xbf8951)
+  box(g,0,2.48,0,3.04,.16,1.8,pine).rotation.x=-.12
+  box(g,0,2.64,0,3.06,.18,1.82,snow).rotation.x=-.12
+  box(g,0,2.37,.48,2.62,.35,.15,pine)
+  label(g,0,2.37,.56,2.38,.29,'TROLLSKOGEN','#fff4d8','#204637')
+  box(g,0,1.65,-.44,1.81,1.03,.095,0x8e633e)
+  mark(g,0,1.65,-.385,1.72,.94,trailMap)
+
+  // The software rasterizer draws both sides of a card. From behind,
+  // the same pair of chevrons naturally points back round the bend.
+  function chevrons(c,w,h){
+   c.fillStyle='#134c92';c.fillRect(0,0,w,h)
+   c.lineWidth=.165*w;c.strokeStyle='#ffcd25'
+   for(const x of [.13,.55]){
+    c.beginPath();c.moveTo(x*w,.14*h);c.lineTo((x+.27)*w,.5*h);c.lineTo(x*w,.86*h);c.stroke()
+   }
+  }
+  function grass(c,w,h){
+   for(let i=0;i<24;i++){
+    const u=w*(.12+i*.032),v=h*(.12+.55*Math.sin(i*3.86)**2),lean=w*.085*Math.cos(i)
+    c.strokeStyle=i%3?'#a78a59':'#c3a778';c.lineWidth=.011*w
+    c.beginPath();c.moveTo(u,h);c.lineTo(u+lean,v);c.stroke()
+    c.strokeStyle='#dcc69b';c.lineWidth=.021*w;c.beginPath();c.moveTo(u+lean,v);c.lineTo(u+lean*1.12,v-.12*h);c.stroke()
+   }
+  }
+  for(const [a,b,yaw,turn] of bendMarkers(plan)){
+   const post=group(scene,a,0,b);post.rotation.y=yaw
+   box(post,0,.61,0,.07,1.22,.07,steel)
+   mark(post,0,1.53,0,.94,.7,chevrons,turn<0?PI:0)
+   mark(post,0,.3,0,1.04,.6,grass,.13)
+  }
+  const way=lines[0].line
+  for(let i=1;i<way.length;i+=13){
+   const [a,b]=way[i-1],[u,v,w]=way[i],o=(w/2+1.4)/Math.hypot(u-a,v-b)*(i%2?1:-1)
+   const x=u+(v-b)*o,z=v-(u-a)*o
+   if(plan.paved(x,z)>1)mark(scene,x,.31,z,1.26,.62,grass,Math.atan2(a-u,b-v))
+  }
   for(const [x,z,u,v,w] of stops){const g=group(scene,x-u,0,z-v);g.rotation.y=Math.atan2(u,v);box(g,0,1,0,w,.3,.06,0xc32a20)}
  }
  // ── Car park ──
@@ -128,11 +238,12 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
  }
  for(const [x,z,a,b] of planters)box(scene,x,.3,z,a*2,.6,b*2,snow)
  if(!skogen)for(const [x,a,b] of hedges){box(scene,x,.55,(a+b)/2,1.2,1.1,b-a,0x26331f);box(scene,x,1.2,(a+b)/2,1.3,.24,b-a,snow)}
- for(const [x,z,a,b,c] of heaps){const m=mesh(scene,new T.IcosahedronGeometry(1,1),std(0xcfdcec,.9,0),x,0,z);m.scale.set(a,c,b)}
+ const {ice,stone,banks}=bankShapes(T),drift=std(0xcfdcec,.9,0),granite=std(0x747c86,.92,0)
+ for(const [x,z,a,b,c] of heaps){const m=mesh(scene,ice,drift,x,0,z);m.scale.set(a,c,b)}
  // ── Along the edges: whatever a car can run into ──
  for(const [x,z,layer] of bales)box(scene,x,.58+1.12*layer,z,1.24,1.16,1.24,0xdfe7e6)
  for(const [x,z,l,a] of timber){const g=group(scene,x,0,z);g.rotation.y=a;box(g,0,1,0,l-1.2,2,3.8,0x9a744c);box(g,0,2.1,0,l-2.4,.24,3.9,snow)}
- for(const [x,z,r] of rocks){const m=mesh(scene,new T.IcosahedronGeometry(1,0),std(0x8a8f98,.9,0),x,.1,z);m.scale.set(r*.9,r*.9,r*.85)}
+ for(const [x,z,r] of rocks){const m=mesh(scene,stone,granite,x,0,z);m.scale.set(r*.95,r*.85,r*.9);m.rotation.y=x*3.17}
  for(const [a,b,c,d] of fences)for(const y of [.45,.9])box(scene,(a+c)/2,y,(b+d)/2,Math.abs(c-a)||.08,.12,Math.abs(d-b)||.08,0x5a5148)
  for(const [a,b,c,d] of walls)box(scene,(a+c)/2,.3,(b+d)/2,Math.abs(c-a)||.7,.7,Math.abs(d-b)||.7,0x8a8f98)
  {
@@ -167,11 +278,88 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
  // ── Snowbank at the end of the track, and some of the trees ──
  if(skogen)for(const {line,verge,kind} of lines)for(let i=1;i<line.length;i++){
   const [ax,az,w]=line[i-1],[bx,bz]=line[i],l=Math.hypot(bx-ax,bz-az);if(kind==='trail')continue
-  for(const s of [-1,1]){const o=s*(w/2+verge+1.6),x=(ax+bx)/2-(bz-az)/l*o,z=(az+bz)/2+(bx-ax)/l*o,open=plan.inside(x,z);if(open>.4)continue;const m=box(scene,x,.35,z,2.4,.9,l,0xc3d2e6);m.rotation.y=Math.atan2(bx-ax,bz-az)}
+  for(const s of [-1,1]){const o=s*(w/2+verge+1.6),x=(ax+bx)/2-(bz-az)/l*o,z=(az+bz)/2+(bx-ax)/l*o,open=plan.inside(x,z);if(open>.4)continue;const m=mesh(scene,banks[i%3],drift,x,0,z);m.scale.set(1.34,.69+.13*Math.sin(i*4.31),l*.55);m.rotation.y=Math.atan2(bx-ax,bz-az)+(s>0?0:PI)}
  }
  if(!skogen)for(let i=0;i<limit.length;i++){
-  const [ax,az]=limit[i],[bx,bz]=limit[(i+1)%limit.length],l=Math.hypot(bx-ax,bz-az),m=box(scene,(ax+bx)/2,.35,(az+bz)/2,2.6,.9,l,0xc3d2e6);m.rotation.y=Math.atan2(bx-ax,bz-az)
+  const [ax,az]=limit[i],[bx,bz]=limit[(i+1)%limit.length],l=Math.hypot(bx-ax,bz-az),m=mesh(scene,banks[i%3],drift,(ax+bx)/2,0,(az+bz)/2);m.scale.set(1.38,.84,l*.55);m.rotation.y=Math.atan2(bx-ax,bz-az)
  }
- const crown=new T.ConeGeometry(1,1,5),spruce=std(0x2c4034,.9,0)
- trees.forEach(([x,z,a,kind,solid],i)=>{if(kind===2||kind===4||i%(solid?2:9))return;const high=kind===3,m=mesh(scene,crown,spruce,x,a*(high?.78:.55),z);m.scale.set(a*(high?.15:.2),a*(high?.42:.95),a*(high?.15:.2))})
+ reserveTrees({trees,T,mesh,scene,canvas},false)
+}
+
+// CPU scenery sits on a plane without a depth texture. Use only the half
+// of the object above that plane. Otherwise the buried side of a boulder
+// shows through a bend in the road when viewed from the next hill.
+export function bankShapes(T){
+ function surface(points){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  g.computeVertexNormals()
+  return g
+ }
+ function mound(n,phase){
+  const p=[]
+  const rim=(i,upper)=>{
+   const a=(i%n)*2*Math.PI/n,t=.5+.5*Math.sin(3*a+phase)
+   const r=upper?.49+t*.24:1
+   return [Math.sin(a)*r,upper?.46+.31*t:0,Math.cos(a)*r]
+  }
+  for(let i=0;i<n;i++){
+   const a=rim(i,false),b=rim(i+1,false),c=rim(i,true),d=rim(i+1,true)
+   p.push(...a,...b,...c,...b,...d,...c,...c,...d,.07,1,-.14)
+  }
+  return surface(p)
+ }
+ // Chamfer the plough face, taper both ends, vary the crest and overlap
+ // neighbours. Keep the same triangle budget as the old line of boxes.
+ function ridge(seed){
+  const points=[],side=s=>[[-1,0,s],[-.38,.8+.15*s*seed,.9*s],[.09,1,.91*s],[1,0,s]]
+  const a=side(-1),b=side(1)
+  for(let i=0;i<3;i++)points.push(...a[i],...b[i],...a[i+1],...b[i],...b[i+1],...a[i+1])
+  for(const [s,k] of [[a,1],[b,-1]]){
+   const f=[0,0,-1.18*k]
+   for(let j=0;j<3;j++){const i=k===1?j:3-j;points.push(...s[i],...s[i+k],...f)}
+  }
+  return surface(points)
+ }
+ return {ice:mound(12,1),stone:mound(6,3),banks:[ridge(-1),ridge(.5),ridge(.9)]}
+}
+
+// Three silhouettes share the same crown geometry. Branches carry a band
+// of fresh snow on their upper side. Two intersecting panels keep the trees
+// legible from both roads at a junction, even when approaching from behind.
+export function reserveTrees({trees,T,mesh,scene,canvas},lake){
+ const shape=new T.BufferGeometry(),pts=[],uv=[],index=[]
+ for(let i=0;i<2;i++){
+  const w=i?.216:0,d=i?0:.216,k=i*7
+  pts.push(-w,.13,-d,w,.13,d,w,1,d,-w,1,-d,-w*.086,0,-d*.086,w*.086,0,d*.086,0,.4,0)
+  uv.push(0,.13,1,.13,1,1,0,1,.46,0,.54,0,.5,.4);index.push(k,k+1,k+2,k,k+2,k+3,k+4,k+5,k+6)
+ }
+ shape.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+ shape.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ shape.setIndex(index);shape.computeVertexNormals()
+ const clothes=[0,1,2].map(j=>new T.MeshBasicMaterial({map:canvas(84,196,(c,w,h)=>{
+  const pine=j===2
+  c.scale(w/88,h/200)
+  c.fillStyle='#372f30';c.fillRect(40,8,8,192)
+  c.fillStyle='#62544b';c.fillRect(41,32,2,168)
+  const ink=['#182f31','#263f3e','#284743'][j]
+  let seed=127+j
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+  const steps=pine?10:21
+  for(let k=steps;k>=0;k--)for(const s of [-1,1]){
+   const y=4+k*(pine?7.2:7.7)+rand()*3,reach=(6+Math.sqrt(k/steps)*(pine?29:37))*(.67+.33*rand())
+   const tip=44+s*reach,drop=y+4+(pine?7:13)*rand()+.17*reach
+   c.fillStyle=k%3?ink:'#193039';c.beginPath();c.moveTo(44,y-3);c.lineTo(tip,drop)
+   c.lineTo(tip-s*1.5,drop+6);c.lineTo(tip-s*7,drop+1);c.lineTo(tip-s*6,drop+9)
+   c.lineTo(43,drop+4);c.fill()
+   c.fillStyle=['#a6b8c5','#c6d4df','#8da6b6'][j]
+   c.beginPath();c.moveTo(44,y-2);c.lineTo(44+s*reach*.66,drop-6)
+   c.lineTo(tip,drop);c.lineTo(44+s*reach*.52,drop-1);c.fill()
+  }
+ })}))
+ trees.forEach(([x,z,a,kind,solid],i)=>{
+  if(!solid&&(kind===2||kind===4||i%(lake?16:14)))return
+  const m=mesh(scene,shape,clothes[kind===3?2:i%2],x,0,z)
+  m.scale.setScalar(a);m.rotation.y=i*2.4
+ })
 }
