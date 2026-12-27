@@ -185,9 +185,9 @@ function checkSoftware(){
  assert(ripple>2048*4&&seam<ripple*.2,'wind crust is textured and wraps smoothly')
  const w=160,h=12,mid=w*h/2+w/2,eye={x:0,y:3,z:4}
  const e=[1,0,0,0,0,.8,-.6,0,0,.6,.8,0,0,0,0,1]
- const draw=(chart,lane=0,count=1)=>{
+ const draw=(chart,lane=0,count=1,lights=null)=>{
   const buf=new Uint32Array(w*h/count)
-  softwareFloor()(buf,w,h,eye,e,100,100,100,0,-1,0,0,0,1,{terrain},mask,field,chart,lane,count)
+  softwareFloor()(buf,w,h,eye,e,100,lights?0:100,lights?8:100,0,-1,lights?.beam??0,0,0,lights?.day??1,{terrain},mask,field,chart,lane,count)
   return buf
  }
  const clear=draw(chart),blue=p=>(p>>>16&255)-(p&255)
@@ -203,7 +203,22 @@ function checkSoftware(){
    assert(blue(clear[i])<blue(clear[mid])-24,'two exposed gravel paths')
    assert(blue(iced[i])>blue(clear[i])+24,'ice covers gravel where grip drops')
   }
- }else assert(blue(clear[mid])>50,'cold ice over water')
+ }else{
+  assert(blue(clear[mid])>50,'cold ice over water')
+  const cracks=terrain.filter(p=>Math.abs((p>>>24)-128)>8).length
+  assert(cracks>4000&&cracks<95000,'ice contains sparse, broken fault lines')
+  footing.map.fill(-.45)
+  const polished=draw(siteChart(plan,[],footing))
+  assert((clear[mid]&255)>(polished[mid]&255)+12,'exposed racing line darkens as grip falls')
+ }
+ // High beams once turned the entire lane white even at midday.
+ // Check the two ruts, not the car shadow.
+ for(const i of [mid-16,mid+16]){
+  const unlit=draw(chart,0,1,{beam:0})[i]&255
+  const daylight=draw(chart,0,1,{beam:1})[i]&255
+  const evening=draw(chart,0,1,{beam:1,day:0})[i]&255
+  assert(daylight>unlit&&daylight-unlit<25&&evening>daylight+30)
+ }
  field.image.data.fill(160)
  field.version++
  const covered=draw(chart)

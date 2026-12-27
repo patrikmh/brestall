@@ -388,10 +388,11 @@ ${atDepot?` #ifndef COARSE
 
  // ── Roads, bays and the filling station ──
  float off=abs(plan.z),half_=way.a*15.94,slab=0.,paint=0.,wetness=0.;
+ ${skogen?'float rutCentre=.13*sin(plan.w*.071+1.7)+.09*sin(plan.w*.19);':''}
  float trail=way.b*(1.-smoothstep(-.2,.6,plan.x));
  if(lanes>.01){
-  float outer=half_*.54,mid=${skogen?'0.':'way.g>way.r?(off<outer?half_*.335:half_*.755):half_*.5'};
-  mid+=.13*sin(plan.w*.071+sign(plan.z)*1.7)+.09*sin(plan.w*.19);
+  float outer=half_*.54,mid=${skogen?'sign(plan.z)*rutCentre;':`way.g>way.r?(off<outer?half_*.335:half_*.755):half_*.5;
+  mid+=.13*sin(plan.w*.071+sign(plan.z)*1.7)+.09*sin(plan.w*.19);`}
   float r=abs(abs(off-mid)-.79),reach_=1.-smoothstep(half_-1.1,half_-.3,off),isle=way.g*(1.-smoothstep(1.,1.5,off));
   float path=lanes*reach_*(1.-isle)*(1.-smoothstep(.15,.36+pixel*.5,r+fine*.12+(cross_.b-.5)*.14${skogen?"+.25*streak+.17*scraped":""}))*(1.-soft*.85);
   // The gradient of the plan points away from the middle of the road.
@@ -447,6 +448,7 @@ ${atDepot?` #ifndef COARSE
  // Only where the snow does not hide it.
  vec2 atStone=p/3.7,atChip=mat2(.8,.6,-.6,.8)*p/1.31,atVein=p/7.,atFilm=mat2(.312,.95,-.95,.312)*p/2.6;
  vec3 ice=vec3(0.);float white=0.,hoar=0.,rough=.9;
+ ${atLake?'float polish=0.,scar=0.;':''}
  if(s<.995){
   ${skogen?rockColourGLSL:`float stone=texture2D(mixed,atStone).g,chip=texture2D(mixed,atChip).g;
   vec3 road=mix(vec3(.047,.049,.054),vec3(.24,.245,.25),slab)*(.34+1.25*stone+1.1*chip*close+.35*chip);
@@ -481,10 +483,14 @@ ${atDepot?` #ifndef COARSE
    }
    // plan.y is the footing under the car. Polished patches stay darker
    // and smoother than the surrounding ice, even on a cloudy day.
-   float polished=1.-smoothstep(-.23,-.025,plan.y);
-   lake*=1.-.24*polished;
+   polish=1.-smoothstep(-.23,-.025,plan.y);
+   scar=clamp(nick+.6*frost+.4*rim,0.,1.);
+   // White frost gathers below and around the clear running line.
+   // The rim and its shadow separate as the angle of view changes.
+   lake+=vec3(.049,.071,.077)*milky*(1.-.91*polish);
+   lake*=1.-.24*polish-.42*faultShadow;
    lake+=vec3(.19,.28,.33)*(.36*nick+.57*frost);
-   cloud=cloud*(1.-.4*polished)+.85*nick+frost;`:''}
+   cloud=cloud*(1.-.4*polish)+.85*nick+frost;`:''}
    lake+=vec3(.40,.50,.56)*clamp(line*min(1.,.05/max(pixel,.012))+deep*.55*vec3(.55,.85,1.)+hair*.5+bubble*.35,0.,1.)*.62;
    ice=mix(ice,lake,frozen);white=mix(white,cloud*.10+line*.3,frozen);
   }
@@ -496,12 +502,12 @@ ${atDepot?` #ifndef COARSE
   ice=mix(ice,dusty,bare);hoar*=1.-bare;
   ice=mix(ice,vec3(.62,.67,.72),hoar);
   rough=clamp(.085+.44*white+.42*hoar+.12*(1.-middle)*white+.1*slab,.06,.9);
-  ${skogen?'rough=mix(rough,.83-.24*trackWear-.23*pressedRock+.11*edgeRock,gravel);':''}
+  ${skogen?'rough=mix(rough,clamp(.83-.24*trackWear-.23*pressedRock+.11*edgeRock-.14*wetBed,.28,.94),gravel);':''}
   ${atLake?`// A scuff diffuses the reflection. The tread leaves a faint pale
   // print in the ice, becoming a full white furrow only in drifted snow.
   float score=frozen*(1.-movable)*cut.r*(.29+.32*pattern);
   ice+=vec3(.027,.042,.054)*score*(.61+film);
-  rough=min(.92,rough+.19*score);`:''}
+  rough=clamp(rough+.19*score+frozen*(.16*(1.-polish)+.27*scar-.042*polish),.04,.92);`:''}
  }
  float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packedSnow*(1.-loose);
  vec3 snow=mix(vec3(.83,.865,.905),vec3(.60,.635,.675),packedSnow*.72);
@@ -517,7 +523,7 @@ ${atDepot?` #ifndef COARSE
  float stains=splash*(.29+.66*sandLine)+seam*.33;
  dirt=max(dirt,stains);
  snow*=1.-vec3(.068,.14,.205)*stains;
- grit=max(grit,(splash+.42*sweep)*smoothstep(.49,.81,grain.b)*middle);`:''}
+ grit=max(grit,(splash+.42*sweep+.39*fringe)*smoothstep(.49,.81,grain.b)*middle);`:''}
  // Glazed where tyres have spun, brown with sand where cars have turned.
  snow*=1.+(streak*.30+scraped*.36)*packedSnow*(.4+.6*middle);
  snow=mix(snow,vec3(.215,.19,.165),clamp(dirt,0.,.82)*.62);
@@ -536,7 +542,8 @@ ${atDepot?` #ifndef COARSE
  micro+=g2*(.36+.34*soft-.2*packedSnow)*close;
  vec2 skin=(boot.zw-.5)*.5*middle+micro*.09+g2*.05*close*white;
  ${skogen?'skin=mix(skin,rockSlope+.18*g2*close,gravel);':''}
- ${atLake?`micro+=downwind((blown.rg-.5)*vec2(.36,1.05))*windSkin*frozen*(.31+.52*feather)*(1.-.86*ridge);`:''}
+ ${atLake?`micro+=downwind((blown.rg-.5)*vec2(.36,1.05))*windSkin*frozen*(.31+.52*feather)*(1.-.86*ridge);
+ skin*=1.-.56*frozen*polish*(1.-scar)*(1.-cut.r);`:''}
  vec2 slope=tilt+mix(skin,micro,s);
  vec3 N=normalize(vec3(-slope.x,1.,-slope.y)),broad=normalize(vec3(-tilt.x,1.,-tilt.y));
  // Hollows see less of the sky, ridges a little more.
@@ -596,6 +603,7 @@ ${atLake?' float shopFace=max(0.,(N.y+.4)/1.4);':` vec3 shopTo=normalize(vec3(0.
 
  // ── Ice, meltwater and polished tracks mirror the yard ──
  float gloss=(1.-s)*(1.-.93*${skogen?'max(bare,gravel)':'bare'});
+ ${skogen?'gloss=max(gloss,(1.-s)*gravel*trackWear*(.18+.13*cut.r));':''}
  gloss=max(gloss,glazed*.34*(1.-soft)*(1.-loose));rough=mix(rough,.42,glazed*s);
  #ifndef COARSE
  gloss=max(gloss,cut.r*.3*(1.-pattern)*packedSnow);

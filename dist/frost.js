@@ -54,15 +54,23 @@ export const gravelGLSL=`
  float exposed=sweep*(.25+.52*spread+.23*trackWear);
  // On the outside of each rut the tyres push gravel into damp snow.
  // Short windblown patches interrupt the long, darker wheel paths.
- float shoulder=bed*(1.-smoothstep(.055,.175,abs(abs(plan.z)-1.12+.31*scraped+.18*streak)));
+ // Follow the same signed centre as the snow displacement, also on the
+ // left-hand side of a bend. One shoulder is often much looser than the other.
+ float lateral=abs(plan.z-rutCentre);
+ float shoulder=bed*(1.-smoothstep(.055,.175,abs(lateral-1.12+.31*scraped+.18*streak)));
  float spit=smoothstep(.53,.71,.24*drift.b+.33*cross_.b+.25*grain.b+.17+scraped*.62+fine*.45+streak*.56);
  float dusting=spit*sweep*middle*(1.-cut.r);
+ // A film of packed snow survives between the twin ruts. Crumbs of grit
+ // sit along its ragged edges. The effect disappears under a fresh tyre.
+ float spine=bed*middle*(1.-smoothstep(.18,.48,lateral+.12*scraped+.06*streak));
+ float fringe=spine*(1.-cut.r)*smoothstep(.002,.026,depth)*(1.-soft);
  // A tyre rolls across the old tracks too. The background layer must not
  // paint a fresh white shoulder across the exposed gravel behind the car.
  s*=1.-.72*cut.r*sweep;
  s*=1.-.62*loose*thaw*bed*(1.-soft);
  s=max(s*(1.-exposed*(1.-.77*cut.g)),dusting*(.17+.24*trackWear+.28*shoulder));
  trackWear*=1.-.64*spit;
+ s=max(s,fringe*(.54+.40*spread));
  bare=max(bare,exposed);
  vec2 rockSlope=vec2(0.);
  float gravel=0.;
@@ -80,7 +88,7 @@ export const rockColourGLSL=`
   float chipHeight=textureGrad(mixed,bedUV,bedDx,bedDy).g;
   vec2 parallax=(turn*V.xz)/max(.37,V.y)*(chipHeight-.19)*(.007/5.15)*reliefFade;
   vec3 largeRock=textureGrad(traffic,bedUV+parallax,bedDx,bedDy).rgb;
-  float looseRock=min(1.,(1.-.65*trackWear)*(.31+.63*spread)+.42*shoulder);
+  float looseRock=min(1.,(1.-.65*trackWear)*(.31+.63*spread)+.42*shoulder+.22*fringe);
   float pebble=clamp(.23+.53*looseRock+.67*(cross_.b-.5)+.34*(wide-.5),.09,.92);
   float tone=mix(smallRock.b,largeRock.b,pebble);
   float flecks=(tone-.429)*middle;
@@ -96,6 +104,12 @@ export const rockColourGLSL=`
   float quartz=smoothstep(.60,.88,largeRock.b)*reliefFade*smoothstep(.18,.63,spread+.45*(drift.b-.5));
   road=mix(road,vec3(.31,.255,.211)*(.82+.53*tone),quartz*(.29+.48*looseRock));
   road*=1.-pressedRock*(.40-.26*pattern)+edgeRock*(.12+.43*flecks);
+  // Where wheels constantly pass, a wet, fine bed sits a little lower
+  // than the stones. Short scraped streaks run around each bend.
+  float wetBed=trackWear*thaw*(1.-soft)*(1.-.74*looseRock);
+  float sandRim=smoothstep(.35,.68,chipHeight+.31*streak+.29*scraped)*reliefFade;
+  road*=1.-wetBed*(.29-.6*streak)+(.23*shoulder-.19*wetBed)*sandRim;
+  road=mix(road,road.bgr*vec3(.77,.85,.85),.18*wetBed);
   rockSlope=2.*mix(smallRock.rg-.5,(largeRock.rg-.5)*turn,pebble)*middle*(.60+.49*looseRock-.37*pressedRock+.22*edgeRock);
   gravel=clamp(max(bare,thaw*bed)*(1.-clear_),0.,1.);
 `
@@ -150,6 +164,12 @@ export const snowFaceGLSL=`
  float shelf=cutFace*(1.-smoothstep(.007,.032,abs(ledge)));
  float ravel=smoothstep(.155,.31,slabs+.08*(grain.b-.42))*rubble*(1.-cut.r)*middle;
  float windSkin=(1.-packedSnow)*(1.-cut.r)*middle;
+ // Drag marks left by a blade on the compressed face and softened
+ // by snow sliding down it. Fade the narrow bands at grazing angles.
+ float compact=cutFace*(1.-cap)*(1.-smoothstep(.008,.04,pixel));
+ float blade=compact*(1.-smoothstep(.003,.011,abs(ledge+.066+.032*(grain.b-.5))));
+ float hollow=clamp(.65-clod+.42*(.5-cross_.b),0.,1.)*wallSnow;
+ snow*=1.-vec3(.19,.125,.061)*hollow-vec3(.14,.08,.04)*blade;
  snow*=1.+windSkin*(.105*(drift.a-.29)+.075*(cross_.b-.5));
  snow*=1.+wallSnow*(.15*clod+.095*cap)-vec3(.23,.142,.058)*crease;
  snow*=1.+.21*ravel+shelf*mix(-.24,.14,smoothstep(-.012,.013,ledge));
@@ -199,4 +219,8 @@ export const iceDetailGLSL=`
     bubble=(.64*top+.44*bottom)*shoal*(1.-smoothstep(.012,.064,pixel));
    }
    float rim=max(0.,surface.g-surface.r)*middle*life;
+   // Light reaches the face of a crack, but the clear ice immediately
+   // behind it is in shade. Keep the dark edge below the surface.
+   float faultShadow=max(0.,below.g-surface.g)*life*middle;
+   float milky=smoothstep(.36,.78,cloud+.21*veins+.54*(drift.b-.5));
 `

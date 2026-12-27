@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {updatePrefix} from './yardkit.js'
 import {CAST} from './yardlight.js'
-import {skogen} from './bana.js'
+import {skogen,atLake} from './bana.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {site,lampSites,country,wooded,upon} from './site.js'
@@ -119,19 +119,25 @@ export function treeOrder(trees,limit=Infinity){
 
 export function forest({R,scene,uniforms,trees,at,coarse}){
  const art=treeArt(coarse?1:2),sheet=new T.CanvasTexture(art);Object.assign(sheet,{colorSpace:T.NoColorSpace,premultiplyAlpha:true,anisotropy:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
- // part: 0 bark, 1 spruce needles, 2 twigs, 3 birch bark, 5 pine bark, 6 reeds
+ // part: 0 bark, 1 spruce needles, 2 twigs, 3 birch bark, 4 lichen, 5 pine bark, 6 reeds
  // and 7 pine needles
  function model(build){
   const p=[],n=[],u=[],q=[],f=[]
   const vert=(x,y,z,nx,ny,nz,a,b,part)=>{p.push(x,y,z);n.push(nx,ny,nz);u.push(a,b);q.push(part);return p.length/3-1}
   const stem=(a,b,r0,r1,part,m=5)=>{
-   const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A).normalize(),s=new T.Vector3(d.z,.1,-d.x).cross(d).normalize(),t=d.clone().cross(s),start=p.length/3
+   const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A).normalize()
+   // A plumb trunk has no horizontal heading. Pick a radius along X
+   // instead of crossing two vertical vectors and losing the whole stem.
+   const s=d.x||d.z?new T.Vector3(d.z,.1,-d.x).cross(d).normalize():new T.Vector3(1,0,0)
+   const t=d.clone().cross(s),start=p.length/3
    for(let i=0;i<=m;i++){const w=i/m*2*PI,x=s.clone().multiplyScalar(cos(w)).addScaledVector(t,sin(w));vert(...A.clone().addScaledVector(x,r0).toArray(),...x.toArray(),i/m,a[1],part);vert(...B.clone().addScaledVector(x,r1).toArray(),...x.toArray(),i/m,b[1],part);if(i){const o=start+i*2;f.push(o-2,o,o-1,o-1,o,o+1)}}
   }
   // A card that grows from a and bends down on its way to b. A bough has a
   // ridge, and its side shoots hang down from there like a comb.
   const card=(a,b,w,sag,part,rows=2,roll=0,hang=0)=>{
-   const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),axis=d.clone().normalize(),s=new T.Vector3(-d.z,0,d.x).normalize(),up=s.clone().cross(d).normalize()
+   const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),axis=d.clone().normalize()
+   // Lichen hangs straight down. Its roll still sets the width direction.
+   const s=d.x||d.z?new T.Vector3(-d.z,0,d.x).normalize():new T.Vector3(1,0,0),up=s.clone().cross(d).normalize()
    if(up.y<0)up.negate()
    s.applyAxisAngle(axis,roll);up.applyAxisAngle(axis,roll)
    const start=p.length/3,o=part===1?1/8:part===6?5/8:3/8,sides=hang?[-1,0,1]:[-1,1],m=sides.length
@@ -170,7 +176,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    card([0,y,0],[cos(a)*r,y+r*lift*.62,sin(a)*r],r*(.62+.2*rand())+.012,sag,1,2,(i%2?1:-1)*(.1+.35*rand()),.34-.16*t)
    if(t>.86)continue
    // Beard lichen on the low boughs of old trees.
-   if(skogen&&t<.6&&i%(coarse?4:2)===0){const q=.55+.4*rand(),l=.035+.05*rand(),f=[cos(a)*r*q,y+r*lift*.62*q-sag*q*q,sin(a)*r*q];card(f,[f[0],f[1]-l,f[2]],l*.5,0,2,1,rand()*PI)}
+   if(skogen&&t<.6&&i%(coarse?4:2)===0){const q=.55+.4*rand(),l=.035+.05*rand(),f=[cos(a)*r*q,y+r*lift*.62*q-sag*q*q,sin(a)*r*q];card(f,[f[0],f[1]-l,f[2]],l*.5,0,4,1,rand()*PI)}
    const many=coarse?2:4,young=min(1,max(0,(t-.3)/.5))
    for(let j=0;j<many;j++){
     const q=.30+.62*(j+rand())/many,b=a+.42*(rand()-.5),from=[cos(b)*r*q,y+r*lift*.62*q-sag*q*q,sin(b)*r*q],long=(r*(.40+.30*rand())*(1-.35*q)+.008)*(1-.62*young),out=.12+.35*rand()
@@ -234,7 +240,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   for(let i=0;i<9;i++)stem(pts[i].slice(0,3),pts[i+1].slice(0,3),pts[i][3],pts[i+1][3],0,i<4?8:5)
   // Roots that grip the ground like fingers.
   for(let i=0;i<7;i++){const a=i*.9+v,l=.075+.06*rand(),m=[cos(a)*.040,.030,sin(a)*.040];stem(m,[cos(a+.2)*l,.012,sin(a+.2)*l],.017,.010,0,5);stem([cos(a+.2)*l,.012,sin(a+.2)*l],[cos(a+.5)*l*1.7,-.03,sin(a+.5)*l*1.7],.010,.003,0,4)}
-  const hang=(p,l)=>card(p,[p[0]+.01*(rand()-.5),p[1]-l,p[2]+.01*(rand()-.5)],l*.55,0,2,1,rand()*PI)
+  const hang=(p,l)=>card(p,[p[0]+.01*(rand()-.5),p[1]-l,p[2]+.01*(rand()-.5)],l*.55,0,4,1,rand()*PI)
   const n=coarse?9:14
   for(let i=0;i<n;i++){
    const q=2.2+6.6*i/n,a=min(8,floor(q)),w=q-a,o=[0,1,2].map(k=>pts[a][k]+(pts[a+1][k]-pts[a][k])*w),b=i*2.4+v,l=(.24-.018*q)*(.7+.6*rand()),up=-.25+.9*rand()
@@ -267,7 +273,16 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  }
  vec4 bark(float part,vec2 uv,vec3 n,vec3 w,bool top,float seed){
   float a=1.;vec3 c;
-  if(part<.5){c=vec3(.052,.036,.026)*(.6+.8*fract(sin(dot(floor(vec2(uv.x*9.,uv.y*160.)),vec2(12.9,78.2)))*437.5));}
+  if(part<.5){
+   ${skogen||atLake?`
+   // Long grooves in the bark. The raised plates catch blown snow on
+   // the same side of the tree as the rime on birch and pine.
+   float plate=speck(vec2(uv.x*13.+seed,uv.y*22.)),split=speck(vec2(uv.x*34.,uv.y*83.)+seed);
+   float grain=.7*plate+.3*split;
+   c=mix(vec3(.022,.016,.013),vec3(.122,.091,.064),grain*grain);
+   c=mix(c,vec3(.53,.60,.65),.56*smoothstep(.72,1.14,-n.x*.80-n.z*.3+.82*(grain-.5)));
+   `:`c=vec3(.052,.036,.026)*(.6+.8*fract(sin(dot(floor(vec2(uv.x*9.,uv.y*160.)),vec2(12.9,78.2)))*437.5));`}
+  }
   else if(part<1.5){
    // Green needles with paler tips. From below the snow only shines through.
    vec4 t=texture2D(sheet,uv);float full=max(.05,t.a),pale=t.r/full,white=t.g/full;
@@ -278,6 +293,12 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    else{a=t.b;c=mix(green*.9,vec3(.15,.18,.22),white*.22);}
   }
   else if(part<2.5){vec4 t=texture2D(sheet,uv);a=t.a;c=mix(vec3(.10,.072,.066),vec3(.56,.60,.66),t.r/max(.05,t.a)*.92);}
+  else if(part>3.5&&part<4.5){
+   // Reuse the strokes in the birch twig atlas. The sheltered roots
+   // are olive, with a silvery bloom towards the wet ends.
+   vec4 t=texture2D(sheet,uv);a=t.a;
+   c=mix(vec3(.055,.067,.039),vec3(.38,.41,.30),uv.y*t.r/max(.05,t.a));
+  }
   else if(part>6.5){
    // Long grey-green needles. The snow lies on top of the cushions, out of
    // sight for anyone below them.
@@ -323,9 +344,12 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  const near=new T.ShaderMaterial({uniforms:shared,side:T.DoubleSide,alphaToCoverage:true,
   vertexShader:`uniform float own;attribute float part;attribute vec4 instInfo;varying vec3 w,n;varying vec2 uv_;varying float part_,lamp,seed,hollow;uniform float seconds,storm;
   void main(){
-   vec3 p=position;
+   vec3 p=position,localN=normal;
    #ifdef USE_INSTANCING
    mat4 m=modelMatrix*instanceMatrix;lamp=instInfo.x;seed=instInfo.y;
+   // The instance stretches in X and Z. Account for the inverse scale
+   // of the normals before rotating into the lighting frame.
+   localN.y*=instInfo.z;
    #else
    mat4 m=modelMatrix;seed=3.;
    #ifdef LOOSE
@@ -336,7 +360,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    #endif
    vec4 q=m*vec4(p,1.);float sway=(.012+.05*storm)*p.y*p.y*length(m[1].xyz)*.12;
    q.x+=sway*sin(seconds*(1.1+.2*seed)+seed+q.x*.2)+sway*1.6*storm;q.z+=sway*.6*sin(seconds*1.7+seed*2.+q.z*.3);
-   w=q.xyz;n=normalize(mat3(m)*normal);uv_=uv;part_=part;hollow=clamp(length(p.xz)*4.+.25,0.,1.);
+   w=q.xyz;n=normalize(mat3(m)*localN);uv_=uv;part_=part;hollow=clamp(length(p.xz)*4.+.25,0.,1.);
    gl_Position=projectionMatrix*viewMatrix*q;
   }`,
   fragmentShader:`varying vec3 w,n;varying vec2 uv_;varying float part_,lamp,seed,hollow;
@@ -349,7 +373,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   void main(){
    vec3 m=normalize(n)*(gl_FrontFacing||part_>6.5?1.:-1.);bool top=m.y>0.;
    vec4 c=bark(floor(part_+.5),uv_,m,w,top,seed);
-   bool leafy=part_>.5&&part_<2.5||part_>5.5;
+   bool leafy=part_>.5&&part_<2.5||part_>3.5&&part_<4.5||part_>5.5;
    if(leafy)c.a=cover(c.a,part_>1.5?smoothstep(.6,2.2,length(fwidth(uv_))*${art.width}.)*(part_>6.5?.6:1.):0.);
    if(c.a<.08)discard;
    #ifdef PLAIN
@@ -385,7 +409,12 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  }
  const lampAt=(x,z)=>{let e=0;for(const [a,h,b,w] of lampSites){const d2=(a-x)**2+(b-z)**2+(h-3)**2;if(d2<2200)e+=w*min(1.6,h*h/d2)*.55*(1-d2/2200)}return e}
  const N=all.length,spot=new Float32Array(N*4),info=new Float32Array(N*4),reach=coarse?38:64
- for(const t of all){t.lamp=lampAt(t.x,t.z);t.turn=rand()*7;t.flip=rand();t.size=low(t.kind)?.62:1;t.near=reach*min(1,.34+t.h/9)}
+ for(const t of all){
+  t.lamp=lampAt(t.x,t.z);t.turn=rand()*7;t.flip=rand();t.size=low(t.kind)?.62:1;t.near=reach*min(1,.34+t.h/9)
+  // Tall narrow and spreading crowns share a model. Keep this width
+  // through the switch to a picture, including the cast shadow.
+  t.spread=skogen||atLake?1+(abs(2*t.flip-1)-.5)*(low(t.kind)?.42:.26):1
+ }
  const flat=new T.InstancedBufferGeometry,quad=new T.PlaneGeometry(1,1);flat.index=quad.index;flat.setAttribute('position',quad.attributes.position);flat.setAttribute('uv',quad.attributes.uv)
  const spots=new T.InstancedBufferAttribute(spot,4).setUsage(T.DynamicDrawUsage),infos=new T.InstancedBufferAttribute(info,4).setUsage(T.DynamicDrawUsage)
  flat.setAttribute('spot',spots);flat.setAttribute('info',infos);flat.instanceCount=0
@@ -393,8 +422,10 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   vertexShader:`attribute vec4 spot,info;varying vec3 w,side;varying vec2 uv_;varying float lamp,across,bare;
   void main(){
    vec2 q=cameraPosition.xz-spot.xz;float d=length(q);vec2 f=q/max(d,.01);side=vec3(f.y,0.,-f.x);
-   float k=spot.w/info.w;vec3 p=spot.xyz+side*(position.x*.55*k*(info.z>.5?1.:-1.))+vec3(0.,(position.y+.5)*1.1*k-.04*k,0.);
-   w=p;across=position.x*2.;lamp=info.x;bare=info.y>7.5||(info.y>1.5&&info.y<5.5)?1.:0.;uv_=vec2((uv.x+info.y)/${kinds.length}.,uv.y);
+   // Mirror the photo, not the plane. A negative width reverses the
+   // winding and the renderer culls half of the distant trees.
+   float k=spot.w/abs(info.w);vec3 p=spot.xyz+side*(position.x*.55*k*info.z)+vec3(0.,(position.y+.5)*1.1*k-.04*k,0.);
+   w=p;across=position.x*2.;lamp=info.x;bare=info.y>7.5||(info.y>1.5&&info.y<5.5)?1.:0.;uv_=vec2(((info.w>0.?uv.x:1.-uv.x)+info.y)/${kinds.length}.,uv.y);
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   }`,
   fragmentShader:`varying vec3 w,side;varying vec2 uv_;varying float lamp,across,bare;uniform sampler2D shots;${lit}${edge}
@@ -423,9 +454,13 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   let n=0
   for(const t of ranked(x,z)){
    const {m,d}=crew[t.kind]
-   if(t.d<t.near&&m.count<m.instanceMatrix.count){d[m.count*4]=t.lamp;d[m.count*4+1]=t.turn;Q.setFromAxisAngle(Y,t.turn);if(t.lean)Q.premultiply(t.lean);m.setMatrixAt(m.count++,M.compose(P.set(t.x,t.y,t.z),Q,S.setScalar(t.h)))}
+   if(t.d<t.near&&m.count<m.instanceMatrix.count){
+    d[m.count*4]=t.lamp;d[m.count*4+1]=t.turn;d[m.count*4+2]=t.spread*t.spread
+    Q.setFromAxisAngle(Y,t.turn);if(t.lean)Q.premultiply(t.lean)
+    m.setMatrixAt(m.count++,M.compose(P.set(t.x,t.y,t.z),Q,S.set(t.h*t.spread,t.h,t.h*t.spread)))
+   }
    // The pictures stand upright, so one that has fallen is left out.
-   else if(!t.down){spot[n*4]=t.x;spot[n*4+1]=t.y;spot[n*4+2]=t.z;spot[n*4+3]=t.h;info[n*4]=t.lamp;info[n*4+1]=t.kind;info[n*4+2]=t.flip;info[n*4+3]=t.size;n++}
+   else if(!t.down){spot[n*4]=t.x;spot[n*4+1]=t.y;spot[n*4+2]=t.z;spot[n*4+3]=t.h;info[n*4]=t.lamp;info[n*4+1]=t.kind;info[n*4+2]=t.spread;info[n*4+3]=(t.flip>.5?1:-1)*t.size;n++}
   }
   for(const {m} of crew){m.visible=m.count>0;updatePrefix(m.instanceMatrix,m.count);updatePrefix(m.geometry.attributes.instInfo,m.count)}
   flat.instanceCount=n;updatePrefix(spots,n);updatePrefix(infos,n)
@@ -488,7 +523,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   [new T.CylinderGeometry(.009,.016,.62,5).translate(0,.3,0),piny],[new T.IcosahedronGeometry(.17,0).scale(1,1.3,1).translate(0,.77,0),piny],[new T.CylinderGeometry(.014,.034,.9,5).translate(0,.42,0),t=>t.kind>9]]
  for(const [g,test] of groups){
   const mine=all.filter(t=>test(t)&&inMap(t)),m=new T.InstancedMesh(g,solid,mine.length)
-  mine.forEach((t,i)=>m.setMatrixAt(i,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.setScalar(t.h))))
+  mine.forEach((t,i)=>m.setMatrixAt(i,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.set(t.h*t.spread,t.h,t.h*t.spread))))
   m.layers.set(CAST);m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m)
  }
  // A tree of its own that can be put anywhere, standing or tied up in a net.

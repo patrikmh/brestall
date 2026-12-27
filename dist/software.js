@@ -39,8 +39,10 @@ export function siteChart({W,H,ground,shore=null,across,along,kind},trees=[],foo
    const dry=sat((footing?.map[k]??.62)*1.62)
    chart[k]|=max(1,min(255,128+round(side*32)))<<24|round(127*dry*lane)<<17
   }else if(atLake&&shore?.[k]>0){
-   // Separate clear lake ice from the approaches on land.
-   chart[k]|=1<<17
+   // Thickness of frost over the polished racing line. Same map as the
+   // tyres. Keep it separate from clear ground on the approaches.
+   const polish=sat(-((footing?.map[k]??0)+.025)*4.88)
+   chart[k]|=1<<17|round(255*polish)<<24
   }
  }
  for(const [x,z,reach,power] of lamps){
@@ -61,6 +63,35 @@ export function siteChart({W,H,ground,shore=null,across,along,kind},trees=[],foo
   }
  }
  return chart
+}
+// The lake has no loose gravel. Draw hairline fractures into the same
+// byte, with a bright lip on one side and a darker submerged edge.
+// The random walk continues across tile boundaries. Its forks taper
+// away independently. Only the baked 8-bit channel goes to the workers.
+function fissures(tex){
+ let seed=6841
+ const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
+ for(let i=0;i<tex.length;i++)tex[i]=tex[i]&0xffffff|128<<24
+ function branch(x,z,a,length,weight,fork){
+  for(let left=length;left>0;){
+   a+=.68*(rand()-.5)
+   const dx=Math.cos(a),dz=Math.sin(a),steps=min(left,6+(rand()*27|0))
+   const fade=weight*min(1,left/43)*(.65+.35*rand())
+   for(let j=0;j<steps;j++,x+=dx,z+=dz){
+    const u=floor(x),v=floor(z)
+    for(let b=-1;b<=2;b++)for(let c=-1;c<=2;c++){
+     const d=(u+c-x)*dz-(v+b-z)*dx
+     const slope=max(0,1-abs(d)*.94)-.55*max(0,1-abs(d-1.23))
+     const k=((u+c)&1023)+(((v+b)&1023)<<10)
+     const tone=round(124*fade*slope)
+     if(abs(tone)>abs((tex[k]>>>24)-128))tex[k]=tex[k]&0xffffff|(128+tone)<<24
+    }
+   }
+   if(fork&&rand()<.16)branch(x,z,a+(rand()<.5?1:-1)*(.49+.85*rand()),45+rand()*133|0,.55*weight,false)
+   left-=steps
+  }
+ }
+ for(let i=0;i<19;i++)branch(1024*rand(),1024*rand(),6.28*rand(),180+rand()*580|0,.45+.54*rand(),true)
 }
 // Bake chips once into the existing detail channel. Bright facets face the
 // light, with a much darker rim where the stone meets the sand. The texture
@@ -111,6 +142,7 @@ export function packMaps(pixels){
   tex[j]=(wind?wind(j,snow[k]):snow[i])|road[i]<<8|ice[i+1]<<16|crust<<24
  }
  if(skogen)aggregate(tex)
+ if(atLake)fissures(tex)
  pixels.snow=pixels.road=pixels.ice=null
  return pixels.terrain=tex
 }
@@ -136,10 +168,17 @@ export function softwareFloor(){
   cache=null
   const wide=site.w*n,tall=site.h*n
   const sky=pixels.sky,raw=texture.image.data,rot=512+atan2(-e[8],e[10])*163
-  const light=1-.83*day,rearLight=brake*126+66
+  const light=1-.83*day,rearLight=(brake*126+66)*(atDepot?1:1-.63*day)
   if(sky)for(let i=0;i<W;i++)skyX[i]=(rot+atan((i-W/2)/f)*163)&1023
   for(let y=first,k=0;y<H;y+=stride,k++){
    const v=(H/2-y)/f,D=eye.y/(e[9]-e[5]*v),offset=W*k
+   if(!atDepot&&D>150){
+    // Keep a narrow strip of distant snow behind trees on the far
+    // shore. The sky used to start underneath the houses.
+    const mist=1350/D
+    buf.fill(rgb(122+mist,141+mist,171+mist),offset,offset+W)
+    continue
+   }
    if(D<=0||D>150){
     const t=sat(y/H*2.7)
     if(!sky)buf.fill(rgb(18+t*84,32+t*102,65+t*105),offset,offset+W)
@@ -155,19 +194,20 @@ export function softwareFloor(){
    }
    let px=eye.x+D*(e[4]*v-e[8]-W/2/f*e[0]),pz=eye.z+D*(e[6]*v-e[10]-W/2/f*e[2])
    const dx=e[0]*D/f,dz=e[2]*D/f
-   const near=sat((28-D)/22),detail=sat((15-D)/11)
+   const near=sat((28-D)/22),detail=sat((15-D)/11),haze=atDepot?0:sat((D-48)/102)
+   const fissureFade=atLake?sat((.065-D/f)*19)*near:0
    for(let i=0;i<W;i++,px+=dx,pz+=dz){
     const a=px-x,b=pz-z,h=a*fx+b*fz,t=abs(a*fz-b*fx)
     const sample=tex?tex[(((px+origin)*186)&1023)+1024*(((pz+origin)*186)&1023)]:0
     // Keep fine detail fixed to the ground and fade it on receding rows.
-    const chips=tex?((sample>>>24)-113)*detail:0
+    const chips=tex&&!atLake?((sample>>>24)-113)*detail:0
     const noise=atDepot?grain[offset+i]:chips*.046
     const jag=atDepot?noise*.045:0,u=(px+jag-site.x0)*n,v=(pz-jag-site.z0)*n,ci=floor(u+.5),cj=floor(v+.5)
     const spot=ci<0||cj<0||ci>=wide||cj>=tall?0:chart[cj*wide+ci]
     const l=(spot&255)*.005*light
     const de=snowDepth(raw,px,pz)
     const slope=de>.012?(de-snowDepth(raw,px-.203,pz-.245))*302:0
-    let s=1,warm=0
+    let s=1,warm=0,wear=0
     if(skogen&&(spot>>>24)){
      if(de<.075&&u>=0&&u<wide-1&&v>=0&&v<tall-1){
       // Interpolate before taking the distance to either rut, so neither
@@ -175,8 +215,9 @@ export function softwareFloor(){
       const j=floor(u),k=floor(v),p=k*wide+j,A=chart[p],B=chart[p+1],C=chart[p+wide],E=chart[p+wide+1]
       const side=mix(mix(A>>>24,B>>>24,u-j),mix(C>>>24,E>>>24,u-j),v-k)
       const dry=mix(mix(A>>>17&127,B>>>17&127,u-j),mix(C>>>17&127,E>>>17&127,u-j),v-k)/127
-      const rut=sat((.43-abs(abs(side-128)/32-.79)+noise*.028)*4.3)
-      const sweep=sat((.035-de)*12+(185-(sample&255))*.013*near)
+      const rut=sat((.415-abs(abs(side-128)/32-.79)+noise*.027)*4.6)
+      const sweep=sat((.036-de)*13+(185-(sample&255))*.013*near)
+      wear=rut*sat((.056-de)*24)
       s=1-sat((.075-de)*19)*max(sweep,rut)*sat((109-abs(side-128))*.05)
       warm=dry*(1-s)*(.55+.45*rut)
      }else if(de<.34){
@@ -203,12 +244,29 @@ export function softwareFloor(){
     if(tex){
      let ice=0
      if(skogen){
-      ice=(1-s)*(((sample>>>8&255)-90)*.55*near+36)
+      // Finer dark compacted grit between the coarser shoulders. A
+      // slick in deep shade reflects blue through the brown aggregate.
+      ice=(1-s)*(((sample>>>8&255)-90)*.53*near+21-17*wear)
+      if(de<.075){
+       const dust=warm
+       warm=dust*1.22-.26*wear*(1-dust)
+       ice+=dust*(14-4*wear)+chips*dust*.22
+      }
      }else if(s<1){
       const frost=sat((data[((floor(pz*2.7+px*1.27)&511)<<9)+(floor(px*2.7-pz*1.27)&511)]-96)*.021)
       if(atLake&&(spot&131072)){
-       ice=(1-s)*(((sample>>>16&255)-89)*.67*near+32*frost-8)
-       warm=-.35*(1-s)
+       let glaze=spot>>>24
+       if(u>=0&&u<wide-1&&v>=0&&v<tall-1){
+        const j=floor(u),k=floor(v),p=k*wide+j
+        glaze=mix(mix(chart[p]>>>24,chart[p+1]>>>24,u-j),mix(chart[p+wide]>>>24,chart[p+wide+1]>>>24,u-j),v-k)
+       }
+       let crack=0
+       if(fissureFade>0){
+        const cx=floor(46*px-31*pz+.044*(sample&255)),cz=floor(31*px+46*pz+.037*(sample>>>16&255))
+        crack=((tex[(cx&1023)+((cz&1023)<<10)]>>>24)-128)*fissureFade*(.2+.22*frost)
+       }
+       ice=(1-s)*(((sample>>>16&255)-89)*.61*near+27*frost-12-.089*glaze+crack)
+       warm=-(.41+.00052*glaze)*(1-s)
       }else ice=(1-s)*(((sample>>>8&255)-100)*(.59-.27*frost)+((sample>>>16&255)-86)*.23+38*frost+14)
      }
      const powder=(sample&255)-190
@@ -223,8 +281,11 @@ export function softwareFloor(){
     }
     if(skogen&&de>=.075)g-=warm*68
     if(h>2&&h<76){
-     if(h<25)g+=(68-h*2.5)*sat(1.9+h*.215-t)*min(1,h-2)
-     if(beam)g+=beam*(129-h*1.69)*sat(1.3+h*.216-t)*sat((h-2)*.25)
+     // In daylight a headlight cannot bleach the texture out of the
+     // road. On ice most of the incident light goes past the driver.
+     const response=atDepot?1:light*(.54+.43*s+.1*warm)
+     if(h<25)g+=response*(68-h*2.5)*sat(1.9+h*.215-t)*min(1,h-2)
+     if(beam)g+=response*beam*(129-h*1.69)*sat(1.3+h*.216-t)*sat((h-2)*.25)
     }
     let rear=0
     if(t<3&&abs(h)<5){
@@ -234,6 +295,7 @@ export function softwareFloor(){
      rear=rearLight*exp(-((t-.76)*(t-.76)*3.54+(h+2.94)*(h+2.94)*.85))
     }
     if(reverse&&h< -2)g+=107*exp((h+2)*.38)*sat(2.4-t-.2*h)
+    if(haze)g=mix(g,86,haze)
     buf[offset+i]=rgb(43+g+116*l+rear+32*warm,58+g+60*l+6*warm,87+g+16*l-31*warm)
    }
   }
