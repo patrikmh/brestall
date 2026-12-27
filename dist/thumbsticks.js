@@ -28,10 +28,35 @@ export function fingers({root,touch,listen,busy=()=>false}){
  listen('keydown',e=>{if(on&&!busy()&&real.test(e.code??'')&&!e.metaKey&&!e.ctrlKey&&!e.altKey)show(false)})
  return {get on(){return on}}
 }
-export function thumbsticks({get,enabled,begin,cancel}){
+export function thumbsticks({get,enabled,begin,cancel,listen}){
  const hand=get('hand'),rim=get('steerIcon'),low=get('lowLabel')
  const meter=get('pedalMeter'),readout=get('pedalReadout'),level=get('pedalLevel')
  let feel=pedals[0],shown='',progress=0
+ // Pointer capture is the primary input path. Keep a second record of the
+ // physical touch, because a browser can deliver touchend while the matching
+ // pointerup is missing or sent to a different element. Touch.identifier and
+ // PointerEvent.pointerId are independent IDs (including on iOS).
+ const contacts=new Map(),touches=new Map()
+ const near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<=4
+ function pair(contact){
+  if(contact.type!=='touch'||contact.touch)return
+  let found=null
+  for(const t of touches.values())if(!t.contact&&t.origin===contact.origin&&near(t,contact)){
+   if(found)return // Ambiguous starts: leave them to pointer capture.
+   found=t
+  }
+  if(found){
+   let count=0
+   for(const c of contacts.values())if(!c.touch&&c.type==='touch'&&c.origin===found.origin&&near(c,found))count++
+   if(count===1){contact.touch=found;found.contact=contact}
+  }
+ }
+ function remember(el,e){
+  const c={id:e.pointerId,type:e.pointerType,origin:el,x:e.clientX,y:e.clientY,touch:null}
+  contacts.set(c.id,c);pair(c)
+ }
+ function forget(id){contacts.delete(id)}
+
  function waitForReverse(value){
   const step=Math.round(100*blend(value))
   if(step===progress)return
@@ -48,14 +73,23 @@ export function thumbsticks({get,enabled,begin,cancel}){
  }
  function capture(el,e){
   if(!enabled()||e.button>0)return false
-  try{el.setPointerCapture(e.pointerId)}catch{return false}
+  try{
+   el.setPointerCapture(e.pointerId)
+   if(el.hasPointerCapture&&!el.hasPointerCapture(e.pointerId))return false
+  }catch{return false}
   e.preventDefault?.()
   begin()
   return true
  }
  function free(el,id){
-  if(id!==null&&el.hasPointerCapture?.(id))el.releasePointerCapture(id)
+  // An inactive pointer can disappear between checking and releasing it.
+  try{if(id!==null&&el.hasPointerCapture?.(id))el.releasePointerCapture(id)}catch{}
  }
+ function lost(el,id){
+  try{return !!el.hasPointerCapture&&!el.hasPointerCapture(id)}catch{return true}
+ }
+ const abort=id=>({type:'pointercancel',pointerId:id})
+
  function bind(side,vertical){
   const area=get(side+'Zone'),base=get(side+'Base'),cap=get(side+'Cap')
   let owner=null,origin=0,rest=0,reach=1,amount=0,last=0,hx=0,hy=0,hr=0
@@ -172,7 +206,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
   function start(e,fromHand=false){
    if(owner!==null||!capture(area,e))return
    owner=e.pointerId
-   if(!fromHand)locate()
+   if(!fromHand){remember(area,e);locate()}
    if(vertical){
     canTransfer=false
     startPedal(e,cx,cy,radius)
@@ -194,7 +228,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
   function release(e){
    if(owner===null||e&&e.pointerId!==owner)return
    const id=owner
-   owner=null;amount=0
+   owner=null;amount=0;forget(id)
    if(vertical){
     if(e&&e.type!=='pointerup')cancel()
     meter.hidden=true;travel=0;returning=false;waitForReverse(0)
@@ -208,7 +242,8 @@ export function thumbsticks({get,enabled,begin,cancel}){
   area.onpointerdown=e=>start(e)
   area.onpointermove=move
   area.onpointerup=area.onpointercancel=area.onlostpointercapture=release
-  return {get value(){return amount},get held(){return owner!==null},release,display,locate,onTrack,start}
+  function check(){if(owner!==null&&lost(area,owner))release(abort(owner))}
+  return {get value(){return amount},get held(){return owner!==null},release,display,locate,onTrack,start,check}
  }
  const left=bind('steer',false),right=bind('drive',true)
  // A thumb that started on HAND can roll directly onto the pedal too.
@@ -216,7 +251,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
  let canTransfer=false
  hand.onpointerdown=e=>{
   if(handId!==null||!capture(hand,e))return
-  handId=e.pointerId;pressed(true)
+  handId=e.pointerId;remember(hand,e);pressed(true)
   canTransfer=!right.held
   if(canTransfer)right.locate()
  }
@@ -228,10 +263,65 @@ export function thumbsticks({get,enabled,begin,cancel}){
  function releaseHand(e){
   if(handId===null||e&&e.pointerId!==handId)return
   const id=handId
-  handId=null;pressed(overHand)
+  handId=null;canTransfer=false;forget(id);pressed(overHand)
   free(hand,id)
  }
  hand.onpointerup=hand.onpointercancel=hand.onlostpointercapture=releaseHand
+ function end(e){
+  // Window capture listeners also see releases outside a disc or after a
+  // second finger has touched another control. Never release another pointer.
+  left.release(e);right.release(e);releaseHand(e)
+ }
+ const areas=[get('steerZone'),get('driveZone'),hand]
+ const originOf=target=>areas.find(el=>el===target||el.contains?.(target))
+ function dropTouch(t,type='pointercancel'){
+  const c=t?.contact
+  // A delayed touchend must not cancel a new contact reusing a pointer ID.
+  if(c&&contacts.get(c.id)===c)end({type,pointerId:c.id})
+ }
+ function touchState(e){
+  if(!e.touches)return
+  const live=Array.from(e.touches)
+  const ids=new Set(live.map(t=>t.identifier))
+  const type=e.type==='touchend'?'pointerup':'pointercancel'
+  for(const [id,t] of touches)if(!ids.has(id)){dropTouch(t,type);touches.delete(id)}
+  if(e.type==='touchstart'){
+   for(const t of Array.from(e.changedTouches??[])){
+    const origin=originOf(t.target)
+    if(!origin)continue
+    dropTouch(touches.get(t.identifier))
+    touches.set(t.identifier,{origin,x:t.clientX,y:t.clientY,contact:null})
+   }
+   for(const c of contacts.values())pair(c)
+  }
+  // A touch that was never paired can still be ruled out if a terminal
+  // event leaves no live touches that started in its original control.
+  // Touch.target stays the initial element when a finger slides to HAND.
+  // No timer: a stationary thumb may hold either pedal indefinitely.
+  if(!ids.size||e.type==='touchend'||e.type==='touchcancel'){
+   const origins=live.every(t=>t.target)?new Set(live.map(t=>originOf(t.target))):null
+   for(const c of contacts.values())if(c.type==='touch'&&(!ids.size||!c.touch&&origins&&!origins.has(c.origin)))end({type,pointerId:c.id})
+  }
+ }
+ if(listen){
+  listen('pointerup',end)
+  listen('pointercancel',end)
+  // After a missed release a recycled ID starts a completely fresh gesture.
+  listen('pointerdown',e=>{if(contacts.has(e.pointerId))end(abort(e.pointerId))})
+  listen('pointermove',e=>{if(e.pointerType!=='touch'&&e.buttons===0&&contacts.has(e.pointerId))end(abort(e.pointerId))})
+  for(const type of ['touchstart','touchend','touchcancel','touchmove'])listen(type,touchState)
+ }
+ function check(){
+  if(!contacts.size)return
+  if(!enabled()){
+   for(const c of contacts.values())end(abort(c.id))
+   return
+  }
+  // Some releases remove capture without delivering lostpointercapture.
+  // Check once per rendered frame, before the next physics step.
+  left.check();right.check()
+  if(handId!==null&&lost(hand,handId))releaseHand(abort(handId))
+ }
  function draw(steer,pedal,reverse,braking,reverseProgress=0){
   // Echo keyboard and physical controller movements on the same instruments.
   if(!left.held)left.display(steer)
@@ -243,7 +333,7 @@ export function thumbsticks({get,enabled,begin,cancel}){
   if(wheelAngle!==angle){wheelAngle=angle;rim.style.transform='rotate('+angle+'deg)'}
  }
  function clear(){
-  left.release();right.release();releaseHand()
+  left.release();right.release();releaseHand();contacts.clear();touches.clear()
   draw(0,0,false,false)
  }
  return {
@@ -251,6 +341,6 @@ export function thumbsticks({get,enabled,begin,cancel}){
   get pedal(){return right.value},get hand(){return handId!==null||overHand},
   get held(){return left.held||right.held||handId!==null},
   setPedalFeel(index){feel=pedals[index]??pedals[0]},
-  clear,draw
+  clear,check,draw
  }
 }

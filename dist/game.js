@@ -1641,7 +1641,8 @@ oncontextmenu=e=>e.preventDefault()
 const lights=$('lights')
 const sticks=thumbsticks({
  get:$,enabled:()=>playing&&!testing&&!overlay&&!unfocused&&!document.hidden,
- begin:()=>{preferPhone=true},cancel:()=>driveUnit.cancel()
+ begin:()=>{preferPhone=true},cancel:()=>driveUnit.cancel(),
+ listen:typeof window==='undefined'?undefined:(type,f)=>window.addEventListener(type,f,{capture:true,passive:true})
 })
 if(typeof window!=='undefined'){
  window.addEventListener('orientationchange',clear)
@@ -2580,6 +2581,7 @@ if(demo){
  }
 }
 meter.update(now)
+sticks.check()
 readControls()
 let dt=cl((now-last)/1000,0,R.isWebGLRenderer?.08:.148);last=now;time+=dt
 if(stage.leads){const steps=stage.steps(dt);for(const p of steps)lead(dt/steps.length,p)}else
