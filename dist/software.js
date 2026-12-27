@@ -1,12 +1,12 @@
 import {site,lampSites,station} from './site.js?v=57'
-import {atLake,atDepot} from './bana.js?v=56'
+import {atLake,atDepot,skogen} from './bana.js?v=56'
 
 // Software path for devices without WebGL2. The snow has the same grid as in
 // the real renderer, with one packed surface sample per pixel. What the plan
 // says about roads and lamps is worked out once into a chart of the site.
 const {abs,min,max,round,floor,atan,atan2,sqrt,exp}=Math
 // Cells to the metre in the chart: the plan of the lake has one, see ammern.js.
-const n=atLake?1:2
+const n=atLake?1:2,origin=atDepot?128:512
 export const span={w:site.w*4,h:site.h*4,x:-site.x0*4,z:-site.z0*4}
 function sat(v){return max(0,min(1,v))}
 function mix(a,b,r){return a+(b-a)*r}
@@ -20,17 +20,28 @@ function rgb(r,g,b){
  return 0xff000000|min(255,max(0,r))|min(255,max(0,g))<<8|min(255,max(0,b))<<16
 }
 // Lowest byte: light from the lamps. Next: how much darker a wheel track is.
-// Then whether the plough has been here at all, or on the lake if it is ice.
-export function siteChart({W,H,ground,shore=null,across,kind},trees=[]){
+// Bit 16 marks clear ground. The other 15 bits are available to the winter
+// maps. Keep the chart the same size, since every worker gets its own copy.
+export function siteChart({W,H,ground,shore=null,across,along,kind},trees=[],footing=null){
  const chart=new Uint32Array(W*H),lamps=[...lampSites.map(([x,,z,power])=>power>.9?[x,z,900,1.1]:[x,z,270,.85]),[station.x,station.z,240,.8]]
  for(let k=0;k<W*H;k++){
   let dark=0
   const lane=max(kind[k*4],kind[k*4+1])/255
-  if(lane){
+  if(lane&&!skogen){
    const off=abs(across[k]),half=kind[k*4+3]/16,mid=kind[k*4+1]>kind[k*4]?off<half*.54?half*.335:half*.755:half*.5
    dark=30*lane*max(0,1-max(0,abs(abs(off-mid)-.79)-.12)/.28)
   }
   chart[k]=round(dark)<<8|(ground[k]<.4||shore?.[k]>0?1:0)<<16
+  if(skogen&&lane){
+   // A narrow road has one shared pair of wheel paths. Keep the signed
+   // offset at 1/32 m precision so the curves survive the half-metre grid.
+   const s=along?.[k]??0,side=across[k]-.13*Math.sin(.071*s+1.7)-.09*Math.sin(.19*s)
+   const dry=sat((footing?.map[k]??.62)*1.62)
+   chart[k]|=max(1,min(255,128+round(side*32)))<<24|round(127*dry*lane)<<17
+  }else if(atLake&&shore?.[k]>0){
+   // Separate clear lake ice from the approaches on land.
+   chart[k]|=1<<17
+  }
  }
  for(const [x,z,reach,power] of lamps){
   const r=sqrt(reach),i0=max(0,floor((x-r-site.x0)*n)),i1=min(W-1,floor((x+r-site.x0)*n)),j1=min(H-1,floor((z+r-site.z0)*n))
@@ -51,6 +62,23 @@ export function siteChart({W,H,ground,shore=null,across,kind},trees=[]){
  }
  return chart
 }
+// Bake chips once into the existing detail channel. Bright facets face the
+// light, with a much darker rim where the stone meets the sand. The texture
+// spans 5.5 m, giving stones from a centimetre up to about four.
+function aggregate(tex){
+ let seed=812
+ const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
+ for(let i=0;i<19000;i++){
+  const x=rand()*1024|0,y=rand()*1024|0,r=1+3*rand()**2,lean=rand()-.5,tone=70+129*rand()
+  for(let j=-3;j<=3;j++)for(let k=-4;k<=4;k++){
+   const u=k+lean*j,d=u*u+1.6*j*j
+   if(d>r*r)continue
+   const p=((y+j)&1023)*1024+((x+k)&1023)
+   const shade=max(0,min(255,tone-52*(j+u*.44)/r-(d>.68*r*r?55:0)))
+   tex[p]=tex[p]&0xffffff|shade<<24
+  }
+ }
+}
 export function packMaps(pixels){
  const tex=new Uint32Array(1024*1024)
  const {snow,road,ice}=pixels
@@ -62,6 +90,7 @@ export function packMaps(pixels){
   const crust=min(255,max(0,128+(road[k+1]-103)*1.32+(snow[k]-185)*1.12))
   tex[j]=snow[i]|road[i]<<8|ice[i+1]<<16|crust<<24
  }
+ if(skogen)aggregate(tex)
  pixels.snow=pixels.road=pixels.ice=null
  return pixels.terrain=tex
 }
@@ -71,8 +100,11 @@ export function softwareFloor(){
   if(!tex&&pixels.snow&&pixels.road&&pixels.ice)tex=packMaps(pixels)
   if(!tex&&pixels.terrain)tex=pixels.terrain
   if(W!==width||H!==height){
-   skyX=new Int32Array(W);grain=new Float64Array(W*Math.ceil(H/stride))
-   for(let j=first,k=0;j<H;j+=stride,k++)for(let i=0;i<W;i++)grain[k*W+i]=(((i*1597+j*937+i*j)%91)/91-.5)*8
+   skyX=new Int32Array(W)
+   if(atDepot){
+    grain=new Float64Array(W*Math.ceil(H/stride))
+    for(let j=first,k=0;j<H;j+=stride,k++)for(let i=0;i<W;i++)grain[k*W+i]=(((i*1597+j*937+i*j)%91)/91-.5)*8
+   }
    width=W;height=H;cache=null;previous=null
   }
   // Invalidate on any change to the projection, compressed snow, textures
@@ -103,21 +135,43 @@ export function softwareFloor(){
    }
    let px=eye.x+D*(e[4]*v-e[8]-W/2/f*e[0]),pz=eye.z+D*(e[6]*v-e[10]-W/2/f*e[2])
    const dx=e[0]*D/f,dz=e[2]*D/f
+   const near=sat((28-D)/22),detail=sat((15-D)/11)
    for(let i=0;i<W;i++,px+=dx,pz+=dz){
     const a=px-x,b=pz-z,h=a*fx+b*fz,t=abs(a*fz-b*fx)
-    // A little noise in the position hides that the chart has square cells.
-    const jag=grain[offset+i]*.045,ci=floor((px+jag-site.x0)*n+.5),cj=floor((pz-jag-site.z0)*n+.5)
+    const sample=tex?tex[(((px+origin)*186)&1023)+1024*(((pz+origin)*186)&1023)]:0
+    // Keep fine detail fixed to the ground and fade it on receding rows.
+    const chips=tex?((sample>>>24)-113)*detail:0
+    const noise=atDepot?grain[offset+i]:chips*.046
+    const jag=atDepot?noise*.045:0,u=(px+jag-site.x0)*n,v=(pz-jag-site.z0)*n,ci=floor(u+.5),cj=floor(v+.5)
     const spot=ci<0||cj<0||ci>=wide||cj>=tall?0:chart[cj*wide+ci]
     const l=(spot&255)*.005*light
     const de=snowDepth(raw,px,pz)
     const slope=de>.012?(de-snowDepth(raw,px-.203,pz-.245))*302:0
-    let s=1
-    if(de<1/24&&spot>>>16){
-     const ix=px*4+512,iz=pz*4+512,J=ix|0,K=iz|0,D0=(K&511)*512,D1=((K+1)&511)*512,A=J&511,B=(J+1)&511
-     const blend=mix(mix(data[D0+A],data[D0+B],ix-J),mix(data[D1+A],data[D1+B],ix-J),iz-K)
-     s=max(atLake?0:sat((blend-108)/28),de*24)
+    let s=1,warm=0
+    if(skogen&&(spot>>>24)){
+     if(de<.075&&u>=0&&u<wide-1&&v>=0&&v<tall-1){
+      // Interpolate before taking the distance to either rut, so neither
+      // disappears on bends. Old wheel paths follow the actual grip map.
+      const j=floor(u),k=floor(v),p=k*wide+j,A=chart[p],B=chart[p+1],C=chart[p+wide],E=chart[p+wide+1]
+      const side=mix(mix(A>>>24,B>>>24,u-j),mix(C>>>24,E>>>24,u-j),v-k)
+      const dry=mix(mix(A>>>17&127,B>>>17&127,u-j),mix(C>>>17&127,E>>>17&127,u-j),v-k)/127
+      const rut=sat((.43-abs(abs(side-128)/32-.79)+noise*.028)*4.3)
+      const sweep=sat((.035-de)*12+(185-(sample&255))*.013*near)
+      s=1-sat((.075-de)*19)*max(sweep,rut)*sat((109-abs(side-128))*.05)
+      warm=dry*(1-s)*(.55+.45*rut)
+     }else if(de<.34){
+      // Grit thrown sideways stains only the foot of the ploughed bank.
+      warm=sat((de-.075)*20)*sat((.34-de)*5)*sat((abs((spot>>>24)-128)-48)/20)*(.26+noise*.047)
+     }
+    }else if(de<1/24&&(spot&65536)){
+     if(atLake)s=de*24
+     else{
+      const ix=px*4+512,iz=pz*4+512,J=atDepot?ix|0:floor(ix),K=atDepot?iz|0:floor(iz),D0=(K&511)*512,D1=((K+1)&511)*512,A=J&511,B=(J+1)&511
+      const blend=mix(mix(data[D0+A],data[D0+B],ix-J),mix(data[D1+A],data[D1+B],ix-J),iz-K)
+      s=max(sat((blend-108)/28),de*24)
+     }
     }
-    let g=(s*.59+.41)*107+min(de*117,17)-min(19,max(-19,slope*.69))+grain[offset+i]
+    let g=(s*.59+.41)*107+min(de*117,17)-min(19,max(-19,slope*.69))+noise
     g-=spot>>>8&255
     if(atDepot&&px>-73&&px<74&&pz>-63&&pz<(px<30?-7:-23)){
      // Bays in front of the shop.
@@ -125,21 +179,27 @@ export function softwareFloor(){
      if(row<.055||row<5&&abs(b-round(b))*2.6<.055)g+=32*(1-.83*s)
     }
     if(tex){
-     const sample=tex[(((px+128)*186)&1023)+1024*(((pz+128)*186)&1023)]
      let ice=0
-     if(s<1){
+     if(skogen){
+      ice=(1-s)*(((sample>>>8&255)-90)*.55*near+36)
+     }else if(s<1){
       const frost=sat((data[((floor(pz*2.7+px*1.27)&511)<<9)+(floor(px*2.7-pz*1.27)&511)]-96)*.021)
-      ice=(1-s)*(((sample>>>8&255)-100)*(.59-.27*frost)+((sample>>>16&255)-86)*.23+38*frost+14)
+      if(atLake&&(spot&131072)){
+       ice=(1-s)*(((sample>>>16&255)-89)*.67*near+32*frost-8)
+       warm=-.35*(1-s)
+      }else ice=(1-s)*(((sample>>>8&255)-100)*(.59-.27*frost)+((sample>>>16&255)-86)*.23+38*frost+14)
      }
      const powder=(sample&255)-190
-     g+=s*powder*.49+ice*.79
-     if(D<28){
+     g+=s*powder*.49*(atDepot?1:near)+ice*.79
+     if(D<28&&(!atLake||s>0)){
       // Narrow, wind-packed seams in the drifts. Use a second noise
       // direction in metres so the grain stays put as the camera moves.
       const ridge=tex[(((px*39+pz*13+8192)|0)&1023)+1024*(((pz*347-px*97+65536)|0)&1023)]&255
-      g+=sat(1-D/28)*(s*((ridge-184)*.24+sat((powder-28)*.12)*12)-slope*.11+((sample>>>24)-127)*.147)
+      if(atDepot)g+=sat(1-D/28)*(s*((ridge-184)*.24+sat((powder-28)*.12)*12)-slope*.11+((sample>>>24)-127)*.147)
+      else g+=near*(s*((ridge-184)*(atLake?.48:.31)+sat((powder-26)*.12)*14)-slope*.14)+chips*(.054+.31*warm)
      }
     }
+    if(skogen&&de>=.075)g-=warm*68
     if(h>2&&h<76){
      if(h<25)g+=(68-h*2.5)*sat(1.9+h*.215-t)*min(1,h-2)
      if(beam)g+=beam*(129-h*1.69)*sat(1.3+h*.216-t)*sat((h-2)*.25)
@@ -148,10 +208,11 @@ export function softwareFloor(){
     if(t<3&&abs(h)<5){
      const shadow=sat((1.77-t)*.84)*sat((3.45-abs(h))*.78)
      g=max(-31,g-142*shadow)
+     warm*=1-shadow*.8
      rear=rearLight*exp(-((t-.76)*(t-.76)*3.54+(h+2.94)*(h+2.94)*.85))
     }
     if(reverse&&h< -2)g+=107*exp((h+2)*.38)*sat(2.4-t-.2*h)
-    buf[offset+i]=rgb(43+g+116*l+rear,58+g+60*l,87+g+16*l)
+    buf[offset+i]=rgb(43+g+116*l+rear+32*warm,58+g+60*l+6*warm,87+g+16*l-31*warm)
    }
   }
   if(stable)cache=buf.slice()

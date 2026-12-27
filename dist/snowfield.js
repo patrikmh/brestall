@@ -4,6 +4,7 @@ import {hazeGLSL,skyLightGLSL} from './daylight.js'
 import {skogen,atLake,atDepot} from './bana.js'
 import {site,siteGLSL,lampSites,lampSitesGLSL,stops,doorways,station,countryGLSL} from './site.js'
 import {noiseGLSL} from './snowtex.js'
+import {crushedStoneGLSL,gravelGLSL,rockColourGLSL,ploughGLSL,iceDepthGLSL,lakePowderGLSL,snowFaceGLSL} from './frost.js'
 import {groundVertex} from './groundmesh.js'
 import {trackGLSL} from './tracks.js'
 
@@ -13,10 +14,11 @@ import {trackGLSL} from './tracks.js'
 // repeat. A third texture joins old wheel tracks with the pattern of the ice.
 export function mixSurfaces(R,{snow,asphalt,ice,snowNormal,iceNormal},worn,lattice,coarse){
  const make=(w,h)=>new T.WebGLRenderTarget(w,h,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:4})
- const W=snow.image.width,H=snow.image.height,mixed=make(W,H),dents=make(W,H),traffic=make(worn.image.width,worn.image.height)
+ const W=snow.image.width,H=snow.image.height,mixed=make(W,H),dents=make(W,H),traffic=skogen&&coarse?make(1024,1024):make(worn.image.width,worn.image.height)
  const m=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{a:{value:snow},b:{value:asphalt},c:{value:ice},kind:{value:0}},
   vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`varying vec2 vUV;uniform sampler2D a,b,c;uniform int kind;${noiseGLSL}
+  ${skogen?crushedStoneGLSL:''}
   // Blocks of packed snow, as the plough breaks them loose: flat faces that
   // lean every way, blunt edges, in every size and with powder in between.
   float blocks(vec2 u,int n,float fill){
@@ -38,7 +40,7 @@ export function mixSurfaces(R,{snow,asphalt,ice,snowNormal,iceNormal},worn,latti
   }
   void main(){
    vec4 x=texture2D(a,vUV),y=texture2D(b,vUV);
-   gl_FragColor=kind==0?vec4(x.g,y.g,texture2D(c,vUV).g,rubble(vUV)):kind==1?vec4(x.xy,y.xy):vec4(x.rgb,y.r);
+   gl_FragColor=kind==0?vec4(x.g,y.g,texture2D(c,vUV).g,rubble(vUV)):kind==1?vec4(x.xy,y.xy):vec4(${skogen?'aggregate(vUV)':'x.rgb'},y.r);
   }`})
  pass(R,m,mixed)
  Object.assign(m.uniforms.a,{value:snowNormal});m.uniforms.b.value=iceNormal;m.uniforms.kind.value=1;pass(R,m,dents)
@@ -188,12 +190,23 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   mixed:{value:null},dents:{value:null},traffic:{value:null},driftMap:{value:textures.drift},grainMap:{value:textures.grain},
   trackMap:{value:tracks.texture},trackInfo:{value:tracks.info},reflection:{value:reflection},mirrorView:{value:mirrorView}}
  const material=new T.ShaderMaterial({uniforms,defines:{...coarse?{COARSE:1}:{},SHADE_TAPS:coarse?6:14,RUT_STEPS:coarse?5:9},
-  vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed;${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}${countryGLSL}
+  vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed${atDepot?'':',planMap'};${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}${countryGLSL}
   void main(){
    vec3 g=latticePoint();float rough=max(0.,log2(g.y*3.));
    vec4 land=textureLod(relief,siteUV(g.xz),rough);
    float h=.714*(g.y<.6?smoothDepth(fieldUV(g.xz)):texture2D(depthField,fieldUV(g.xz)).r)+land.x;
-   if(land.w>.02&&g.y<1.1)h+=(textureLod(mixed,g.xz/8.,2.6+rough).a-.36)*.46*land.w*${lumpy};
+   ${atDepot?`if(land.w>.02&&g.y<1.1)h+=(textureLod(mixed,g.xz/8.,2.6+rough).a-.36)*.46*land.w*${lumpy};`:`
+   // Only the edge of a ploughed surface carries the chunks. Off the
+   // course deep snow is still soft and its silhouette should stay round.
+   if(g.y<1.1){
+    float mass=land.w*${lumpy};
+    if(h-land.x>.065){
+     float edge=textureLod(planMap,planUV(g.xz),0.).r;
+     float lip=smoothstep(-1.08,-.24,edge)*(1.-smoothstep(.35,2.1,edge));
+     mass=max(mass,.65*lip*smoothstep(.065,.255,h-land.x));
+    }
+    if(mass>.01)h+=(textureLod(mixed,g.xz/8.,2.6+rough).a-.30)*.36*mass;
+   }`}
    h+=country(g.xz);
    v=vec3(g.x,h,g.z);lean=lampLean(v).xyz;
    gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
@@ -204,13 +217,15 @@ uniform sampler2D depthField,relief,planMap,kindMap,traffic,yardMap,sunMask,mixe
 uniform mat4 mirrorView;uniform vec3 carFoot,axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
 uniform float day,night,storm,cloudCover,skyGain,seconds,fogDensity,lampNear;
 ${siteGLSL}${countryGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}${iceLampGLSL}
+${atLake?iceDepthGLSL:''}
 const vec2 wind=vec2(.963,.27);
 vec2 upwind(vec2 p){return vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));}
 vec2 downwind(vec2 s){return vec2(s.x*wind.x-s.y*wind.y,s.x*wind.y+s.y*wind.x);}
 // Cross-section of a lane: two bare wheel paths and slush between them.
 float lane(float off,float mid){
  float r=abs(abs(off-mid)-.79);
- return .026*exp(-pow((r-.46)/.1,2.))-.03*(1.-smoothstep(.16,.36,r));
+ float lip=(r-.46)/.1;
+ return .026*exp(-lip*lip)-.03*(1.-smoothstep(.16,.36,r));
 }
 // Metres to the nearest crack in the ice: where smooth noise crosses a level.
 float fissure(vec2 p,float often,float level,float lod){
@@ -242,20 +257,6 @@ void main(){
  // Beyond the map only the hills give the snow its shape.
  vec2 rim_=abs(p-vec2(${(site.x0+site.w/2).toFixed(1)},${(site.z0+site.h/2).toFixed(1)}))-vec2(${site.w/2}.,${site.h/2}.);float abroad=smoothstep(-7.,0.,max(rim_.x,rim_.y));
  if(abroad>0.){land.w*=1.-abroad;float e=country(p);tilt+=vec2(country(p+vec2(1.5,0.))-e,country(p+vec2(0.,1.5))-e)/1.5;}
- float bank=${atLake?'smoothstep(.12,.5,land.w)':'smoothstep(.03,.2,land.x)'},slabs=0.;
- if(land.w>.02){
-  // Blocks that the plough has thrown up, with their own hard edges. On a
-  // steep side the pattern is laid on from the side, or it would be stretched.
-  vec3 along_=dFdx(v),down_=dFdy(v),up=normalize(vec3(-tilt.x,1.,-tilt.y)),share=up*up,g=vec3(0.);
-  float thin=min(length(along_),length(down_)),e=.022+thin*.7,k=.46*land.w*${lumpy}*(1.-smoothstep(.1,.5,thin));
-  share*=share;share/=share.x+share.y+share.z;along_/=8.;down_/=8.;
-  #define BLOCKS(at,ax,share_) if(share_>.04){float h=textureGrad(mixed,(at)/8.,along_.ax,down_.ax).a;slabs+=share_*h;g.ax+=share_*(vec2(textureGrad(mixed,(at+vec2(e,0.))/8.,along_.ax,down_.ax).a,textureGrad(mixed,(at+vec2(0.,e))/8.,along_.ax,down_.ax).a)-h)/e;}
-  BLOCKS(p,xz,share.y)
-  BLOCKS(v.zy+3.1,zy,share.x)
-  BLOCKS(v.xy+5.3,xy,share.z)
-  up=normalize(up-clamp(g*k,-1.5,1.5));tilt=-up.xz/max(.2,up.y);
-  slabs*=min(1.,land.w*1.4);
- }
  vec2 q=upwind(p);
  vec4 drift=texture2D(driftMap,q/12.);
  vec4 grain=texture2D(grainMap,mat2(.8,.6,-.6,.8)*p/.8);
@@ -265,15 +266,33 @@ void main(){
  vec4 cross_=texture2D(driftMap,mat2(.36,.933,-.933,.36)*q/4.7+.31);
  #endif
  // Crumbs along every edge hide that the snow is kept in squares.
- float depth=.714*texture2D(depthField,at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/SITE.zw).r,low=depth+${piled};
+ vec2 crumb=at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/SITE.zw;
+ float depth=.714*${atLake?'iceDepth(crumb)':'texture2D(depthField,crumb).r'},low=depth+${piled};
+ float bank=${atLake?'smoothstep(.12,.5,land.w)':'smoothstep(.03,.2,land.x)'},slabs=0.;
+ ${atDepot?'':ploughGLSL}
+ vec3 along_=dFdx(v),down_=dFdy(v);
+ if(${atDepot?'land.w':'broken'}>.02){
+  // Blocks that the plough has thrown up, with their own hard edges. On a
+  // steep side the pattern is laid on from the side, or it would be stretched.
+  vec3 up=normalize(vec3(-tilt.x,1.,-tilt.y)),share=up*up,g=vec3(0.);
+  float thin=min(length(along_),length(down_)),e=.022+thin*.7,k=${atDepot?`.46*land.w*${lumpy}`:`max(.46*land.w*${lumpy},.123*ridge)`}*(1.-smoothstep(.1,.5,thin));
+  share*=share;share/=share.x+share.y+share.z;along_/=8.;down_/=8.;
+  #define BLOCKS(at,ax,share_) if(share_>.04){float h=textureGrad(mixed,(at)/8.,along_.ax,down_.ax).a;slabs+=share_*h;g.ax+=share_*(vec2(textureGrad(mixed,(at+vec2(e,0.))/8.,along_.ax,down_.ax).a,textureGrad(mixed,(at+vec2(0.,e))/8.,along_.ax,down_.ax).a)-h)/e;}
+  BLOCKS(p,xz,share.y)
+  BLOCKS(v.zy+3.1,zy,share.x)
+  BLOCKS(v.xy+5.3,xy,share.z)
+  up=normalize(up-clamp(g*k,-1.5,1.5));tilt=-up.xz/max(.2,up.y);
+  slabs*=min(1.,${atDepot?'land.w':'broken'}*1.4);
+ }
  float lanes=max(way.r,way.g),inLot=(1.-smoothstep(-4.,-1.5,plan.x))*(1.-lanes);
- #ifndef COARSE
+${atDepot?` #ifndef COARSE
  {vec2 e=vec2(.07,0.);
  vec2 cut=vec2(dot(texture2D(traffic,(p+e)/128.+.5).rgb-texture2D(traffic,(p-e)/128.+.5).rgb,vec3(-.55,-.5,.6)),
   dot(texture2D(traffic,(p+e.yx)/128.+.5).rgb-texture2D(traffic,(p-e.yx)/128.+.5).rgb,vec3(-.55,-.5,.6)));
  tilt+=cut*.3*middle*(1.-bank)*inLot;}
  #endif
 
+`:''}
  // ── What lies on the asphalt ──
  // Every edge is frayed, or the squares of the map would show through.
  vec2 jog=(grain.xy-.5)*.26+(cross_.xy-.5)*.95;
@@ -286,8 +305,8 @@ void main(){
  if(shallow>0.||lanes+way.b>.01){
   n=texture2D(traffic,atPatch).a;fine=texture2D(traffic,atFine).a-.5;wide=texture2D(traffic,atWide).a;
   scraped=(texture2D(traffic,atScrape).a-.48)*shallow;streak=(texture2D(traffic,atStreak).a-.48)*shallow;
-  vec2 old=texture2D(traffic,p/128.+.5).rg*inLot;
-  pressed=clamp(old.g*.9+old.r*.75,0.,1.)*(1.-.94*smoothstep(.02,.085,depth))*(1.-bank)*shallow;
+  ${atDepot?`vec2 old=texture2D(traffic,p/128.+.5).rg*inLot;
+  pressed=clamp(old.g*.9+old.r*.75,0.,1.)*(1.-.94*smoothstep(.02,.085,depth))*(1.-bank)*shallow;`:''}
  }
  // Photographed snow gives the packed parts their stains and small dents.
  float photo=texture2D(mixed,mat2(.866,.5,-.5,.866)*p/2.2).r*1.4;photo*=photo;
@@ -300,7 +319,8 @@ void main(){
  s*=1.-.62*pressed*(1.-soft*.7);
  // The lake: only snow that really lies there covers the ice.
  float frozen=smoothstep(.70,.96,way.a)*(1.-max(way.r,way.g))*(1.-abroad);
- s=mix(s,soft*.94,frozen);packedSnow*=1.-.6*frozen;
+ ${atLake?lakePowderGLSL:'s=mix(s,soft*.94,frozen);'}
+ packedSnow*=1.-.6*frozen;
  // Fields of bare asphalt, polished snow and clear ice, see footing.js. The
  // grain of the snow frays every edge.
  float field_=plan.y*(1.-abroad)*(1.-bank)*(1.-frozen)+(plan.y==0.?0.:(fine*.5+(cross_.b-.5)*.35+(n-.4)*.5)*.5*(1.-frozen));
@@ -362,7 +382,7 @@ void main(){
   float outer=half_*.54,mid=${skogen?'0.':'way.g>way.r?(off<outer?half_*.335:half_*.755):half_*.5'};
   mid+=.13*sin(plan.w*.071+sign(plan.z)*1.7)+.09*sin(plan.w*.19);
   float r=abs(abs(off-mid)-.79),reach_=1.-smoothstep(half_-1.1,half_-.3,off),isle=way.g*(1.-smoothstep(1.,1.5,off));
-  float path=lanes*reach_*(1.-isle)*(1.-smoothstep(.15,.36+pixel*.5,r+fine*.12+(cross_.b-.5)*.14))*(1.-soft*.85);
+  float path=lanes*reach_*(1.-isle)*(1.-smoothstep(.15,.36+pixel*.5,r+fine*.12+(cross_.b-.5)*.14${skogen?"+.25*streak+.17*scraped":""}))*(1.-soft*.85);
   // The gradient of the plan points away from the middle of the road.
   float wall=(lane(off+.03,mid)-lane(off-.03,mid))/.06*lanes*reach_*(1.-soft)*(1.-smoothstep(.05,.25,narrow));
   if(abs(wall)>.002)tilt+=wall*clamp(vec2(texture2D(planMap,planUV(p+vec2(.5,0.))).z-texture2D(planMap,planUV(p-vec2(.5,0.))).z,
@@ -411,15 +431,15 @@ void main(){
  tilt-=(boot.xy-.5)*(trod*1.35+.20*packedSnow*(1.-lanes*.6)*(1.-trod))*s*(1.-smoothstep(.012,.06,narrow));
  packedSnow=max(packedSnow,trod*.8);dirt=max(dirt,trod*(.12+.3*smoothstep(.4,.7,wide)));
 
+ ${skogen?gravelGLSL:''}
  // ── Materials, in linear light ──
  // Only where the snow does not hide it.
  vec2 atStone=p/3.7,atChip=mat2(.8,.6,-.6,.8)*p/1.31,atVein=p/7.,atFilm=mat2(.312,.95,-.95,.312)*p/2.6;
  vec3 ice=vec3(0.);float white=0.,hoar=0.,rough=.9;
  if(s<.995){
-  float stone=texture2D(mixed,atStone${skogen?',3.5':''}).g,chip=${skogen?'mix(texture2D(mixed,atChip,2.5).g,grain.b,.6*close+.2)':'texture2D(mixed,atChip).g'};
+  ${skogen?rockColourGLSL:`float stone=texture2D(mixed,atStone).g,chip=texture2D(mixed,atChip).g;
   vec3 road=mix(vec3(.047,.049,.054),vec3(.24,.245,.25),slab)*(.34+1.25*stone+1.1*chip*close+.35*chip);
-  ${skogen?'// Gravel: brown and grey stones with sand in between.\n  road=mix(vec3(.105,.083,.062),vec3(.30,.27,.235),smoothstep(.25,.75,chip*.8+stone*.5+.5*fine))*(.45+.9*stone+.7*chip*close);':''}
-  road=mix(road,vec3(.44,.45,.44)*(.55+.9*chip),paint*(.42+.5*smoothstep(.3,.55,stone+chip*.4))*.85);
+  road=mix(road,vec3(.44,.45,.44)*(.55+.9*chip),paint*(.42+.5*smoothstep(.3,.55,stone+chip*.4))*.85);`}
   road*=1.-.35*wetness;
   float veins=texture2D(mixed,atVein).b,film=texture2D(mixed,atFilm).b;
   white=smoothstep(.41,.64,wide*.72+(n-.35)*.62+fine*.2+(veins-.3)*.5);
@@ -462,20 +482,22 @@ void main(){
   // The ice that has just frozen is clear, and shows how black the ground is.
   ice=mix(ice,road*.42+vec3(.003,.006,.010)+vec3(.05,.07,.085)*smoothstep(.5,.9,veins),clear_*.85);white*=1.-.8*clear_;hoar*=1.-.85*clear_;
   // Dry asphalt, grey with salt and brown with sand.
-  vec3 dusty=road*1.5+vec3(.030,.030,.029)*(.4+1.2*wide)+vec3(.045,.036,.024)*smoothstep(.45,.75,drift.b*.5+cross_.b*.3+fine);
+  ${skogen?'vec3 dusty=road*(1.+.22*spread);':`vec3 dusty=road*1.5+vec3(.030,.030,.029)*(.4+1.2*wide)+vec3(.045,.036,.024)*smoothstep(.45,.75,drift.b*.5+cross_.b*.3+fine);`}
   ice=mix(ice,dusty,bare);hoar*=1.-bare;
   ice=mix(ice,vec3(.62,.67,.72),hoar);
   rough=clamp(.085+.44*white+.42*hoar+.12*(1.-middle)*white+.1*slab,.06,.9);
+  ${skogen?'rough=mix(rough,.82-.24*trackWear,gravel);':''}
  }
  float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packedSnow*(1.-loose);
  vec3 snow=mix(vec3(.83,.865,.905),vec3(.60,.635,.675),packedSnow*.72);
  snow*=.955+.09*(drift.b*.55+cross_.b*.45)+.08*(grain.b-.5)*close;
- snow*=mix(1.,photo,(.12+.36*packedSnow)*middle);${atLake||skogen?`
- // Show the wind crust already baked into the drift maps. On the sheltered
- // sides of snow banks the troughs retain the cool light of the sky.
- float crest=(drift.a-.35)*.72+(cross_.a-.35)*.28;
- float intact=(1.-packedSnow)*(1.-cut.r)*middle;
- snow*=1.+intact*(.115*crest-vec3(.080,.038,.006)*bank*(1.-slabs));`:''}
+ snow*=mix(1.,photo,(.12+.36*packedSnow)*middle);${atDepot?'':snowFaceGLSL}
+ ${skogen?`
+ // Thrown sand sticks to the bottom of the cut. The upper snow is clean.
+ float splash=wallSnow*(1.-smoothstep(.09,.43,depth+.19*(cross_.b-.5)));
+ float sandLine=smoothstep(.34,.75,.48*drift.b+.32*grain.b+.50*slabs);
+ dirt=max(dirt,splash*(.28+.57*sandLine));
+ grit=max(grit,(splash+.6*sweep)*smoothstep(.54,.84,grain.b)*middle);`:''}
  // Glazed where tyres have spun, brown with sand where cars have turned.
  snow*=1.+(streak*.30+scraped*.36)*packedSnow*(.4+.6*middle);
  snow=mix(snow,vec3(.215,.19,.165),clamp(dirt,0.,.82)*.62);
@@ -493,11 +515,18 @@ void main(){
  vec2 g2=(grain.xy*2.-1.)/.92;g2=vec2(g2.x*.8-g2.y*.6,g2.x*.6+g2.y*.8);
  micro+=g2*(.36+.34*soft-.2*packedSnow)*close;
  vec2 skin=(boot.zw-.5)*.5*middle+micro*.09+g2*.05*close*white;
+ ${skogen?'skin=mix(skin,rockSlope+.18*g2*close,gravel);':''}
+ ${atLake?`micro+=downwind((blown.rg-.5)*vec2(.36,1.05))*windSkin*frozen*(.31+.52*feather)*(1.-.86*ridge);`:''}
  vec2 slope=tilt+mix(skin,micro,s);
  vec3 N=normalize(vec3(-slope.x,1.,-slope.y)),broad=normalize(vec3(-tilt.x,1.,-tilt.y));
  // Hollows see less of the sky, ridges a little more.
  float pit=clamp(1.-.5*(.5-drift.b)*carved-.4*max(0.,.34-slabs)*min(1.,land.w*3.)-.32*(.5-grain.b)*close*s-.30*cut.r*(1.-pattern*.5)*smoothstep(.0,.05,depth+.02)-dug*(dug>0.?.48:.30),.38,1.22);
 
+ ${atDepot?'':`
+ // Soft contact shadow under clods and on the apron just outside the
+ // blade. Back off where the tyre has opened a channel through the lip.
+ float apron=smoothstep(-1.35,-.53,plan.x)*(1.-smoothstep(-.36,.32,plan.x));
+ pit*=1.-middle*(.17*crease+.16*apron*(1.-cut.r)*(1.-cap));`}
  // ── Light ──
  vec4 fixed_=texture2D(yardMap,plot);fixed_.rgb*=fixed_.rgb*2.;fixed_=mix(fixed_,vec4(0.,0.,0.,.9),abroad);
  float open=fixed_.a*pit,sunlit=texture2D(sunMask,plot).r;sunlit*=sunlit;sunlit=mix(sunlit,1.,abroad)*sunIn;
@@ -538,7 +567,7 @@ ${atLake?' float shopFace=max(0.,(N.y+.4)/1.4);':` vec3 shopTo=normalize(vec3(0.
  vec3 c=albedo*(L+direct);
 
  // ── Ice, meltwater and polished tracks mirror the yard ──
- float gloss=(1.-s)*(1.-.93*bare);
+ float gloss=(1.-s)*(1.-.93*${skogen?'max(bare,gravel)':'bare'});
  gloss=max(gloss,glazed*.34*(1.-soft)*(1.-loose));rough=mix(rough,.42,glazed*s);
  #ifndef COARSE
  gloss=max(gloss,cut.r*.3*(1.-pattern)*packedSnow);

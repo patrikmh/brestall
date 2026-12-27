@@ -113,3 +113,6 @@ try{
   console.log('PASS forest atlas',size,'base triangles',triangles)
  }
 }finally{console.warn=warnings}
+
+const {checkSurfaces}=await import('./winterSurfaces.mjs')
+checkSurfaces(plan)

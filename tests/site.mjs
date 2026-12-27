@@ -67,3 +67,6 @@ for(let x=-100;x<270;x+=3.1)for(let z=-250;z<220;z+=3.3){
 }
 assert(ploughed>1000&&fields>1000&&deep/fields>.1&&thin/ploughed<deep/fields*.6)
 console.log('PASS site',S.lines.length,'roads',metres,'m',things.length,'obstacles',trees.length,'trees','snow cm',(thin/ploughed*100).toFixed(1),(deep/fields*100).toFixed(1))
+
+const {checkSurfaces}=await import('./winterSurfaces.mjs')
+checkSurfaces(plan)

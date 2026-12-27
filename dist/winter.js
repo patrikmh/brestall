@@ -2,7 +2,7 @@ import {site,halls,station,shelters,masts,trucks,zones,lines} from './site.js'
 import * as T from './three.module.js'
 import {skogen,atLake} from './bana.js'
 import {cleared,onBend,bank} from './trials.js'
-import {lakeSnow} from './lakesnow.js'
+import {lakeSnow,ploughBank} from './lakesnow.js'
 
 const {min,max,sin,cos,sqrt,abs,hypot,floor,exp}=Math
 const sat=x=>max(0,min(1,x)),lerp=(x,y,t)=>x+(y-x)*t
@@ -28,15 +28,21 @@ export function makeSnowpack(mask,plan,footing=null){
  // and beyond it the snow has been left as it fell.
  // The mask is smooth over some sixty cells, so the coarsest shape that a
  // frequency of f gives is about 64 / f metres across.
- const {ground,kind,across}=plan,pw=plan.W
+ const {ground,kind,across,edge}=plan,pw=plan.W
  function lay(i,j,x,z,d,k){
   let h=0
   if(d<.4){
    const s=sat((seedNoise(i,j)-100)/39)
    h=s*s*(4+15*noise(x,z,14)+sin(3.9*z-1.6*x+8*noise(x,z,2.4))*2+8*noise(x-6,z,6))
    if(kind[k*4]||kind[k*4+1])h*=.55
-   // Nobody drives on the strip between the wheel tracks of a gravel road.
-   if(skogen&&kind[k*4]>60&&abs(across[k])<.52)h=max(h,roundDepth((.52-abs(across[k]))*1.6*(.05+.13*noise(x,z,17))))
+   // A narrow crown survives between the wheels on gravel. Sample the signed
+   // road offset at every snow cell so it follows bends without half-metre steps.
+   if(skogen&&kind[k*4]>60&&abs(across[k])<1.3){
+    const side=distance(i,j,k,across)+.36*(noise(x,z,6)-.5)
+    const cap=sat(1-side*side/(.17+.17*noise(x,z,22)))
+    const left=sat((noise(x,z,17)+.18*s-.29)/.42)
+    h=max(h,roundDepth(cap*cap*(.016+.102*left)))
+   }
    // Wind keeps the lake clean, apart from ribbons that have frozen fast.
    if(kind[k*4+3]===255)h=roundDepth(.045*sat((noise(x*.55+z*.8,z*.55-x*.8,7)-.60)*7)*(.6+.8*noise(x,z,14)))
    // The island in the middle of the big road is never ploughed.
@@ -44,20 +50,28 @@ export function makeSnowpack(mask,plan,footing=null){
   }
   if(d>-1.3){
    const u=.963*x+.27*z,v=.963*z-.27*x,broad=noise(x,z,2.3),lump=noise(x,z,31)
-   const tongue=1-abs(2*noise(u*.3,v,11)-1),land=sat((d-.2)/1.6)*(.085+.15*broad+.035*lump+.075*tongue**3)
+   const tongue=1-abs(2*noise(u*.3,v,11)-1)
+   let land=sat((d-.2)/1.6)*(.085+.15*broad+.035*lump+.075*tongue**3)
+   // Snow stays soft in the woods. Only across the open glades is there
+   // room for the wind to cut long furrows into it.
+   if(skogen&&edge[k]>2&&d>.2){
+    const ripple=noise(u*.16,v+2*(broad-.5),19)
+    land*=1+sat((edge[k]-2)/5)*.51*(ripple-.5)
+   }
    let ridge=0
    if(d<3){
     const rough=noise(x,z,17)
-    ridge=sat((d+1.1-.6*rough)/.9)*sat((2.8-d-.7*lump)/1.3)*(.12+.36*rough*rough+.2*lump*rough+.1*broad)
+    ridge=skogen?ploughBank(d,broad,rough,lump,noise(x,z,76)):
+     sat((d+1.1-.6*rough)/.9)*sat((2.8-d-.7*lump)/1.3)*(.12+.36*rough*rough+.2*lump*rough+.1*broad)
    }
    h=max(h,roundDepth(max(land,ridge)*(1-.86*kind[k*4+2]/255)))
   }
   return min(250,h)
  }
- function distance(i,j,k){
-  const a=ground[k]
-  if(!(i&1))return j&1?(a+ground[k+pw])/2:a
-  return j&1?(a+ground[k+1]+ground[k+pw]+ground[k+pw+1])/4:(a+ground[k+1])/2
+ function distance(i,j,k,map=ground){
+  const a=map[k]
+  if(!(i&1))return j&1?(a+map[k+pw])/2:a
+  return j&1?(a+map[k+1]+map[k+pw]+map[k+pw+1])/4:(a+map[k+1])/2
  }
  for(let j=0;j<H;j+=2)for(let i=0,k=(j>>1)*pw;i<W;i+=2,k++)depth[j*W+i]=lay(i,j,X0+i*.25,Z0+j*.25,ground[k],k)
  // Untouched snow is smooth enough to fill in between every other cell.
@@ -169,7 +183,7 @@ export function makeSnowpack(mask,plan,footing=null){
   depth[j*W+i]*=sat((hypot(X0+i*.25-x,Z0+j*.25-z)-1.9)/1.48)
  // Bare asphalt and clear ice are bare. Only a few drifts have crept out on them.
  if(footing)for(let j=0,c=0;j<H;j++)for(let i=0;i<W;i++,c++)if(depth[c]&&plan.ground[(j>>1)*plan.W+(i>>1)]<-.5){
-  if(skogen&&abs(plan.across[(j>>1)*plan.W+(i>>1)])<.5)continue
+  if(skogen&&abs(distance(i,j,(j>>1)*pw+(i>>1),across))<.5)continue
   const f=abs(footing.map[(j>>1)*footing.W+(i>>1)]);if(f>.5)depth[c]*=1-min(1,(f-.5)*3.3)*(depth[c]>70?.35:.93)
  }
  }

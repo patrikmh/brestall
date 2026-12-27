@@ -98,7 +98,10 @@ const surface=`
  }else if(kitKind==16){base*=.9+.15*stain.a;dent*=.25;}
  else if(kitKind==19){
   // Straw: stalk beside stalk along the bundle, with dark gaps in between.
-  float stalk=texture2D(wearMap,vec2(kitUV2.x*9.,kitUV2.y*.21)).a,clump=texture2D(wearMap,vec2(kitUV2.x*2.3+.4,kitUV2.y*.13+kitUV2.x*.3)).a;
+  // Bales and reeds have no ink UVs. Give the sampler a real footprint
+  // on these faces or invalid HDR values can bleed into the car's reflection.
+  vec2 strawUV=dot(kitUV2,kitUV2)>0.?kitUV2:kitUV.yx;
+  float stalk=texture2D(wearMap,vec2(strawUV.x*9.,strawUV.y*.21)).a,clump=texture2D(wearMap,vec2(strawUV.x*2.3+.4,strawUV.y*.13+strawUV.x*.3)).a;
   base*=(.34+.95*smoothstep(.12,.72,stalk))*(.72+.55*clump);base=mix(base,base.rgr*vec3(1.05,.86,.42),.35*clump);dent*=.8;
  }
  else if(kitKind==17){base*=.4+1.1*texture2D(wearMap,vec2(kitUV.x*3.1,kitUV.y*.35)).a;dent*=1.2;}

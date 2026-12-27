@@ -2730,7 +2730,7 @@ const cullVP=new T.Frustum(),cc=new T.Matrix4(),screenMVP=new T.Matrix4(),print=
 // lights, instruments and all snow particles while the workers shade ice.
 let job=null
 function launchFloor(cam){
- chart??=siteChart(plan,trees)
+ chart??=siteChart(plan,trees,footing)
  if(!terrain)return
  cam.updateMatrixWorld()
  job=terrain.start(W,H,cam.position,cam.matrixWorld.elements,H*.5/Math.tan(cam.fov*Math.PI/360),x,z,-sin(yaw),-cos(yaw),beam,reverse,uni.br.value,climate.day.value,pixels,data,pack.texture,chart)

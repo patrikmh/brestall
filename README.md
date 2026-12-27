@@ -62,6 +62,14 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Öppna [spelet på din dator](http://127.0.0.1:8000/) i en modern webbläsare. WebGL 2 ger flest grafiska detaljer. Det finns också en CPU-renderare för enheter som saknar WebGL 2.
 
+## Grus och snö i Trollskogen och på Ämmern
+
+**Trollskogen.** Prova Skuggebo i dagsljus. I hjulspåren ligger mörkt, fuktigt fingrus. Större stenar samlas längs kanterna. Mellan spåren finns en sträng av snö som däcken kan platta till. I skymningen syns gruset i bakljusens sken.
+
+**Ämmern.** Snön blåser i stråk tvärs över körbanan. Där isen ligger bar syns repor efter plogen och frost kring sprickorna. På läsidan av vallarna sträcker sig snön längre ut över isen.
+
+På båda banorna har vallarna en brant plogkant och en lägre rygg bakom krönet. Kör ett hjul över kanten och vänd tillbaka för att se var snön har tryckts ihop.
+
 ## Ämmern i version 56
 
 [Se banan från ovan](docs/ammern-karta-v56.webp) och [bilder därifrån](docs/ammern-v56.webp). Välj **Ämmern** under loggan i menyn, eller under V. Sidan laddas om vid bytet och bilen följer med. Med `?bana=ammern` i adressen kommer du direkt dit.
