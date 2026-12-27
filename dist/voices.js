@@ -224,8 +224,15 @@ export function voice(model,trim=0){
  }
 }
 // Which of the recorded engines each one is woven together with, see weave.js.
+// The large sixes of the Omega and the 960 share one. With open pipes the engine
+// is heard less than the pipes, so there is one for the fours and one for the
+// straight sixes. A V6 keeps its own beat whatever it breathes through.
+const taped={M50B25TU:'m50',C30SE:'trea',B6304FS:'trea',PRC:'v6',N9C:'dohc','M102.962':'m102','20E':'cih'}
 export function tapeOf(model,trim=0){
- const {kind}=engines[specification(model,trim).engine.code]
- if(kind==='electric'||kind==='inline'||kind==='vee'||model===1089||model===1201||model===1079)return null
- return kind==='oil'?'diesel':kind==='white'?'femma':trim===2?'busbygge':kind==='rods'?'b18':'b230'
+ const {code}=specification(model,trim).engine,{kind,order}=engines[code]
+ if(kind==='electric')return null
+ if(kind==='oil')return 'diesel'
+ if(kind==='white')return 'femma'
+ if(trim===2&&kind!=='vee')return order.length===6?'sexbygge':'busbygge'
+ return taped[code]??(kind==='rods'?'b18':'b230')
 }

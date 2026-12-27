@@ -1,7 +1,7 @@
 // Sounds for the tests. Not a test of its own.
 import * as table from '../dist/soundbank.js'
 import {bankOf} from '../dist/sounds.js'
-import {able,recordings} from '../native/sound/unpack.mjs'
+import {able,recordings,unpack,shared,elsewhere} from '../native/sound/unpack.mjs'
 
 // The table says where everything is in the sound files. Without a browser there
 // is nothing here that can unpack an MP3, so the tests make sounds of their own
@@ -21,6 +21,9 @@ export function madeUp(name){
  }else{for(const l of Object.values(t.loops))noise(l,.29);for(const l of Object.values(t.shots).flat())noise(l,.6,6)}
  return x
 }
-export const samples=[...names,'winter','around','wreck'].map(n=>bankOf(n,madeUp(n),table.RATE))
+const made=n=>bankOf(n,madeUp(n),table.RATE)
+export const samples=[...names,...shared].map(made)
 // The real files, where there is something that can unpack them.
 export const real=able()?recordings():[]
+// And those of the other tracks, which are never in the mixer at the same time.
+export const away={made:()=>elsewhere.map(made),real:()=>able()?elsewhere.map(unpack):[]}

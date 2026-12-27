@@ -1949,9 +1949,15 @@ function crashed(dt){
 function judge(dt){
  crashed(dt)
  const me={x,z,yaw,vx,vz,speed,slip,hand:handbrake(),impact}
- for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
+ let lap=null
+ for(const e of referee.update(dt,me)){chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime;if(e.kind!=='point')lap??=e}
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  const now=referee.view(),news=hunt.view(dt,!!referee.running)
+ // On the lake there are loudspeakers at the start, and people who look on.
+ if(atLake&&lap){
+  const best=lap.kind==='end'&&now?.record
+  place.announce(lap.kind==='start'?'go':best?'record':['done','bronze','silver','gold'][lap.medal],best?3:lap.medal)
+ }
  if(news?.fresh)chime=5
  board.draw(news??now)
  const {man,felled,score}=snowmen.update(dt,me)

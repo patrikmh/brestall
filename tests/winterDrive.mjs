@@ -162,7 +162,14 @@ for(const id of [2026,1036]){
 assert.equal(loopFor(2026),null)
 motor.set({model:2026,rpm:0,throttle:0,trim:0,ignition:true,pop:1})
 assert.equal(motor.bang,0);assert.equal(motor.engine.start.on,false)
-for(let i=0;i<2000;i++)assert.equal(motor.engine.step(motor.controls,.7,.2),0)
+// Nothing turns while it stands still. What is heard then is the heat pump,
+// faintly, and it stops when the car drives off.
+{
+ const bare=new Motor(48000);bare.set({model:2026,rpm:0,throttle:0,trim:0})
+ for(let i=0;i<2000;i++)assert.equal(bare.engine.step(bare.controls,.7,.2),0)
+ const hum=speed=>{motor.set({model:2026,rpm:0,throttle:0,trim:0,speed});for(let i=0;i<48000;i++)motor.engine.step(motor.controls,0,0);let sum=0;for(let i=0;i<24000;i++)sum+=motor.engine.step(motor.controls,0,0)**2;return Math.sqrt(sum/24000)}
+ const still=hum(0);assert(still>.005&&still<.04,'fan '+still);assert(hum(20)<.1*still)
+}
 assert(test(2026,0,1,'coast').u<test(1036,0,1,'coast').u)
 close(test(2026,0,2,'launch').launch,7.2,.15)
 console.log('PASS 9 winter cars, 27 setups, torque, yaw, reverse, braking, audio and electric drive')

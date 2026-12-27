@@ -4,12 +4,12 @@
 import {Band,clip} from './redblock.js?v=42'
 // Worklets have no document import map. Keep these URLs and their
 // nested imports in sync with the pinned URLs in index.html.
-import {Engine} from './engine.js?v=67'
-import {engines,tapeOf} from './voices.js?v=67'
+import {Engine} from './engine.js?v=68'
+import {engines,tapeOf} from './voices.js?v=68'
 import {specification,charged} from './specifications.js?v=67'
-import {Road} from './road-audio.js?v=64'
-import {Crash} from './crash-audio.js?v=57'
-import {Around} from './around.js?v=58'
+import {Road} from './road-audio.js?v=68'
+import {Crash} from './crash-audio.js?v=68'
+import {Around,placeFile} from './around.js?v=68'
 import {Shots,Texture} from './sampler.js?v=42'
 
 const defaults={
@@ -52,7 +52,7 @@ export class Motor{
   this.crash=new Crash(rate)
   this.shots=new Shots(rate)
   this.around=new Around(rate)
-  this.winter=this.wreck=this.cabin=null;this.sowing=0
+  this.winter=this.wreck=this.cabin=this.volt=null;this.sowing=0
   // In the driver's seat the doors and the glass keep out the top.
   this.cabinGain=1;this.indoors=this.farL=this.farR=this.dimL=this.dimR=0;this.pane=1-Math.exp(-2*Math.PI*1150/rate)
   this.road.update(defaults,defaults,true)
@@ -98,7 +98,8 @@ export class Motor{
  give(bank){
   if(!bank)return
   if(bank.kind==='engine'){this.engine.banks[bank.name]=bank;if(tapeOf(this.engine.model,this.engine.trim)===bank.name)this.engine.use()}
-  else if(bank.kind==='around')this.around.use(bank)
+  else if(bank.kind==='around'){this.around.use(bank);this.road.place(bank)}
+  else if(bank.kind==='elbil'){this.volt=bank;this.engine.wire(bank)}
   else if(bank.kind==='wreck'){this.wreck=bank;this.crash.more(bank);this.road.more(bank);this.cabin=['cabin','cabin'].map((k,i)=>new Texture(bank,k,this.rate,.5*i))}
   else{this.winter=bank;this.road.use(bank);this.crash.use(bank,this.shots);this.engine.whistle=new Texture(bank,'turbo',this.rate)}
  }
@@ -170,8 +171,12 @@ export class Motor{
   // where there is one to move.
   if(news.gear)news.gear>.7||specification(s.model,s.trim).manual?play('gear',1.15*news.gear,{dull:.15}):play('bump',.46,{dull:.3,pitch:.9})
   if(news.press)play('soft',.27,{dull:.5,pitch:1.4})
-  if(news.tick)play('tick',.24,{spread:.01})
-  if(news.tock)play('tock',.20,{spread:.01})
+  // An electric car makes its own ticks in a loudspeaker, and only says that it
+  // is ready where another one has a starter.
+  const volt=s.electric&&this.volt,own=(name,gain)=>shots.play(volt||winter,name,gain,{spread:.01})
+  if(news.tick)own('tick',volt?.20:.24)
+  if(news.tock)own('tock',volt?.17:.20)
+  if(volt&&s.ignition)own('ready',.42)
   if(news.click)play('switch',.22)
   if(news.bump)play('bump',.35+.75*news.bump,{pitch:1.05-.15*news.bump})
   if(news.bank)play('bank',.30+.85*news.bank,{pan:.45*Math.sign(road.right.previous-road.left.previous),pitch:1.08-.2*news.bank})
@@ -191,6 +196,13 @@ export class Motor{
    const k=t.lumps??0;if(k<.02||Math.abs(this.shots.rand())>k*6*.005)continue
    const size=Math.abs(this.shots.rand())
    this.shots.play(this.winter,size>.86?'spray':'clod',(.05+.30*size*size)*(.5+.7*k),{pan:.7*side,dull:.30,pitch:1.15-.3*size,spread:.14})
+  }
+  // Loose stones hit the floor and the arches where there is gravel.
+  const stones=this.around.bank?.shots.pebble&&this.around.bank;if(!stones)return
+  for(const [t,side] of [[this.road.left,-1],[this.road.right,1]]){
+   const k=t.gravel*(clip(t.ground/16)*(.45+.8*t.scrape)+.7*t.drive);if(k<.03||Math.abs(this.shots.rand())>k*5*.005)continue
+   const size=Math.abs(this.shots.rand())
+   this.shots.play(stones,'pebble',(.05+.26*size*size)*(.5+.6*k),{pan:.6*side,dull:.34-.2*size,pitch:1.25-.35*size,spread:.16})
   }
  }
  combustion(n,v){
@@ -278,7 +290,7 @@ export class Motor{
   if(!Number.isFinite(this.dcL+this.dcR+this.held)){L.fill(0);R?.fill(0);this.mend()}
  }
  mend(){
-  const given=[...Object.values(this.engine.banks),this.winter,this.around.bank,this.wreck],s=this.controls
+  const given=[...Object.values(this.engine.banks),this.winter,this.around.bank,this.wreck,this.volt],s=this.controls
   this.engine=new Engine(this.rate);this.road=new Road(this.rate);this.crash=new Crash(this.rate)
   this.shots.clear();this.echo.fill(0);this.dcL=this.dcR=this.held=this.reflection=this.farL=this.farR=this.dimL=this.dimR=0
   for(const b of given)this.give(b)
@@ -306,10 +318,11 @@ if(typeof registerProcessor==='function'){
 
 // Only the page can fetch and unpack the recordings, see sounds.js.
 const sounds=()=>import('./sounds.js')
+// What only this car needs. The rest is the same for all of them.
+const fileOf=(model,trim)=>tapeOf(model,trim)??'elbil'
 // Begin with what the car that stands there needs, long before it is started.
 export function preloadMotor(model,trim){
- const tape=tapeOf(model,trim)
- return sounds().then(m=>Promise.all([m.fetchSound('winter'),tape&&m.fetchSound(tape)])).catch(()=>null)
+ return sounds().then(m=>Promise.all([m.fetchSound('winter'),m.fetchSound(fileOf(model,trim))])).catch(()=>null)
 }
 // HTML audio without Web Audio. Render only the selected vehicle once,
 // outside the drive loop. At 1,620 RPM ten full four-stroke cycles fill
@@ -357,7 +370,7 @@ export function createMotor(report=()=>{}){
   else if(primary)primary.port.postMessage({bank},[bank.data.buffer])
   else queued?.give(bank)
  }
- const stock=()=>Promise.all([supply('winter'),supply(tapeOf(latest?.model??745,latest?.trim??0))]).then(()=>supply('wreck')).then(()=>supply('around'))
+ const stock=()=>Promise.all([supply('winter'),supply(fileOf(latest?.model??745,latest?.trim??0))]).then(()=>Promise.all([supply(placeFile),supply('wreck')]))
  function prime(){
   const initial={...latest,ignition:pendingStart,resume:true}
   pendingStart=false

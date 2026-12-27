@@ -56,11 +56,13 @@ export class Weave{
   const lag=t=>1-exp(-1/(rate*t))
   this.lag=lag(.030/4);this.glide=lag(.005/4);this.slow=lag(.024/4);this.toneLag=lag(.048);this.gateLag=lag(.0024)
   this.turnLag=1-exp(-every/(rate*.12))
+  this.heardLag=lag(.045);this.makeLag=lag(.035)
   this.use(null)
  }
  use(bank){
   this.bank=bank;this.arrived=0;this.tone=0;this.gate=1;this.count=this.skip=0
   this.c=this.s=this.d=this.e=this.lean=0
+  this.make=1;this.due=this.got=0
   this.p.fill(0);this.q.fill(0);this.gain.fill(0);this.want.fill(0)
   this.load=bank?new Cycles(bank,bank.load,1789):null;this.coast=bank?new Cycles(bank,bank.coast,4021):null
   this.idle=bank?new Texture({...bank,loops:{idle:bank.idle}},'idle',this.rate):null
@@ -95,6 +97,18 @@ export class Weave{
   }
   for(let i=0;i<n;i++)both[i]=m[i]*keep[i]+t[i]*gain[i]*gate
   return x+this.arrived*(this.join.step(both)-x)
+ }
+ // The inlet and the branches of the exhaust are worked out in step with the
+ // calculated strokes, and add to them. They meet the recorded ones by chance,
+ // and a V6 at full throttle came out three decibels too weak. What is lost
+ // that way is made up for, so that the car is as loud as it was meant to be.
+ // plain: without the recording. woven: with it. rest: what is added to both.
+ match(plain,woven,rest){
+  if(!this.bank)return woven+rest
+  const a=plain+rest,b=woven*this.make+rest
+  this.due+=this.heardLag*(a*a-this.due);this.got+=this.heardLag*(b*b-this.got)
+  this.make=max(.7,min(1.8,this.make*(1+this.makeLag*(this.due-this.got)/(this.due+this.got+1e-7))))
+  return b
  }
  // What it aims for, some hundred times a second.
  steer(up){

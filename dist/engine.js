@@ -5,8 +5,9 @@
 // from another is in voices.js. Recordings are woven into it as soon as they
 // have arrived, see weave.js.
 import {Band,clip} from './redblock.js?v=42'
-import {voice,tapeOf,filling} from './voices.js?v=67'
-import {Weave,Start} from './weave.js?v=57'
+import {voice,tapeOf,filling} from './voices.js?v=68'
+import {Weave,Start} from './weave.js?v=68'
+import {Texture} from './sampler.js?v=42'
 
 const tau=Math.PI*2,{abs,exp,max,min,sin}=Math
 // Often enough for the ear, and seldom enough not to cost anything.
@@ -54,7 +55,7 @@ export class Engine{
   this.shiftDecay=exp(-18/rate);this.liftDecay=exp(-8.1/rate);this.biteDecay=exp(-9.5/rate)
   this.warming=exp(-EVERY/rate/7)
   this.front=new Pipe(rate);this.middle=new Pipe(rate);this.tail=new Pipe(rate)
-  this.weave=new Weave(rate);this.start=new Start(rate);this.banks={};this.whistle=null
+  this.weave=new Weave(rate);this.start=new Start(rate);this.banks={};this.whistle=this.tones=null
   this.airBand=new Band(3470,1.3,rate);this.dump=new Band(1380,.93,rate);this.rush=new Band(2170,2.33,rate)
   this.configure(745,0)
  }
@@ -71,6 +72,7 @@ export class Engine{
    this.shaftNoise=new Band(1760,1.4,rate)
    this.lash=this.lashTime=this.frontSpeed=this.lastTorque=0
    this.lashDecay=exp(-92/rate);this.lashLag=pole(2.6,rate)
+   this.fan=0;this.fanLag=pole(.7,rate)
    this.alertPhase=0;this.bearing=new Band(385,.65,rate);this.pedestrianAir=new Band(660,1.6,rate)
    this.slack=new Band(267,2.4,rate)
    return
@@ -111,6 +113,10 @@ export class Engine{
   this.blew=this.lifted=0
   this.rpm=V.idle;this.count=0;this.turns=0;this.use()
  }
+ // An electric car has no cylinders to follow. What was recorded for it goes on
+ // for as long as it takes: the warning sound forwards and backwards, the
+ // motor under load and the heat pump of a car that stands still.
+ wire(bank){this.tones=bank?Object.fromEntries(Object.keys(bank.loops).map(k=>[k,new Texture(bank,k,this.rate)])):null}
  // The recordings of the engine in this car, if they have arrived.
  use(){this.weave.use(this.banks[tapeOf(this.model,this.trim)]??null)}
  update(s,prev,changed){
@@ -286,9 +292,16 @@ export class Engine{
    // Keep the warning local to the outside of the car.
    this.alertPhase+=tau*(2.26+speed*.16)*dt
    if(this.alertPhase>=tau)this.alertPhase-=tau
-   const p=this.whirr
-   const warning=this.warning*(.91*sin(p)+.42*sin(2*p+r)+(.14+.16*r)*sin(3*p)
+   const p=this.whirr,T=this.tones
+   let warning=this.warning*(.91*sin(p)+.42*sin(2*p+r)+(.14+.16*r)*sin(3*p)
     +.29*r*sin(p+this.alertPhase)+(.91-.66*r)*this.pedestrianAir.step(v))
+   let live=0
+   if(T){
+    // The pitch follows the speed, which the rules for such sounds ask for.
+    if(this.warning>.0005)warning=.55*warning+this.warning*4*((1-r)*T.hum.step(.86+.045*speed)+(r>.01?r*T.back.step(.96+.03*speed):0))
+    this.fan+=this.fanLag*((1-clip(speed/5))*(1-.35*this.gas)-this.fan)
+    if(this.fan>.002)live+=.09*this.fan*T.fan.step(.97)
+   }
    // The car reports signed power at the driven contacts. At light
    // positive pedal it can already be recovering rather than pulling.
    const generating=(s.regenPower??0)>0
@@ -297,6 +310,7 @@ export class Engine{
    this.brakeLoad+=this.axleLag*((driving?0:this.recovery)-this.brakeLoad)
    const rolling=clip(this.rpm/2400),torque=this.driveLoad+.72*this.brakeLoad
    const air=this.shaftNoise.step(n)*rolling*(.008+.033*torque)
+   if(T&&rolling>.02)live+=rolling*(.05+.20*torque)*T.whine.step(.62+1.05*clip(this.rpm/9000))
    // Broad rolling noise in the reduction drive. Above city speeds
    // it masks the electrical harmonics, especially on overrun.
    const bearing=this.bearing.step(v)*rolling*(.012+.085*torque)
@@ -320,7 +334,7 @@ export class Engine{
    this.lastTorque+=this.lashLag*(this.driveLoad-this.brakeLoad-this.lastTorque)
    this.lash*=this.lashDecay;this.lashTime=max(0,this.lashTime-dt)
    const contact=this.slack.step(this.lash*n)*2
-   return mask*(rotor(this.phase,this.rpm,this.driveLoad*(1-.46*share),this.brakeLoad-returned,drive)+front)+air+bearing+contact+warning*(1-.73*this.inCab)
+   return mask*(rotor(this.phase,this.rpm,this.driveLoad*(1-.46*share),this.brakeLoad-returned,drive)+front)+air+bearing+contact+live*(1-.4*this.inCab)+warning*(1-.73*this.inCab)
   }
   this.pedal+=this.pedalLag*(this.gas-this.pedal)
   this.releasePeak=max(s.throttle,this.releasePeak-2.95*dt)
@@ -370,6 +384,7 @@ export class Engine{
   body+=this.wind*this.fanBand.step(v)*(1+.25*turn)+V.whine.gain*this.span*sin(this.whine)
   let motor=(out+body*this.bodyGain)*this.level
   motor+=.034*this.shift*turn+this.airBand.step(v)*.015*(this.load*this.span+this.lift)
+  const plain=motor
   motor=this.weave.step(motor,this.turns+this.phase,this.fires,this.gas,this.burn/V.share[this.slot],this.up)
   if(V.soundProfile){
    // Inlet and valve cover sit in front of the driver, so keep this
@@ -385,8 +400,8 @@ export class Engine{
    const intake=(.60*low*(1-.5*this.runner)+high*(.32+.94*this.runner))*this.throat
    // In the seat the tailpipe is farther away, the firewall and inlet
    // are near. Door and window losses follow in the stereo mixer.
-   motor=motor*(1-.15*this.inCab)+(intake+paired+metal)*(1+.29*this.inCab)
-   motor+=this.port*(.2*turn+.12*this.hissing)
+   const cab=1-.15*this.inCab,front=(intake+paired+metal)*(1+.29*this.inCab)+this.port*(.2*turn+.12*this.hissing)
+   motor=this.weave.match(plain*cab,motor*cab,front)
   }
   // Overrun is sustained while coupled, even after the initial gulp has
   // faded. A light mechanical rasp comes through the tunnel in the seat.

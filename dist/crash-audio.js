@@ -67,9 +67,9 @@ voices.shed=voices.metal;voices.tree=voices.wood
 export class Crash{
  // shots: where the recorded ones are played.
  // more: the file with the large sounds, once it is here.
- more(bank){this.wreck=bank;this.grind=new Texture(bank,'grind',this.rate)}
- use(bank,shots){this.bank=bank;this.shots=shots;this.horns=bank?['horn','siren'].map(k=>new Texture(bank,k,this.rate)):null}
- constructor(rate){this.turn=0;this.told={};this.bank=this.wreck=this.grind=null;this.rubs=this.rubbed=this.rubAt=this.rubTo=0;this.siren=this.sirens=0;this.rate=rate;this.dt=1/rate;this.list=[];this.seed=4127;this.l=this.r=0;this.alarm=this.horn=0;this.horned=0;this.a=this.b=0}
+ more(bank){this.wreck=bank;this.grind=new Texture(bank,'grind',this.rate);this.horns=['horn','siren'].map(k=>new Texture(bank,k,this.rate))}
+ use(bank,shots){this.bank=bank;this.shots=shots}
+ constructor(rate){this.turn=0;this.told={};this.bank=this.wreck=this.grind=this.horns=null;this.rubs=this.rubbed=this.rubAt=this.rubTo=0;this.siren=this.sirens=0;this.rate=rate;this.dt=1/rate;this.list=[];this.seed=4127;this.l=this.r=0;this.alarm=this.horn=0;this.horned=0;this.a=this.b=0}
  rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return this.seed/2147483648}
  get busy(){return this.list.length>0||this.horn>.0005||this.alarm>0||this.siren>0||this.sirens>.0005||this.rubs>0||this.rubbed>.0005}
  // force: how hard it was in metres per second. pan: -1 is left.

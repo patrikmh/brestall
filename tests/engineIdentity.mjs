@@ -57,7 +57,9 @@ for(const model of allModels)for(const trim of trimsOf(model)){
 }
 assert.equal(signatures.length,62)
 assert.equal(voice(1089).code,'N9C')
-for(const model of [1089,1079,1201])for(const trim of trimsOf(model))assert.equal(tapeOf(model,trim),null)
+// Three fours of three makes, each woven together with recordings of its own.
+assert.equal(new Set([1089,1079,1201,745,144].map(m=>tapeOf(m))).size,5)
+for(const model of [1089,1079,1201])assert.equal(tapeOf(model,2),tapeOf(745,2))
 const t5=voice(850,1)
 assert(filling(t5,3300,1,1)<filling(t5,3300,2,1))
 assert(voice(745,1).turbo.release<voice(745,2).turbo.release)

@@ -1,10 +1,10 @@
-import {RATE,CLICK,engines,winter,around,wreck} from './soundbank.js'
+import * as table from './soundbank.js'
 import {unpack} from './cycles.js'
 
 // Fetches the recorded sounds and makes them ready for the audio thread. Runs
 // in the page. Every browser puts its own bit of silence in front of an MP3,
 // so each file begins with a click that tells where it really starts.
-const {abs,max,min,round}=Math
+const {abs,max,min,round}=Math,{RATE,CLICK,engines}=table
 const offline=()=>{
  const Offline=globalThis.OfflineAudioContext??globalThis.webkitOfflineAudioContext
  // The files hold 32000 samples a second. Older browsers want 44100.
@@ -24,15 +24,17 @@ export function bankOf(name,x,rate){
   const {cylinders,load,coast,start,idle}=engines[name]
   return {...bank,kind:'engine',cylinders,load:load.map(r=>unpack(r,rate,scale,shift)),coast:coast.map(r=>unpack(r,rate,scale,shift)),start:at(start),idle:at(idle)}
  }
- const {loops,shots}={winter,around,wreck}[name]
- return {...bank,kind:name,loops:all(loops,at),shots:all(shots,v=>v.map(at))}
+ const {loops,shots}=table[name]
+ // Each track has a file of its own, and the audio thread needs only one.
+ return {...bank,kind:places.includes(name)?'around':name,loops:all(loops,at),shots:all(shots,v=>v.map(at))}
 }
-const files={...Object.fromEntries(Object.entries(engines).map(([k,v])=>[k,v.file])),winter:winter.file,around:around.file,wreck:wreck.file}
+const places=['around','skogen','ammern']
+const fileOf=name=>(engines[name]??table[name]).file
 const kept=new Map
 // Begins to fetch a file, and holds on to it until somebody takes it.
 export function fetchSound(name){
  if(!kept.has(name))kept.set(name,(async()=>{
-  const r=await fetch(new URL('./art/'+files[name],import.meta.url));if(!r.ok)throw Error(r.status)
+  const r=await fetch(new URL('./art/'+fileOf(name),import.meta.url));if(!r.ok)throw Error(r.status)
   const b=await decode(await r.arrayBuffer());return bankOf(name,b.getChannelData(0),b.sampleRate)
  })().catch(()=>{kept.delete(name);return null}))
  return kept.get(name)

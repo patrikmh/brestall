@@ -23,9 +23,17 @@ def hann(n):
     return w / w.sum()
 
 
+def fold(x, w):
+    """np.convolve(x, w, 'same'), but fast also when w is long."""
+    n = len(x) + len(w) - 1
+    size = 1 << int(np.ceil(np.log2(n)))
+    r = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(w, size), size)[:n]
+    return r[(len(w) - 1) // 2:(len(w) - 1) // 2 + len(x)]
+
+
 def smooth(x, n, edge='edge'):
     n |= 1
-    return np.convolve(np.pad(x, n // 2, edge), hann(n), 'valid')
+    return fold(np.pad(x, n // 2, edge), hann(n))[n // 2:len(x) + n // 2]
 
 
 def side(x, which):
@@ -34,6 +42,8 @@ def side(x, which):
 
 
 def pitch(x, n=8192, hop=1024, lo=22, hi=260, steps=420):
+    """hi: the highest firing note there can be. A six fires half as often again
+    as a four, so it needs more."""
     x = x.mean(1) if x.ndim > 1 else x
     w, frames, size = np.hanning(n), (len(x) - n) // hop + 1, 4 * n
     f0 = np.geomspace(lo, hi, steps)
@@ -84,7 +94,7 @@ def phase(x, f0):
             turn = turn + np.r_[d[0], d] / h
             weight = weight + np.abs(y) ** 2 + 1e-12
         w = hann(int(.03 * RATE) | 1)
-        f0 = np.clip(f0 + np.convolve(turn, w, 'same') / np.convolve(weight, w, 'same') * RATE / (2 * np.pi), 15, 320)
+        f0 = np.clip(f0 + fold(turn, w) / np.maximum(fold(weight, w), 1e-15) * RATE / (2 * np.pi), 15, 420)
         base = np.cumsum(f0) / RATE
     y = lowpass(x * np.exp(-2j * np.pi * base), max(5, .18 * np.median(f0)))
     return base + smooth(np.unwrap(np.angle(y)) / (2 * np.pi), int(.045 * RATE))
@@ -98,14 +108,18 @@ def highpass(x, hz):
 _known = {}
 
 
-def ignitions(path, which, start, stop):
-    """The sound, and where in it the engine fires between start and stop."""
-    if path not in _known:
+def ignitions(path, which, start, stop, times=1, hi=260):
+    """The sound, and where in it the engine fires between start and stop.
+
+    times: ignitions to each turn of the note that was found. Cylinders that
+    share a pipe three and three, or two and two, repeat themselves at half the
+    firing note, and that is what the search for the pitch then finds."""
+    if (path, hi) not in _known:
         x = read(path)
-        _known[path] = (x, *pitch(x))
-    x, t, f0 = _known[path]
+        _known[path, hi] = (x, *pitch(x, hi=hi, steps=420 if hi <= 260 else 520))
+    x, t, f0 = _known[path, hi]
     y = highpass(side(x, which), 30)
-    guess = smooth(np.interp(np.arange(len(y)) / RATE, t, f0), int(.09 * RATE))
+    guess = times * smooth(np.interp(np.arange(len(y)) / RATE, t, f0), int(.09 * RATE))
     p = phase(y, guess)
     a, b = int(start * RATE), int(stop * RATE)
     p = np.maximum.accumulate(p[a:b] + 1e-9 * np.arange(b - a))
@@ -137,6 +151,19 @@ def equalise(y, gains, bands=BANDS):
     f = np.fft.rfftfreq(len(y), 1 / RATE)
     g = np.interp(np.log(np.maximum(f, 1)), np.log(bands), gains)
     return np.fft.irfft(np.fft.rfft(y) * 10 ** (g / 20), len(y))
+
+
+def likeness(y, marks, cylinders, n=48):
+    """How much one working cycle is like the next, from 0 to 1. Tells whether
+    the marks follow the engine. Only the low end counts, which is what is laid
+    on top of the calculated strokes in the game."""
+    y = lowpass(y, 6.5 * np.median(RATE / np.diff(marks))).real
+    rows = []
+    for i in range(0, len(marks) - cylinders - 1, cylinders):
+        at = np.interp(np.arange(cylinders * n) / n, np.arange(cylinders + 1), marks[i:i + cylinders + 1])
+        v = np.interp(at, np.arange(len(y)), y)
+        rows.append((v - v.mean()) / (v.std() + 1e-9))
+    return float(np.mean([(a * b).mean() for a, b in zip(rows[:-1], rows[1:])])) if len(rows) > 1 else 0.
 
 
 def cycle(y, marks, cylinders, n=32):

@@ -9,13 +9,15 @@ import {Motor} from '../dist/motor.js'
 import {engines,tapeOf} from '../dist/voices.js'
 import {specification,trimsOf,DIESEL} from '../dist/specifications.js'
 import {createAround,places} from '../dist/around.js'
+import {pedestrianLevel} from '../dist/engine.js'
 import {firm} from '../dist/crash.js'
 import {grandKinds} from '../dist/crash-audio.js'
 import {madeOf} from '../dist/breakables.js'
 import {variants as later} from '../dist/coachwork.js'
 import {classicSpecs} from '../dist/classics.js'
 import {nineties} from '../dist/nineties.js'
-import {samples,real,madeUp,lengthOf,names,late} from './tapes.mjs'
+import {winterModels} from '../dist/winterModels.js'
+import {samples,real,away,madeUp,lengthOf,names,late} from './tapes.mjs'
 
 // ---- The files and the table.
 assert.throws(()=>bankOf('winter',new Float32Array(9000),table.RATE),'a file without its click is of no use')
@@ -27,24 +29,33 @@ assert.throws(()=>bankOf('winter',new Float32Array(9000),table.RATE),'a file wit
  assert(Math.abs(slow.load[0].pace[40]-fast.load[0].pace[40])<1e-3)
 }
 // Every place in the table is inside its file, and in the right order.
-for(const b of samples){
+const others=away.made()
+for(const b of [...samples,...others]){
  if(b.kind==='engine')for(const {marks,pace,slope,turn} of [...b.load,...b.coast]){
   assert(marks.length>40&&marks[0]>0&&marks.at(-1)<b.start[0]);assert(marks.every((v,i)=>!i||v>marks[i-1]+60));assert(pace.length===marks.length&&slope.length===marks.length);assert(turn>=0&&turn<b.cylinders)
  }
  for(const [at,n] of b.kind==='engine'?[b.start,b.idle]:[...Object.values(b.loops),...Object.values(b.shots).flat()])assert(at>.3*b.rate&&n>.04*b.rate&&at+n<b.data.length,b.name)
 }
 // Each car has recordings of its kind of engine, with as many cylinders, and
-// they are never played much faster or slower than they were made.
-for(const [id] of Object.entries({...later,...classicSpecs,...nineties}))for(const trim of trimsOf(+id)){
+// they are never played much faster or slower than they were made. The electric
+// one has none, since there is nothing in it that fires.
+for(const [id] of Object.entries({...later,...classicSpecs,...nineties,...winterModels}))for(const trim of trimsOf(+id)){
+ if(specification(+id,trim).engine.electric){assert.equal(tapeOf(+id,trim),null);continue}
  const b=samples.find(b=>b.name===tapeOf(+id,trim)),{idle,limit,code}=specification(+id,trim).engine,n=engines[code].order.length;assert(b,id);assert.equal(b.cylinders,n,id)
  for(const parts of [b.load,b.coast]){const all=parts.flatMap(p=>[...p.pace.subarray(4,p.pace.length-12)]);for(let rpm=1.6*idle;rpm<limit;rpm+=100){const at=Math.log(rpm*n/120),near=all.reduce((m,v)=>Math.min(m,Math.abs(v-at)),9);assert(near<.32,`${id} ${trim} at ${rpm.toFixed()} rpm: ${near.toFixed(2)}`)}}
 }
-// What a phone has to fetch before it can start, and all of it.
+// All the new cars sound like themselves, whatever is done to the fours and the
+// straight sixes when their pipes are opened.
+assert.deepEqual([1036,1089,360,1201,1300,1079,1083,960].map(m=>tapeOf(m)),['m50','dohc','b230','m102','trea','cih','v6','trea'])
+assert.deepEqual([1036,1089,360,1201,1300,1079,1083,960].map(m=>tapeOf(m,2)),['sexbygge','busbygge','busbygge','busbygge','sexbygge','busbygge','v6','sexbygge'])
+// What a phone has to fetch before it can start, what it has fetched when all
+// of this track is there, and that no file is left without anyone to play it.
 {
- const size=n=>statSync(new URL('../dist/art/'+(table.engines[n]??table[n]).file,import.meta.url)).size/1024
- for(const n of names)assert(size('winter')+size(n)<1600,n);assert(['winter','around',...names].reduce((s,n)=>s+size(n),0)<4600)
+ const size=n=>statSync(new URL('../dist/art/'+(table.engines[n]??table[n]).file,import.meta.url)).size/1024,places=['around','skogen','ammern']
+ for(const n of [...names,'elbil']){assert(size('winter')+size(n)<1600,n);for(const p of places)assert(size('winter')+size(n)+size('wreck')+size(p)<3600,n+' '+p)}
+ const used=new Set(Object.keys({...later,...classicSpecs,...nineties,...winterModels}).flatMap(id=>trimsOf(+id).map(t=>tapeOf(+id,t))));for(const n of names)assert(used.has(n),n+' is never heard')
 }
-for(const b of real){
+for(const b of [...real,...away.real()]){
  const n=b.name,loud=([at,l])=>Math.sqrt(b.data.subarray(at,at+l).reduce((s,v)=>s+(v*b.unit)**2,0)/l);assert(b.data.length>=lengthOf(n)-2400,n)
  if(b.start){assert(loud(b.idle)>.1&&loud(b.start)>.03,n);for(const p of [...b.load,...b.coast])assert(loud([p.marks[0],p.marks.at(-1)-p.marks[0]])>.1,n)}
  else{
@@ -90,13 +101,13 @@ function levels(model,trim,rpm,throttle,banks,secs=1.6){
 // The recording never makes a car louder or quieter, nor another car of it. The
 // made-up files have next to nothing in some of the bands, so there only the
 // whole of it counts.
-for(const [model,trim] of [[544,0],[144,0],[244,0],[244,DIESEL],[745,2],[940,0],[850,0],[855,1]])for(const [rpm,gas] of [[specification(model,trim).engine.idle,0],[2300,.5],[3900,1],[3000,0]]){
+for(const [model,trim] of [[544,0],[144,0],[244,0],[244,DIESEL],[745,2],[940,0],[850,0],[855,1],[1036,0],[1036,2],[1089,0],[1201,0],[1300,0],[1079,1],[1083,0],[1083,2],[960,2]])for(const [rpm,gas] of [[specification(model,trim).engine.idle,0],[2300,.5],[3900,1],[3000,0]]){
  const plain=levels(model,trim,rpm,gas,[]),woven=levels(model,trim,rpm,gas,real.length?real:samples),off=plain.map((v,i)=>abs(v-woven[i])),name=`${model} ${trim} at ${rpm}: ${off.map(v=>v.toFixed(1))}`
- assert(off[0]<1.6,name);if(real.length)assert(off.slice(1).reduce((s,v)=>s+v,0)/bands.length<3.6,name)
+ assert(off[0]<.8,name);if(real.length)assert(off.slice(1).reduce((s,v)=>s+v,0)/bands.length<3.6,name)
 }
 // The recording is laid on top of the calculated strokes, so that a four does
 // not turn into an eight.
-for(const [model,trim] of [[745,0],[850,0],[145,0]]){
+for(const [model,trim] of [[745,0],[850,0],[145,0],[1036,0],[1083,0],[1300,0],[1079,0],[1089,0],[1201,0]]){
  const e=new Engine(rate);for(const b of samples)e.banks[b.name]=b
  const s={model,trim,rpm:2600,rpmLimit:6000,throttle:1,boost:0,gear:1,speed:0};let seed=1;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return seed/2147483648};e.update(s,s,true);for(let i=0;i<rate*1.5;i++)e.step(s,rand(),rand())
  const w=e.weave;let a=0,b=0,c=0;for(let i=0;i<rate;i++){e.step(s,rand(),rand());a+=w.mine.out[0]**2;b+=w.tape.out[0]**2;c+=w.mine.out[0]*w.tape.out[0]}
@@ -181,7 +192,9 @@ for(const [model,trim] of [[745,0],[850,0],[145,0]]){
 // ---- The place.
 {
  let seed=3;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return .5+seed/4294967296},around=made('around'),winter=made('winter'),at=(x,z,more={},secs=1)=>{const a=createAround(rnd),calls=[];for(let i=0;i<secs*60;i++){a.step(1/60,{x,z,view:0,...more});calls.push(...a.take()??[])}return {of:n=>a.air[2*places.indexOf(n)],side:n=>a.air[2*places.indexOf(n)+1],calls,a}}
- for(const p of places)assert(around.loops[p],p)
+ // What belongs to the other tracks is in their files, see trackSound.mjs.
+ for(const p of places)assert([around,...others].some(b=>b.loops[p]),p)
+ for(const [x,z] of [[0,30],[-1,-62],[-60,-222],[183,-36],[168,50],[70,-20]])for(const p of places)assert(!at(x,z,{storm:.5,fire:1}).of(p)||around.loops[p],p)
  const lot=at(0,30),door=at(-1,-62),woods=at(-60,-222),ice=at(183,-36),pump=at(168,50),flags=at(70,-20)
  assert(lot.of('town')>.05&&lot.of('forest')<.01);assert(door.of('shop')>4*lot.of('shop'));assert(woods.of('forest')>.05&&woods.of('town')<.02);assert(ice.of('lake')>.1&&ice.of('forest')<.01);assert(pump.of('pump')>.05);assert(flags.of('flags')>5*lot.of('flags'))
  assert(at(0,30,{storm:1}).of('storm')>.2&&lot.of('storm')===0);assert(at(35,190,{fire:1}).of('fire')>.3&&at(35,190).of('fire')===0)
@@ -189,8 +202,9 @@ for(const [model,trim] of [[745,0],[850,0],[145,0]]){
  assert(abs(at(-1,-40).side('shop'))<.05);assert(abs(at(-1,-40,{view:PI/2}).side('shop'))>.9);assert(at(-1,-40,{view:PI/2}).side('shop')*at(-1,-40,{view:-PI/2}).side('shop')<0)
  // Over ten minutes: ravens by day and owls by night, and nothing without a sound.
  const day=at(-60,-222,{},600).calls,night=at(-60,-222,{night:1},600).calls,count=(c,n)=>c.filter(q=>q[0]===n).length
+ assert(count(at(0,30,{},600).calls,'crow')>5&&count(at(0,30,{night:1},600).calls,'crow')===0&&count(at(0,30,{},600).calls,'train')>1)
  assert(count(day,'raven')>8&&!count(day,'owl'));assert(count(night,'owl')>6&&!count(night,'raven'));assert(count(at(70,-20,{storm:1},60).calls,'halyard')>12);assert(count(at(183,-36,{speed:9},120).calls,'crack')>5)
- for(const [name,gain,pan,dull] of [...day,...night]){assert(around.shots[name]??winter.shots[name],name);assert(gain>0&&gain<1&&abs(pan)<=1&&dull>=0&&dull<=1)}
+ for(const [name,gain,pan,dull] of [...day,...night,...at(0,30,{},900).calls]){assert(around.shots[name]??winter.shots[name],name);assert(gain>0&&gain<1&&abs(pan)<=1&&dull>=0&&dull<=1)}
  // What the animals say has to be there as well.
  for(const [,name] of readFileSync(new URL('../dist/surprises.js',import.meta.url),'utf8').matchAll(/say\?\.\('(\w+)'/g))assert(around.shots[name],name)
  const a=createAround(rnd);a.step(1/60,{x:0,z:0,view:0});a.say('moose',300,300,.9,22);assert.equal(a.take(),null,'too far away');a.say('moose',10,0,.9,22);const [[,near,right]]=a.take();assert(near>.3&&abs(right)>.9);assert.equal(a.take(),null)

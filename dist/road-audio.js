@@ -35,6 +35,9 @@ export function surroundings(chassis,wheels,x,z,view,footing){
   spin:chassis.spin,slide:chassis.slide,spinRate:chassis.omega,shifting:chassis.shift>0,
   shiftLeft:chassis.shift,drivePower:chassis.drivePower,regenPower:chassis.regenPower,driveUtil:chassis.driveUtil,jab:chassis.jab,
   frontRecovery:chassis.awd&&chassis.regen>0?clip((-lf.driveForce-rf.driveForce)/Math.max(.0001,-lf.driveForce-rf.driveForce-lr.driveForce-rr.driveForce)):0,
+  // Wheels that have stopped turning on an old car, and the valves that keep
+  // them from doing so on a newer one.
+  lockL:chassis.absActive?0:Math.max(lf.brakeSlip??0,lr.brakeSlip??0),lockR:chassis.absActive?0:Math.max(rf.brakeSlip??0,rr.brakeSlip??0),abs:chassis.absActive,
   tyre:chassis.tyre,wheelbase:chassis.base,trackWidth:chassis.track,
   gripL:(lf.grip+lr.grip)*.5,gripR:(rf.grip+rr.grip)*.5,
   fwd:chassis.fwd,
@@ -55,6 +58,9 @@ const tau=Math.PI*2
 // The recorded textures under a tyre: packed snow, fast and slow, studs on ice,
 // sliding on either and spinning on either.
 const kinds=['roll','crunch','studs','slide','scratch','dig','whirr']
+// And those that only belong to one place: gravel at speed, at a walking pace
+// and going sideways, and the hollow sound of a car on thick ice.
+const special=['gravel','grit','skid','hollow']
 class Track{
  constructor(rate,side){
   this.side=side
@@ -74,12 +80,15 @@ class Track{
   this.rate=rate
   this.textures=this.asphalt=null;this.heard=this.dry=this.dryTarget=this.wet=this.squeal=this.paceWet=this.paceSqueal=0
   this.gain=new Float32Array(kinds.length);this.pace=new Float32Array(kinds.length).fill(1);this.wait=0
+  this.own=null;this.ownGain=new Float32Array(special.length);this.ownPace=new Float32Array(special.length).fill(1)
   this.resetSpin()
  }
  use(bank){
   // The two sides start in different places and never go quite as fast.
   this.textures=bank?kinds.map((k,i)=>new Texture(bank,k,this.rate,this.side?.53+.03*i:.02*i)):null;this.heard=0
  }
+ // From the file of the place. No track has both gravel and ice.
+ place(bank){this.own=bank&&special.some(k=>bank.loops[k])?special.map((k,i)=>bank.loops[k]?new Texture(bank,k,this.rate,this.side?.49+.05*i:.04*i):null):null;this.ownGain.fill(0)}
  // Asphalt, from the file that is fetched last.
  more(bank){this.asphalt=bank?['wet','squeal'].map((k,i)=>new Texture(bank,k,this.rate,this.side?.51+.07*i:.03*i)):null}
  resetSpin(){
@@ -112,7 +121,7 @@ class Track{
   const speed=s.speed
   const movement=clip(speed*.31+spin*.21)
   const turning=Math.max(s.slide,Math.abs(s.slip)*1.13)
-  const slip=clip(turning+(s.hand?.8:0)+.18*Number(s.brake))*movement
+  const slip=clip(turning+(s.hand?.8:0)+.18*Number(s.brake)+.62*((right?s.lockR:s.lockL)??0))*movement
   this.iceTarget=clip(1-grip)
   this.dryTarget=((right?s.bareR:s.bareL)??0)*(1-clip(powder*1.4))
   const exposed=1-clip(1.7*powder)
@@ -170,12 +179,13 @@ class Track{
    if(--this.wait<=0){this.wait=16;this.blend()}
    let real=0;const g=this.gain,p=this.pace
    for(let i=0;i<g.length;i++)if(g[i]>.0015)real+=g[i]*this.textures[i].step(p[i])
+   if(this.own){const g=this.ownGain,p=this.ownPace;for(let i=0;i<g.length;i++)if(g[i]>.0015)real+=g[i]*this.own[i].step(p[i])}
    if(this.asphalt){
     if(this.wet>.0015)real+=this.wet*this.asphalt[0].step(this.paceWet)
     if(this.squeal>.0015)real+=this.squeal*this.asphalt[1].step(this.paceSqueal)
    }
    // The noise that is worked out only keeps the edge, which a phone needs.
-   sound=sound*(1-.60*this.heard)+1.28*real*this.heard
+   sound=sound*(1-.76*this.heard)+1.43*real*this.heard
   }
   // The first loading of the tread is brief. Only the driven patch
   // colours this release. Reuse the two broad noise bands, with more
@@ -198,9 +208,9 @@ class Track{
  blend(){
   const {roll,scrape,ice,snow,drive,pack,ground=0,spun=0,loose=0,gain,pace}=this,soft=1-ice,quick=clip(ground/17),side=this.side?1.03:.97
   const slow=clip(ground*1.3)*(1-clip((ground-4.5)/8)),rolls=roll*(1-.45*scrape)
-  gain[0]=soft*rolls*(.08+.70*quick)+.18*loose*roll
+  gain[0]=soft*rolls*(.08+.83*quick)+.18*loose*roll
   gain[1]=(.30*soft+.55*loose)*slow*(1-.5*scrape)
-  gain[2]=ice*roll*(.14+.56*quick)*(1-.35*scrape)*(.16+1.15*this.stud)
+  gain[2]=ice*roll*(.14+.64*quick)*(1-.35*scrape)*(.16+1.15*this.stud)
   gain[3]=scrape*soft*(.20+1.05*quick)+.26*snow*loose*quick
   gain[4]=scrape*ice*(.24+.95*quick)
   const spinLevel=drive*(1+.37*this.bias)
@@ -209,9 +219,15 @@ class Track{
   pace[0]=(.74+.46*quick)*side;pace[1]=(.70+.055*Math.min(ground,9))*side;pace[2]=(.72+.62*quick)*side
   pace[3]=(.80+.38*quick)*side;pace[4]=(.82+.40*quick)*side
   const turning=clip(spun/12);pace[5]=(.74+.58*turning+.05*this.pulse)*side;pace[6]=(.80+.66*turning)*side
-  // Exposed gravel in the woods. The roll and dig textures contain
-  // grus-spinn and grus-sladd. Crossfade away from the packed-snow slide.
-  if(this.gravel>.002){
+  // Exposed gravel in the woods, and the lake that answers under the car. Until
+  // the file of the place has come, the textures above have to do.
+  const {own,ownGain:more}=this
+  if(own?.[0]&&this.gravel>.002){
+   const g=this.gravel,p=this.ownPace,crawl=clip(ground*1.1)*(1-clip((ground-3.5)/7))
+   more[0]=g*rolls*(.10+.80*quick);more[1]=g*crawl*(.27-.12*scrape);more[2]=g*(scrape*(.24+.80*quick)+drive*(.44+.14*quick))
+   p[0]=(.78+.42*quick)*side;p[1]=(.66+.07*Math.min(ground,8))*side;p[2]=(.80+.30*quick+.12*clip(spun/12)+.04*this.pulse)*side
+   const less=1-.86*g;gain[0]*=less;gain[1]*=less;gain[2]*=1-.70*g;gain[3]*=less;gain[4]*=less;gain[5]*=1-.62*g;gain[6]*=1-.62*g
+  }else if(this.gravel>.002){
    const g=this.gravel
    gain[0]+=g*rolls*(.22+.26*quick)
    gain[2]*=1-.60*g;gain[3]*=1-.68*g;gain[4]*=1-.64*g
@@ -225,6 +241,7 @@ class Track{
    gain[4]+=k*scrape*(.12+.33*quick)
    gain[6]+=k*drive*.15
   }
+  if(own?.[3]){more[3]=this.lake*rolls*(.10+.62*quick);this.ownPace[3]=(.80+.34*quick)*side}
   // On asphalt the studs rattle, the water hisses, and a slide makes the rubber
   // sing. There is no snow left there to crunch.
   this.dry+=.0022*(this.dryTarget-this.dry);const dry=this.asphalt?this.dry:0
@@ -256,10 +273,13 @@ export class Road{
   this.gust=this.windMix=this.squall=this.speed=this.pan=0
   this.reverse=this.gearAngle=this.braking=0
   this.l=this.r=0;this.reset()
-  this.rate=rate;this.air=this.rattle=null;this.shaken=this.shakes=0
+  this.rate=rate;this.air=this.rattle=this.valves=null;this.shaken=this.shakes=0
+  this.held=this.holding=this.beat=this.stroke=0;this.strokeDecay=Math.exp(-34/rate)
  }
+ // Gravel or thick ice, whichever there is here.
+ place(bank){this.left.place(bank);this.right.place(bank)}
  // The rest of it: asphalt, and loose metal on a car that has been in a crash.
- more(bank){this.left.more(bank);this.right.more(bank);this.rattle=bank?new Texture(bank,'rattle',this.rate):null}
+ more(bank){this.left.more(bank);this.right.more(bank);this.rattle=bank?new Texture(bank,'rattle',this.rate):null;this.valves=bank?.loops.abs?new Texture(bank,'abs',this.rate):null}
  use(bank){this.left.use(bank);this.right.use(bank);this.air=bank?[new Texture(bank,'wind',this.rate,0),new Texture(bank,'wind',this.rate,.47)]:null}
  reset(){
   // What happened just now, for the sounds that Motor plays.
@@ -321,6 +341,7 @@ export class Road{
   // A dented car rattles, most of all where the ground is rough.
   const hurt=clip(s.hurt??0),rough=clip(Math.abs(s.heave-prev.heave)*6)+.6*clip(s.plough)+.5*this.hit
   this.shakes=hurt<.05?0:hurt*clip(s.speed/9)*(.20+.26*clip(s.speed/18)+.55*Math.min(1,rough))
+  this.holding=s.brake?clip((s.abs??0)*1.6)*clip((s.speed-.6)*.5):0
   const air=clip(s.speed/18)
   this.windTarget=air*(.48+.52*air)
   // Voicing by silhouette. A square tail has more low wake. The older
@@ -382,6 +403,15 @@ export class Road{
   const near=this.air?.44+.36*clip(this.speed/10)-.28*clip((this.speed-12)/6)+Math.min(1,.7*(this.left.scrape+this.right.scrape))*(.04+.24*clip(this.speed/14)):1
   this.l=near*(common+cross+.67*l-side+airL)
   this.r=near*(common+cross+.67*r+side+airR)
+  // The valves of the anti-lock brakes rattle under the floor, some ten times
+  // a second, and not quite evenly.
+  this.held+=a*(this.holding-this.held)
+  if(this.held>.004){
+   this.beat+=this.dt*(10.5+1.4*n);if(this.beat>=1){this.beat--;this.stroke=.75+.25*v}
+   this.stroke*=this.strokeDecay
+   const q=this.held*this.stroke*(s.inside?1.8:1.3)*(this.valves?this.valves.step(1.06):.16*hub)
+   this.l+=q;this.r+=q
+  }else this.beat=.98
   if(this.rattle){
    this.shaken+=a*(this.shakes-this.shaken)
    if(this.shaken>.002){const q=this.shaken*this.rattle.step(.90+.22*clip(this.speed/18));this.l+=q;this.r+=.86*q}
