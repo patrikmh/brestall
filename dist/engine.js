@@ -66,6 +66,8 @@ export class Engine{
    this.rpm=this.phase=this.gas=this.turbo=this.vent=this.blew=this.lifted=0
    this.turns=this.cold=this.pop=this.cut=0
    this.warning=this.reverseMix=this.recovery=this.whirr=this.frontPhase=this.frontLevel=0
+   this.frontRegen=this.driveLoad=this.brakeLoad=0
+   this.axleLag=pole(9,rate);this.inCab=0;this.cabLag=pole(5,rate)
    this.shaftNoise=new Band(1760,1.4,rate)
    this.lash=this.lashTime=this.frontSpeed=this.lastTorque=0
    this.lashDecay=exp(-92/rate);this.lashLag=pole(2.6,rate)
@@ -92,6 +94,10 @@ export class Engine{
   if(V.turbo)this.dump=new Band(V.turbo.band,.93,rate)
   this.pistonDecay=exp(-(V.diesel?1450:870)/rate)
   this.pressure=0;this.pedal=0;this.pedalLag=pole(4.6,rate)
+  this.releasePeak=this.liftLock=this.shiftLeft=this.unload=this.drag=0
+  this.dragLag=pole(5.5,rate)
+  this.gearCase=new Band(V.diesel?342:V.soundProfile.low*2.35,1.9,rate)
+  this.cutFuel=V.trim!==2&&(V.diesel||V.code!=='B18A'&&V.code!=='B20A'&&V.code!=='20E')
   this.inCab=0;this.cabLag=pole(5,rate)
   this.phase=this.wobble=this.whine=this.air=0;this.slot=0
   this.gas=this.turbo=this.shift=this.lift=this.bite=this.vent=0;this.valveTime=1;this.armed=false
@@ -120,32 +126,53 @@ export class Engine{
    }
    return
   }
-  if(!changed&&s.gear!==prev.gear&&s.speed>1)this.shift=1
-  // Open the bypass once when crossing the pedal threshold under load.
-  // Retain the pre-lift boost even when a slow frame spans the whole lift.
-  if(s.resume){this.armed=false;this.vent=0;this.start.stop()}
+  // Keep the torque interruption in sync with the current gearbox. A
+  // manual upshift has a longer interruption than an automatic kickdown.
+  const V=this.voice,reset=changed||s.resume
+  const swap=!reset&&s.gear!==prev.gear&&s.gear>0&&prev.gear>0&&s.speed>1
+  if(reset){
+   this.armed=false;this.vent=this.lift=this.bite=this.shift=this.shiftLeft=this.liftLock=0
+   this.releasePeak=this.pedal=this.gas=s.throttle
+   this.start.stop()
+  }
+  if(swap){
+   const down=s.gear<prev.gear
+   this.unload=down?.28:V.drive.manual?.96:.61
+   this.shiftLeft=s.shiftLeft??(down?.05:V.drive.shiftTime)
+  }else if(this.shiftLeft>0&&s.shiftLeft!=null)this.shiftLeft=s.shiftLeft
   if(s.ignition){this.start.begin();this.starterPhase=this.pinPhase=0;this.cold=1}
-  if(this.voice.turbo){
+
+  // The peak falls on the audio clock between control packets. A slow
+  // squeeze through 43% is not a lift. A stepped trigger release can
+  // span several frames, even on a phone running at 30 Hz.
+  this.blew=this.lifted=0
+  const drop=this.releasePeak-s.throttle
+  const released=!reset&&!swap&&!s.shifting&&s.gear>0&&this.liftLock<=0&&drop>.24
+  if(V.turbo){
    if(s.throttle>.52&&s.boost>.19)this.armed=true
-   if(!changed&&this.armed&&s.throttle<.4){
+   if(this.armed&&s.throttle<.4){
     this.armed=false
-    const boost=clip(max(this.turbo,prev.boost,s.boost))
-    this.vent=this.blew=boost*boost*.65+.35*boost
-    this.valveTime=0
+    if(released){
+     const boost=clip(max(this.turbo,prev.boost??0,s.boost??0))
+     this.vent=this.blew=(boost*boost*.65+.35*boost)*clip(drop*1.65)
+     this.valveTime=0
+    }
    }
   }
-  // A throttle that is thrown open swallows a gulp of air, and the first strokes
-  // after it bark. The pump of a diesel gives it more fuel, and the first knocks
-  // are hard. Either is over in a tenth of a second and is heard before the revs
-  // have had time to climb.
-  const rise=s.throttle-prev.throttle
-  if(!changed&&rise>.09)this.bite=min(1,max(this.bite,rise*1.45))
-  if(!changed&&prev.throttle>.43&&s.throttle<.43)this.lift=this.lifted=clip((prev.rpm-1300)/3000)
+  if(released&&this.releasePeak>.51&&s.throttle<.32){
+   this.lift=this.lifted=clip((prev.rpm-1300)/3000)*clip(drop*1.55)
+   this.liftLock=.18
+   this.releasePeak=s.throttle
+  }
+  this.releasePeak=max(s.throttle,this.releasePeak)
+  // Use the physical flywheel transient, integrated at 120 Hz, rather
+  // than the difference between two rendered frames.
+  if(!reset&&s.jab!=null)this.bite=clip(s.jab*1.26)
  }
  // Everything that changes no faster than the driver's foot.
  settle(s){
   const V=this.voice,{exhaust:X,block:B,valves:C,intake:I,fan:F}=V
-  const rpm=this.rpm,gas=this.gas*(1-this.shift*.8),bite=max(this.bite,clip((this.gas-this.pedal)*1.6))
+  const rpm=this.rpm,gas=this.gas*(1-this.shift*.8),bite=s.jab==null?clip((this.gas-this.pedal)*1.85):this.bite
   const span=clip((rpm-V.idle)/(V.limit-V.idle)),resting=clip(1.25-(rpm-V.idle)/620)
   // How well filled the cylinders are. A petrol engine breathes through a
   // throttle and pulls a vacuum when it is shut. A diesel always gets all the
@@ -181,6 +208,11 @@ export class Engine{
   this.swell=X.push*(.10+.90*charge)*(.35+.9*span)
   this.roar=X.roar*(span+.06)**1.5*(.18+.82*charge)
   const gliding=clip(1-gas*5)*(1-resting)
+  // Once the wheels drive the crank, accent the transmission and mute
+  // firing on injected cars. The wheel-speed check keeps a free rev,
+  // locked driven wheels or a slow roll out of the overrun path.
+  this.coast=s.gear>0&&!s.shifting&&!s.hand?gliding*clip(((s.speed??0)-1.5)/4)
+    *clip((rpm-V.idle-390)/820)*(1-.68*clip(s.driveUtil??0)):0
   this.exhaustGain=X.gain*(.74-.24*fuel+.20*span+(V.calm-1)*resting*(1-fuel))
   this.hot=1+X.heat*max(0,after)*(.6+.8*span)
   this.drop=exp(-turn*this.dt/I.fall);this.lead=1-exp(-turn*this.dt/I.rise)
@@ -201,7 +233,7 @@ export class Engine{
   this.scatter=V.scatter*(1-.55*span)
   // With the throttle shut at speed the mixture is too thin to burn every time.
   // What is left over goes off in the pipe instead.
-  this.gurgle=V.gurgle*gliding*clip((rpm-1300)/900)
+  this.gurgle=V.gurgle*gliding*clip((rpm-1300)/900)*(this.cutFuel?1-this.drag:.35+.65*this.lift)
   this.fires=rpm*V.cylinders/120
   this.up=clip((rpm-V.idle*1.22)/(V.idle*.75));this.up*=this.up*(3-2*this.up)
   this.cold*=this.warming;this.rough=V.rough*(1-span)*(1+.6*this.cold)
@@ -236,6 +268,7 @@ export class Engine{
   const dt=this.dt,V=this.voice,X=V.exhaust
   this.rpm+=this.follow*(s.rpm-this.rpm)
   this.gas+=this.gasLag*(s.throttle-this.gas)
+  this.inCab+=this.cabLag*((s.inside?1:0)-this.inCab)
   if(V.electric){
    // Audible rotor orders and gear mesh. Quiet at standstill, with a
    // softer, higher harmonic on regeneration. Never use the ICE samples.
@@ -256,7 +289,13 @@ export class Engine{
    const p=this.whirr
    const warning=this.warning*(.91*sin(p)+.42*sin(2*p+r)+(.14+.16*r)*sin(3*p)
     +.29*r*sin(p+this.alertPhase)+(.91-.66*r)*this.pedestrianAir.step(v))
-   const rolling=clip(this.rpm/2400),torque=this.gas+.72*this.recovery
+   // The car reports signed power at the driven contacts. At light
+   // positive pedal it can already be recovering rather than pulling.
+   const generating=(s.regenPower??0)>0
+   const driving=(s.drivePower??0)>0
+   this.driveLoad+=this.axleLag*((generating?0:this.gas)-this.driveLoad)
+   this.brakeLoad+=this.axleLag*((driving?0:this.recovery)-this.brakeLoad)
+   const rolling=clip(this.rpm/2400),torque=this.driveLoad+.72*this.brakeLoad
    const air=this.shaftNoise.step(n)*rolling*(.008+.033*torque)
    // Broad rolling noise in the reduction drive. Above city speeds
    // it masks the electrical harmonics, especially on overrun.
@@ -268,22 +307,33 @@ export class Engine{
    this.frontSpeed+=this.follow*((drive.front?abs(s.frontRPM??0):0)-this.frontSpeed)
    // Induction field leads the rotor in traction. No driven front axle
    // on Standard. Avoid a fixed interval between motors at wheelspin.
-   const demand=share*this.gas
-   this.frontPhase+=tau*this.frontSpeed*(1+drive.slip*demand)*dt/60
+   const demand=share*this.driveLoad
+   const returned=drive.front?clip(s.frontRecovery??0)*this.brakeLoad:0
+   // Regeneration reverses the slip of the induction field. Split the
+   // existing braking load between axles instead of adding it twice.
+   this.frontRegen+=this.gasLag*(returned*clip(this.frontSpeed/800)-this.frontRegen)
+   this.frontPhase+=tau*this.frontSpeed*(1+drive.slip*(demand-this.frontRegen))*dt/60
    if(this.frontPhase>=tau)this.frontPhase-=tau
    this.frontLevel+=this.gasLag*(demand*clip(this.frontSpeed/800)-this.frontLevel)
-   const front=drive.front*this.frontLevel*(sin(6*this.frontPhase)+.31*sin(12*this.frontPhase))
-   this.lastTorque+=this.lashLag*(this.gas-this.recovery-this.lastTorque)
+   const front=drive.front*((this.frontLevel+.51*this.frontRegen)*sin(6*this.frontPhase)
+    +(.31*this.frontLevel+.24*this.frontRegen)*sin(12*this.frontPhase))
+   this.lastTorque+=this.lashLag*(this.driveLoad-this.brakeLoad-this.lastTorque)
    this.lash*=this.lashDecay;this.lashTime=max(0,this.lashTime-dt)
    const contact=this.slack.step(this.lash*n)*2
-   return mask*(rotor(this.phase,this.rpm,this.gas*(1-.46*share),this.recovery,drive)+front)+air+bearing+contact+warning*(s.inside?.27:1)
+   return mask*(rotor(this.phase,this.rpm,this.driveLoad*(1-.46*share),this.brakeLoad-returned,drive)+front)+air+bearing+contact+warning*(1-.73*this.inCab)
   }
   this.pedal+=this.pedalLag*(this.gas-this.pedal)
-  this.inCab+=this.cabLag*((s.inside?1:0)-this.inCab)
+  this.releasePeak=max(s.throttle,this.releasePeak-2.95*dt)
+  if(this.liftLock>0)this.liftLock-=dt
   const boost=V.turbo?clip(s.boost??0):0
   this.turbo+=(boost>this.turbo?this.spinUp:this.spinDown)*(boost-this.turbo)
-  this.shift*=this.shiftDecay;this.lift*=this.liftDecay;this.bite*=this.biteDecay
+  if(this.shiftLeft>0){
+   this.shiftLeft-=dt
+   this.shift+=this.gasLag*(this.unload*clip(this.shiftLeft/.047)-this.shift)
+  }else this.shift*=this.shiftDecay
+  this.lift*=this.liftDecay;this.bite*=this.biteDecay
   if(--this.count<0){this.count=EVERY-1;this.settle(s)}
+  this.drag+=this.dragLag*(this.coast-this.drag)
   this.wobble+=dt*8.34;if(this.wobble>=tau)this.wobble-=tau
   const flutter=(sin(this.wobble)+.48*sin(this.wobble*3))*this.rough
   this.phase+=dt*(this.rpm+flutter+this.ripple)*V.cylinders/120
@@ -338,6 +388,10 @@ export class Engine{
    motor=motor*(1-.15*this.inCab)+(intake+paired+metal)*(1+.29*this.inCab)
    motor+=this.port*(.2*turn+.12*this.hissing)
   }
+  // Overrun is sustained while coupled, even after the initial gulp has
+  // faded. A light mechanical rasp comes through the tunnel in the seat.
+  const casing=this.gearCase.step(.53*turn+.25*flow+.21*v)
+  motor=motor*(1-(this.cutFuel?.30:.10)*this.drag)+casing*this.drag*(.052+.09*this.inCab)
   if(V.turbo)motor+=this.charger(n,v)
   if(!this.start.on)return motor
   // A starter for engines without a suitable recording. Slow down

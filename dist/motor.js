@@ -4,10 +4,10 @@
 import {Band,clip} from './redblock.js?v=42'
 // Worklets have no document import map. Keep these URLs and their
 // nested imports in sync with the pinned URLs in index.html.
-import {Engine} from './engine.js?v=62'
+import {Engine} from './engine.js?v=63'
 import {engines,tapeOf} from './voices.js?v=62'
 import {specification,charged} from './specifications.js?v=62'
-import {Road} from './road-audio.js?v=61'
+import {Road} from './road-audio.js?v=63'
 import {Crash} from './crash-audio.js?v=57'
 import {Around} from './around.js?v=58'
 import {Shots,Texture} from './sampler.js?v=42'
@@ -56,6 +56,7 @@ export class Motor{
   // In the driver's seat the doors and the glass keep out the top.
   this.cabinGain=1;this.indoors=this.farL=this.farR=this.dimL=this.dimR=0;this.pane=1-Math.exp(-2*Math.PI*1150/rate)
   this.road.update(defaults,defaults,true)
+  this.fitCabin(defaults)
   this.seed=85241
   this.crack=new Band(1790,.72,rate)
   this.shell=new Band(156,1.36,rate)
@@ -74,6 +75,25 @@ export class Motor{
   this.held=0
   this.grab=1-Math.exp(-700/rate);this.ease=1-Math.exp(-7/rate)
   for(const b of banks)this.give(b)
+ }
+ // Estimate two broad air modes and a first reflection, only for the
+ // driver. Wheelbase and track width come from the simulated car. The
+ // estate shares a longer air volume with the cargo compartment.
+ fitCabin(s){
+  const estate=[145,245,745,855,945].includes(s.model)
+  const hatch=[360,1089,2026].includes(s.model)
+  this.roomBase=s.wheelbase;this.roomTrack=s.trackWidth
+  const length=(s.wheelbase||2.67)*(estate?1.13:hatch?1.01:.87)
+  const width=(s.trackWidth||1.46)*.97
+  this.longMode=new Band(337/(2*length),1.85,this.rate)
+  this.crossMode=new Band(337/(2*width),1.45,this.rate)
+  this.rearDelay=Math.round(2*length/337*this.rate)
+  this.spaceGain=estate?.27:hatch?.21:.14
+  this.reflected=0
+  const profile=this.engine.voice.soundProfile
+  this.cabinGain=profile?.cabin??1
+  this.pane=1-Math.exp(-2*Math.PI*(profile?.cutoff??1150)/this.rate)
+  this.farL=this.farR=this.dimL=this.dimR=0
  }
  give(bank){
   if(!bank)return
@@ -109,9 +129,13 @@ export class Motor{
    if(s.hand){s.hand=false;s.brake=true}
   }
   if(!s.electric||s.model!==prev.model||s.trim!==prev.trim)s.regen=s.electric?data.regen??0:0
-  if(!s.electric||!s.trim)s.frontDrive=s.frontRPM=0
+  if(!s.electric||!s.trim)s.frontDrive=s.frontRPM=s.frontRecovery=0
   else if(s.model!==prev.model||s.trim!==prev.trim){
-   s.frontDrive=data.frontDrive??0;s.frontRPM=data.frontRPM??0
+   s.frontDrive=data.frontDrive??0;s.frontRPM=data.frontRPM??0;s.frontRecovery=data.frontRecovery??0
+  }
+  // Do not carry transient contact or body data from a previous car.
+  if(s.model!==prev.model||s.trim!==prev.trim||s.session!==prev.session){
+   for(const k of ['wheelbase','trackWidth','drivePower','regenPower','driveUtil','shiftLeft','jab'])s[k]=data[k]
   }
   this.crash.turn++
   if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
@@ -131,12 +155,7 @@ export class Motor{
   const before=data.resume?s:prev
   this.voice=this.winter?10**(loud(s.model,s.trim)/20):1
   this.engine.update(s,before,changed)
-  if(changed){
-   const profile=this.engine.voice.soundProfile
-   this.cabinGain=profile?.cabin??1
-   this.pane=1-Math.exp(-2*Math.PI*(profile?.cutoff??1150)/this.rate)
-   this.farL=this.farR=this.dimL=this.dimR=0
-  }
+  if(changed||this.roomBase!==s.wheelbase||this.roomTrack!==s.trackWidth)this.fitCabin(s)
   this.road.update(s,before,changed)
   if(s.pop>0){this.bang=Math.min(1.1,s.pop);this.popTime=0}
   if(this.winter)this.mechanics(s);this.forget()
@@ -158,8 +177,9 @@ export class Motor{
   if(news.bank)play('bank',.30+.85*news.bank,{pan:.45*Math.sign(road.right.previous-road.left.previous),pitch:1.08-.2*news.bank})
   if(!s.electric&&s.trim===2){
    if(engine.blew){play('flutter',.62*engine.blew,{pitch:1.05});play('dump',.34*engine.blew,{take:0,pitch:1.1})}
-   // What is left in the pipes goes off when he lets go.
-   else if(engine.lifted>.35)play('bangs',.30*engine.lifted,{dull:.25,pitch:1.1,wait:.05})
+   // The driveline owns afterfire. Crossing a pedal threshold alone
+   // must never add a recorded bang with no exhaust event.
+   if(s.pop>0)play('bangs',.19*s.pop,{dull:.25,pitch:1.1,wait:.05})
   }else if(engine.blew)play('dump',.62*engine.blew*engine.voice.turbo.release,{take:1,pitch:engine.voice.turbo.hz/935})
   if(s.pop>0)play('bang',(s.trim===2?1.05:s.trim===1?.85:.62)*Math.min(1.1,s.pop),{pitch:s.trim===2?.92:1.04})
  }
@@ -232,6 +252,14 @@ export class Motor{
     this.farL+=p*(l-this.farL);this.farR+=p*(r-this.farR);this.dimL+=p*(this.farL-this.dimL);this.dimR+=p*(this.farR-this.dimR)
     // What is left of the top, and the deep end that a closed box brings out.
     l+=q*(this.cabinGain*(.34*l+1.02*this.dimL)-l);r+=q*(this.cabinGain*(.34*r+1.02*this.dimR)-r)
+    let rear=this.idx-1-this.rearDelay
+    if(rear<0)rear+=len
+    this.reflected+=p*(echo[rear]-this.reflected)
+    const room=q*this.cabinGain*this.spaceGain
+    const frontBack=this.longMode.step(source+.33*this.reflected)
+    const across=this.crossMode.step((this.dimL-this.dimR)*.5)
+    const body=room*(frontBack+.48*this.reflected)
+    l+=body+room*across;r+=body-room*across
     if(this.cabin){const g=q*(.085+.05*Math.min(1,s.speed/18));l+=g*this.cabin[0].step(1);r+=g*this.cabin[1].step(1.01)}
    }
    // The cylinder pulses are not the same up and down. Take the constant part
@@ -254,7 +282,7 @@ export class Motor{
   this.engine=new Engine(this.rate);this.road=new Road(this.rate);this.crash=new Crash(this.rate)
   this.shots.clear();this.echo.fill(0);this.dcL=this.dcR=this.held=this.reflection=this.farL=this.farR=this.dimL=this.dimR=0
   for(const b of given)this.give(b)
-  this.engine.update(s,s,true);this.road.update(s,s,true)
+  this.engine.update(s,s,true);this.fitCabin(s);this.road.update(s,s,true)
  }
 }
 if(typeof registerProcessor==='function'){

@@ -1,5 +1,7 @@
 # Styrning och sladd i version 62
 
+Här beskrivs version 62. Se även [nästa körprov med halvgas och nytt gaspådrag](sladdkontroll.md), där dämpningen följer med en kort stund när du går på gas igen.
+
 När du byter styrhåll går ratten snabbare förbi mittläget. Små korrigeringar får mindre av den extra hastigheten än ett fullt utslag. Styrutväxling, vändcirkel och maxutslag är oförändrade.
 
 Vid en sladd gav spelet tidigare en extra knuff runt bilens lodaxel så länge man styrde emot. På blankis fortsatte knuffen även när bakvagnen redan var på väg tillbaka. Nu avtar den när föraren lättar på gasen och bilen börjar räta upp sig. Om rotationen är för snabb för den återstående vinkeln dämpas den gradvis. Föraren väljer fortfarande riktning. Systemet har inget mål för bilens kurs och kan inte vrida framhjulen.

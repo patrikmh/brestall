@@ -100,7 +100,7 @@ export class Chassis{
   this.roll=this.pitch=this.dRoll=this.dPitch=this.shift=this.lockout=0
   this.regenLights=false
   this.gear=1;this.rpm=this.engine.idle
-  this.grip=.5;this.slide=0;this.slip=0;this.mu=.4;this.recentSlide=0
+  this.grip=.5;this.slide=0;this.slip=0;this.mu=.4;this.recentSlide=0;this.unwinding=0
   for(const t of this.contacts){t.alpha=t.brakeSlip=t.velocity=t.angle=t.bank=t.edge=0;t.patch=null;t.grip=t.foot=.5;t.weight=.25}
  }
  rack(dt,input,rim,swipe,u){
@@ -353,7 +353,6 @@ export class Chassis{
   this.straight=approach(this.straight,centred,centred>this.straight?rear.settle:24,dt)
   const loosened=1-this.straight
   const side=loosened*clip(this.slip*6+(this.steer*(3.2+7*glide)+this.omega*1.3)*clip(1-5*abs(this.slip)),-1,1)
-  const thrown=tailDrive*(1-firm)*rear.kick*max(0,breakaway-this.settled)*clip((V-1)/4)*clip(1.35-2.7*abs(this.slip))*side
   // With the wheel straight and the tail in line, the tyres keep their hold
   // sideways.
   const asked=loosened*free*(1-.6*firm)*clip(abs(this.steer)*(5+8*glide)+abs(this.slip)*4)
@@ -535,9 +534,20 @@ export class Chassis{
   // The tail can lag in a normal corner too. Remember a real slide
   // until the tyres have come back in line, then fade out the catch.
   this.recentSlide=max(clip((abs(slip)-.075)/.14),this.recentSlide-dt)
-  const closing=hand||reverse?0:this.recentSlide*dynamic*clip(1-2*this.tossed)*(1-dry)*clip(1.3-gas*2.6)*
-   clip(-yaw*clip(slip*35,-1,1)*1.8)
-  const keep=hand?0:(rear.hold*clip((abs(slip)-rear.from)*1.7)*(1-ring)*(1-greedy)+rear.swap*flick*(1-.69*closing))*dynamic*sign(slip)
+  const invalid=hand||reverse||this.tossed>=.5||dry>=1
+  const roadHold=invalid?0:dynamic*clip(1-2*this.tossed)*(1-dry)
+  const returning=this.recentSlide*roadHold*clip(-yaw*clip(slip*35,-1,1)*1.8)
+  const closing=returning*clip(1.3-gas*2.6)
+  // Half throttle can already spin the rear wheels on ice. Remember
+  // a catch through the driver's next squeeze, but only if counterlock
+  // was actually applied while the tail was moving back into line.
+  // Turning hard into the next slide immediately frees the rotation.
+  this.unwinding=invalid?0:max(this.unwinding-dt*1.6,returning*counter*clip((.87-gas)*4.5))
+  const unwind=this.unwinding*roadHold*clip(2.2-3*abs(this.steer))
+  const swap=rear.swap*flick*(1-.69*max(closing,unwind))
+  const keep=hand?0:(rear.hold*clip((abs(slip)-rear.from)*1.7)*(1-ring)*(1-greedy)+swap)*dynamic*sign(slip)
+  // Fade the artificial throttle kick as the steering returns to centre.
+  const thrown=tailDrive*(1-unwind*clip(1-2*abs(this.steer)))*(1-firm)*rear.kick*max(0,breakaway-this.settled)*clip((V-1)/4)*clip(1.35-2.7*abs(this.slip))*side
   // With the throttle open the angle itself is slow to change, whatever the
   // yaw rate. It gives the driver time to place the car. Lifting lets go.
   const swing=yaw+(ay*u-ax*v)/max(speed*speed,9)
@@ -552,7 +562,8 @@ export class Chassis{
   // recovery. A slower surface needs a longer run-out. Damping can
   // only remove angular velocity, never request a heading or steer.
   const excess=max(0,abs(yaw)-.12-abs(slip)/(.36+.2*glide))
-  const cushion=closing*(2.9+1.4*glide)*excess*sign(yaw)
+  const guard=max(closing*(2.9+1.4*glide),unwind*(7.5+2*glide))
+  const cushion=guard*excess*sign(yaw)
   let omega=yaw+dt*(moment/this.inertia+thrown+round+flung-cushion-damping*yaw*(1-.7*ring)-drift*slip*assist*1.33-keep-calm-this.straight*dynamic*(1-this.tossed)*(rear.line*(yaw-u*this.curvature)+rear.aim*slip))
   // At walking speed blend into the non-slipping rolling constraint.
   const rolling=u*this.curvature
