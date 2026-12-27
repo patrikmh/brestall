@@ -232,6 +232,105 @@ function checkBody(ctx,tag){
  if(gpu)assert.ok(body.userData.rs?.isGroup,tag+' missing steering pivot')
 }
 
+// Nominal geometry in mm, not manufacturing tolerances. Each row gives
+// half width, y/z at the corner and y/z on the centreline. Read the actual
+// tessellation after pressing the seams. The Tesla is built top down.
+const rearSections={
+ 1036:[[638,1026,1741,1032,1838],[516,1316,1192,1340,1218]],
+ 1089:[[574,1010,1888,1011,1944],[459,1323,1223,1346,1228]],
+  360:[[622, 989,1801, 989,1852],[482,1310,1232,1334,1239]],
+ 1201:[[631,1008,1681,1016,1749],[503,1290,1153,1311,1168]],
+ 1300:[[691,1045,1723,1049,1852],[511,1343,1151,1371,1159]],
+ 1079:[[684, 943,1565, 955,1612],[502,1291,1096,1322,1094]],
+ 2026:[[407,1210,2039,1219,2083],[542,1440,1356,1474,1401]],
+ 1083:[[709, 974,1594, 985,1682],[555,1339,1094,1361,1113]],
+  960:[[662,1059,1696,1069,1769],[547,1334,1279,1360,1297]]
+}
+function checkWinding(g,sign,order,tag){
+ const p=g.attributes.position,at=i=>new T.Vector3().fromBufferAttribute(p,i)
+ const indices=g.index.array
+ for(let k=0;k<indices.length;k+=3){
+  const a=at(indices[k]),normal=at(indices[k+1]).sub(a).cross(at(indices[k+2]).sub(a))
+  assert.ok((normal.y+sign*normal.z)*order>1e-10,tag+' folded triangle at '+k)
+ }
+}
+
+function checkScreen({body,model,glass},tag,front){
+ const sign=front?-1:1
+ tag+=front?' windscreen':' backlight'
+ const screens=body.children.filter(o=>{
+  if(o.material!==glass)return false
+  const {min,max}=new T.Box3().setFromObject(o)
+  return (front?max.z<0:min.z>0)&&min.x<0&&max.x>0
+ })
+ assert.equal(screens.length,1,tag+' expected one continuous pane')
+ const g=screens[0].geometry,[rows,n]=g.userData.grid,p=g.attributes.position
+ const at=i=>new T.Vector3().fromBufferAttribute(p,i)
+ const first=model===2026?rows-1:0
+ if(!front)for(const [i,row] of [first,rows-1-first].entries()){
+  const a=at(row*n),b=at(row*n+(n-1)/2)
+  const actual=[-a.x,a.y,a.z,b.y,b.z]
+  actual.forEach((v,k)=>assert.ok(Math.abs(v*1000-rearSections[model][i][k])<3,
+   tag+' rear glass section '+[i,k,v]))
+ }
+ // A pinched corner can look right from behind but reflect the road
+ // instead of the sky. All triangles must face the same way.
+ checkWinding(g,sign,model===2026?-1:1,tag)
+ if(front){
+  const cabin=body.children.find(o=>o.userData.cabin)
+  assert.ok(cabin,tag+' missing cabin')
+  const fittings=cabin.children.filter(o=>o.isMesh)
+  assert.ok(fittings.length>0&&fittings.length<=9,tag+' cabin material batches')
+  // An upright mirror mount can pierce the sloping screen. Sample the
+  // header and the dash corners along the outward normal of the glass.
+  for(const row of [0,1,2,3,rows-2,rows-1])for(const col of [0,1,n-2,n-1,(n-1)/2]){
+   const k=row*n+col,normal=new T.Vector3().fromBufferAttribute(g.attributes.normal,k).normalize()
+   const ray=new T.Raycaster(at(k).addScaledVector(normal,.075),normal.negate(),0,.0749)
+   assert.equal(ray.intersectObjects(fittings).length,0,tag+' cabin through glass at '+[row,col])
+  }
+ }
+ const key=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)].map(x=>Math.round(x*1e5)).join('/')
+ const surround=new Set()
+ let rings=0
+ for(const o of body.children){
+  if(!o.geometry?.userData.grid||o.material===glass)continue
+  const q=o.geometry.attributes.position
+  const [lines,points]=o.geometry.userData.grid
+  if(model!==2026&&lines===2&&points===2*(rows+n-2)+1&&q.getZ(0)*sign>0){
+   checkWinding(o.geometry,sign,1,tag+' seal')
+   rings++
+  }
+  for(let i=0;i<q.count;i++)if(sign*q.getZ(i)>0&&q.getY(i)>.78)surround.add(key(q,i))
+ }
+ if(model!==2026)assert.ok(rings>=5,tag+' missing frame sections')
+ for(let r=0;r<rows;r++)for(let c=0;c<n;c++){
+  const i=r*n+c,j=r*n+n-1-c
+  assert.ok(Math.abs(p.getX(i)+p.getX(j))<1e-5&&Math.abs(p.getY(i)-p.getY(j))<1e-5&&
+   Math.abs(p.getZ(i)-p.getZ(j))<1e-5,tag+' asymmetric screen')
+  if(!r||!c||r===rows-1||c===n-1)
+   assert.ok(surround.has(key(p,i)),tag+' open glass edge '+[r,c])
+ }
+}
+
+// Measure the parked blade centre lines in the assembled exterior.
+function checkBlades({body,model,rubber,glass},tag){
+ const blades=body.children.filter(o=>o.material===rubber&&o.geometry.type==='TubeGeometry')
+  .map(o=>o.geometry.parameters.path.points)
+  .filter(pts=>pts[0].z<0&&pts[0].y>.85&&Math.abs(pts.at(-1).x-pts[0].x)>.40)
+ const target={1036:[530,500],1089:[500,500],360:[450,450],1201:[600],1300:[475,475],
+  1079:[450,450],2026:[650,500],1083:[450,450],960:[530,530]}[model]
+ const wind=body.children.filter(o=>o.material===glass)
+ assert.equal(blades.length,target.length,tag+' blade count')
+ for(const [i,pts] of blades.entries()){
+  assert.ok(Math.abs((pts.at(-1).x-pts[0].x)*1000-target[i])<1,tag+' blade length')
+  for(const p of pts){
+   const ray=new T.Raycaster(p,new T.Vector3(0,-1,1).normalize(),0,.012)
+   const hit=ray.intersectObjects(wind)[0]
+   assert.ok(hit&&hit.distance>.003,tag+' blade misses glass or sinks through it')
+  }
+ }
+}
+
 // Confirm actual bulb placement from behind and across the rear corner.
 // A lamp can have the correct material and still shine round the corner.
 // The middle of the reflector must be directly behind its halo on the lid.
@@ -417,7 +516,10 @@ for(const model of winterOrder)for(const gpu of [false,true]){
  checkSteering(ctx,tag)
  checkFront(ctx,tag)
  checkRear(ctx,tag)
+ checkScreen(ctx,tag,false)
+ if(model!==2026)checkScreen(ctx,tag,true)
+ checkBlades(ctx,tag)
  checkHighStop(ctx,tag)
  if(gpu)checkWheels(ctx,tag)
 }
-console.log('PASS nine winter cars · CPU/GPU geometry, pillar sections, belt anchors, lamp fit and circuits, plates, wheel clearance through both locks and dimensions')
+console.log('PASS nine winter cars · CPU/GPU geometry, pillar sections, glazing, seals, wipers, belt anchors, lamp fit and circuits, plates, wheel clearance through both locks and dimensions')

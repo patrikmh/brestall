@@ -4,6 +4,10 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
+## Nio omarbetade bilar i version 60
+
+[Jämför bakrutorna före och efter](docs/bakrutor.md) · [Se bilarna från tre håll och läs detaljlistorna](docs/karossdetaljer.md)
+
 ## Däckval i version 59
 
 Tryck på däcknamnet vid banväljaren eller öppna **Körmiljö** med **V**. Du kan byta däck även under en körning. Valet gäller alla bilar på den aktuella banan och sparas separat för varje bana i webbläsaren.
@@ -40,7 +44,7 @@ De nio nya bilarnas motorljud följer belastning och varvtal. I Trollskogen och 
 
 ## Starta spelet
 
-Version 59 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och tre banor. På mobilen kan du nu [ställa in känsligheten för gas och broms](#dubbla-spakar). Instrumenten har mindre reflexer i dagsljus. Spelet laddar nu samma version av modulerna för [Ämmern](#ämmern-i-version-56) och de andra banorna i både huvudsidan, ljudtråden och reservrenderaren. Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 60 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och tre banor. På mobilen kan du nu [ställa in känsligheten för gas och broms](#dubbla-spakar). Instrumenten har mindre reflexer i dagsljus. Spelet laddar nu samma version av modulerna för [Ämmern](#ämmern-i-version-56) och de andra banorna i både huvudsidan, ljudtråden och reservrenderaren. Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
