@@ -57,7 +57,9 @@ if(!process.argv[2]){
   const fast=take(road,{speed:18},120),slow=take(road,{speed:6},120)
   assert(fast.count('crack')>2*slow.count('crack')&&slow.count('crack')>0)
   assert(slow.count('rumble')>1&&!take(shoreOrField,{},120).count('rumble'))
-  const {camp,gate}=await import('../dist/ammern.js')
+  const {camp,gate,tents}=await import('../dist/ammern.js')
+  // Holes are drilled where there are tents, and nobody does it at night.
+  const [tx,tz]=tents[0];assert(take([tx+9,tz],{},200).count('auger')>2&&!take([tx+9,tz],{night:1},200).count('auger')&&!take([-60,-200],{},200).count('auger'))
   assert(take([camp[0]+3,camp[1]]).level('camp')>.3&&!(take(road).level('camp')>.02))
   const kiosk=take([halls.kiosk[0]-7,halls.kiosk[1]]);for(const k of ['crowd','grill','power'])assert(kiosk.level(k)>.04&&take(road).level(k)<.005,k)
   // The loudspeakers say one thing at a time, and those who look on cheer for a
@@ -117,7 +119,7 @@ if(!process.argv[2]){
   let hits=0;const play=m.shots.play.bind(m.shots);m.shots.play=(b,name,...more)=>{hits+=name==='pebble';return play(b,name,...more)}
   const go=more=>{for(let i=0;i<60;i++){m.set({speed:15,rpm:2600,gripL:.4,gripR:.4,...more});m.write(out)}return {own:[...m.road.left.ownGain],gain:[...m.road.left.gain],hits}}
   const snowy=go({}),{own,gain}=go(ground)
-  assert(snowy.own.every(v=>v<.002)&&snowy.hits===0);assert(own[forest?0:3]>.2,own);assert(gain[0]<.5*snowy.gain[0])
+  assert(snowy.own.every(v=>v<.002)&&snowy.hits===0);assert(own[forest?0:3]>(forest?.2:.12),own);assert(gain[0]<.5*snowy.gain[0])
   if(forest){const side=go({...ground,slide:.8,slip:.7});assert(side.own[2]>.5&&side.hits>8&&stones.length>1);assert(go({...ground,speed:2.5}).own[1]>.05)}else assert(!hits&&!stones)
  }
  console.log('PASS',process.env.BANA,'spatial ambience, walls, tyre mix and powder masking, PCM delta',difference.toFixed(4))

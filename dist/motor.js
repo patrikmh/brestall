@@ -141,7 +141,7 @@ export class Motor{
   this.crash.turn++
   if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
   this.crash.alarm=s.alarm;this.crash.siren=s.siren
-  if(s.calls)for(const [name,gain,pan,dull] of s.calls)this.shots.play(this.around.bank?.shots[name]?this.around.bank:this.winter,name,gain,{pan,dull})
+  if(s.calls)for(const [name,gain,pan,dull,pitch] of s.calls)this.shots.play([this.around.bank,this.wreck].find(b=>b?.shots[name])??this.winter,name,gain,{pan,dull,pitch})
   if(s.chime>0){
    const notes=chimes[s.chime-1]??[],real=this.winter
    this.notes=notes.map(([wait,hz,gain,fade])=>({t:-wait,hz,gain:real?gain*.55:gain,fade}))

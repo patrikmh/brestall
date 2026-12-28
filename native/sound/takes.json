@@ -195,14 +195,6 @@
   "id": "36nwjB6r5RhH79wy0Vc8",
   "prompt": "Car driving into a deep snowbank, heavy crunching snow impact and spray, close"
  },
- "dubb-b-1": {
-  "id": "Y4OaVDlv9j6rRRRQ3pWh",
-  "prompt": "Studded tyres rolling on a frozen lake, constant crackling buzz, close to the wheel, no engine"
- },
- "dubb-b-2": {
-  "id": "KNrYSPzh3En18yHJDSyy",
-  "prompt": "Studded tyres rolling on a frozen lake, constant crackling buzz, close to the wheel, no engine"
- },
  "el-back3-1": {
   "id": "lUQRS4S6EmNTchXIdrSh",
   "prompt": "Slow electric car reversing, soft wavering synthetic hum, outdoors, steady, no beeps, no engine"
@@ -210,10 +202,6 @@
  "el-blink-1": {
   "id": "685TXEcrPyDKbekid15b",
   "prompt": "Modern electric car turn signal, two soft wooden ticks, inside the car"
- },
- "el-flakt2-1": {
-  "id": "3gxtz25m8BQLlA0qK6A7",
-  "prompt": "Heat pump and small radiator fan of a parked electric car, quiet steady whirr, close"
  },
  "el-start-1": {
   "id": "P87IJdvrrSDRYLVWxPm3",
@@ -315,6 +303,10 @@
   "id": "LfnuI5jAbkyvdTDvC4jt",
   "prompt": "Wine bottle and glass jar smashing on asphalt, bright shards scattering"
  },
+ "gnagg2-1": {
+  "id": "MtakxYNsYkyLPSpSmJ2d",
+  "prompt": "Horse whinnying once inside a stable, long neigh, clear"
+ },
  "godstag-1": {
   "id": "JqbRMxHKthUO5QqcDed4",
   "prompt": "Freight train passing far away on a winter night, low rolling rumble and faint rail clatter"
@@ -322,10 +314,6 @@
  "granras-1": {
   "id": "fEum9wn8gASGntQgGGyD",
   "prompt": "Heavy snow sliding off spruce branches and landing with a soft deep whump, close"
- },
- "grav-b-1": {
-  "id": "Spb2ZN8h6jfdV0tWMHZI",
-  "prompt": "Snow thrown in a steady stream against a plastic wheel arch liner, dense soft patter, continuous"
  },
  "grenar2-1": {
   "id": "PrPxPn6LQUJ4Vg1i579k",
@@ -335,10 +323,6 @@
   "id": "FrUSO01BtEmxTCWIkwBe",
   "prompt": "Snow sliding off a roof, soft heavy whump on the ground"
  },
- "grus-fort2-1": {
-  "id": "YZLznhnXpQcbb36Qug8W",
-  "prompt": "Gravel road under fast car tyres, steady dense crunch and small stones rattling, wheel arch microphone, no engine"
- },
  "grus-fort2-2": {
   "id": "5RcMMPx0rtaxKFq9e7zt",
   "prompt": "Gravel road under fast car tyres, steady dense crunch and small stones rattling, wheel arch microphone, no engine"
@@ -347,13 +331,21 @@
   "id": "jqhRHOU64KWjkSaLmWdy",
   "prompt": "Car tyres rolling slowly on a frozen gravel road, crisp crunching stones, close to the wheel, no engine"
  },
- "grus-sladd4-1": {
-  "id": "2p4I9hKURBnzab4pIlYU",
-  "prompt": "Rally car drifting on loose gravel, continuous roaring slide with stones flying, no engine"
+ "grus-sladd-1": {
+  "id": "B20FWmfWIDEJw3eD8n4X",
+  "prompt": "Skidding tyres on gravel, long continuous slide, stones spraying, no squeal"
  },
- "grus-sladd4-2": {
-  "id": "H4IQZfPOTTdu3cUAVuwX",
-  "prompt": "Rally car drifting on loose gravel, continuous roaring slide with stones flying, no engine"
+ "grus-sladd-2": {
+  "id": "dkol2uhWIrY3DR7FN6zH",
+  "prompt": "Skidding tyres on gravel, long continuous slide, stones spraying, no squeal"
+ },
+ "grus-spinn-1": {
+  "id": "bDZVR6C2zz0FXRXrB61N",
+  "prompt": "Car wheels spinning on loose gravel, stones blasting the wheel arch, continuous"
+ },
+ "grus-spinn-2": {
+  "id": "BkIVPU92EW2wsywe41r9",
+  "prompt": "Car wheels spinning on loose gravel, stones blasting the wheel arch, continuous"
  },
  "grusstank-1": {
   "id": "IMfMSI9T9owsnj94IwDc",
@@ -362,6 +354,14 @@
  "gubbe3-1": {
   "id": "BmYNHpT8UfBxTFUZXAdr",
   "prompt": "Pile of heavy wet snow hit hard, soft crunching thump, lumps scattering"
+ },
+ "gummiskrapa-3": {
+  "id": "NLELJNLAx1mqh5PyIRME",
+  "prompt": "Rubber squeegee sliding across a wet window pane, one short smooth stroke, soft wet swish, close microphone, quiet room"
+ },
+ "gummiskrapa-4": {
+  "id": "FwDQ4RbaHny01I7y54YO",
+  "prompt": "Rubber squeegee sliding across a wet window pane, one short smooth stroke, soft wet swish, close microphone, quiet room"
  },
  "h-b18-slapp-2": {
   "id": "rAriRuoGmCStkm43R9wU",
@@ -443,14 +443,6 @@
   "id": "4DIJGzCcLjFX7y3VbDod",
   "prompt": "Straight-six car pulling from medium to very high RPM in second gear, metallic howling exhaust, onboard recording, continuous rising pitch"
  },
- "h-m50-drag-2": {
-  "id": "wxRE6FiHkyRuX4Yimtqz",
-  "prompt": "Straight-six car pulling from medium to very high RPM in second gear, metallic howling exhaust, onboard recording, continuous rising pitch"
- },
- "h-m50-slapp-1": {
-  "id": "TicaJjAR6Q5Co0zqupDt",
-  "prompt": "Straight-six car lifting off the throttle at high RPM, revs falling slowly in gear, onboard exhaust recording, continuous falling pitch"
- },
  "h-m50-slapp-2": {
   "id": "j6eDGiIL5Xin4dOx2BnQ",
   "prompt": "Straight-six car lifting off the throttle at high RPM, revs falling slowly in gear, onboard exhaust recording, continuous falling pitch"
@@ -471,21 +463,9 @@
   "id": "BoYcK3LY35lZAQlKtk5X",
   "prompt": "Straight-six race car lifting off the throttle at high RPM, revs falling slowly in gear, crackling exhaust, onboard recording, continuous falling pitch"
  },
- "h-sexbygge-topp-1": {
-  "id": "TBBLkeTXu2Mz77Zxlt7b",
-  "prompt": "Straight-six race car screaming near redline at full throttle, held steady, open exhaust, onboard recording"
- },
  "h-sexbygge-topp-2": {
   "id": "TxXzpwKJbXWUSHQzlmJP",
   "prompt": "Straight-six race car screaming near redline at full throttle, held steady, open exhaust, onboard recording"
- },
- "h-tre-drag-1": {
-  "id": "KXeTHvf9N6v6mDxP492g",
-  "prompt": "24-valve straight-six Opel pulling from medium to very high RPM in second gear, hard induction roar, onboard recording, continuous rising pitch"
- },
- "h-tre-drag-2": {
-  "id": "IHXD3lFkObQba3nzuzj6",
-  "prompt": "24-valve straight-six Opel pulling from medium to very high RPM in second gear, hard induction roar, onboard recording, continuous rising pitch"
  },
  "h-tre-slapp-1": {
   "id": "VaWhR37DS9ohBHiP625o",
@@ -494,10 +474,6 @@
  "h-tre-slapp-2": {
   "id": "3W6G9sg77fA2d38b5iIp",
   "prompt": "Big straight-six saloon lifting off the throttle at high RPM, revs falling slowly in gear, onboard recording, continuous falling pitch"
- },
- "h-v6-drag-1": {
-  "id": "lEg2TMbxA96eDmoRVhrm",
-  "prompt": "Old pushrod V6 car pulling from medium to high RPM in second gear, hoarse throaty exhaust, onboard recording, continuous rising pitch"
  },
  "h-v6-drag-2": {
   "id": "6PcdDNiRAZ2OAw4s5DB0",
@@ -539,10 +515,6 @@
   "id": "jyL0cdz9CT9evK8WNbgm",
   "prompt": "Car handbrake lever released, click and dull clunk"
  },
- "hast-1": {
-  "id": "bl3i3PXWDiSEP074Sbek",
-  "prompt": "Horse snorting in a stable, close"
- },
  "hast-gnagg-1": {
   "id": "4V7OebNhljB2sWKNTI9Z",
   "prompt": "Horse whinnying in a stable, close"
@@ -583,18 +555,6 @@
   "id": "Di8sWiXHcR5KLfYWTj1R",
   "prompt": "Ice shifting on a large lake, rolling thunder-like boom far away, long echo"
  },
- "is-dubb-1": {
-  "id": "zgVtAazQvBPNO1POq0N7",
-  "prompt": "Studded tyres spinning on clear ice, fast buzzing rasp and spraying ice chips, no engine"
- },
- "is-glid-1": {
-  "id": "96FNmVO6z0B5YmgLp1ml",
-  "prompt": "Heavy sledge runner sliding fast over smooth lake ice, long steady hollow scrape, close"
- },
- "is-glid-2": {
-  "id": "HiBAV8vbKLjwZIAeKMwk",
-  "prompt": "Heavy sledge runner sliding fast over smooth lake ice, long steady hollow scrape, close"
- },
  "is-pisk-1": {
   "id": "VHUUwmDPesCXo8OH12dC",
   "prompt": "Sharp crack racing across lake ice, whip-like, with a hollow ringing tail"
@@ -619,9 +579,9 @@
   "id": "Kf30dFDzw8hwdhosRF22",
   "prompt": "Frozen lake ice singing, deep laser-like pings travelling through the ice"
  },
- "is-sladd-1": {
-  "id": "1RWHxVyKEiHGCOQhbRza",
-  "prompt": "Studded car tyres sliding sideways on hard ice, long continuous rasping scrape, close, no engine"
+ "is-slip-2": {
+  "id": "WfKXRvijog6o3I8OB8ov",
+  "prompt": "Grinding wheel on ice, continuous gritty buzz and spray"
  },
  "is-spricka2-1": {
   "id": "PC9yuL4xxR35iENodSaK",
@@ -630,6 +590,14 @@
  "is-spricka2-2": {
   "id": "dlEfwXYiwm0t0pzWtKQj",
   "prompt": "Lake ice cracking under pressure, sharp crack followed by a deep hollow boom rolling away"
+ },
+ "isborr-2": {
+  "id": "2bSAAKubmKYyAmHvkKcA",
+  "prompt": "Hand-cranked ice auger drilling a fishing hole through thick lake ice, crunching turns of the metal blade, then a slosh of water, quiet winter lake"
+ },
+ "isskrapa-2": {
+  "id": "gZQaR6SbwiiAiDRqdYDh",
+  "prompt": "Ice scraper scraping a frozen windscreen, continuous rough strokes"
  },
  "jamn-femma-m-1": {
   "id": "pDT4DlAk1VxdICeJnFiG",
@@ -646,22 +614,6 @@
  "jamn-tre-1": {
   "id": "Skt4aHNjw5aXTwr6Cb4F",
   "prompt": "Three-litre straight-six engine, constant medium RPM, onboard exhaust microphone, steady deep hum"
- },
- "jamn-tre-2": {
-  "id": "Ns7Tfs9gKzJSHDqr4nib",
-  "prompt": "Three-litre straight-six engine, constant medium RPM, onboard exhaust microphone, steady deep hum"
- },
- "jamn-v6-1": {
-  "id": "UYihfY3TCKEnKLJqAApJ",
-  "prompt": "Old V6 car engine, constant medium RPM, onboard exhaust microphone, steady throaty growl"
- },
- "kallsno-1": {
-  "id": "vidNX0y2CeWePZiklP6H",
-  "prompt": "Boots walking fast on very cold squeaky snow, dense dry squeaking crunch, close-mic"
- },
- "kallsno-2": {
-  "id": "GSo1UStnNFrkWFuK850Q",
-  "prompt": "Boots walking fast on very cold squeaky snow, dense dry squeaking crunch, close-mic"
  },
  "kedja-1": {
   "id": "t8KJdqPl9Px6ry7oUddT",
@@ -695,9 +647,9 @@
   "id": "yK0vD7SedJQzDGNQfdwy",
   "prompt": "Big chunk of hard snow breaking apart on the ground, crunchy crumble"
  },
- "knarr2-1": {
-  "id": "PvI0b6hPp6L8e9yBV1bH",
-  "prompt": "Old wooden barn creaking in the wind, slow dry groan"
+ "knarr-1": {
+  "id": "L94RNr4nYTbnzC9DGcI8",
+  "prompt": "Old pine trunk creaking slowly in the wind, one long dry wooden groan"
  },
  "knarr2-2": {
   "id": "xA8KI5v0qbWHlVJO47Dd",
@@ -727,9 +679,13 @@
   "id": "yzVhtR2cnGvdED5y3U2R",
   "prompt": "Sausages sizzling on a hot plate at an outdoor food stall, close, steady"
  },
- "kraka-1": {
-  "id": "uvUmWy51af9UBkGqLv2o",
-  "prompt": "Hooded crow cawing twice over snowy fields, distant"
+ "kraka2-1": {
+  "id": "rOypFkEp98UYP9bgHBmd",
+  "prompt": "Hooded crow cawing three times on a winter morning, clear, outdoors"
+ },
+ "kraka2-2": {
+  "id": "XjjuL5QWZ1vKSU7ii5RL",
+  "prompt": "Hooded crow cawing three times on a winter morning, clear, outdoors"
  },
  "krock-front-1": {
   "id": "2vgxumXWfQsLOeSCwfOQ",
@@ -1047,10 +1003,6 @@
   "id": "R1nPvLT8jatXIpgQ3kus",
   "prompt": "Quiet winter evening outdoors, faint distant motorway, soft cold air, empty car park"
  },
- "parluggla-1": {
-  "id": "KnXYZdUIBL3DKTJbyf99",
-  "prompt": "Boreal owl calling at night, soft quick series of low hoots, forest"
- },
  "plast-1": {
   "id": "oobxQsRZ1rYnHLqU2Tto",
   "prompt": "Hard plastic bin hit by a car, hollow crack"
@@ -1079,6 +1031,10 @@
   "id": "A6IedQveznvHh8SgFP5T",
   "prompt": "Stack of metal sheets dropped, loud steel crash"
  },
+ "plogblad-1": {
+  "id": "ErZdF8iwOkXEX11hfLa7",
+  "prompt": "Snow plough blade scraping a frozen road, continuous metallic rumble"
+ },
  "publik-jubel2-1": {
   "id": "Ja9RBH2FaprpDMsX8lqa",
   "prompt": "Small winter crowd cheering loudly with cowbells and clapping, outdoors, two seconds"
@@ -1087,13 +1043,41 @@
   "id": "B1kPdjwAETfVNbAXlOm8",
   "prompt": "Small winter crowd cheering loudly with cowbells and clapping, outdoors, two seconds"
  },
- "publik-sorl-1": {
-  "id": "UApUKqMKHrqPrFC8c1wO",
-  "prompt": "Small crowd at an outdoor winter motor race, murmuring voices, a few claps, relaxed, steady"
+ "pudersprut-1": {
+  "id": "MQ61rt5duHYQy5H4uqtD",
+  "prompt": "Powder snow spraying, continuous soft hiss, close"
  },
  "rele-1": {
   "id": "j3B1fzWgvtIHlVdxqNhx",
   "prompt": "Car indicator relay, single dry click"
+ },
+ "ring-dubb-2": {
+  "id": "qWQsHv9fH3XbnMnHwa5Q",
+  "prompt": "Studded winter tyres rolling fast on ice, continuous fine rattle of metal studs, steady, close to the wheel, no engine"
+ },
+ "ring-flakt-2": {
+  "id": "pbtc4dyLE1YgmaVAZ8X7",
+  "prompt": "Heat pump fan of a parked electric car, soft steady hum and airflow, close, outdoors"
+ },
+ "ring-grus-sladd-2": {
+  "id": "UjNZzgUOisp87fLZKeF8",
+  "prompt": "Car sliding sideways on loose gravel, continuous spray and scrape of stones, steady, no engine"
+ },
+ "ring-kallsno-1": {
+  "id": "xTH2DYbLFXSuKzOK4iwC",
+  "prompt": "Tyres creeping over very cold squeaky snow, continuous creaking crunch, steady, no footsteps, no engine"
+ },
+ "ring-kallsno-2": {
+  "id": "kAO1tX8s12BtxuIUguXi",
+  "prompt": "Tyres creeping over very cold squeaky snow, continuous creaking crunch, steady, no footsteps, no engine"
+ },
+ "ring-skrik-1": {
+  "id": "QgzpBuL0HCLDu6lvo8jB",
+  "prompt": "Tyres squealing continuously on dry asphalt during a long drift, rough rubber screech, no engine, no voices"
+ },
+ "ring-sorl-1": {
+  "id": "DtgmhgbxCODHZcp2vYhu",
+  "prompt": "Small group of people talking quietly outdoors, indistinct distant murmur, no clapping, no cheering, no music"
  },
  "ris-2": {
   "id": "QnrCIyCVEU2gEFLzfMAM",
@@ -1102,10 +1086,6 @@
  "ris-3": {
   "id": "OSe76tQGkkYl4fpQYb8n",
   "prompt": "Driving through a frozen bush, dry twigs snapping"
- },
- "rull-a-1": {
-  "id": "UJMPwGhg07JO4uLUMUQM",
-  "prompt": "Winter tyres rolling fast on a hard snow road, constant dull roar with crisp snow crunch, inside the wheel arch, no engine"
  },
  "rull-topp-1": {
   "id": "n0YXyDsnAa2X4sUHjtKv",
@@ -1127,10 +1107,6 @@
   "id": "tXob1lOb37ljB36dGHff",
   "prompt": "Loud straight-piped straight-six turbo drift car, one long pull from low to high RPM, onboard exhaust, continuous rising pitch"
  },
- "sexbygge-drag-2": {
-  "id": "vPaTDYkQgr8X4H7tQMeX",
-  "prompt": "Loud straight-piped straight-six turbo drift car, one long pull from low to high RPM, onboard exhaust, continuous rising pitch"
- },
  "sexbygge-lag-1": {
   "id": "BmBG7Jbv38Chv4UZYMBw",
   "prompt": "Straight-piped straight-six car pulling slowly from idle to medium revs, loud open exhaust, onboard recording, slowly rising pitch"
@@ -1142,6 +1118,10 @@
  "sjo-1": {
   "id": "CMhplhbwBGFjUvql9nF3",
   "prompt": "Wind sweeping across a wide frozen lake, low hollow and steady"
+ },
+ "skidor-1": {
+  "id": "KMSg77AhcpCDOjG6UDtX",
+  "prompt": "Skis gliding fast over packed snow, steady hissing scrape"
  },
  "skjul2-1": {
   "id": "Sf25DhXYW4xeN44Qb8WK",
@@ -1167,8 +1147,12 @@
   "id": "kzzk8yTCTEBmJm0c01Xe",
   "prompt": "Car door dragged along a steel guardrail, short harsh metal screech"
  },
- "skrik-ny-1": {
-  "id": "qf6OzgOfCZjix3cWDJVd",
+ "skridsko-1": {
+  "id": "BTGCT19kTfc2948zbb65",
+  "prompt": "Ice skates scraping hard across ice, long continuous scrape, close-mic"
+ },
+ "skrik-ny-2": {
+  "id": "NgGoull94Oqx5YXfjArl",
   "prompt": "Car tyres squealing on dry asphalt during a long drift, rubber howling, continuous, close, no engine"
  },
  "skylt-1": {
@@ -1183,17 +1167,13 @@
   "id": "024QccK8KT7RpzYCze4R",
   "prompt": "Metal road sign hit, wobbling sheet metal twang"
  },
- "sladd-b-1": {
-  "id": "5hW22Eu11ym7tsviRmxg",
-  "prompt": "Heavy sledge dragged sideways over hard packed snow, continuous dry crunchy scraping, steady"
+ "slade-1": {
+  "id": "nrQeYVfTxTGstbp6OFCo",
+  "prompt": "Heavy sledge dragged over crusty snow, continuous scraping crunch"
  },
- "sladd-b-2": {
-  "id": "kMnpukw2wPwkfcs6mJkY",
-  "prompt": "Heavy sledge dragged sideways over hard packed snow, continuous dry crunchy scraping, steady"
- },
- "sladd-d-1": {
-  "id": "hmoQfnSEq83QQkUy6lfS",
-  "prompt": "Plough blade pushing crusty snow, continuous rough crunching rush, steady, no engine"
+ "slade-2": {
+  "id": "EYio9NbTE6eLubmtVedn",
+  "prompt": "Heavy sledge dragged over crusty snow, continuous scraping crunch"
  },
  "small-1": {
   "id": "tcPs0Wjzr0U7BN0iUROu",
@@ -1218,6 +1198,10 @@
  "small2-2": {
   "id": "Iw57cuihuMVDW5RTU4Qo",
   "prompt": "Single dry exhaust pop from a tuned car on overrun, close"
+ },
+ "snowboard-2": {
+  "id": "EJRC9yJuSDNKikxpsonq",
+  "prompt": "Snowboard sliding sideways on hard icy snow, harsh continuous scrape"
  },
  "spade-1": {
   "id": "xzGw9ll99A9uISs4ROms",
@@ -1331,14 +1315,6 @@
   "id": "dtbPyAh5WedbqKCVWmIB",
   "prompt": "Plastic bumper cracking and snapping, hard brittle plastic, close"
  },
- "svanar2-1": {
-  "id": "alakmntclnxD5jrQJ2Ky",
-  "prompt": "Whooper swans bugling, loud nasal trumpet calls from two large birds, outdoors"
- },
- "svanar2-3": {
-  "id": "JLVRzpS4WzdfTfYq2RM7",
-  "prompt": "Whooper swans bugling, loud nasal trumpet calls from two large birds, outdoors"
- },
  "takras-1": {
   "id": "GwjEleQ2xQrTfmvxv6xE",
   "prompt": "Snow-covered roof letting go, long soft slide and a heavy thump"
@@ -1383,10 +1359,6 @@
   "id": "FlBrH2VKNK70jJq2u9pB",
   "prompt": "Heavy solid impact against a thick tree trunk, single low wooden thud, close"
  },
- "tre-broms-2": {
-  "id": "PT1NIuXrydf7ggrwJZLm",
-  "prompt": "Big straight-six saloon coasting down in gear, throttle closed, revs falling slowly, low soft drone, onboard"
- },
  "tre-drag-1": {
   "id": "hivvsvAte5uVPoMzzRkv",
   "prompt": "Big three-litre straight-six luxury saloon accelerating hard through one long gear, onboard recording, deep muffled roar, continuous rising pitch"
@@ -1418,6 +1390,14 @@
  "uggla-1": {
   "id": "VpYWH461FppOTRRTHXSR",
   "prompt": "Owl hooting at night in a winter forest, distant"
+ },
+ "uggla2-1": {
+  "id": "zM5VyAc25U6IqRnY4qqz",
+  "prompt": "Tawny owl hooting in a winter forest at night, long hoo then a quavering hoo, clear, no other sounds"
+ },
+ "uggla2-2": {
+  "id": "PCiKzs5lrATqohCLdHpS",
+  "prompt": "Tawny owl hooting in a winter forest at night, long hoo then a quavering hoo, clear, no other sounds"
  },
  "v6-broms-2": {
   "id": "vByfTwSZMiRjlWkHbNbw",

@@ -265,4 +265,16 @@ for(const coarse of [true,false]){
  assert.equal(cockpit.current.warm,back.warm)
  cockpit.leave()
 }
-console.log('PASS cabin cache limits, resource ownership, trim changes and wiper position after eviction')
+{
+ // The blades say when they turn, at rest and at the far end, so that they can
+ // be heard. They finish the stroke when it stops snowing, and then fall silent.
+ const cockpit=createCockpit({shade:{attach},around:{attach},climate:{day:{value:1}},coarse:true}),body=new T.Group();body.userData.model=745
+ const turns=(snowing,seconds)=>{let n=0;for(let i=0;i<seconds*60;i++)n+=!!cockpit.update(1/60,{kmh:45,rpm:2000,hour:12,wheel:0,km:50,trip:5,cold:-6,snowing});return n}
+ assert.equal(cockpit.update(1/60,{snowing:1}),undefined,'Nobody sits here yet')
+ cockpit.enter(body,{color:0x803020,boost:false,diesel:false})
+ assert.equal(turns(0,3),0);const light=turns(1,10.1);assert.ok(Math.abs(light-16)<=1,light+' turns in light snow')
+ assert.ok(turns(0,3)<=1);assert.equal(cockpit.current.screen.sweep,0);assert.equal(turns(0,3),0)
+ const storm=turns(2,10.1);assert.ok(Math.abs(storm-23)<=1,storm+' turns in a storm')
+ cockpit.leave()
+}
+console.log('PASS cabin cache limits, resource ownership, trim changes, wiper position after eviction and when the blades turn')

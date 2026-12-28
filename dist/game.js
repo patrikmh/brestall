@@ -2137,13 +2137,15 @@ const cockpit=film?createCockpit({shade,around,climate,coarse:isTouch}):null
 let seat=0,shownSeat=0
 function sit(dt,a){
  const inside=!!cockpit&&seat>0&&playing&&!stage.leads
- const place=inside?seat:0;rig.inside=inside
- if(place!==shownSeat){shownSeat=place;if($('hud').dataset)$('hud').dataset.seat=place}
+ const chair=inside?seat:0;rig.inside=inside
+ if(chair!==shownSeat){shownSeat=chair;if($('hud').dataset)$('hud').dataset.seat=chair}
  if(!inside){cockpit?.leave();return}
  film.lens.set(0,0,0,0)
  cockpit.enter(body,{color:cars[choice].paint.color.getHex(),boost:charged(trim,models[choice]),diesel:chassis.engine.diesel})
  cockpit.aim(cam,dt,{mode:seat,slide:a-yaw,side:-speed*omega,push:chassis.ax,shake:rig.shake,motion:rig.intensity})
- cockpit.update(dt,{reverse,signal,power:chassis.drivePower-chassis.regenPower,assist:chassis.stability,kmh:speed*3.6,rpm,bar:charged(trim,models[choice])?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
+ const turned=cockpit.update(dt,{reverse,signal,power:chassis.drivePower-chassis.regenPower,assist:chassis.stability,kmh:speed*3.6,rpm,bar:charged(trim,models[choice])?driveUnit.pressure:-.5,hour:$('dial').hour??12,wheel:body.userData.rs?.rotation.z??0,km:odometers[choice]+kilometres[choice],trip:kilometres[choice],hand:handbrake(),high,flash,cold:-6,snowing:max(0,mode-1),broken:!!crash})
+ // The wipers are only heard from the seat, and go faster in a storm.
+ if(turned)place.say('wipe',x,z,.26,14,0,170,mode>2?1.32:1.1)
 }
 const instruments=cluster($('dial')),kilometres=models.map(()=>0)
 let assistLamp=false

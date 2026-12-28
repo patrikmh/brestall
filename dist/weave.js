@@ -107,7 +107,7 @@ export class Weave{
   if(!this.bank)return woven+rest
   const a=plain+rest,b=woven*this.make+rest
   this.due+=this.heardLag*(a*a-this.due);this.got+=this.heardLag*(b*b-this.got)
-  this.make=max(.7,min(1.8,this.make*(1+this.makeLag*(this.due-this.got)/(this.due+this.got+1e-7))))
+  this.make=max(.7,min(2.4,this.make*(1+this.makeLag*(this.due-this.got)/(this.due+this.got+1e-7))))
   return b
  }
  // What it aims for, some hundred times a second.

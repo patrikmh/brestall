@@ -185,7 +185,7 @@ class Track{
     if(this.squeal>.0015)real+=this.squeal*this.asphalt[1].step(this.paceSqueal)
    }
    // The noise that is worked out only keeps the edge, which a phone needs.
-   sound=sound*(1-.76*this.heard)+1.43*real*this.heard
+   sound=sound*(1-.60*this.heard)+1.28*real*this.heard
   }
   // The first loading of the tread is brief. Only the driven patch
   // colours this release. Reuse the two broad noise bands, with more
@@ -208,9 +208,9 @@ class Track{
  blend(){
   const {roll,scrape,ice,snow,drive,pack,ground=0,spun=0,loose=0,gain,pace}=this,soft=1-ice,quick=clip(ground/17),side=this.side?1.03:.97
   const slow=clip(ground*1.3)*(1-clip((ground-4.5)/8)),rolls=roll*(1-.45*scrape)
-  gain[0]=soft*rolls*(.08+.83*quick)+.18*loose*roll
+  gain[0]=soft*rolls*(.08+.70*quick)+.18*loose*roll
   gain[1]=(.30*soft+.55*loose)*slow*(1-.5*scrape)
-  gain[2]=ice*roll*(.14+.64*quick)*(1-.35*scrape)*(.16+1.15*this.stud)
+  gain[2]=ice*roll*(.14+.56*quick)*(1-.35*scrape)*(.16+1.15*this.stud)
   gain[3]=scrape*soft*(.20+1.05*quick)+.26*snow*loose*quick
   gain[4]=scrape*ice*(.24+.95*quick)
   const spinLevel=drive*(1+.37*this.bias)
@@ -224,7 +224,7 @@ class Track{
   const {own,ownGain:more}=this
   if(own?.[0]&&this.gravel>.002){
    const g=this.gravel,p=this.ownPace,crawl=clip(ground*1.1)*(1-clip((ground-3.5)/7))
-   more[0]=g*rolls*(.10+.80*quick);more[1]=g*crawl*(.27-.12*scrape);more[2]=g*(scrape*(.24+.80*quick)+drive*(.44+.14*quick))
+   more[0]=g*rolls*(.09+.62*quick);more[1]=g*crawl*(.24-.11*scrape);more[2]=g*(scrape*(.24+.76*quick)+drive*(.44+.14*quick))
    p[0]=(.78+.42*quick)*side;p[1]=(.66+.07*Math.min(ground,8))*side;p[2]=(.80+.30*quick+.12*clip(spun/12)+.04*this.pulse)*side
    const less=1-.86*g;gain[0]*=less;gain[1]*=less;gain[2]*=1-.70*g;gain[3]*=less;gain[4]*=less;gain[5]*=1-.62*g;gain[6]*=1-.62*g
   }else if(this.gravel>.002){
@@ -241,7 +241,7 @@ class Track{
    gain[4]+=k*scrape*(.12+.33*quick)
    gain[6]+=k*drive*.15
   }
-  if(own?.[3]){more[3]=this.lake*rolls*(.10+.62*quick);this.ownPace[3]=(.80+.34*quick)*side}
+  if(own?.[3]){more[3]=this.lake*rolls*(.05+.17*quick);this.ownPace[3]=(.80+.34*quick)*side}
   // On asphalt the studs rattle, the water hisses, and a slide makes the rubber
   // sing. There is no snow left there to crunch.
   this.dry+=.0022*(this.dryTarget-this.dry);const dry=this.asphalt?this.dry:0

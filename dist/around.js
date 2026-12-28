@@ -1,6 +1,6 @@
 import {skogen,atLake} from './bana.js?v=56'
 import {doorways,flagpoles,goat,halls,lake,limit,polygon,shore,station} from './site.js?v=57'
-import {camp,gate} from './ammern.js?v=57'
+import {camp,gate,tents} from './ammern.js?v=57'
 import {Texture} from './sampler.js?v=42'
 
 // What is heard of the place: the car park, the shop, the woods and the ice.
@@ -34,9 +34,9 @@ export function createAround(random=Math.random){
  const again=(name,a,b)=>due[name]=clock+a+(b-a)*random()
  // haze: how many metres of air it takes to shut out the high end. A bell or a
  // howl comes through where a bark does not.
- function say(name,x,z,force=1,reach=14,dull=0,haze=170){
+ function say(name,x,z,force=1,reach=14,dull=0,haze=170,pitch=1){
   const dx=x-me.x,dz=z-me.z,d=hypot(dx,dz),gain=force/(1+(d/reach)**1.5)
-  if(gain>.012&&calls.length<8)calls.push([name,gain,d>2?(cos(me.view??0)*dx-sin(me.view??0)*dz)/d*min(1,d/8):0,clip(dull+d/haze)])
+  if(gain>.012&&calls.length<8)calls.push([name,gain,d>2?(cos(me.view??0)*dx-sin(me.view??0)*dz)/d*min(1,d/8):0,clip(dull+d/haze),pitch])
  }
  // From somewhere out there, seldom straight ahead.
  const afar=(name,force,from,to,dull,haze)=>{const a=random()*2*PI,d=from+(to-from)*random();say(name,me.x+sin(a)*d,me.z+cos(a)*d,force,40,dull,haze)}
@@ -46,7 +46,7 @@ export function createAround(random=Math.random){
  // it was, from 0 to 3, for those who look on.
  function announce(name,joy=0){
   if(!atLake||clock<spoken)return
-  spoken=clock+4.5;say(name,gate.x,gate.z,.62,60,0,900)
+  spoken=clock+4.5;say(name,gate.x,gate.z,1.1,60,0,900)
   if(joy)say('cheer',halls.kiosk[0]-6,halls.kiosk[1]+16,.30+.10*joy,40,.05,400)
  }
  return {air,say,announce,
@@ -160,7 +160,9 @@ export function createAround(random=Math.random){
   put('power',.15*near(hypot(kiosk[0]+4-x,kiosk[1]-7-z),13),kiosk[0]+4,kiosk[1]-7)
   put('crowd',(.13-.05*night)*(1-.5*storm)*near(min(box(kiosk,x,z),hypot(gate.x-x,gate.z-z)),19),kiosk[0]-6,kiosk[1]+8)
   often('rumble',onIce>.15,night>.4?14:22,night>.4?44:70,()=>afar('rumble',.95,50,130,0,600))
-  often('swan',day>.5&&calm,48,130,()=>afar('swan',.60,45,90,0,420))
+  // Somebody in the nearest tent makes the hole in the ice a little larger.
+  const tent=nearest(tents,x,z)
+  often('auger',day>.4&&calm&&to(tent)<110,16,52,()=>say('auger',tent[0],tent[1],.55,24,.05,300))
   often('sled',calm,70,190,()=>afar('sled',1.0,90,170,.05,420))
   often('bell',to(tower)<330,60,150,()=>say('bell',tower[0],tower[1],.58,70,0,700))
  }

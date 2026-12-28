@@ -75,6 +75,43 @@ def pitch(x, n=8192, hop=1024, lo=22, hi=260, steps=420):
     return (np.arange(frames) * hop + n / 2) / RATE, f0[np.array(path[::-1])]
 
 
+def follow(x, seed, n=8192, hop=512, lo=28, hi=420, steps=640):
+    """The one note that goes through seed, a moment in seconds and its pitch.
+    For a take where the search above changes its mind about which harmonic is
+    the first: what glides on without a jump is still the same engine."""
+    w, frames, f0 = np.hanning(n), (len(x) - n) // hop + 1, np.geomspace(lo, hi, steps)
+    score = np.zeros((frames, steps))
+    for t in range(frames):
+        s = np.log(np.abs(np.fft.rfft(x[t * hop:t * hop + n] * w, 4 * n)) + 1e-9)
+        i = f0 * 4 * n / RATE
+        a = i.astype(int)
+        v = s[a] * (1 - i + a) + s[a + 1] * (i - a)
+        score[t] = np.clip(v - v.max(), -5, 0)
+    start = min(frames - 1, max(0, int(round((seed[0] * RATE - n / 2) / hop))))
+    near = np.abs(np.log(f0 / seed[1])) < .05
+    path = np.zeros(frames, int)
+    path[start] = np.flatnonzero(near)[score[start][near].argmax()]
+    for way in (1, -1):
+        order = range(start + way, frames if way > 0 else -1, way)
+        best, back = np.full(steps, -1e9), []
+        best[path[start]] = 0
+        for t in order:
+            q = np.stack([np.roll(best, d) - .16 * abs(d) for d in range(-5, 6)])
+            for k, d in enumerate(range(-5, 6)):
+                if d > 0:
+                    q[k, :d] = -1e9
+                elif d < 0:
+                    q[k, d:] = -1e9
+            a = q.argmax(0)
+            best = score[t] + q[a, np.arange(steps)]
+            back.append(a - 5)
+        i = int(best.argmax()) if back else 0
+        for t, b in zip(reversed(order), reversed(back)):
+            path[t] = i
+            i -= b[i]
+    return (np.arange(frames) * hop + n / 2) / RATE, f0[path]
+
+
 def lowpass(y, hz):
     w = hann(int(RATE / hz) | 1)
     n = len(y) + len(w) - 1
@@ -83,12 +120,13 @@ def lowpass(y, hz):
     return r[len(w) // 2:len(w) // 2 + len(y)]
 
 
-def phase(x, f0):
-    """Turns of the firing note at every sample. f0 is the first guess."""
+def phase(x, f0, over=(1, 2, 3)):
+    """Turns of the firing note at every sample. f0 is the first guess, over the
+    harmonics that are trusted."""
     base = np.cumsum(f0) / RATE
     for _ in range(2):
         turn = weight = 0
-        for h in (1, 2, 3):
+        for h in over:
             y = lowpass(x * np.exp(-2j * np.pi * h * base), max(6, .22 * np.median(f0)))
             d = np.angle(y[1:] * np.conj(y[:-1])) * np.abs(y[1:]) * np.abs(y[:-1])
             turn = turn + np.r_[d[0], d] / h
@@ -108,19 +146,21 @@ def highpass(x, hz):
 _known = {}
 
 
-def ignitions(path, which, start, stop, times=1, hi=260):
+def ignitions(path, which, start, stop, times=1, hi=260, seed=None):
     """The sound, and where in it the engine fires between start and stop.
 
     times: ignitions to each turn of the note that was found. Cylinders that
     share a pipe three and three, or two and two, repeat themselves at half the
-    firing note, and that is what the search for the pitch then finds."""
-    if (path, hi) not in _known:
+    firing note, and that is what the search for the pitch then finds.
+    seed: a point on the note to follow instead, see above."""
+    key = path, seed or hi
+    if key not in _known:
         x = read(path)
-        _known[path, hi] = (x, *pitch(x, hi=hi, steps=420 if hi <= 260 else 520))
-    x, t, f0 = _known[path, hi]
+        _known[key] = (x, *(follow(x.mean(1), seed) if seed else pitch(x, hi=hi, steps=420 if hi <= 260 else 520)))
+    x, t, f0 = _known[key]
     y = highpass(side(x, which), 30)
-    guess = times * smooth(np.interp(np.arange(len(y)) / RATE, t, f0), int(.09 * RATE))
-    p = phase(y, guess)
+    guess = smooth(np.interp(np.arange(len(y)) / RATE, t, f0), int(.09 * RATE))
+    p = times * phase(y, guess, (1, 2)) if seed else phase(y, times * guess)
     a, b = int(start * RATE), int(stop * RATE)
     p = np.maximum.accumulate(p[a:b] + 1e-9 * np.arange(b - a))
     return y, np.interp(np.arange(np.ceil(p[0]), np.floor(p[-1]) + 1), p, np.arange(a, b))

@@ -1232,13 +1232,15 @@ export function createCockpit({shade,around,climate,coarse=false}){
   for(const m of on.glow)m.emissiveIntensity=m.userData.hand?.13+.61*dark:m.userData.drum?.025+.51*dark:.085+.63*dark
   on.screen.snow.material.opacity=s.snowing?1:.72
   // The wipers go for as long as it snows, and always finish the stroke.
-  const screen=on.screen
+  const screen=on.screen,was=screen.sweep
   if(s.snowing||screen.sweep>0){
    screen.sweep+=dt*(s.snowing>1?1.15:.8)
    if(screen.sweep>=1)screen.sweep=s.snowing?screen.sweep%1:0
   }
-  const a=mix(screen.start,screen.end,.5-.5*cos(screen.sweep*2*PI))
+  const now=screen.sweep,a=mix(screen.start,screen.end,.5-.5*cos(now*2*PI))
   for(const g of screen.arms)g.rotation.z=a
+  // Whether they turned just now, at one end or the other, which is heard.
+  return now>0&&(was<=0||now<was)||was<.5&&now>=.5
  }
 
  // The head: it looks where the car is going in a slide and gives way a little

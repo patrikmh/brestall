@@ -310,7 +310,7 @@ export class Engine{
    this.brakeLoad+=this.axleLag*((driving?0:this.recovery)-this.brakeLoad)
    const rolling=clip(this.rpm/2400),torque=this.driveLoad+.72*this.brakeLoad
    const air=this.shaftNoise.step(n)*rolling*(.008+.033*torque)
-   if(T&&rolling>.02)live+=rolling*(.05+.20*torque)*T.whine.step(.62+1.05*clip(this.rpm/9000))
+   if(T&&rolling>.02)live+=rolling*(.015+.06*torque)*T.whine.step(.62+1.05*clip(this.rpm/9000))
    // Broad rolling noise in the reduction drive. Above city speeds
    // it masks the electrical harmonics, especially on overrun.
    const bearing=this.bearing.step(v)*rolling*(.012+.085*torque)

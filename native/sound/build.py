@@ -38,33 +38,33 @@ ENGINES = {
     'b18': dict(
         file='b18', cylinders=4, start=('start-b18-1', .30, 2.9), caught=.60, idle=('b18-tomgang-1', 1.0, 4.4, 633, 170),
         load=[('b18-drag-1', 'M', .8, 7.1), ('b18-drag-2', 'R', 2.6, 6.7), ('b18-svep-2', 'M', 1.8, 2.8), ('b18-drag-3', 'M', .5, 1.5),
-              ('lagvarv-drag-2', 'L', .25, 1.95), ('lagvarv-uppfor-2', 'M', 4.55, 6.05, 1.18), ('h-b230-topp-1', 'M', 6.15, 7.75, 1.20), ('hogvarv-ettan-2', 'L', 1.65, 4.25),
+              ('lagvarv-drag-2', 'L', .25, 1.95), ('lagvarv-uppfor-2', 'M', 4.55, 6.05, .62, 2), ('h-b230-topp-1', 'M', 6.15, 7.75, 1.20), ('hogvarv-ettan-2', 'L', 1.65, 4.25),
               ('m2-hogt-1', 'R', 4.4, 6.7, 1.22), ('b18-drag-2', 'R', 4.65, 6.65, 1.36)],
         coast=[('b18-broms-1', 'M', 1.4, 5.5), ('h-b18-slapp-2', 'L', 2.0, 4.95), ('rull-topp-2', 'L', 2.55, 4.55), ('rull-topp-1', 'L', 3.55, 5.15), ('jamn-motorbroms-1', 'R', 1.9, 4.6, .76),
                ('b18-broms-1', 'M', 2.6, 5.4, 1.42)],
-        both=[('lagvarv-drag-2', 'L', .25, 1.95, .62), ('lagvarv-uppfor-2', 'M', 4.55, 6.05, .78)],
+        both=[('lagvarv-drag-2', 'L', .25, 1.95, .62), ('lagvarv-drag-2', 'L', .25, 1.95, .78)],
         load_tone=[-20, -6, -10, -11, -15, -17, -23, -30, -35, -41, -47, -54], coast_tone=[-20, -7, -12, -12, -18, -23, -29, -35, -40, -46, -51, -58]),
     'b230': dict(
         file='b230', cylinders=4, start=('start-b230-1', .28, 2.9), caught=.50, idle=(None, 1.0, 4.2, 788, 0),
         load=[('b230-drag-3', 'M', 1.0, 4.85), ('b230-drag-2', 'R', 3.45, 5.85), ('b230-drag-2', 'R', 1.05, 2.6), ('h-b230-drag-1', 'M', .95, 3.65), ('m2-hogt-1', 'R', .2, 3.0),
-              ('lagvarv-uppfor-2', 'M', 4.55, 6.05), ('h-b230-topp-1', 'M', 6.15, 7.75), ('lagvarv-uppfor-2', 'M', 1.35, 2.65, .84),
+              ('lagvarv-uppfor-2', 'M', 4.55, 6.05, .84, 2), ('h-b230-topp-1', 'M', 6.15, 7.75), ('lagvarv-drag-2', 'L', .25, 1.95), ('lagvarv-uppfor-2', 'M', 1.35, 2.65, .84),
               ('b230-drag-3', 'M', 2.45, 4.8, 1.38), ('m2-hogt-1', 'R', 3.2, 6.4, 1.30), ('buss-drag-2', 'M', 5.8, 7.4, .88), ('buss-drag-2', 'M', 5.8, 7.4)],
         coast=[('b230-broms-1', 'M', 1.8, 4.45), ('b230-broms-2', 'M', 3.9, 6.35), ('h-b230-drag-1', 'M', 3.8, 6.8), ('rull-topp-2', 'L', 2.55, 4.55), ('jamn-motorbroms-1', 'R', 4.7, 7.7),
                ('topp-slapp-1', 'R', 2.85, 6.6, 1.38), ('b230-broms-2', 'M', 3.9, 6.35, .72)],
-        both=[('lagvarv-uppfor-2', 'M', 4.55, 6.05, .62), ('lagvarv-drag-2', 'L', .25, 1.95, .78)],
+        both=[('lagvarv-drag-2', 'L', .25, 1.95, .62), ('lagvarv-drag-2', 'L', .25, 1.95, .78)],
         load_tone=[-20, -6, -10, -12, -16, -19, -25, -31, -36, -42, -47, -53], coast_tone=[-20, -7, -12, -12, -18, -24, -30, -36, -41, -46, -51, -57]),
     'busbygge': dict(
         file='busbygge', cylinders=4, start=('start-buss-1', .55, 3.0), caught=.85, idle=('buss-tomgang-2', 1.0, 4.4, 670, 120),
         load=[('buss-drag-2', 'M', 1.5, 4.4), ('buss-drag-2', 'M', 4.8, 7.4), ('buss-drag-3', 'M', .2, 3.2), ('h-buss-topp-2', 'R', 1.1, 2.65), ('h-buss-drag-1', 'R', .3, 1.5),
               ('h-buss-drag-2', 'L', .2, 2.6), ('hogvarv-hall-2', 'M', 1.9, 6.6), ('buss-drag-3', 'M', .2, 3.2, .62), ('m2-hogt-1', 'R', .3, 3.3, 1.18), ('m2-hogt-1', 'R', 3.3, 6.6, 1.42)],
-        coast=[('buss-broms-1', 'L', 3.55, 5.25), ('h-buss-topp-2', 'R', 4.95, 6.15), ('h-buss-topp-2', 'R', 6.95, 7.75), ('buss-broms-2', 'L', 3.45, 4.35), ('h-buss-slapp-2', 'M', 5.85, 6.65),
+        coast=[('buss-broms-1', 'L', 3.55, 5.25), ('h-buss-topp-2', 'R', 4.95, 6.15), ('h-buss-topp-2', 'R', 6.95, 7.75), ('buss-broms-2', 'L', 3.45, 4.35, .62, 2), ('h-buss-slapp-2', 'M', 5.85, 6.65),
                ('rull-topp-2', 'L', 2.55, 4.55), ('topp-slapp-1', 'R', 2.85, 6.6, .80), ('topp-slapp-1', 'R', 2.85, 6.6, 1.30)],
         both=[('lagvarv-drag-2', 'L', .25, 1.95, .64), ('h-b230-topp-1', 'M', 6.15, 7.75, .74)],
         load_tone=[-20, -9, -8, -11, -13, -14, -19, -25, -29, -34, -40, -47], coast_tone=[-19, -7, -12, -12, -17, -20, -26, -31, -36, -41, -46, -52]),
     'femma': dict(
         file='femma', cylinders=5, start=('start-femma-1', .28, 2.8), caught=.55, idle=('femma-tomgang-1', 1.0, 4.4, 640, 170),
         load=[('femma-drag-3', 'M', .1, 3.8), ('femma-drag-3', 'M', 4.75, 7.65), ('h-femma-topp-2', 'R', 1.25, 2.4), ('h-femma-topp-1', 'M', 2.4, 3.35), ('femma-tomgang-3', 'M', 1.3, 4.2),
-              ('jamn-femma-m-1', 'M', 2.95, 7.7), ('jamn-femma-m-1', 'M', 2.95, 5.6, .74), ('femma-drag-2', 'L', .2, 1.55), ('femma-drag-2', 'L', 3.7, 4.4), ('femma-drag-1', 'M', 5.45, 6.6), ('femma-drag-2', 'L', .2, 1.55, 1.34)],
+              ('jamn-femma-m-1', 'M', 2.95, 7.7), ('jamn-femma-m-1', 'M', 2.95, 5.6, .74), ('femma-drag-2', 'L', .2, 1.55), ('femma-drag-2', 'L', 3.7, 4.4, .9, 2), ('femma-drag-1', 'M', 5.45, 6.6), ('femma-drag-2', 'L', .2, 1.55, 1.34)],
         coast=[('h-femma-topp-2', 'R', 3.35, 6.6), ('h-femma-topp-1', 'M', 3.6, 6.5), ('h-femma-slapp-2', 'M', 4.2, 5.6), ('h-femma-slapp-2', 'M', 6.3, 7.4), ('jamn-femma-m-1', 'M', 4.2, 7.7, 1.48),
                ('femma-broms-3', 'L', 1.65, 3.25), ('h-femma-topp-2', 'R', 3.35, 4.9, 1.28)],
         load_tone=[-20, -8, -8, -12, -15, -16, -22, -28, -33, -37, -43, -50], coast_tone=[-20, -8, -10, -12, -18, -23, -28, -34, -39, -44, -50, -57]),
@@ -79,32 +79,28 @@ ENGINES = {
     # in the Opel and the 960, the V6 in the Ford, and a six with open pipes.
     'm50': dict(
         file='m50', cylinders=6, top=380, start=('start-m50-1', .40, 3.0), caught=.60, idle=('m50-tomgang-2', 1.0, 4.4, 938, 150),
-        load=[('m50-drag-2', 'M', 3.35, 7.05, 1, 2), ('m50-drag-2', 'M', .67, 3.0), ('m50-drag-1', 'M', .18, 1.5), ('m50-drag-1', 'M', 1.6, 3.95), ('h-m50-topp-1', 'M', 2.45, 4.1),
-              ('m50-drag-1', 'M', 4.85, 6.9, 1, 2), ('h-m50-drag-2', 'M', 2.4, 4.8, 1, 2), ('h-m50-drag-1', 'M', 4.45, 7.25), ('jamn-m50-1', 'M', .1, 1.8, 1, 2)],
-        coast=[('h-m50-slapp-2', 'M', 4.3, 5.3), ('h-m50-slapp-2', 'M', .7, 2.3, 1, 2), ('h-m50-slapp-1', 'M', 4.0, 6.6, 1, 2), ('m50-broms-1', 'M', 5.55, 6.7), ('m50-broms-2', 'M', 3.15, 5.2),
-               ('m50-broms-2', 'M', 3.15, 5.2, 1.42), ('m50-broms-1', 'M', 3.15, 4.9, 1, 2), ('m50-broms-1', 'M', 3.15, 4.9, 1.27, 2)],
+        load=[('m50-drag-2', 'M', .3, 7.05, 1, 1, (5.0, 215)), ('m50-drag-1', 'M', .2, 3.95, 1, 1, (1.8, 115)), ('h-m50-topp-1', 'M', 2.45, 4.1), ('h-m50-drag-1', 'M', 4.45, 7.25), ('jamn-m50-1', 'M', .1, 1.8, 1, 2),
+              ('m50-drag-2', 'M', .3, 7.05, .74, 1, (5.0, 215))],
+        coast=[('h-m50-slapp-2', 'M', 4.3, 5.3), ('m50-broms-1', 'M', 5.55, 6.7), ('m50-broms-2', 'M', 3.15, 5.2), ('m50-broms-2', 'M', 3.15, 5.2, 1.42), ('m50-drag-2', 'M', 3.6, 7.05, 1, 1, (5.0, 215)), ('m50-drag-2', 'M', 3.6, 7.05, .8, 1, (5.0, 215))],
         both=[('h-m50-slapp-2', 'M', 6.25, 8.2)],
         load_tone=[-18, -8, -9, -10, -15, -16, -22, -29, -35, -41, -45, -50], coast_tone=[-10, -8, -11, -16, -24, -27, -31, -37, -41, -47, -54, -60]),
     'trea': dict(
         file='trea', cylinders=6, top=380, start=('start-tre-2', .12, 2.8), caught=.60, idle=('tre-tomgang-2', 1.0, 4.4, 816, 150),
-        load=[('tre-drag-1', 'M', 2.9, 5.6, 1, 2), ('tre-drag-2', 'M', 1.8, 3.7), ('tre-drag-1', 'M', 1.85, 2.75), ('h-tre-drag-2', 'M', .6, 4.2), ('h-tre-drag-1', 'M', .8, 3.6), ('tre-drag-2', 'M', 4.35, 6.85, 1, 3),
-              ('jamn-tre-1', 'M', 4.8, 7.1), ('jamn-tre-2', 'M', .1, 2.6, 1, 3)],
-        coast=[('h-tre-slapp-2', 'M', 2.3, 5.65, 1, 2), ('h-tre-slapp-1', 'M', 2.9, 4.5, 1, 2), ('tre-drag-1', 'M', 5.85, 8.05), ('tre-lag-1', 'M', 4.25, 5.2, 1, 3), ('tre-broms-2', 'M', 2.85, 3.75, 1, 2),
-               ('h-tre-slapp-2', 'M', 2.3, 5.65, .72, 2)],
-        both=[('tre-lag-1', 'M', 5.5, 6.9, 1, 2), ('h-m50-slapp-2', 'M', 6.25, 8.2)],
+        load=[('tre-drag-1', 'M', 1.85, 5.6, 1, 2, (4.5, 125)), ('tre-drag-2', 'M', .4, 4.3, 1, 2, (3.0, 115)), ('jamn-tre-1', 'M', 4.8, 7.1, 1, 2, (6, 125)), ('tre-drag-1', 'M', 1.85, 5.6, .68, 2, (4.5, 125)), ('tre-drag-2', 'M', .4, 4.3, .62, 2, (3.0, 115))],
+        coast=[('h-tre-slapp-2', 'M', 2.3, 5.65, 1, 2), ('h-tre-slapp-1', 'M', 2.9, 4.5, 1, 2), ('h-tre-slapp-2', 'M', 2.3, 5.65, .68, 2), ('h-tre-slapp-2', 'M', 2.3, 5.65, .47, 2)],
+        both=[('tre-lag-1', 'M', 5.5, 6.9, 1, 2), ('tre-lag-1', 'M', 5.5, 6.9, .72, 2)],
         load_tone=[-16, -8, -9, -11, -15, -17, -25, -33, -39, -44, -49, -54], coast_tone=[-16, -8, -10, -13, -18, -22, -27, -33, -39, -44, -50, -55]),
     'v6': dict(
         file='v6', cylinders=6, top=380, start=('start-v6-1', .28, 3.0), caught=.85, idle=('v6-tomgang-1', 1.0, 4.4, 640, 130),
-        load=[('h-v6-drag-2', 'M', 1.0, 3.35, 1, 2), ('v6-drag-2', 'M', 4.55, 7.5), ('v6-drag-2', 'M', .7, 1.8), ('v6-drag-2', 'M', 3.45, 4.4), ('h-v6-drag-1', 'M', 2.0, 3.2, 1, 2), ('h-v6-drag-1', 'M', 3.4, 6.95, 1, 3),
-              ('v6-drag-1', 'M', 2.2, 5.8, 1, 3), ('jamn-v6-1', 'M', 2.0, 4.4, 1, 3), ('h-v6-drag-2', 'M', 1.0, 3.35, 1.32, 2)],
-        coast=[('h-v6-slapp-1', 'M', 2.2, 5.0, 1, 2), ('h-v6-slapp-2', 'M', 3.25, 4.65, 1, 2), ('v6-drag-2', 'M', 7.92, 8.8), ('v6-broms-2', 'M', 4.1, 5.0), ('h-v6-slapp-1', 'M', 2.2, 5.0, 1.18, 2)],
-        both=[('v6-lag-2', 'M', 1.0, 3.0), ('v6-lag-2', 'M', 1.0, 3.0, 1, 2)],
+        load=[('h-v6-drag-2', 'M', .9, 7.35, 1, 2, (5.0, 140)), ('v6-drag-2', 'M', .7, 7.5, 1, 2, (5.0, 125)), ('v6-drag-1', 'M', .4, 6.0, 1, 2, (1.5, 80)), ('v6-drag-2', 'M', .7, 7.5, .62, 2, (5.0, 125))],
+        coast=[('h-v6-slapp-1', 'M', 2.2, 5.0, 1, 2), ('h-v6-slapp-2', 'M', 3.25, 4.65, 1, 2), ('v6-drag-2', 'M', 7.75, 8.8, 1, 2, (8.2, 120)), ('v6-broms-2', 'M', 4.1, 5.0, 1, 2, (4.5, 100)), ('h-v6-slapp-1', 'M', 2.2, 5.0, .7, 2)],
+        both=[('v6-lag-2', 'M', 1.0, 3.0, 1, 2), ('v6-lag-2', 'M', 1.0, 3.0, .7, 2)],
         load_tone=[-17, -7, -8, -14, -20, -22, -28, -32, -36, -41, -46, -51], coast_tone=[-17, -7, -12, -14, -21, -25, -30, -35, -39, -45, -50, -56]),
     'sexbygge': dict(
         file='sexbygge', cylinders=6, top=380, start=('start-sexbygge-1', .26, 3.2), caught=.85, idle=('sexbygge-tomgang-2', 1.0, 4.4, 1298, 110),
-        load=[('h-sexbygge-topp-2', 'M', 1.75, 3.5, 1, 2), ('h-sexbygge-slapp-1', 'M', 2.4, 3.45, 1, 2), ('h-sexbygge-drag-2', 'M', 4.15, 5.2), ('sexbygge-drag-1', 'M', 1.9, 2.7), ('sexbygge-drag-1', 'M', 3.5, 8.7, 1, 3),
-              ('sexbygge-drag-2', 'M', 3.6, 5.0, 1, 3), ('h-sexbygge-topp-1', 'M', 3.85, 6.05, .9, 2), ('h-sexbygge-slapp-2', 'M', 2.7, 4.4, 1, 2), ('m50-drag-2', 'M', .67, 3.0), ('tre-drag-1', 'M', 1.85, 2.75)],
-        coast=[('sexbygge-lag-1', 'M', 3.3, 5.25, 1, 2), ('h-sexbygge-slapp-2', 'M', 2.7, 4.4, 1, 2), ('m50-broms-1', 'M', 5.55, 6.7), ('h-m50-slapp-2', 'M', .7, 2.3, 1, 2),
+        load=[('h-sexbygge-topp-2', 'M', 1.75, 3.5, 1, 2), ('h-sexbygge-slapp-1', 'M', 2.4, 3.45, 1, 2), ('h-sexbygge-drag-2', 'M', 4.15, 5.2), ('sexbygge-drag-1', 'M', 1.9, 2.7), ('h-sexbygge-slapp-2', 'M', 2.7, 4.4, 1, 2),
+              ('h-sexbygge-topp-2', 'M', 1.75, 3.5, .68, 2), ('h-sexbygge-topp-2', 'M', 1.75, 3.5, 1.18, 2), ('m50-drag-2', 'M', .3, 4.6, 1, 1, (5.0, 215)), ('h-sexbygge-drag-2', 'M', 4.15, 5.2, .55)],
+        coast=[('sexbygge-lag-1', 'M', 3.3, 5.25, 1, 2), ('h-sexbygge-slapp-2', 'M', 2.7, 4.4, 1, 2), ('m50-broms-1', 'M', 5.55, 6.7), ('m50-broms-2', 'M', 3.15, 5.2),
                ('sexbygge-lag-1', 'M', 3.3, 5.25, 1.22, 2), ('sexbygge-lag-1', 'M', 3.3, 5.25, .70, 2)],
         both=[('h-m50-slapp-2', 'M', 6.25, 8.2)],
         load_tone=[-21, -16, -9, -7, -12, -14, -19, -24, -29, -34, -40, -46], coast_tone=[-13, -8, -12, -12, -18, -22, -27, -31, -36, -42, -47, -53]),
@@ -114,15 +110,15 @@ ENGINES = {
         load=[('cih-drag-2', 'M', .6, 2.8), ('cih-drag-1', 'M', 2.5, 5.7), ('h-cih-drag-1', 'M', 1.2, 3.75), ('cih-lag-2', 'M', 2.75, 4.7, 1, 2), ('h-cih-topp-2', 'M', 4.25, 5.2), ('cih-lag-2', 'M', 1.15, 2.45, 1, 2),
               ('cih-lag-2', 'M', 2.75, 4.7, .62, 2), ('cih-drag-1', 'M', 2.5, 5.7, 1.12)],
         coast=[('h-cih-slapp-2', 'M', 4.0, 6.2), ('h-cih-drag-1', 'M', 7.1, 8.3), ('cih-lag-1', 'M', 4.9, 5.7), ('cih-broms-1', 'M', 2.3, 3.65), ('h-cih-slapp-2', 'M', 4.0, 6.2, 1.3), ('h-cih-slapp-2', 'M', 4.0, 6.2, .6)],
-        both=[('lagvarv-drag-2', 'L', .25, 1.95, .62), ('lagvarv-uppfor-2', 'M', 4.55, 6.05, .78)],
+        both=[('lagvarv-drag-2', 'L', .25, 1.95, .62), ('lagvarv-drag-2', 'L', .25, 1.95, .78)],
         load_tone=[-20, -7, -7, -12, -17, -19, -25, -31, -36, -41, -46, -52], coast_tone=[-20, -8, -9, -13, -18, -23, -29, -34, -40, -46, -50, -56]),
     'dohc': dict(
         file='dohc', cylinders=4, top=300, start=('start-dohc-2', .56, 3.2), caught=.68, idle=('dohc-tomgang-1', 1.0, 4.4, 1182, 170),
         load=[('dohc-drag-1', 'M', 1.5, 5.1), ('dohc-drag-1', 'M', 5.2, 6.7), ('dohc-drag-2', 'M', 1.55, 4.55), ('dohc-drag-2', 'M', 5.6, 6.5), ('dohc-lag-1', 'M', 2.3, 3.8), ('h-dohc-topp-2', 'M', 6.1, 8.2, 1, 2),
               ('dohc-lag-2', 'M', 1.4, 2.6, 1, 2), ('dohc-drag-1', 'M', 5.2, 6.7, 1.18), ('dohc-drag-1', 'M', 1.5, 3.9, .60)],
-        coast=[('dohc-drag-1', 'M', 6.85, 7.85), ('dohc-broms-2', 'M', 5.45, 6.5, 1, 2), ('dohc-broms-2', 'M', 4.2, 5.3, 1, 2), ('h-dohc-slapp-1', 'M', 2.6, 4.9), ('h-dohc-slapp-2', 'M', 2.6, 4.8),
+        coast=[('dohc-drag-1', 'M', 6.85, 7.85), ('dohc-broms-2', 'M', 5.45, 6.5, 1, 2), ('dohc-broms-2', 'M', 4.2, 5.3, 1, 2), ('h-dohc-slapp-1', 'M', 3.45, 4.9, .62, 2), ('h-dohc-slapp-2', 'M', 2.6, 4.8, .62, 2),
                ('dohc-drag-1', 'M', 6.85, 7.85, 1.3), ('dohc-broms-2', 'M', 5.45, 6.5, .55, 2)],
-        both=[('lagvarv-uppfor-2', 'M', 4.55, 6.05, .62), ('lagvarv-drag-2', 'L', .25, 1.95, .78)],
+        both=[('lagvarv-drag-2', 'L', .25, 1.95, .62), ('lagvarv-drag-2', 'L', .25, 1.95, .78)],
         load_tone=[-17, -6, -9, -13, -18, -21, -27, -32, -36, -42, -45, -50], coast_tone=[-23, -8, -10, -13, -19, -24, -29, -34, -39, -45, -49, -54]),
     'm102': dict(
         file='m102', cylinders=4, top=300, start=('start-m102-2', .23, 2.9), caught=.58, idle=('m102-tomgang-2', 1.0, 4.4, 906, 150),
@@ -130,7 +126,7 @@ ENGINES = {
               ('m102-drag-1', 'M', 3.2, 7.55, 1.28, 2), ('m102-drag-2', 'M', 2.0, 5.0, .55, 2)],
         coast=[('h-m102-slapp-1', 'M', 3.0, 4.5), ('m102-broms-2', 'M', 3.75, 5.4), ('m102-broms-1', 'M', 1.8, 3.75), ('h-m102-topp-1', 'M', .3, 2.4, 1, 2), ('m102-broms-1', 'M', 1.8, 3.75, .62),
                ('h-m102-slapp-1', 'M', 3.0, 4.5, 1.3), ('m102-drag-2', 'M', .8, 1.8, 1, 2)],
-        both=[('lagvarv-uppfor-2', 'M', 4.55, 6.05, .62), ('lagvarv-drag-2', 'L', .25, 1.95, .78)],
+        both=[('lagvarv-drag-2', 'L', .25, 1.95, .62), ('lagvarv-drag-2', 'L', .25, 1.95, .78)],
         load_tone=[-19, -6, -8, -13, -17, -21, -30, -35, -40, -46, -50, -54], coast_tone=[-16, -8, -10, -13, -19, -24, -31, -37, -41, -47, -52, -57]),
 }
 
@@ -181,15 +177,17 @@ SHOTS = {
 # an end. The rest are cut where they are even enough as they are. over: another
 # one on top, that many decibels from the first. lift: a pitch and how many
 # decibels more there are above it, for what would not be heard on a phone.
+# flat: without hums and whistles, which turn into a tune once they come back.
+# tone: the balance to give it, in octaves from 64 Hz, see shape().
 LOOPS = {
-    'roll': dict(cut=('rull-a-1', 2.2, 6.8), low=60, lift=(650, 7)),
-    'crunch': dict(weave=[('kallsno-1', .1, 8.8), ('kallsno-2', .1, 8.6)], length=3.8, grain=.28, low=90),
-    'studs': dict(weave=[('dubb-b-1', .3, 7.7), ('dubb-b-2', .3, 7.7)], length=4.0, grain=.42, low=80, lift=(1400, 9)),
-    'slide': dict(weave=[('sladd-b-1', .4, 5.8), ('sladd-b-2', .6, 5.6), ('sladd-d-1', .2, 4.6)], length=4.0, grain=.44, low=90, lift=(1500, 2)),
-    'scratch': dict(weave=[('is-glid-1', .3, 7.7), ('is-glid-2', .8, 4.5), ('is-sladd-1', .3, 5.8)], length=3.8, grain=.40, low=130),
-    'dig': dict(cut=('grav-b-1', 1.6, 5.8), low=80, lift=(450, 6)),
-    'whirr': dict(weave=[('is-dubb-1', 1.9, 6.1), ('is-dubb-1', .2, 1.9)], length=3.4, grain=.40, low=140, lift=(1800, 4)),
-    'wind': dict(cut=('vind-fart-1', 1.8, 6.6), low=60),
+    'roll': dict(weave=[('grus-spinn-1', .4, 5.2), ('grus-spinn-2', .4, 6.0), ('plogblad-1', 1.2, 4.6)], length=3.6, grain=.42, low=70),
+    'crunch': dict(weave=[('ring-kallsno-1', .1, 7.4), ('ring-kallsno-2', 1.3, 5.2)], length=3.85, grain=.70, low=90, tone=[-27, -11, -6, -6, -7.5, -10, -11, -12, -20]),
+    'studs': dict(cut=('ring-dubb-2', .3, 5.3), reach=.15, low=80, flat=4, tone=[-23, -7, -6, -10, -12, -10, -8.5, -8.5, -19]),
+    'slide': dict(weave=[('slade-1', 2.3, 6.4), ('skidor-1', .3, 5.2), ('slade-2', .3, 6.5)], length=3.8, grain=.36, low=90),
+    'scratch': dict(weave=[('snowboard-2', .4, 6.8), ('isskrapa-2', .3, 7.0), ('skridsko-1', .4, 7.6)], length=3.6, grain=.24, low=150),
+    'dig': dict(weave=[('grus-sladd-2', .3, 5.4), ('grus-sladd-1', .3, 5.6)], length=3.4, grain=.28, low=90),
+    'whirr': dict(weave=[('pudersprut-1', 2.4, 4.9), ('is-slip-2', 1.0, 6.0)], length=3.2, grain=.34, low=160),
+    'wind': dict(cut=('vind-fart-1', 2.1, 6.5), reach=.15, low=60),
     'turbo': dict(cut=('turbo-1', .3, 3.4), low=300),
 }
 
@@ -201,9 +199,9 @@ STORM = dict(weave=[('storm-ny2-1', .3, 11.6)], over=('storm-1', 5.0, 8.4, -1), 
 FLAGS = dict(cut=('vimplar-1', 2.6, 8.4), low=90)
 FIRE = dict(cut=('eld-1', 1.0, 6.4), low=40)
 RAVEN = [('korp-ny-1', .06, 2.35, 'clean'), ('korp-ny2-1', .52, 4.1, 'clean'), ('korp-ny-2', .65, 1.7, 'clean')]
-OWL = [('uggla-1', .9, 3.4, 'clean'), ('parluggla-1', 1.0, 2.3, 'clean')]
+OWL = [('uggla-1', .9, 3.4, 'clean'), ('uggla2-1', 1.9, 3.7, 'clean'), ('uggla2-2', 1.65, 3.5, 'clean')]
 DOG = [('hund-1', .3, 3.4, 'clean'), ('hund-ny-1', 2.26, 3.65, 'clean')]
-HORSE = [('hast-gnagg-1', .68, 2.55), ('hast-1', .3, 1.2)]
+HORSE = [('hast-gnagg-1', .68, 2.7, 'clean'), ('gnagg2-1', .5, 3.5, 'clean')]
 MOOSE = [('alg-1', .65, 1.45), ('alg-1', 1.85, 2.5)]
 HOOF = [('alg-spring-1', 1.72, 1.98), ('alg-spring-1', 2.08, 2.34), ('alg-spring-1', 1.58, 1.74)]
 HALYARD = [('flagg2-1', 1.75, 2.35), ('flagg2-1', 3.4, 4.2), ('flagg3-1', 1.05, 1.8)]
@@ -214,18 +212,18 @@ AROUND = {
     'shop': dict(cut=('butik-ny-1', 1.4, 6.6), low=60),
     'pump': dict(cut=('mack-1', 1.7, 5.7), low=60),
     'forest': FOREST,
-    'lake': dict(cut=('sjo-1', .2, 6.2), low=60),
+    'lake': dict(cut=('sjo-1', .3, 7.0), low=60),
     'storm': STORM,
     'flags': FLAGS,
     'fire': FIRE,
 }
 AROUND_SHOTS = {
     'halyard': HALYARD, 'raven': RAVEN, 'owl': OWL, 'dog': DOG, 'horse': HORSE, 'moose': MOOSE, 'hoof': HOOF,
-    'song': [('is-sang-1', .35, 2.6), ('is-sang-ny-2', .38, 3.6)], 'crack': [('is-spricka2-2', .83, 3.0, 'thin'), ('is-spricka2-1', .10, .6), ('is-brak-1', .95, 1.8)],
+    'song': [('is-sang-1', .35, 2.6), ('is-sang-ny-2', .38, 3.6)], 'crack': [('is-spricka2-2', .83, 3.0, 'thin'), ('is-spricka2-1', .10, 1.5), ('is-brak-1', .95, 1.8)],
     'giggle': GIGGLE, 'fish': FISH, 'truck': [('lastbil-1', .3, 4.7)], 'whoosh': WHOOSH,
     # Somebody on the main road, a goods train through Mantorp, and a crow on a
     # lamp post.
-    'car': [('bil-bort-1', 2.2, 8.6)], 'train': [('godstag-1', .1, 8.4)], 'crow': [('kraka-1', .1, 2.6, 'clean')],
+    'car': [('bil-bort-1', 2.2, 8.6)], 'train': [('godstag-1', .1, 8.4)], 'crow': [('kraka2-1', .60, 3.7, 'clean'), ('kraka2-2', .33, 3.7, 'clean')],
 }
 # The gravel roads north of Ulrika. The gravel is here too, since there is none
 # anywhere else.
@@ -235,16 +233,16 @@ SKOGEN = {
     'fire': FIRE,
     'brook': dict(cut=('back-1', 1.2, 5.8), low=90),
     'saw': dict(cut=('sag-bort-1', 3.6, 8.0), low=70),
-    'gravel': dict(weave=[('grus-fort2-1', .2, 7.8), ('grus-fort2-2', .2, 7.8)], length=4.4, grain=.46, low=80, lift=(900, 6)),
-    'grit': dict(weave=[('grus-sakta-1', .2, 7.8)], length=3.8, grain=.46, low=80),
-    'skid': dict(weave=[('grus-sladd4-1', .1, 1.9), ('grus-sladd4-1', 6.4, 7.9), ('grus-sladd4-2', .1, 1.7), ('grus-sladd4-2', 6.2, 7.9)], length=4.2, grain=.44, low=80, lift=(900, 4)),
+    'gravel': dict(cut=('grus-fort2-2', .2, 5.9), low=80, flat=4, tone=[-26, -14, -10, -6, -4.2, -8, -11, -15, -26]),
+    'grit': dict(weave=[('grus-sakta-1', .2, 7.8)], length=3.8, grain=.46, low=80, tone=[-30, -16, -10, -5, -4.6, -8, -11, -15, -26]),
+    'skid': dict(cut=('ring-grus-sladd-2', .3, 6.0), low=80, flat=4, tone=[-36, -20, -13, -6.5, -4.4, -6.5, -9.5, -14, -23]),
 }
 SKOGEN_SHOTS = {
     'raven': RAVEN, 'owl': OWL, 'dog': DOG, 'horse': HORSE, 'moose': MOOSE, 'hoof': HOOF, 'giggle': GIGGLE, 'whoosh': WHOOSH,
     'woodpecker': [('hackspett-2', .90, 2.1), ('hackspett-3', .89, 2.1)],
     'tit': [('mesar-1', .0, 2.7, 'clean'), ('talgoxe-1', 1.1, 3.4, 'clean')],
     'wolf': [('varg-1', .45, 7.6, 'clean')],
-    'groan': [('knarr2-2', .2, 2.8), ('knarr2-1', .2, 2.6)],
+    'groan': [('knarr-1', .15, 4.7, 'clean'), ('knarr2-2', .2, 2.8, 'clean')],
     'frost': [('frostknall-1', .33, 1.1), ('is-pisk-2', .10, .6)],
     'load': [('takras-2', 1.2, 4.1), ('takras-1', 1.4, 4.4), ('granras-1', .2, 3.4)],
     'grouse': [('tjader2-2', .6, 2.8), ('tjader2-1', .4, 2.7)],
@@ -252,27 +250,28 @@ SKOGEN_SHOTS = {
     'bell': [('klocka-by-1', .30, 6.4)],
     'cut': [('sag-klyv-1', 2.4, 8.0)],
     'troll': [('troll-skratt2-1', .4, 4.2), ('troll-skratt2-2', .4, 3.5)],
-    'pebble': [('stenskott-ny-2', .61, 1.5), ('stenskott-ny-3', .68, 1.1), ('stenskott-ny-1', .36, .95)],
+    'pebble': [('stenskott-ny-2', .61, 1.5), ('stenskott-ny-3', .68, 1.4), ('stenskott-ny-1', .36, .95)],
 }
 # The lake: more of what the ice says, and the people at the start.
 AMMERN = {
     'forest': FOREST,
-    'lake': dict(cut=('sjo-1', .2, 6.2), low=60),
+    'lake': dict(cut=('sjo-1', .3, 7.0), low=60),
     'storm': STORM,
     'flags': FLAGS,
     'fire': FIRE,
     'camp': dict(cut=('lagereld-1', 1.4, 6.6), low=60),
     'grill': dict(cut=('korv-1', 1.8, 5.0), low=150),
     'power': dict(cut=('elverk-1', 2.0, 5.4), low=60),
-    'crowd': dict(cut=('publik-sorl-1', .8, 7.6), low=120),
+    'crowd': dict(cut=('ring-sorl-1', .5, 7.2), low=120),
     'hollow': dict(weave=[('is-rull-1', .3, 7.7)], length=4.2, grain=.50, low=60),
 }
 AMMERN_SHOTS = {
     'halyard': HALYARD, 'raven': RAVEN, 'owl': OWL, 'dog': DOG, 'horse': HORSE, 'moose': MOOSE, 'hoof': HOOF, 'giggle': GIGGLE, 'whoosh': WHOOSH, 'fish': FISH,
     'song': [('is-sang-1', .35, 2.6), ('is-sang-ny-2', .38, 3.6), ('is-sang-ny-1', .2, 2.4)],
-    'crack': [('is-spricka2-2', .83, 3.0, 'thin'), ('is-pisk-1', .16, 1.3), ('is-spricka2-1', .10, .6), ('is-brak-1', .95, 1.8)],
+    'crack': [('is-spricka2-2', .83, 3.0, 'thin'), ('is-pisk-1', .16, 1.8), ('is-spricka2-1', .10, 1.5), ('is-brak-1', .95, 1.8)],
     'rumble': [('is-dan-2', .08, 3.3), ('is-dan-3', .05, 3.3), ('is-dan-1', .06, 4.6)],
-    'swan': [('svanar2-3', .9, 2.95), ('svanar2-1', 1.6, 3.55)],
+    # Somebody who drills a hole to fish through.
+    'auger': [('isborr-2', 2.38, 5.7)],
     'bell': [('klocka-sjo-1', .0, 6.2)],
     'sled': [('skoter-1', 2.3, 9.3)],
     'cheer': [('publik-jubel2-2', .1, 4.3), ('publik-jubel2-1', .1, 3.9)],
@@ -284,7 +283,7 @@ AMMERN_SHOTS = {
 ELBIL = {
     'hum': dict(cut=('el-varning2-1', 1.2, 5.4), low=60),
     'back': dict(cut=('el-back3-1', .6, 4.6), low=60),
-    'fan': dict(cut=('el-flakt2-1', .6, 4.6), low=60),
+    'fan': dict(cut=('ring-flakt-2', .1, 7.5), low=60),
     'whine': dict(cut=('el-ton-m-1', .8, 5.6), low=60),
 }
 ELBIL_SHOTS = {'ready': [('el-start-1', .40, 4.0)], 'tick': [('el-blink-1', .55, .75), ('el-blink-1', 1.23, 1.43)], 'tock': [('el-blink-1', .90, 1.10), ('el-blink-1', 1.58, 1.78)]}
@@ -296,9 +295,9 @@ WRECK = {
     'grind': dict(weave=[('o-plat-1', 1.4, 7.9), ('o-plat-2', 1.4, 6.2), ('l-skrap-1', 2.6, 4.3)], length=4.2, grain=.40, low=110),
     'rattle': dict(weave=[('l-skrammel-3', 0, 7.8), ('l-skrammel-2', .9, 4.0)], length=4.4, grain=.50, low=110),
     'wet': dict(weave=[('o-vat-1', .3, 7.6), ('o-vat-2', .3, 7.6)], length=4.0, grain=.50, low=140),
-    'squeal': dict(cut=('skrik-ny-1', 2.35, 5.15), low=300),
+    'squeal': dict(weave=[('ring-skrik-1', 2.8, 6.3), ('skrik-ny-2', 4.6, 7.2)], length=5.0, grain=1.2, low=300),
     'cabin': dict(weave=[('l-kupe-1', .3, 7.6), ('l-kupe-2', .3, 7.6)], length=4.0, grain=.60, low=60),
-    'horn': dict(cut=('larm-tut-1', 4.52, 5.50), low=150, seam=.05),
+    'horn': dict(cut=('larm-tut-1', 4.52, 5.50), low=150, seam=.05, reach=.05),
     'siren': dict(cut=('larm-siren-1', 1.0, 4.0), low=300, beat=3),
     # The valves of the anti-lock brakes, which the game cuts into pulses.
     'abs': dict(cut=('abs2-1', 2.0, 4.6), low=90),
@@ -322,16 +321,19 @@ WRECK_SHOTS = {
     'straw': [('n-halm-1', .3, 1.9), ('n-halm-2', .35, 1.9), ('n-halm-3', .35, 1.9)],
     # The car itself, and what falls off it.
     'crumple': [('krock-front-2', .74, 2.4), ('krock-ny-2', .38, 2.0), ('krock-ny-3', .55, 1.6), ('krock-front-1', .47, 1.5)],
-    'dent': [('buckla-b-3', .04, .6), ('buckla-ny-1', 1.0, 1.5), ('buckla-b-2', .27, .65), ('n-dorr-2', 1.9, 2.6)],
+    'dent': [('buckla-b-3', .04, 1.1), ('buckla-ny-1', 1.0, 2.1), ('buckla-b-2', .27, 1.1), ('n-dorr-2', 1.9, 3.0)],
     'debris': [('n-skrot-1', .8, 2.1), ('n-skrot-2', .9, 2.2), ('m-skrot-1', .75, 2.1), ('n-fangare-2', .1, 1.0)],
     'pump': [('n-pump-1', .9, 2.3), ('n-pump-2', .85, 2.2)],
+    # The windscreen wipers, out and back again. A squeegee does it better than
+    # what came of asking for wipers.
+    'wipe': [('gummiskrapa-3', .42, 1.02, 'soft'), ('gummiskrapa-4', .36, 1.0, 'soft')],
 }
 
 
 # The files apart from the engines: name, what the game calls it, kilobits a
 # second, and what is in it.
-FILES = [('vinter', 'winter', 88, LOOPS, SHOTS), ('krasch', 'wreck', 72, WRECK, WRECK_SHOTS), ('trakten', 'around', 72, AROUND, AROUND_SHOTS),
-         ('skogen', 'skogen', 72, SKOGEN, SKOGEN_SHOTS), ('ammern', 'ammern', 72, AMMERN, AMMERN_SHOTS), ('elbil', 'elbil', 72, ELBIL, ELBIL_SHOTS)]
+FILES = [('vinter', 'winter', 80, LOOPS, SHOTS), ('krasch', 'wreck', 64, WRECK, WRECK_SHOTS), ('trakten', 'around', 64, AROUND, AROUND_SHOTS),
+         ('skogen', 'skogen', 64, SKOGEN, SKOGEN_SHOTS), ('ammern', 'ammern', 64, AMMERN, AMMERN_SHOTS), ('elbil', 'elbil', 64, ELBIL, ELBIL_SHOTS)]
 
 
 def onset(y, limit=-28):
@@ -388,20 +390,21 @@ def clean(y, n=2048):
 
 def horns(y):
     """A voice out of the horn loudspeakers at the start: nothing deep, a little
-    overdriven, and with an answer from the shore on the other side."""
+    overdriven, and with a faint answer from the shore on the other side."""
     f = np.maximum(np.fft.rfftfreq(len(y), 1 / RATE), 1)
-    g = 1 / (1 + (430 / f) ** 6) / (1 + (f / 3500) ** 6) * (1 + .9 * np.exp(-(np.log(f / 1250) / .22) ** 2) + .6 * np.exp(-(np.log(f / 2500) / .16) ** 2))
+    g = 1 / (1 + (340 / f) ** 6) / (1 + (f / 5600) ** 6) * (1 + .7 * np.exp(-(np.log(f / 1250) / .22) ** 2) + .6 * np.exp(-(np.log(f / 2500) / .16) ** 2))
     y = np.fft.irfft(np.fft.rfft(y) * g, len(y))
-    y = np.tanh(2.6 * y / np.abs(y).max())
-    out = np.zeros(len(y) + int(.95 * RATE))
-    for wait, gain, dull in ((0, 1, 9000), (.12, .26, 2600), (.33, .20, 1900), (.71, .11, 1300)):
+    y = np.tanh(1.8 * y / np.abs(y).max())
+    out = np.zeros(len(y) + int(.5 * RATE))
+    for wait, gain, dull in ((0, 1, 12000), (.38, .06, 1900)):
         n = int(wait * RATE)
         out[n:n + len(y)] += gain * lowpass(y, dull).real
     return out
 
 
 def shot(name, a, b, *how, aim=.20, low=45, find=True):
-    # thin: without most of a boom that would leave no room for the rest.
+    # thin: without most of a boom that would leave no room for the rest. soft:
+    # cut out of something that goes on, so it has to begin and end gently.
     low = 130 if 'thin' in how else low
     x = read(take(name))
     y = highpass(mono(x[int(max(0, a - .05) * RATE):int(b * RATE)]), low)
@@ -416,9 +419,9 @@ def shot(name, a, b, *how, aim=.20, low=45, find=True):
     e = np.array([np.abs(y[i:i + 441]).max() for i in range(0, len(y), 441)])
     end = min(len(y), (int(np.flatnonzero(e > e.max() * db(-46))[-1]) + 2) * 441)
     y = y[:end]
-    n = min(len(y) // 3, int(.12 * RATE))
+    n = min(len(y) // 3, int((.25 if 'soft' in how else .12) * RATE))
     y[-n:] *= .5 + .5 * np.cos(np.pi * np.arange(n) / n)
-    k = int(.0008 * RATE)
+    k = int((.03 if 'soft' in how else .0008) * RATE)
     y[:k] *= np.linspace(0, 1, k)
     return rein(y * aim / loudness(y))
 
@@ -478,6 +481,72 @@ def even(y, span=.5):
     return y * np.clip(e.mean() / np.maximum(e, 1e-9), .4, 2.2)
 
 
+def meet(x, a, b, seam, reach):
+    """Where to cut a loop, at most reach seconds from a and b, so that what
+    comes after its end sounds like its start. First by the colour of the sound,
+    then by the beat and the wave itself, since a hum or an idling engine stumbles
+    if it is not in step. Returns the first sample, the length and how alike the
+    waves are."""
+    h, n = int(.025 * RATE), int(seam * RATE)
+    w, f, edge = np.hanning(4 * h), np.fft.rfftfreq(4 * h, 1 / RATE), np.geomspace(90, 13000, 17)
+    s = np.array([np.abs(np.fft.rfft(x[i:i + 4 * h] * w)) ** 2 for i in range(0, len(x) - 4 * h, h)])
+    s = np.stack([10 * np.log10(s[:, (f >= p) & (f < q)].mean(1) + 1e-12) for p, q in zip(edge[:-1], edge[1:])], 1)
+    k = max(1, n // h)
+    c = np.cumsum(np.vstack([np.zeros(16), s]), 0)
+    s = (c[k:] - c[:-k]) / k
+    span = lambda t: np.arange(max(0, int((t - reach) * RATE / h)), min(len(s) - 5, int((t + reach) * RATE / h)) + 1)
+    p, q = span(a), span(b)
+    far = np.abs(s[p][:, None] - s[q][None]).mean(2) - .06 * (q[None] - p[:, None]) * h / RATE
+    i, j = np.unravel_index(far.argmin(), far.shape)
+    a, b = p[i] * h, q[j] * h
+    # Up to a tenth of a second more or less, wherever it falls into step.
+    g = min(int(.1 * RATE), len(x) - n - b - 1)
+    beat = smooth(np.abs(x), int(.008 * RATE))
+    beat = beat - smooth(beat, int(.25 * RATE))
+
+    def step(y):
+        u, v = y[a:a + n], y[b - g:b + g + n]
+        size = 1 << int(np.ceil(np.log2(len(v) + n)))
+        r = np.fft.irfft(np.fft.rfft(v, size) * np.conj(np.fft.rfft(u, size)), size)[:2 * g + 1]
+        e = np.cumsum(np.r_[0, v ** 2])
+        return r / np.sqrt((u ** 2).sum() * (e[n:n + 2 * g + 1] - e[:2 * g + 1]) + 1e-15)
+
+    wave = step(x)
+    at = int((step(beat) + 2 * wave).argmax())
+    return a, b + at - g - a, max(0, float(wave[at]))
+
+
+def flat(y, over=4):
+    """Takes down whatever stands more than some decibels above the noise on
+    both sides of it. y is a ring."""
+    s = np.fft.rfft(y)
+    n = max(1, int(round(len(s) * 6 / (RATE / 2))))                 # six hertz
+    power = np.convolve(np.pad(np.abs(s) ** 2, n, 'edge'), np.ones(2 * n + 1) / (2 * n + 1), 'valid')[:len(s)]
+    # The noise around it, from the middle of some points on either side.
+    k = np.maximum(1, (np.arange(len(s)) * .16 + 40 * n) / 14).astype(int)
+    at = np.clip(np.arange(len(s))[:, None] + k[:, None] * np.arange(-14, 15), 0, len(s) - 1)
+    calm = np.median(power[at], 1)
+    return np.fft.irfft(s * np.minimum(1, np.sqrt(calm * 10 ** (over / 10) / np.maximum(power, 1e-20))), len(y))
+
+
+OCTAVES = np.array([45, 90, 180, 355, 710, 1400, 2800, 5600, 11200, 16000])
+
+
+def shape(y, goal):
+    """Gives a ring the balance it should have: decibels in each octave from
+    64 Hz and up. What rolls along in a car is heard from its middle register. A
+    take with the microphone close to the tyre is mostly rumble."""
+    f = np.maximum(np.fft.rfftfreq(len(y), 1 / RATE), 1)
+    s = np.fft.rfft(y)
+    mid = np.log(np.sqrt(OCTAVES[:-1] * OCTAVES[1:]))
+    for _ in range(3):
+        p = np.abs(s) ** 2
+        now = np.array([10 * np.log10(p[(f >= a) & (f < b)].sum() + 1e-20) for a, b in zip(OCTAVES[:-1], OCTAVES[1:])])
+        now -= 10 * np.log10((10 ** (now / 10)).sum())
+        s = s * db(np.interp(np.log(f), mid, np.clip(np.array(goal) - now, -14, 14)))
+    return np.fft.irfft(s, len(y))
+
+
 def loop(spec, seed=7):
     low = spec.get('low', 60)
     if 'weave' in spec:
@@ -499,10 +568,19 @@ def loop(spec, seed=7):
             e = e - e.mean()
             lags = np.arange(int(.8 * n), int(1.05 * n), 7)
             n = int(lags[np.argmax([(e[:RATE] * e[l:l + RATE]).sum() for l in lags])])
-        s = x[int(a * RATE):int(a * RATE) + n + f].copy()
+            a, same = int(a * RATE), 0
+        else:
+            a, n, same = meet(x, a, b, seam, spec.get('reach', .4))
+        s = x[a:a + n + f]
         u = np.arange(f) / f
         y = s[:n].copy()
-        y[:f] = s[:f] * np.sin(u * np.pi / 2) + s[n:n + f] * np.cos(u * np.pi / 2)
+        # As strong as the rest all the way through, however alike the two are.
+        on, off = np.sin(u * np.pi / 2), np.cos(u * np.pi / 2)
+        y[:f] = (s[:f] * on + s[n:n + f] * off) / np.sqrt(1 + 2 * same * on * off)
+    if 'flat' in spec:
+        y = flat(y, spec['flat'])
+    if 'tone' in spec:
+        y = shape(y, spec['tone'])
     if 'lift' in spec:
         hz, more = spec['lift']
         f = np.fft.rfftfreq(len(y), 1 / RATE)
@@ -570,14 +648,14 @@ def curve(points):
 
 
 def engine(spec):
-    f = File(spec['file'], 88)
+    f = File(spec['file'], 80)
     out = dict(file=None, cylinders=spec['cylinders'])
     first = None
     for part in ('load', 'coast', 'both'):
         goal, rows = curve(spec['load_tone' if part == 'load' else 'coast_tone']), []
         for name, which, a, b, *more in spec.get(part, []):
-            ratio, times = [*more, 1, 1][:2]
-            y, marks = ignitions(take(name), which, a, b, times, spec.get('top', 260))
+            ratio, times, seed = [*more, *(1, 1, None)[len(more):]]
+            y, marks = ignitions(take(name), which, a, b, times, spec.get('top', 260), seed)
             if ratio != 1:
                 y, marks = respeed(y, marks, ratio)
             y = level(y, marks)
@@ -607,7 +685,7 @@ def engine(spec):
     out['start'] = [*spot(f.add(s), len(s)), spec['caught']]
     name, a, b, rpm, low = spec['idle']
     if name:
-        s = loop(dict(cut=(name, a, b), low=low))
+        s = loop(dict(cut=(name, a, b), low=low, reach=.2))
     else:
         # The 240 that the game has had from the start, recorded for real.
         raw = np.frombuffer(open(os.path.join(HERE, 'volvo240-idle.pcm'), 'rb').read(), '<i2') / 32768
