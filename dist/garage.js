@@ -196,7 +196,7 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  function openCars(){
   open(false,true);portraits()
  }
- function openTrials(){open(false,false,true)}
+ function openTrials(){if(trials.length)open(false,false,true)}
  function open(colors,choosing=false,trying=false){
   onPause(true);syncFeedback();results();$('glass').hidden=false
   $('carList').hidden=!choosing

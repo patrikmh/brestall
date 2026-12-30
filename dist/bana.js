@@ -3,7 +3,7 @@
 export const tracks=[
  {id:'parkeringen',name:'Parkeringen',place:'Depot Mantorp'},
  {id:'skogen',name:'Trollskogen',place:'Grusvägarna norr om Ulrika'},
- {id:'ammern',name:'Ämmern',place:'Utstakad bana på isen'}
+ {id:'ammern',name:'Ämmern',place:'Öppen is på sjön, utan bana'}
 ]
 const KEY='brestall-bana',MOVED='brestall-flyttad'
 const page=globalThis.location,known=id=>tracks.some(t=>t.id===id)?id:null

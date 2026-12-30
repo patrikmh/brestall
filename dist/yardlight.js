@@ -33,7 +33,6 @@ for(const at of wallLamps)sites.push({at,power:.6,kind:0,channel:1})
 
 // On the lake there are fewer lamps, but they stand at different heights.
 const lakeSites=()=>[
- ...masts.flatMap(([x,z])=>Array.from({length:4},(_,k)=>({at:[x+1.06*sin(k*PI/2),15.5,z+1.06*cos(k*PI/2)],power:.27,kind:0,channel:0,near:.35,far:66,cast:true}))),
  ...lampSites.slice(masts.length).map(([x,y,z])=>({at:[x,y,z],power:.8,kind:0,channel:0,near:.3,far:33,cast:true})),
  ...lanterns().map(([x,y,z,power,kind])=>({at:[x,y,z],power,kind,channel:1,near:.05,far:16}))]
 

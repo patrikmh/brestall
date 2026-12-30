@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {Scene} from '../dist/three.module.js'
 import {atDepot,skogen,track} from '../dist/bana.js'
 import {lines} from '../dist/site.js'
+import {track as round} from '../dist/ammern.js'
 import {createFooting} from '../dist/footing.js'
 import {makeGrains} from '../dist/grains.js'
 import {throwsChips,makePowder,makeMist} from '../dist/powder.js'
@@ -13,7 +14,7 @@ export function checkTyreSpray(plan){
  }
  let seed=5077
  const grip=createFooting(()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296),plan)
- const points=lines[0].line
+ const points=skogen?lines[0].line:round
  let chipped=0,glazed=0
  for(const [x,z] of points){
   const chips=throwsChips(plan,grip,x,z,.005)

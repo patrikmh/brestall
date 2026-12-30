@@ -64,7 +64,7 @@ import {createMusic} from './music.js'
 import {createMenu,trimLabel} from './menu.js'
 import {DriveFeedback} from './haptics.js'
 import {survey,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,station,wreck as stranded,rise,upon} from './site.js'
-import {lakeFleet,lakeLines} from './lakeside.js'
+import {lakeFleet} from './lakeside.js'
 import {lakeMap} from './minimap.js'
 import {groundMesh} from './groundmesh.js'
 import {buildWorld} from './scenery.js'
@@ -1373,7 +1373,7 @@ const film=R.isWebGLRenderer?createFilm({R,coarse:isTouch,rig,climate}):null
 const snowOn=film&&{field:{value:pack.texture},relief:{value:terrain.texture}}
 const air=film&&createAir({R,coarse:isTouch,film,rig,light:lightField,ground:snowOn,drift:surfaces.drift}),foreground=film&&createAbove({R,cam,depth:air.depth,rig})
 if(film)windSheets(air,lightField,firn,pack.texture,isTouch)
-if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch,paint:atLake?lakeLines:null})
+if(R.isWebGLRenderer&&terrain&&!atLake)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
 const springs=world?[world.course].flat().map(springPoles):null,swayPoles=springs&&((dt,me)=>springs.reduce((n,sway)=>n+sway(dt,me),0))
 // Shadows under what moves on the snow: lumps, trolleys and the like.
 const blots=world?createBlots({scene,uniforms:shared,at:above,fixed:blotsFor(isTouch),shared:isTouch?36:96}):null
@@ -1620,6 +1620,8 @@ function show(on){
 // The other places, from the menu or from the settings.
 $('tag').textContent=tracks.find(t=>t.id===track).place
 document.body.classList.toggle('lake',atLake)
+// Nothing to win here, so nothing is said about it either.
+if(!trials.length)for(const el of [$('contests'),$('trialList'),$('trialList')?.previousElementSibling])if(el)el.hidden=true
 for(const b of document.querySelectorAll('[data-bana]')){b.setAttribute('aria-pressed',b.dataset.bana===track);b.onclick=()=>{if(travel(b.dataset.bana)){motor?.pause();document.body.classList.add('leaving')}}}
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('view').onclick=()=>{garage?.cycleCamera();document.activeElement?.blur?.()}
