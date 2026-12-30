@@ -144,7 +144,7 @@ export function looseTrim(parts,hit,field,size,most=3){
  const taken=[]
  for(const {q,long} of found){
   if(taken.length>=most)break
-  const inside=r=>r.x0>=q.x0-.03&&r.x1<=q.x1+.03&&r.y0>=q.y0-.03&&r.y1<=q.y1+.03&&r.z0>=q.z0-.03&&r.z1<=q.z1+.03
+  const inside=r=>r.x0>=q.x0-.06&&r.x1<=q.x1+.06&&r.y0>=q.y0-.06&&r.y1<=q.y1+.06&&r.z0>=q.z0-.06&&r.z1<=q.z1+.06
   if(taken.some(t=>t.inside(q)||inside(t.q)))continue
   taken.push({q,inside,mass:.3+1.6*long})
  }

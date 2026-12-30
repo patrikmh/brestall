@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/three.module.js'
-import {mergeGeometries} from '../dist/geometry.js'
+import {mergeGeometries,mergeVertices} from '../dist/geometry.js'
 import {createCrash} from '../dist/crash.js'
 import {createDamage,keepMirrors,looseLenses,refine} from '../dist/damage.js'
 
@@ -84,4 +84,32 @@ assert.equal(damage.tear(body,q=>rear.has(q.lamp),true).meshes.length,1,'continu
 damage.repair(body)
 assert.equal(collision().size,1)
 assert.ok(tear())
+// The world packs identical vertices together once everything is built. The
+// mirrors have to be found after that too, or the game stops while driving.
+{
+ const {prepareWorld}=await import('../dist/visibility.js')
+ const root=new T.Group(),plain=()=>new T.Mesh(box(0,.5,0,1.4,.6,3).toNonIndexed(),trim),many=Array.from({length:20},plain)
+ const packed=batch([...many,pod(-1),pod(1)]),before=packed.geometry.attributes.position.count
+ root.add(packed);const scene=new T.Scene();scene.add(root)
+ prepareWorld(scene,[],new T.Group(),new T.Group(),true)
+ assert.ok(packed.geometry.attributes.position.count<before,'nothing was packed')
+ const own=createDamage({fits:()=>({cell:.2})});own.prepare(root)
+ assert.deepEqual(own.mirrors(root).map(m=>m.side).sort(),[-1,1])
+ for(const m of own.mirrors(root))assert.ok(m.u*m.side>.8,'the wrong part is a mirror')
+}
+// Trim comes off where the blow landed, and the bonnet is found by itself.
+{
+ const {looseTrim,bonnetOf,dentField}=await import('../dist/damage.js')
+ const shell=new T.Group(),add=(...b)=>{
+  // Pressed parts hang together at the corners, so weld the faces of the box.
+  const g=box(...b);g.deleteAttribute('normal');g.deleteAttribute('uv');const w=mergeVertices(g);w.computeVertexNormals();shell.add(new T.Mesh(w,trim))
+ }
+ add(0,.85,-1.45,1.55,.12,1.4);add(.86,.5,.3,.03,.05,1);add(-.86,.5,.3,.03,.05,1);add(0,.6,-2.19,.52,.11,.02);add(0,1.12,0,1.5,.5,.03)
+ const own=createDamage({fits:m=>({cell:.2,painted:m===shell.children[0]})});own.prepare(shell);const parts=own.survey(shell).parts
+ const at=h=>{const f={low:0,top:2,made:'metal',wide:1.5,...h};return looseTrim(parts,f,dentField(f,size),size,3)}
+ const side=at({u:.86,v:.3,nu:-1,nv:0,force:11}),nose=at({u:0,v:-2.2,nu:0,nv:1,force:11})
+ assert.equal(side.length,1);assert.ok(side[0].q.x0>.8);assert.equal(nose.length,1);assert.ok(nose[0].q.z1<-2.1)
+ assert.equal(at({u:.86,v:.3,nu:-1,nv:0,force:3}).length,0);assert.equal(at({u:0,v:-2.2,nu:0,nv:1,force:20,made:'snow'}).length,0)
+ const {lid,inside}=bonnetOf(parts,size);assert.ok(lid.z1<-.7&&inside(lid)&&!inside(side[0].q))
+}
 console.log('PASS batched mirror housings, isolated grazes, broken lenses, height, side and repairs')

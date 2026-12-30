@@ -130,7 +130,7 @@ let halo=canvas(128,128,c=>{let a=c.createRadialGradient(64,64,0,64,64,64);for(l
 function glow(g,x,y,z,w,h,color,opacity){let a=new T.Sprite(new T.SpriteMaterial({map:halo,color,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));a.scale.set(w,h,1);a.position.set(x,y,z);g.add(a);return a}
 const loader=new T.TextureLoader(),pixels={}
 function surface(name,key){
-let t=loader.load('./art/'+name+'.jpg',a=>{
+let t=loader.load('./art/'+name+'.webp',a=>{
 if(!R.isWebGLRenderer&&key){
 let C=document.createElement('canvas');C.width=1024;C.height=key==='sky'?512:1024
 let ctx=C.getContext('2d');ctx.drawImage(a.image,0,0,C.width,C.height)
@@ -139,7 +139,7 @@ if(key==='sky')coldSky(pixels[key])}
 })
 t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=isTouch?4:key==='sky'?2:8;return t}
 let clouds=surface('dusk','sky'),snowMap=surface('snow_01_Diffuse','snow'),roadMap=surface('asphalt_02_Diffuse','road'),iceMap=surface('Ice003_1K-JPG_Color','ice')
-const firn=R.isWebGLRenderer?loader.load('./art/firn.png'):null
+const firn=R.isWebGLRenderer?loader.load('./art/firn.webp'):null
 if(firn){firn.wrapS=firn.wrapT=T.RepeatWrapping;firn.anisotropy=isTouch?2:4}
 const climate={day:{value:0},night:{value:0},storm:{value:0},horizon:{value:new V(.34,.45,.61)},raySun:{value:new V(-1,.03,-.39)},cloudCover:{value:.56}}
 const daylight=R.isWebGLRenderer?createDaylight({R,scene,climate,clouds,coarse:isTouch}):null
@@ -1260,7 +1260,7 @@ ground.userData.noBatch=true
 // Shade the sky only after opaque surfaces populate the depth buffer.
 sky.renderOrder=2
 function artwork(name){
- let a=loader.load('./art/'+name+'.png');a.colorSpace=T.SRGBColorSpace;a.anisotropy=4;return a}
+ let a=loader.load('./art/'+name+'.webp');a.colorSpace=T.SRGBColorSpace;a.anisotropy=4;return a}
 function letters(parent,word,w,h,d,x,y,z,face,bezel){
  let path=new T.ShapePath()
  for(let [op,...a] of outlines[word]){
@@ -1332,6 +1332,9 @@ if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
 let env=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+// It is black until it has been drawn. That it is there from the start saves
+// building every shader twice, once without reflections and once with them.
+if(R.isWebGLRenderer){scene.environment=env.texture;scene.environmentIntensity=.58}
 let probe=new T.CubeCamera(.15,270,env)
 probe.layers.enable(MIRROR)
 
@@ -1352,7 +1355,7 @@ function bake(){
  probe.update(R,scene);car.visible=true;scene.environment=env.texture;scene.environmentIntensity=.58
  around.whole(outside(),x,z)
 }
-scene.userData.bake=bake;scene.userData.refresh=()=>{captured=false;relight=true}}
+scene.userData.loaded=loaded;scene.userData.bake=bake;scene.userData.refresh=()=>{captured=false;relight=true}}
 // Everything solid that stands still throws a shadow on the snow.
 let relight=true,yard=null
 if(daylight){
@@ -2594,9 +2597,23 @@ const updateWorld=prepareWorld(scene,cars.filter(Boolean),sky,headlight.target,!
 const exhaustFlash=makeFlash(scene,glow,film&&mist.spawn)
 const noDisplayCars=[]
 let cold=!!film
+// Build every shader before the first picture. The driver can work on many of
+// them at once as long as nobody asks for one, and the page stays awake.
+let warming=0
+function warm(){
+ if(warming===2)return true
+ if(warming||!scene.userData.loaded())return false
+ warming=1;updateWorld(car);film.resize()
+ R.setRenderTarget(film.movie)
+ const jobs=[R.compileAsync(scene,cam),wheelMarks.prepare(),air.prepare(cam),foreground.prepare()]
+ R.setRenderTarget(null)
+ Promise.race([Promise.all(jobs),new Promise(go=>setTimeout(go,20000))]).catch(()=>{}).then(()=>{warming=2})
+ return false
+}
 function drawFrame(dt){
  rig.update(cam,dt,playing&&!overlay,x,z,yaw,speed,time,beam,[0,.09,.63,1.24][mode])
  if(!film)return R.render(scene,cam)
+ if(stage.loading&&!warm())return
  // Keep full scale at a stable 30 Hz. Recover one step at a time after a
  // sustained period of headroom, with a long dead band to avoid oscillation.
  // The frames behind the curtain say nothing about how fast the device is.
@@ -2623,9 +2640,7 @@ function drawFrame(dt){
  world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
  land.prepare(cam);verge?.prepare(cam)
  film.resize()
- // Build every shader while the menu shows. The first push on the throttle
- // must not wait for the one that draws the snow.
- if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam);air.prepare(cam);foreground.prepare()}
+ cold=false
  R.setRenderTarget(film.movie);R.render(scene,cam);R.setRenderTarget(null)
  verge?.finish();land.finish()
  scene.matrixWorldAutoUpdate=true
