@@ -27,7 +27,7 @@ export function fingers({root,touch,listen,busy=()=>false}){
  // The volume buttons of a phone may count as keys, but nobody drives with them.
  const real=/^(Key[A-Z]|Digit|Arrow|Space|Enter|Escape|Shift|Tab)/
  listen('keydown',e=>{if(on&&!busy()&&real.test(e.code??'')&&!e.metaKey&&!e.ctrlKey&&!e.altKey)show(false)})
- return {get on(){return on}}
+ return {get on(){return on},controller(){if(on&&!busy())show(false)},restore(){if(touch&&!on)show(true)}}
 }
 export function thumbsticks({get,enabled,begin,cancel,listen}){
  const hand=get('hand'),rim=get('steerIcon'),low=get('lowLabel')

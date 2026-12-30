@@ -71,6 +71,7 @@ export function doorFurniture(ctx){
   return out.concat([out[0]])
  }
  const shell=gpu?[[.002,-.128,-.011,-.001],[.47,-.124,-.01,.003],[.758,-.111,-.012,.003],[.87,-.094,-.01,.005],[.94,-.071,-.006,.004],[.992,-.033],[1,-.009],[.991,-.004]]:[[.002,-.126],[.72,-.11],[.973,-.063],[1,-.004]]
+ const mirrorStart=body.children.length
  loft(body,shell.map(row=>ring(...row)),black)
  if(gpu)loft(body,[ring(.991,-.004),ring(.993,-.003),ring(.997,-.001)],shade)
  loft(body,[ring(.997,-.002),ring(.995,.003),ring(.978,.006),ring(.887,.005),ring(.867,.002),ring(.861,-.012)],black)
@@ -80,6 +81,7 @@ export function doorFurniture(ctx){
  // The probe around the car holds the real surroundings, so the glass shows
  // the shop, the lamps and the forest without a shader of its own.
  const silver=loft(body,[ring(.834,-.004),ring(.53,-.002),ring(.002,-.001)],mirror)
+ for(const part of body.children.slice(mirrorStart))part.userData.mirrorSide=s
  const {position,normal}=silver.geometry.attributes
  for(let i=0;i<position.count;i++){
   const n=new T.Vector3((position.getX(i)-s*(old?.979:.988))*.52-s*.245,(position.getY(i)-y0)*.62+.023,1).normalize()

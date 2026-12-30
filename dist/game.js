@@ -58,7 +58,7 @@ import {cast} from './wild.js'
 import {surprises,createHunt} from './surprises.js'
 import {openGarage,factoryPaint} from './garage.js'
 import {fingers,thumbsticks} from './thumbsticks.js'
-import {createGamepadInput} from './gamepad.js'
+import {createGamepadInput,navigatePanel} from './gamepad.js'
 import {createStage} from './stage.js'
 import {createMusic} from './music.js'
 import {createMenu,trimLabel} from './menu.js'
@@ -88,7 +88,7 @@ import {createBreakables} from './breakables.js'
 import {createRuin,treeGives} from './ruin.js'
 import {createDrifts} from './drifts.js'
 import {createShards} from './shards.js'
-import {createDamage} from './damage.js'
+import {createDamage,keepMirrors,looseLenses} from './damage.js'
 import {free,watch} from './sightline.js'
 import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
@@ -242,6 +242,7 @@ function batchSolids(parent,pickup=null,driven=false){
    m.vertexColors=true;m.side=double?T.DoubleSide:T.FrontSide
    items.forEach(o=>o.removeFromParent())
    let a=mesh(parent,g,m)
+   keepMirrors(a,items,list)
    a.userData.noBatch=true
   }
  }
@@ -266,7 +267,7 @@ function fuse(parent){
    parent.remove(obj);return p
   })
   let g=mergeGeometries(parts)
-  if(g)mesh(parent,g,m)
+  if(g)keepMirrors(mesh(parent,g,m),objects,parts)
  }
 }
 // Software path: move static fittings into indexed, material-local
@@ -1518,14 +1519,21 @@ let blocked=false,overlay=false,garage,stage
 const feedback=new DriveFeedback({mobile:isTouch||globalThis.navigator?.maxTouchPoints>0})
 const controller=createGamepadInput()
 let controls=null,unfocused=false,preferPhone=false
-let leafed=0
+let touchMode,padMode=false
+function usePad(on){
+ if(on)touchMode?.controller()
+ if(padMode===on)return
+ padMode=on
+ document.documentElement.classList.toggle('gamepad',on)
+}
 function readControls(){
  if(testing||unfocused||document.hidden)return
- controls=controller.poll()
- if(controls.active)preferPhone=false
+ controls=controller.poll(playing&&!overlay)
+ if(controls.active){preferPhone=false;usePad(true)}
+ if(!controls.pad&&padMode){usePad(false);touchMode?.restore()}
  feedback.device(controls.pad,preferPhone)
  if(overlay)garage?.syncFeedback()
- if(stage?.leads){if(controls.start||controls.hand)stage.begin();return}
+ if(stage?.leads){if(controls.start||controls.confirm)stage.begin();return}
  if(controls.start){
   if(album.shown)album.close()
   else if(overlay)garage?.close()
@@ -1533,14 +1541,27 @@ function readControls(){
   else show(true)
   return
  }
- if(overlay)return
+ if(overlay){
+  if(controls.reset){if(album.shown)album.close();else garage.close()}
+  else if(!album.shown)navigatePanel($('panel'),controls)
+  return
+ }
  if(controls.lights)toggleLights()
- if(playing){if(controls.reset)restart();return}
- // In the menu the stick leafs through the cars, one for each push, and A drives.
- const way=abs(controls.steer)>.6?Math.sign(controls.steer):0
- if(way&&way!==leafed)browse(way)
- leafed=way
- if(controls.hand)show(true)
+ if(playing){
+  if(controls.view){show(false);return}
+  if(controls.camera)garage.cycleCamera()
+  if(controls.shoulder)indicate(controls.shoulder)
+  if(controls.moveY)garage.toggleDials()
+  if(controls.reset)restart()
+  return
+ }
+ if(controls.confirm)show(true)
+ else if(controls.view)garage.openCars()
+ else if(controls.reset)garage.open(true)
+ else if(controls.camera)$('tune').click()
+ else if(controls.shoulder||controls.moveX)browse(controls.shoulder||controls.moveX)
+ else if(controls.moveY<0)garage.open(false)
+ else if(controls.moveY>0)garage.openTrials()
 }
 const handbrake=()=>!!(keys.Space||controls?.hand||sticks.hand)
 function audioState(state){
@@ -1660,7 +1681,8 @@ const sticks=thumbsticks({
 })
 if(typeof window!=='undefined'){
  window.addEventListener('orientationchange',clear)
- fingers({root:document.documentElement,touch:isTouch,busy:()=>sticks.held,listen:(type,f)=>window.addEventListener(type,f,{capture:true,passive:true})})
+ for(const name of ['keydown','pointerdown'])window.addEventListener(name,()=>usePad(false),true)
+ touchMode=fingers({root:document.documentElement,touch:isTouch,busy:()=>sticks.held,listen:(type,f)=>window.addEventListener(type,f,{capture:true,passive:true})})
 }
 const chassisSet=models.map(m=>new Chassis(m,winterModels[m]||classicSpecs[m]||nineties[m]||variants[m]))
 fitTyres({track,cars:chassisSet,get:$,buttons:document.querySelectorAll('[data-tyre]'),testing})
@@ -1777,7 +1799,8 @@ const damage=world?createDamage({fits(mesh){
  const m=mesh.material,k=Array.isArray(m)?'':m.customProgramCacheKey?.()??''
  if(/fleet/.test(k))return {cell:9}
  if(mesh.parent?.userData.turned)return null
- if(m.isShaderMaterial||/pressed-glass/.test(k))return {cell:.09,lens:true}
+ const optics=m.isShaderMaterial&&(m.uniforms?.kind||mesh.geometry.attributes.circuit)
+ if(optics||/pressed-glass/.test(k))return {cell:.09,lens:true}
  return {cell:mesh.userData.cabin?9:/lacquer/.test(k)?.13:/trim/.test(k)?.26:/glazing/.test(k)?.24:mesh.geometry.attributes.position.count<400?.12:9}
 }}):null
 const measures={}
@@ -1788,8 +1811,6 @@ function darken(){
  const works=(side,front)=>+!damage?.lamps(body).some(l=>l.broken&&l.side===side&&(l.z<0)===front&&l.main)
  uni.alive.value.set(works(1,true),works(-1,true),works(1,false),works(-1,false))
 }
-// The bumpers and the mirrors first hang by one end and then fall off. Which
-// pieces they are is told by where they sit on the body.
 // How much on the car has come loose, for what is heard of it: from 0 to 1.
 const battered=()=>min(1,.18*dented.size+.5*min(1,(min(1,fallen.front)+min(1,fallen.rear))))
 const fallen={front:0,rear:0},steam={left:0,due:0},dented=new Set
@@ -1800,9 +1821,8 @@ const bumperAt=front=>{
  // Its lower lip and the opening in it go along. The tow bar stays.
  return q=>there(q)&&(wide(q)?near(q)||q.y0>low-.07:q.y0<top-.012&&(near(q)||front&&q.y0>low-.02&&q.z0<.1-f.nose))
 }
-const mirrorAt=side=>q=>q.x0*side>.70&&q.x1*side>.70&&q.y0>.80&&q.y1<1.2&&q.z0>-1.1&&q.z1<-.35
 function drop(inside,kind,mass,push){
- const off=damage.tear(body,inside);if(!off)return false
+ const off=damage.tear(body,inside,kind==='lamp');if(!off)return false
  const g=new T.Group,wide=body.scale.x,m=off.box.min,n=off.box.max,mid=[(m.x+n.x)/2*wide,(m.y+n.y)/2,(m.z+n.z)/2],half=[(n.x-m.x)/2*wide,(n.y-m.y)/2,(n.z-m.z)/2]
  // It still wears the finish of the car, which mirrors the small pictures of
  // the surroundings. On this layer it is left out of them, see nearby.js.
@@ -1815,12 +1835,27 @@ function drop(inside,kind,mass,push){
  const form=boxes.reduce((a,b)=>{const w=b[3]*b[4]*b[5];return [a[0]+b[0]*w,a[1]+b[1]*w,a[2]+b[2]*w,a[3]+w]},[0,0,0,0]),com=new V(form[0]/form[3],form[1]/form[3],form[2]/form[3])
  spec.draw=b=>{q.set(...b.q);M.compose(p.set(b.x,b.y,b.z),q,one).multiply(new T.Matrix4().makeTranslation(-com.x,-com.y,-com.z)).scale(new V(wide,1,1));g.matrix.copy(M);g.updateMatrixWorld(true)}
  spec.drop=()=>{scene.remove(g);for(const o of off.meshes)o.geometry.dispose()}
- const w=com.clone().applyQuaternion(turn).add(at),c=cos(yaw),s=sin(yaw),fly=.5+.06*push.force,u=-push.nu*fly,v=-push.nv*fly
- spec.draw(loose.adopt(spec,{x:w.x,y:w.y,z:w.z,q:turn.toArray(),vx:vx*.7+u*c+v*s,vy:.7+.05*push.force,vz:vz*.7-u*s+v*c,wx:(rnd()-.5)*2.4,wy:(rnd()-.5)*2.4,wz:(rnd()-.5)*3}));return true
+ // Include the spin of the car at the mounting point. Shed velocity
+ // into the obstacle, retaining travel along it on a grazing blow.
+ const w=com.clone().applyQuaternion(turn).add(at),c=cos(yaw),s=sin(yaw)
+ const dx=vx+omega*(w.z-z),dz=vz-omega*(w.x-x)
+ const nx=push.nu*c+push.nv*s,nz=-push.nu*s+push.nv*c
+ const fly=.35+min(1.8,push.force*.07)-min(0,.82*(dx*nx+dz*nz))
+ spec.draw(loose.adopt(spec,{x:w.x,y:w.y,z:w.z,q:turn.toArray(),vx:dx*.82+nx*fly,vy:.35+min(1.2,.045*push.force),vz:dz*.82+nz*fly,wx:(rnd()-.5)*2.4,wy:(rnd()-.5)*2.4,wz:(rnd()-.5)*3}));return true
 }
 function comeLoose(h,d){
  const front=h.v<0,name=front?'front':'rear',before=fallen[name],side=Math.sign(h.u)||1
- if(d.part==='side'||d.part==='corner'){if(abs(h.v+.7)<.75&&h.top>.9&&h.force>4)drop(mirrorAt(side),'mirror',1.4,h)}
+ if(h.made==='snow'||h.made==='twigs')return
+ if(h.mirror){
+  if(drop(q=>q.mirrorSide===h.mirror,'mirror',1.1,h))hear('plast',5)
+  return
+ }
+ if(h.force>=8){
+  const lenses=looseLenses(damage.lamps(body),{...h,u:h.u/body.scale.x},d)
+  // A wall can take both lights. Give each corner its own rigid body.
+  const corners=new Set([...lenses].map(l=>l.side+2*Math.sign(l.z)))
+  for(const k of corners)drop(q=>lenses.has(q.lamp)&&q.lamp.side+2*Math.sign(q.lamp.z)===k,'lamp',.48,h)
+ }
  if(d.part==='side')return
  const now=fallen[name]=before+d.deep*(front?1:1.5)
  if(now>.44&&before<9){if(drop(bumperAt(front),'bumper',9,h)){fallen[name]=99;hear('debris',7)}}
@@ -1845,7 +1880,7 @@ function strike(h){
  for(const l of d.broken){const n=Math.round(some*(l.main?16:7));l.z<0?out(l.main?'lens':'amber',l.x,l.y,l.z,n,1.4+h.force*.16):(out('red',l.x,l.y,l.z,n,1.4+h.force*.14),out('amber',l.x,l.y,l.z,n>>1,1.4+h.force*.14))}
  if(d.deep>.03){const flakes=Math.round(some*min(14,4+d.deep*40));out(cars[choice].paint.color.toArray(),h.u/wide,min(.9,(h.low+min(h.top,1))/2+.1),h.v,flakes,1.2+h.force*.14);out('black',h.u/wide,.45,h.v,flakes>>1,1.2+h.force*.14)}
  if(d.broken.length)darken()
- // Bumpers and mirrors go when the metal has given way, a few pictures later.
+ // Wait for deformation to finish before lifting out individual pieces.
  if(d.deep>.02)coming.push([h,d])
  if(h.wide>.9&&(d.part==='nose'||d.part==='rear')){crush[d.part]=max(crush[d.part],d.deep*.85);hull=crumpled(f,crush.nose,crush.rear)}
  if(d.deep>.03)dented.add(d.part==='nose'||d.part==='rear'?d.part:abs(h.nu)>.5?h.u<0?'left':'right':h.v<0?'nose':'rear')
@@ -2091,9 +2126,14 @@ z+=vz*dt+chassis.offset*(fz+cos(yaw))
 Object.assign(mover,{x,z,yaw,vx,vz,omega})
 const wallHit=bankContact(mover,hull,plan)
 if(wallHit){impact=max(impact,wallHit);edge=max(edge,wallHit)}
-const turning=omega,struck=crash.touch(mover,hull);({x,z,vx,vz,omega}=mover)
+const turning=omega,struck=crash.touch(mover,hull,damage?.mirrors(body));({x,z,vx,vz,omega}=mover)
 if(struck.length&&abs(omega-turning)>.5)chassis.tossed=1
-for(const h of struck){impact=max(impact,h.kind==='shelter'?h.force:h.speed);met.push(h)}
+for(const h of struck){
+ if(h.mirror){
+  if(!coming.some(([other])=>other.mirror===h.mirror))coming.push([h])
+  continue
+ }
+ impact=max(impact,h.kind==='shelter'?h.force:h.speed);met.push(h)}
 rpm=chassis.rpm;gear=chassis.gear;roll=chassis.roll;pitch=chassis.pitch
 chassis.omega=omega
 followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);stand(dt)
