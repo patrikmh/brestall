@@ -65,13 +65,34 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
   const v=into(h),arm=h.nx*(h.z-me.cz)-h.nz*(h.x-me.cx),b=bodyOf(),j=min(most,.6*v/(1/me.mass+arm*arm/(me.mass*me.turn)))
   b.vx+=h.nx*j/me.mass;b.vz+=h.nz*j/me.mass;b.omega+=arm*j/(me.mass*me.turn);take(car,b);return v
  }
+ // A mirror can clip a post while the door clears it. Probe the actual
+ // housings without adding their width or a second impulse to the car.
+ function checkMirrors(car,pods,obstacle,kind){
+  const what=firm[kind]??firm.wall
+  if(what.made==='snow'||what.made==='twigs')return
+  const dx=obstacle.x-car.x,dz=obstacle.z-car.z,reach=obstacle.w+obstacle.l+2
+  if(dx*dx+dz*dz>reach*reach)return
+  const c=cos(car.yaw),s=sin(car.yaw)
+  for(const pod of pods){
+   if(pod.part.gone||pod.low>what.top||pod.top<what.low)continue
+   pod.x=car.x+pod.u*c+pod.v*s;pod.z=car.z-pod.u*s+pod.v*c;pod.yaw=car.yaw
+   const vx=me.vx-(obstacle.vx||0)+me.omega*(pod.z-me.cz)
+   const vz=me.vz-(obstacle.vz||0)-me.omega*(pod.x-me.cx)
+   if((vx*vx+vz*vz)*what.hard**2<16)continue
+   const h=overlap(pod,obstacle,vx,vz)
+   if(!h)continue
+   const speed=-vx*h.nx-vz*h.nz,force=speed*what.hard
+   if(force>=4)note(car,h,speed,kind,what,force).mirror=pod.side
+  }
+ }
  // One look at everything that stands firm near the car.
  const met=[]
- function firmly(car,round){
+ function firmly(car,round,pods){
   let any=false;if(!round)met.length=0
   for(const o of nearby(me.x,me.z)){
    if(o.off||o.loose)continue
    lay(o)
+   if(!round&&pods?.length)checkMirrors(car,pods,still,o[4]??'wall')
    let h=overlap(me,still,me.vx,me.vz);if(h&&o[2]<.9&&o[3]<.9)h=slipOff(me,h);if(!h)continue
    const kind=o[4]??'wall',what=firm[kind]??firm.wall,rough=hypot(me.vx,me.vz)
    // give: how fast it has to be hit to break. take: the push that costs.
@@ -87,9 +108,9 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
  // Call this for every small step of the car. It is moved out of what it hit.
  // In a corner the way out of one thing can lead into the next, so it looks
  // again until it is free of them all.
- function touch(car,form){
+ function touch(car,form,pods=null){
   hits.length=0;pose(car,form)
-  for(let round=0;round<3&&firmly(car,round);round++);
+  for(let round=0;round<3&&firmly(car,round,pods);round++);
   loose?.meet(me,(h,v,t)=>{
    if(!t.gives){const w=solid(car,h,t.kind,.05);if(w>.05)note(car,h,w,t.kind,firm[t.kind]??firm.kerb,w*.4);return}
    if(!t.take||v<=0)return
@@ -100,6 +121,7 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
   })
   for(const p of parked){
    if(abs(p.x-me.x)>6||abs(p.z-me.z)>6)continue
+   if(pods?.length)checkMirrors(car,pods,p,'car')
    const h=overlap(me,p,me.vx-p.vx,me.vz-p.vz);if(!h)continue
    const share=.35;shift(car,h.nx*h.depth*share,h.nz*h.depth*share);p.x-=h.nx*h.depth*(1-share);p.z-=h.nz*h.depth*(1-share)
    const b=bodyOf(),v=bump(b,p,h,{bounce:spring(hypot(me.vx-p.vx,me.vz-p.vz)),grip:.35})

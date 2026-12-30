@@ -677,6 +677,7 @@ export function modelY(ctx){
    const crown=1-.158*ease((t-.47)/.53)
    return wingPoint(t,.46+(h*crown-.46)*k,-k*(.015+.153*max(0,1-(2*h-1)**4)**.4))
   }
+  const mirrorStart=body.children.length
   for(const [lo,hi,m] of [[0,.18,trim],[.18,.201,piano],[.201,1,paint]]){
    skin(samples.map(t=>span(lo,hi,m===paint?7:m===trim?4:1,v=>shell(t,v))),m)
   }
@@ -686,6 +687,7 @@ export function modelY(ctx){
   skin(samples.map(t=>sides.map(v=>reflector(t,v,-.009))),mirror)
   for(const v of sides)skin(samples.map(t=>[reflector(t,v,-.01),reflector(t,v,-.006),
    wingPoint(.035+.93*t,.427+.389*v*chord(t),-.007),wingPoint(.035+.93*t,.427+.389*v*chord(t),-.016)]),piano)
+  for(const part of body.children.slice(mirrorStart))part.userData.mirrorSide=s
  }
  // Dark, low instrument shelf without a driver's binnacle. The wheel pivot
  // is aligned with the shared seatDriver hands and stays live after batching.

@@ -24,14 +24,14 @@
     "./bana.js": "./bana.js?v=56",
     "./blots.js": "./blots.js?v=39",
     "./bodies.js": "./bodies.js?v=47",
-    "./breakables.js": "./breakables.js?v=56",
+    "./breakables.js": "./breakables.js?v=68",
     "./bumpers.js": "./bumpers.js?v=56",
     "./cabin.js": "./cabin.js?v=57",
     "./cards.js": "./cards.js?v=57",
     "./chassis.js": "./chassis.js?v=67",
     "./classicTrim.js": "./classicTrim.js?v=57",
     "./classics.js": "./classics.js?v=57",
-    "./coachdetails.js": "./coachdetails.js?v=57",
+    "./coachdetails.js": "./coachdetails.js?v=68",
     "./coachfinish.js": "./coachfinish.js?v=39",
     "./coachlight.js": "./coachlight.js?v=57",
     "./coachwork.js": "./coachwork.js?v=57",
@@ -41,9 +41,9 @@
     "./corners.js": "./corners.js?v=56",
     "./courses.js": "./courses.js?v=56",
     "./crash-audio.js": "./crash-audio.js?v=57",
-    "./crash.js": "./crash.js?v=61",
+    "./crash.js": "./crash.js?v=68",
     "./cycles.js": "./cycles.js?v=42",
-    "./damage.js": "./damage.js?v=49",
+    "./damage.js": "./damage.js?v=68",
     "./dashboards.js": "./dashboards.js?v=57",
     "./daylight.js": "./daylight.js?v=44",
     "./delivery.js": "./delivery.js?v=39",
@@ -63,6 +63,7 @@
     "./frost.js": "./frost.js?v=65",
     "./front.js": "./front.js?v=57",
     "./fuelstation.js": "./fuelstation.js?v=61",
+    "./gamepad.js": "./gamepad.js?v=68",
     "./garage.js": "./garage.js?v=67",
     "./glasslite.js": "./glasslite.js?v=57",
     "./glazing.js": "./glazing.js?v=60",
@@ -81,7 +82,7 @@
     "./marquee.js": "./marquee.js?v=39",
     "./menu.js": "./menu.js?v=61",
     "./minimap.js": "./minimap.js?v=56",
-    "./modelY.js": "./modelY.js?v=60",
+    "./modelY.js": "./modelY.js?v=68",
     "./motor.js": "./motor.js?v=67",
     "./music.js": "./music.js?v=44",
     "./nearby.js": "./nearby.js?v=39",
@@ -134,7 +135,7 @@
     "./terrain-pool.js": "./terrain-pool.js?v=65",
     "./terrain-thread.js": "./terrain-thread.js?v=65",
     "./terrain.js": "./terrain.js?v=56",
-    "./thumbsticks.js": "./thumbsticks.js?v=67",
+    "./thumbsticks.js": "./thumbsticks.js?v=68",
     "./tracks.js": "./tracks.js?v=64",
     "./trials.js": "./trials.js?v=58",
     "./tyreChoice.js": "./tyreChoice.js?v=61",
@@ -145,7 +146,7 @@
     "./voices.js": "./voices.js?v=67",
     "./weave.js": "./weave.js?v=57",
     "./wild.js": "./wild.js?v=47",
-    "./wingMirror.js": "./wingMirror.js?v=57",
+    "./wingMirror.js": "./wingMirror.js?v=68",
     "./winter.js": "./winter.js?v=62",
     "./winterBody.js": "./winterBody.js?v=60",
     "./winterCabin.js": "./winterCabin.js?v=60",
@@ -162,7 +163,7 @@
   }
 }
 </script>
-<link rel="modulepreload" href="game.js?v=67">
+<link rel="modulepreload" href="game.js?v=68">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
 <link rel="modulepreload" href="parts.js">
@@ -249,7 +250,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <link rel="stylesheet" href="thumbsticks.css?v=67">
 <link rel="stylesheet" href="trials.css?v=57">
 <link rel="stylesheet" href="feats.css?v=57">
-<link rel="stylesheet" href="menu.css?v=61">
+<link rel="stylesheet" href="menu.css?v=68">
 <link rel="stylesheet" href="lake.css?v=56">
 <script src="boot.js?v=57"></script>
 </head>
@@ -287,6 +288,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 </div>
 <div id="start"><button id="contests" title="Utmaningar (U)"><span>Utmaningar<span id="medals" aria-hidden="true"></span></span></button><button id="go"><span>KÖR</span></button></div>
 </div>
+<div id="padHelp"><span><kbd>← →</kbd> Bil</span><span><kbd>X</kbd> Trim</span><span><kbd>B</kbd> Lack</span><span><kbd>↑</kbd> Däck &amp; bana</span><span><kbd>↓</kbd> Utmaningar</span><span><kbd>A</kbd> Kör</span></div>
 <div id="help"><span><kbd>WASD</kbd> Kör</span><span><kbd>Mellanslag</kbd> <span id="brakeKey">Handbroms</span></span><span><kbd>H</kbd> Helljus</span><span><kbd>Q E</kbd> Blinkers</span><span><kbd>V</kbd> Inställningar</span><span><kbd>B</kbd> Märken</span><span><kbd>M</kbd> Mätare</span><span><kbd>N</kbd> Musik</span><span><kbd>R</kbd> Omstart</span><span><kbd>Esc</kbd> Bilval</span></div></div>
 <button id="lights" aria-pressed="false" aria-label="Helljus" title="Helljus (H)"><svg viewBox="0 0 24 24"><path d="M11 5q-2 7 0 14C26 19 26 5 11 5Z"/><path class="lower" d="M2 9l5-3m-5 7 5-3m-5 7 5-3m-5 7 5-3"/><path class="upper" d="M2 6h5m-5 4h5m-5 4h5m-5 4h5"/></svg></button>
 <button id="weather" title="Körmiljö, vibrationer och instrument (V)" aria-label="Körmiljö, vibrationer och instrument"><svg viewBox="0 0 24 24"><path d="M6 17a4 4 0 1 1 2-7.5 5.3 5.3 0 0 1 10 2A2.8 2.8 0 1 1 18 17H6zM7 20v.2M12 21v.2M17 20v.2M3 9a4 4 0 0 1 7-3M1 4l1 1M6 2v1M11 3l-1 1"/></svg><span id="sky"></span></button>
@@ -295,6 +297,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <div id="glass" hidden>
 <section id="panel" role="dialog" aria-modal="true" aria-labelledby="caption">
 <div class="line"><strong id="caption">Vinterkväll</strong><button id="accept">Klar ✓</button></div>
+<p id="padKeys">Styrkors för val · A välj · B tillbaka<br>RT gas · LT broms/back · A hand-/nödbroms · X kamera · Y helljus · LB/RB blinkers · B omstart · View bilval · Meny paus</p>
 <div id="carList" role="group" aria-label="Bilmodeller" hidden></div>
 <div id="conditions">
 <b id="tyreLabel">Däck på den här banan</b>
@@ -329,7 +332,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <p>Den gula bilen med sladdspår visar hjulspinn. Första steget tänds också när ett förarstöd griper in. Ju fler streck som lyser, desto fortare snurrar drivhjulen i förhållande till marken. Lätta på gasen tills lampan slocknar för att hitta grepp igen.</p>
 <p>Styr åt sidorna med vänster spak. För höger spak uppåt för gas, nedåt för broms. När du håller tummen på höger spak ser du utslaget i procent. För att backa, håll minst 50 % broms i 0,4 sekunder när bilen står still. Strecket ovanför mätaren fylls medan backen läggs i. Lätta sedan för att backa långsamt.</p>
 <p>Tryck på HAND eller dra höger tumme direkt till knappen. Släpp när bakänden går ut eller glid tillbaka till spaken utan att lyfta tummen. På Model Y fungerar HAND som nödbroms på alla fyra hjulen. Båda spakarna fjädrar tillbaka när du lyfter tummarna.</p>
-<p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms eller nödbroms, Y för helljus och B för omstart. Meny startar körningen eller pausar den. I huvudmenyn bläddrar du bland bilarna med vänsterspaken och kör med A.</p>
+<p>På handkontroll styr du med vänsterspaken. Använd högerspaken för gas och broms eller gasa med RT och bromsa med LT. Använd A för handbroms eller nödbroms, Y för helljus och B för omstart. X byter kamera, LB och RB blinkar, styrkorset upp eller ned byter instrument och View tar dig till bilvalet. Meny startar körningen eller pausar den. I huvudmenyn bläddrar du bland bilarna med vänsterspaken och kör med A.</p>
 <p id="driftModel"></p>
 <p id="chassisData"></p>
 <p>Underlaget avgör hur du får sladd. På blank is räcker en gnutta gas och lite ratt. På packad snö behövs rattutslag och gas. På vägarna, huvudslingan och den mörka asfalten kan du använda mekanisk handbroms om bilen har en, eller kasta bilen från sida till sida innan du gasar.</p>
@@ -415,4 +418,4 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
  <div id="testPace"></div><p id="frameCount"></p>
  <div class="again"><button id="runAgain">Kör igen</button><button id="returnTest">Bilval</button><a href="./">Fri körning</a></div>
 </div></section>
-<script type="module" src="game.js?v=67"></script></body></html>
+<script type="module" src="game.js?v=68"></script></body></html>

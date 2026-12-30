@@ -268,3 +268,14 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
  @media(max-aspect-ratio:1/1){#model{font-size:min(11.4vw,calc(166cqw / var(--letters,14)))}}
 }
 #carList button{overflow-wrap:anywhere}
+
+#padHelp,#padKeys,.gamepad #help{display:none}
+.gamepad #padHelp{display:flex;position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:var(--edge);right:var(--edge);gap:5px 16px;flex-wrap:wrap;font-size:13px;color:var(--ice)}
+.gamepad #padKeys{display:block;color:var(--ice);font-size:13px;line-height:1.55}
+.gamepad #panel :focus{outline:2px solid var(--accent);outline-offset:-2px;scroll-margin-block:65px 16px}
+.gamepad #select{bottom:max(9vh,60px)}
+@media(max-height:500px),(max-width:620px){
+ .gamepad #padHelp{gap:4px 9px;font-size:11px;bottom:max(5px,env(safe-area-inset-bottom))}
+ .gamepad #padHelp kbd{font-size:10px;margin-right:1px}
+ .gamepad #select{bottom:max(40px,calc(26px + env(safe-area-inset-bottom)))}
+}

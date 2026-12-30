@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {createGamepadInput} from '../dist/gamepad.js'
+import {createGamepadInput,navigatePanel} from '../dist/gamepad.js'
 
-const idle={pad:null,active:false,steer:0,gas:0,brake:0,hand:false,lights:false,reset:false,start:false}
+const idle={moveX:0,moveY:0,shoulder:0,camera:false,view:false,confirm:false,pad:null,active:false,steer:0,gas:0,brake:0,hand:false,lights:false,reset:false,start:false}
 const make=index=>({index,id:'Xbox',mapping:'standard',connected:true,axes:[0,0],
  buttons:Array.from({length:17},()=>({value:0,pressed:false}))})
 const press=(pad,n,value=1)=>pad.buttons[n]={value,pressed:value>.5}
@@ -73,7 +73,7 @@ assert.deepEqual(poll(),{...idle,pad:a,active:true,brake:1})
 press(a,7,0);press(a,0,0);press(a,3,0);a.axes[0]=0
 poll()
 press(a,7);press(a,0);press(a,3);a.axes[0]=-1
-assert.deepEqual(poll(),{...idle,pad:a,active:true,brake:1,gas:1,hand:true,steer:-1,lights:true})
+assert.deepEqual(poll(),{...idle,pad:a,active:true,moveX:-1,confirm:true,brake:1,gas:1,hand:true,steer:-1,lights:true})
 a.connected=false
 b.axes[3]=-.08
 assert.equal(poll().gas,0)
@@ -90,3 +90,48 @@ assert.deepEqual(poll(),{...idle,pad:pads[2]})
 pads=[]
 assert.deepEqual(poll(),idle)
 console.log('PASS gamepad input, dead zones, edge actions, pad ownership, pause and unplug')
+
+// A held through a screen transition must never click twice or lock the brake.
+pads=[make(0)]
+const pad=pads[0]
+poll()
+for(const [n,key,expect] of [[0,'confirm',true],[2,'camera',true],[4,'shoulder',-1],[5,'shoulder',1],
+ [8,'view',true],[12,'moveY',-1],[13,'moveY',1],[14,'moveX',-1],[15,'moveX',1]]){
+ press(pad,n)
+ assert.equal(poll()[key],expect)
+ assert.equal(poll()[key],idle[key])
+ reset()
+ assert.deepEqual(poll(),{...idle,pad})
+ press(pad,n,0)
+ poll()
+}
+for(const [axis,step] of [[.9,1],[.55,0],[.85,0],[.2,0],[.8,1],[-1,-1],[0,0]]){
+ pad.axes[1]=axis
+ assert.equal(poll().moveY,step)
+}
+// Tilting the steering stick diagonally must not change the dials.
+pad.axes[1]=.9
+assert.equal(poll(true).moveY,0)
+press(pad,12)
+assert.equal(poll(true).moveY,-1)
+press(pad,12,0);pad.axes[1]=0;poll()
+let focus,events=0
+const item=(left,top)=>({
+ getClientRects:()=>[1],getBoundingClientRect:()=>({left,top,width:60,height:30}),
+ click(){events++},focus(){focus=this},scrollIntoView(){}
+})
+const done=item(130,0),one=item(0,60),two=item(100,60),slider=item(0,120),hidden=item(100,100)
+hidden.getClientRects=()=>[]
+Object.assign(slider,{type:'range',value:1,stepUp(){this.value++},stepDown(){this.value--},dispatchEvent(e){assert.equal(e.type,'input');events++}})
+const panel={querySelectorAll:()=>[done,one,two,hidden,slider]}
+focus=done
+const move=n=>{press(pad,n);navigatePanel(panel,poll(),focus);navigatePanel(panel,poll(),focus);press(pad,n,0);poll()}
+move(13);assert.equal(focus,two)
+move(14);assert.equal(focus,one)
+move(0);assert.equal(events,1)
+move(13);assert.equal(focus,slider)
+move(15);assert.equal(slider.value,2)
+move(14);assert.equal(slider.value,1)
+assert.equal(events,3)
+move(12);assert.equal(focus,one)
+console.log('PASS gamepad shortcuts, panel navigation, analog hysteresis and held keys')

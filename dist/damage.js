@@ -88,6 +88,40 @@ function* cutting(g,most){
 }
 export function refine(g,most){const work=cutting(g,most);let step;while(!(step=work.next()).done);return step.value}
 
+// Keep only the vertex spans of the mirror shells through both material
+// batching passes. Their feet, door trim and cabin glass stay on the car.
+export function keepMirrors(target,objects,parts){
+ let offset=0
+ for(let i=0;i<objects.length;i++){
+  const {mirrorSide,mirrorRanges}=objects[i].userData,count=parts[i].attributes.position.count
+  if(mirrorSide||mirrorRanges){
+   const spans=target.userData.mirrorRanges??=[]
+   if(mirrorSide)spans.push([offset,offset+count,mirrorSide])
+   else for(const [a,b,side] of mirrorRanges)spans.push([a+offset,b+offset,side])
+  }
+  offset+=count
+ }
+}
+
+// Select only separate, broken outer lenses under the contact patch. A light
+// bar crossing the middle, a high stop light and intact glass stay mounted.
+export function looseLenses(lamps,hit,field){
+ const taken=new Set,out=[]
+ if(hit.force<8||hit.made==='snow'||hit.made==='twigs')return taken
+ for(const l of lamps){
+  if(!l.broken||l.shared||l.y>1.18||l.y<.34||Math.abs(l.z)<1.25)continue
+  if(l.y1<hit.low||l.y0>hit.top)continue
+  const across=abs((l.x-hit.u)*hit.nv-(l.z-hit.v)*hit.nu)
+  const reach=abs(hit.nv)*(l.x1-l.x0)+abs(hit.nu)*(l.z1-l.z0)
+  if(across>.5*(hit.wide+reach)+.055)continue
+  // A tall lens can tear at its lower fixing even if the centre is
+  // above the strongest deformation, notably on hatchbacks.
+  const lower=max(hit.low,l.y0)
+  if(max(field.at(l.x,l.y,l.z,out),field.at(l.x,lower,l.z,out))>.062)taken.add(l)
+ }
+ return taken
+}
+
 // Keeps the damage of every car. fits(mesh): how finely a mesh has to be cut to
 // bend well, as cell, and whether it is the glass of a lamp, as lens.
 export function createDamage({fits=()=>({cell:.2})}={}){
@@ -152,17 +186,39 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   yield
   // The pieces that a mesh was put together from still hang together only
   // through their triangles. That is how a bumper is found among the trim.
-  if(p.cell<9){
+  const {mirrorSide,mirrorRanges}=p.mesh.userData
+  if(p.cell<9||mirrorSide||mirrorRanges){
    const root=new Int32Array(n).map((_,i)=>i),find=i=>{while(root[i]!==i)i=root[i]=root[root[i]];return i},index=b.index?.array,count=index?index.length:n
    for(let k=0;k<count;k+=3){const a=find(index?index[k]:k);for(const j of [1,2]){const c=find(index?index[k+j]:k+j);if(c!==a)root[c]=a}}
    // The folded edges along the doors, see seams.js, belong to the skin and
    // never come off by themselves.
    const uv=b.attributes.uv,seen=new Map;for(let i=0;i<n;i++){const a=root[i]=find(i);let q=seen.get(a);if(!q)seen.set(a,q={id:a,seam:uv?.getX(i)===2&&uv.getY(i)===2,x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9,gone:false});const x=rest[i*3],y=rest[i*3+1],z=rest[i*3+2];q.x0=min(q.x0,x);q.x1=max(q.x1,x);q.y0=min(q.y0,y);q.y1=max(q.y1,y);q.z0=min(q.z0,z);q.z1=max(q.z1,z)}
-   p.root=root;p.pieces=[...seen.values()]
+   // Edge subdivision appends midpoints after the original vertices.
+   if(mirrorSide)for(const q of seen.values())q.mirrorSide=mirrorSide
+   if(mirrorRanges)for(const [a,b,side] of mirrorRanges){
+    for(let i=a;i<b;i++)seen.get(root[i]).mirrorSide=side
+   }
+   if(p.lens){
+    for(const l of p.lamps)Object.assign(l,{x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity})
+    for(let i=0;i<n;i++){
+     const l=p.lamps[p.corner[i]]
+     if(!l)continue
+     const q=seen.get(root[i])
+     q.lamp=l
+     if(q.x0<.12&&q.x1>-.12||q.z0*q.z1<=0)l.shared=true
+     l.x0=min(l.x0,q.x0);l.x1=max(l.x1,q.x1)
+     l.y0=min(l.y0,q.y0);l.y1=max(l.y1,q.y1)
+     l.z0=min(l.z0,q.z0);l.z1=max(l.z1,q.z1)
+    }
+   }
+   p.root=root
+   // Large rigid batches are normally excluded from the bumper search.
+   // Preserve that rule even when one of their parts is a mirror.
+   p.pieces=p.cell<9?[...seen.values()]:[...seen.values()].filter(q=>q.mirrorSide)
   }
   p.bent=b
  }
- const pick=(own,inside)=>own.parts.filter(p=>p.pieces&&!p.lens).map(p=>({p,ids:new Set(p.pieces.filter(q=>!q.gone&&!q.seam&&inside(q)).map(q=>q.id))})).filter(q=>q.ids.size)
+ const pick=(own,inside,lenses=false)=>own.parts.filter(p=>p.pieces&&p.lens===lenses).map(p=>({p,ids:new Set(p.pieces.filter(q=>!q.gone&&!q.seam&&inside(q)).map(q=>q.id))})).filter(q=>q.ids.size)
  const wear=p=>{if(p.mesh.geometry!==p.bent){p.mesh.geometry=p.bent;p.bent.boundingSphere=p.whole.boundingSphere;p.mesh.frustumCulled=false}p.hurt=true}
  // Something has come loose at one end and hangs: move(x,y,z) gives how far a
  // place on the pieces that inside points out goes.
@@ -179,9 +235,9 @@ export function createDamage({fits=()=>({cell:.2})}={}){
  }
  // Something falls off. Gives it back as meshes of its own, still in the
  // coordinates of the body, with the box around them.
- function tear(body,inside){
+ function tear(body,inside,lenses=false){
   const own=survey(body);prepare(body);finish(own);const meshes=[],box=new T.Box3
-  for(const {p,ids} of pick(own,inside)){
+  for(const {p,ids} of pick(own,inside,lenses)){
    const g=p.bent,index=g.index?.array,n=g.attributes.position.count,count=index?index.length:n,map=new Map,faces=[],use=i=>{let k=map.get(i);if(k===undefined)map.set(i,k=map.size);return k}
    for(let k=0;k<count;k+=3){const a=index?index[k]:k;if(ids.has(p.root[a]))for(let j=0;j<3;j++)faces.push(use(index?index[k+j]:k+j))}
    const own_=[...map.keys()],piece=new T.BufferGeometry
@@ -271,6 +327,29 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   return m
  }
  const lamps=body=>survey(body).parts.flatMap(p=>p.lamps)
+ // The pods project beyond the door. Cache a separate contact box for
+ // each side once the ordinary background preparation has finished.
+ function mirrors(body){
+  const own=survey(body)
+  if(own.ready<own.parts.length)return null
+  if(own.mirrors)return own.mirrors
+  const groups=new Map
+  for(const p of own.parts)if(p.mesh.userData.mirrorSide||p.mesh.userData.mirrorRanges){
+   for(const q of p.pieces)if(q.mirrorSide){
+    const side=q.mirrorSide
+    if(!groups.has(side))groups.set(side,{side,part:q,box:new T.Box3})
+    const {box}=groups.get(side)
+    box.expandByPoint(v.set(q.x0,q.y0,q.z0));box.expandByPoint(v.set(q.x1,q.y1,q.z1))
+   }
+  }
+  own.mirrors=[]
+  for(const {side,part,box:{min:a,max:b}} of groups.values()){
+   const scale=body.scale.x
+   own.mirrors.push({side,part,u:(a.x+b.x)*scale/2,v:(a.z+b.z)/2,
+    w:(b.x-a.x)*scale/2,l:(b.z-a.z)/2,low:a.y,top:b.y})
+  }
+  return own.mirrors
+ }
  // The lamp that a point just in front of the glass belongs to.
  function lampAt(body,{x,y,z}){let best=null,near=.5;for(const l of lamps(body)){const d=hypot(l.x-x,l.y-y,(l.z-z)*.5);if(l.z*z>0&&d<near){near=d;best=l}}return best}
  // As good as new.
@@ -287,5 +366,5 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   }
   own.hurt=false;own.hits=own.most=0;return true
  }
- return {dent,work,prepare,repair,moved,hang,tear,survey,lamps,lampAt,get now(){return now}}
+ return {dent,work,prepare,repair,moved,hang,tear,survey,mirrors,lamps,lampAt,get now(){return now}}
 }

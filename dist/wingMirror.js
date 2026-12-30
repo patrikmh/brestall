@@ -15,11 +15,13 @@ export function wingMirror({body,gpu,loft,gap,wing,alloy},s,finish,
   return [s*(x+c*h+a*d),y+k,z-a*h+c*d]
  })
  const lip=rim(1,-.005),rimTop=rim(.928,0),seat=rim(.845,-.004)
+ const mirrorStart=body.children.length
  loft(body,[rim(0,-depth),rim(.38,-depth*.96),rim(.72,-depth*.81),
   rim(.898,-depth*.607),rim(.977,-depth*.36),lip],finish)
  loft(body,[lip,rim(.989,-.001),rim(.97,0),rimTop],edge)
  loft(body,[rimTop,rim(.89,-.001),rim(.861,-.002),seat],gap)
  loft(body,[seat,rim(.64,-.0025),rim(.33,-.0014),rim(0,-.001)],wing??alloy)
+ for(const part of body.children.slice(mirrorStart))part.userData.mirrorSide=s
 }
 
 // Width, height and depth at the housing, sweep in radians, corner
