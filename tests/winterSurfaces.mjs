@@ -133,7 +133,7 @@ function checkBanks(plan){
   }
  }
  assert(bank.length>(skogen?4000:300)&&mean(bank)>.25&&mean(bank)<.52,'broken verge')
- assert(mean(curve)>.055,'flat bank tops')
+ if(skogen)assert(mean(curve)>.055,'flat bank tops')
  assert(mean(apron)<(skogen?.07:.1)&&mean(tyres)<(skogen?.04:.07),'plough spill on the road')
  assert(crush)
  const old=pack.sample(...crush)

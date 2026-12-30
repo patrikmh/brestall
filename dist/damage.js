@@ -12,10 +12,10 @@ export const rumple=(x,y,z)=>sin(x+1.9*sin(y*.83+z*.61+1.3))*sin(z*1.07+1.6*sin(
 // How deep a crash goes, in metres. A narrow thing goes deeper, and the sides
 // have less room to give than the nose. force is how fast it was, in m/s.
 export const sideOf=({nu,nv})=>nv>.82?'nose':nv<-.82?'rear':abs(nu)>.82?'side':'corner'
-const caps={nose:.44,rear:.27,side:.155,corner:.34}
+const caps={nose:.44,rear:.31,side:.19,corner:.36}
 export function depthOf(hit){
  const cap=caps[sideOf(hit)]
- return cap*(1-exp(-max(0,hit.force-1.3)*.030*(1+.6*(1-min(1,hit.wide/1.1)))/cap))
+ return cap*(1-exp(-max(0,hit.force-1.3)*.037*(1+.6*(1-min(1,hit.wide/1.1)))/cap))
 }
 // The field of one crash. Everything is seen from the car: x to the right, y up
 // and z backwards. u, v is where, nu, nv which way the metal is pushed.
@@ -122,6 +122,47 @@ export function looseLenses(lamps,hit,field){
  return taken
 }
 
+// Whatever small sits on the outside and got a push of its own comes off: trim
+// along the sides, the grille, number plates, badges, handles and valances.
+// Gives back the ones that were hit hardest, each as a way to point out its
+// pieces. parts: what survey() knows about the car.
+export function looseTrim(parts,hit,field,size,most=3){
+ if(hit.force<4.5||hit.made==='snow'||hit.made==='twigs')return []
+ const out=[0,0,0,0],found=[]
+ for(const p of parts)if(!p.lens&&p.pieces)for(const q of p.pieces){
+  if(q.gone||q.seam||q.mirrorSide)continue
+  const d=[q.x1-q.x0,q.y1-q.y0,q.z1-q.z0].sort((a,b)=>a-b),x=(q.x0+q.x1)/2,y=(q.y0+q.y1)/2,z=(q.z0+q.z1)/2
+  // Long and thin or small. Glass frames, floors and the shell stay.
+  if(d[2]<.09||d[2]>1.65||d[1]>.26||d[0]>.14||y>.97||y<.2||q.y0>hit.top||q.y1<hit.low-.1)continue
+  if(p.painted&&d[2]>.34)continue
+  if(abs(x)<size.w-.17&&z>-size.nose+.42&&z<size.tail-.38)continue
+  // The nearest point of a long strip counts, not only its middle.
+  const near=(a,b,v)=>max(a,min(b,v)),push=max(field.at(x,y,z,out),field.at(near(q.x0,q.x1,hit.u),y,near(q.z0,q.z1,hit.v),out))
+  if(push>.045)found.push({q,push:push*(1+d[2]*.6),long:d[2]})
+ }
+ found.sort((a,b)=>b.push-a.push)
+ const taken=[]
+ for(const {q,long} of found){
+  if(taken.length>=most)break
+  const inside=r=>r.x0>=q.x0-.03&&r.x1<=q.x1+.03&&r.y0>=q.y0-.03&&r.y1<=q.y1+.03&&r.z0>=q.z0-.03&&r.z1<=q.z1+.03
+  if(taken.some(t=>t.inside(q)||inside(t.q)))continue
+  taken.push({q,inside,mass:.3+1.6*long})
+ }
+ return taken
+}
+// The bonnet, with the folded edges along it. Every car has one of its own.
+export function bonnetOf(parts,size){
+ let lid=null
+ for(const p of parts)if(!p.lens&&p.pieces)for(const q of p.pieces){
+  if(q.seam||q.gone||q.x1-q.x0<1.15||q.z1-q.z0<.9||q.z1>-.45||q.z0>.75-size.nose||(q.y0+q.y1)/2<.6||(q.y0+q.y1)/2>1.05)continue
+  if(p.painted!==false&&(!lid||q.y1>lid.y1))lid=q
+ }
+ if(!lid)return null
+ const inside=r=>r.x0>=lid.x0-.03&&r.x1<=lid.x1+.03&&r.z0>=lid.z0-.03&&r.z1<=lid.z1+.02&&r.y0>=lid.y0-.02&&r.y1<=lid.y1+.05&&(r===lid||r.y1>lid.y1-.13)
+ inside.seams=true
+ return {lid,inside}
+}
+
 // Keeps the damage of every car. fits(mesh): how finely a mesh has to be cut to
 // bend well, as cell, and whether it is the glass of a lamp, as lens.
 export function createDamage({fits=()=>({cell:.2})}={}){
@@ -138,9 +179,9 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    if(!mesh.isMesh||mesh.isInstancedMesh||!mesh.geometry.attributes.normal||!mesh.geometry.attributes.position)return
    let o=mesh;while(o&&o!==body){if(o===body.userData.driver||o===body.userData.rs)return;o=o.parent}
    const kind=fits(mesh);if(!kind)return
-   const {cell,lens=false}=kind
+   const {cell,lens=false,split=false,painted=false}=kind
    // Plates and lenses lie on top of something else, and have to stay there.
-   parts.push({mesh,cell,lens,lamps:[],proud:cell<.13&&mesh.geometry.attributes.position.count<600?.012:0,whole:mesh.geometry,bent:null,place:new T.Matrix4().multiplyMatrices(inv,mesh.matrixWorld)})
+   parts.push({mesh,cell,lens,split,painted,lamps:[],proud:cell<.13&&mesh.geometry.attributes.position.count<600?.012:0,whole:mesh.geometry,bent:null,place:new T.Matrix4().multiplyMatrices(inv,mesh.matrixWorld)})
   })
   const own={body,parts,ready:0,work:null,hurt:false,hits:0,most:0};kept.set(body,own);return own
  }
@@ -187,7 +228,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
   // The pieces that a mesh was put together from still hang together only
   // through their triangles. That is how a bumper is found among the trim.
   const {mirrorSide,mirrorRanges}=p.mesh.userData
-  if(p.cell<9||mirrorSide||mirrorRanges){
+  if(p.cell<9||p.split||mirrorSide||mirrorRanges){
    const root=new Int32Array(n).map((_,i)=>i),find=i=>{while(root[i]!==i)i=root[i]=root[root[i]];return i},index=b.index?.array,count=index?index.length:n
    for(let k=0;k<count;k+=3){const a=find(index?index[k]:k);for(const j of [1,2]){const c=find(index?index[k+j]:k+j);if(c!==a)root[c]=a}}
    // The folded edges along the doors, see seams.js, belong to the skin and
@@ -214,11 +255,11 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    p.root=root
    // Large rigid batches are normally excluded from the bumper search.
    // Preserve that rule even when one of their parts is a mirror.
-   p.pieces=p.cell<9?[...seen.values()]:[...seen.values()].filter(q=>q.mirrorSide)
+   p.pieces=p.cell<9||p.split?[...seen.values()]:[...seen.values()].filter(q=>q.mirrorSide)
   }
   p.bent=b
  }
- const pick=(own,inside,lenses=false)=>own.parts.filter(p=>p.pieces&&p.lens===lenses).map(p=>({p,ids:new Set(p.pieces.filter(q=>!q.gone&&!q.seam&&inside(q)).map(q=>q.id))})).filter(q=>q.ids.size)
+ const pick=(own,inside,lenses=false)=>own.parts.filter(p=>p.pieces&&p.lens===lenses).map(p=>({p,ids:new Set(p.pieces.filter(q=>!q.gone&&(!q.seam||inside.seams)&&inside(q)).map(q=>q.id))})).filter(q=>q.ids.size)
  const wear=p=>{if(p.mesh.geometry!==p.bent){p.mesh.geometry=p.bent;p.bent.boundingSphere=p.whole.boundingSphere;p.mesh.frustumCulled=false}p.hurt=true}
  // Something has come loose at one end and hangs: move(x,y,z) gives how far a
  // place on the pieces that inside points out goes.
@@ -235,7 +276,9 @@ export function createDamage({fits=()=>({cell:.2})}={}){
  }
  // Something falls off. Gives it back as meshes of its own, still in the
  // coordinates of the body, with the box around them.
- function tear(body,inside,lenses=false){
+ // shown: which of the meshes the piece is made from, when the car keeps more
+ // than one picture of itself for different distances.
+ function tear(body,inside,lenses=false,shown=()=>true){
   const own=survey(body);prepare(body);finish(own);const meshes=[],box=new T.Box3
   for(const {p,ids} of pick(own,inside,lenses)){
    const g=p.bent,index=g.index?.array,n=g.attributes.position.count,count=index?index.length:n,map=new Map,faces=[],use=i=>{let k=map.get(i);if(k===undefined)map.set(i,k=map.size);return k}
@@ -243,7 +286,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    const own_=[...map.keys()],piece=new T.BufferGeometry
    for(const [name,a] of Object.entries(g.attributes)){const w=a.itemSize,to=new a.array.constructor(own_.length*w);own_.forEach((i,k)=>{for(let j=0;j<w;j++)to[k*w+j]=a.array[i*w+j]});piece.setAttribute(name,new T.BufferAttribute(to,w,a.normalized))}
    piece.setIndex(faces);piece.applyMatrix4(p.place);piece.computeBoundingBox();box.union(piece.boundingBox)
-   const mesh=new T.Mesh(piece,p.mesh.material);mesh.layers.mask=p.mesh.layers.mask;mesh.renderOrder=p.mesh.renderOrder;mesh.userData.noBatch=true;meshes.push(mesh)
+   if(shown(p.mesh)){const mesh=new T.Mesh(piece,p.mesh.material);mesh.layers.mask=p.mesh.layers.mask;mesh.renderOrder=p.mesh.renderOrder;mesh.userData.noBatch=true;meshes.push(mesh)}else piece.dispose()
    // What is left on the car shrinks to a point that nobody sees.
    const P=g.attributes.position,q=own_[0],at=[P.getX(q),P.getY(q),P.getZ(q)];for(const i of own_){P.setXYZ(i,...at);p.gone[i]=1}
    P.needsUpdate=true;for(const q of p.pieces)if(ids.has(q.id))q.gone=true
