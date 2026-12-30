@@ -42,7 +42,9 @@ export function lakeSnow({depth,plan,noise,seedNoise,roundDepth,W,H,X0,Z0}){
   const drift=noise(u*.14,v+2.7*(gust-.5),17)
   const lee=1-sat(sh/11)
   const cover=ease((field+.21*(drift-.5)-.45+.25*lee)/.17)
-  wild[k]=max(cover*(.055+.16*broad+.10*ease((drift-.44)/.28)),.26*lee*lee*(.5+broad))
+  // Nobody clears a way here, so the drifts are low enough to drive through.
+  // Deep snow only lies in the lee of the shore.
+  wild[k]=max(cover*(.03+.07*broad+.05*ease((drift-.44)/.28)),.24*lee*lee*(.5+broad))
  }
  // Close to where the plough has been every cell counts. It leaves a thin and
  // uneven layer, thinnest where everybody drives, and a bank along each side.
@@ -124,16 +126,17 @@ export function lakeSnow({depth,plan,noise,seedNoise,roundDepth,W,H,X0,Z0}){
 }
 
 // What there is to hold on to, on the scale of footing.js and once for every
-// metre. The ice is slippery all over. The course has been scraped, and where a
-// thin layer of snow has been driven into it the studs find a hold. It is worst
-// where it lies bare, as in every bend that the wheels have polished.
+// metre. The ice is slippery all over. Where the wind has packed a
+// thin layer of snow onto it the studs find a hold, and it is worst where it
+// lies bare.
 export function lakeFooting(plan,wave){
  const {W,H,shore,lane,packed}=plan,map=new Float32Array(W*H)
  for(let j=0,k=0;j<H;j++)for(let i=0;i<W;i++,k++){
   const x=site.x0+i,z=site.z0+j,rough=wave(x*.07,z*.07)+.5*wave(x*.23+9,z*.23)
   if(shore[k]<0){map[k]=lane[k*4+1]?.66*lane[k*4+1]/255:lane[k*4+2]?(.10+.12*rough)*lane[k*4+2]/255:0;continue}
-  let f=-.46+.34*rough
-  if(lane[k*4])f+=(-.20+.25*packed[k]+.08*rough-f)*lane[k*4]/255
+  // The wind has packed the snow hard in places, and there the studs hold.
+  let f=-.44+.32*rough+.30*packed[k]
+  if(lane[k*4+1]||lane[k*4+2])f=max(f,-.10+.08*rough)
   map[k]=max(-1,f)
  }
  return map

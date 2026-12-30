@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a1220">
-<meta name="description" content="Välj bland 20 bilar och sladda på en snöig parkering i Mantorp, på grusvägar i trollskogen norr om Ulrika eller på isen på Ämmern.">
+<meta name="description" content="Välj bland 20 bilar och sladda på en snöig parkering i Mantorp, på grusvägar i trollskogen norr om Ulrika eller på öppen is på Ämmern.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bre’ställ">
@@ -170,9 +170,8 @@
 <link rel="modulepreload" href="fleet.js?v=40">
 <link rel="preload" href="art/fleet.bin?v=40" as="fetch" crossorigin>
 <link rel="preload" href="art/wild.bin" as="fetch" crossorigin>
-<link rel="preload" as="image" href="art/dusk.jpg" crossorigin>
-<link rel="preload" as="image" href="art/snow_01_Diffuse.jpg" crossorigin>
-<link rel="preload" as="image" href="art/mantorp.png" crossorigin>
+<link rel="preload" as="image" href="art/dusk.webp" crossorigin>
+<link rel="preload" as="image" href="art/snow_01_Diffuse.webp" crossorigin>
 <link rel="preload" href="art/title.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Turbo;src:url(art/title.woff2);font-style:italic;font-weight:800;font-display:swap}
@@ -271,7 +270,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <button id="tyreQuick" title="Byt däck (V)" aria-haspopup="dialog" aria-controls="panel" aria-labelledby="tyreLabel tyreName">
 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="4"/><path d="m6 6 6 3 6-3M5 11l7 3 7-3M6 16l6 3 6-3"/></svg>
 <span id="tyreName">Däck</span></button></small>
-<div id="track" role="group" aria-label="Bana"><button data-bana="parkeringen"><span>Parkeringen</span></button><button data-bana="skogen"><span>Trollskogen</span></button><button data-bana="ammern"><span>Ämmern</span></button></div></header>
+<div id="track" class="places" role="group" aria-label="Välj bana"><button data-bana="parkeringen" style="--picture:url(art/bana-parkeringen.webp)"><span>Parkeringen</span></button><button data-bana="skogen" style="--picture:url(art/bana-skogen.webp)"><span>Trollskogen</span></button><button data-bana="ammern" style="--picture:url(art/bana-ammern.webp)"><span>Ämmern</span></button></div></header>
 <div id="select">
 <div id="card">
 <button id="carName" aria-live="polite" aria-haspopup="dialog" title="Välj bil (G)"><b id="model">Volvo 745 GLE</b></button>
@@ -300,6 +299,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <p id="padKeys">Styrkors för val · A välj · B tillbaka<br>RT gas · LT broms/back · A hand-/nödbroms · X kamera · Y helljus · LB/RB blinkers · B omstart · View bilval · Meny paus</p>
 <div id="carList" role="group" aria-label="Bilmodeller" hidden></div>
 <div id="conditions">
+<b>Bana</b><div class="places" id="trackList"><button data-bana="parkeringen" style="--picture:url(art/bana-parkeringen.webp)"><span>Parkeringen</span></button><button data-bana="skogen" style="--picture:url(art/bana-skogen.webp)"><span>Trollskogen</span></button><button data-bana="ammern" style="--picture:url(art/bana-ammern.webp)"><span>Ämmern</span></button></div>
 <b id="tyreLabel">Däck på den här banan</b>
 <div class="switch" id="tyreOptions" role="group" aria-labelledby="tyreLabel" aria-describedby="tyreHint">
 <button data-tyre="friction">Friktion</button><button data-tyre="studded">Dubbdäck</button><button data-tyre="ice">Isdäck</button>
@@ -324,7 +324,6 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 <b>Utmaningar</b><div class="switch" id="trialList"></div>
 <b>Märken</b><div class="switch"><button id="albumLink"></button></div>
 <div id="eggs"><b>Påskägg <span id="findCount"></span></b><ul id="finds"></ul></div>
-<b>Bana</b><div class="switch" id="trackList"><button data-bana="parkeringen">Parkeringen</button><button data-bana="skogen">Trollskogen</button><button data-bana="ammern">Ämmern</button></div>
 <b>Flytta bilen</b><div class="switch" id="zones"></div>
 <details id="driftTips">
 <summary>Spakar, handkontroll och körtips</summary>

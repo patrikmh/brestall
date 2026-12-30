@@ -1,5 +1,4 @@
-import {limit,isles,track,detours,gate} from './ammern.js'
-import {trials} from './laps.js'
+import {limit,isles,detours} from './ammern.js'
 
 // The lake from above in a corner of the picture, with the shore striped in
 // red and white like on the map it was traced from. The still parts are drawn
@@ -23,10 +22,7 @@ export function lakeMap({get}){
   const shore=()=>{p.beginPath();path(p,limit,true);for(const i of isles)path(p,i,true)}
   shore();p.fillStyle='#0c1c33b0';p.fill('evenodd')
   p.strokeStyle='#ffffffe0';p.lineWidth=1.5*k;p.stroke();p.setLineDash([2.6*k,3.6*k]);p.strokeStyle='#e0392f';p.stroke();p.setLineDash([])
-  for(const [name,d] of Object.entries(detours)){p.beginPath();path(p,d.line);p.strokeStyle=name==='link'?'#cfe2f4b0':'#ffbe50c8';p.lineWidth=1.9*k;p.stroke()}
-  p.beginPath();path(p,track,true);p.strokeStyle='#eaf4ff';p.lineWidth=2.7*k;p.stroke()
-  for(const g of trials[0].gates){const [u,v]=at(g.x,g.z);p.beginPath();p.arc(u,v,2.1*k,0,7);p.fillStyle='#2f7be0';p.fill()}
-  const [u,v]=at(gate.x,gate.z);p.fillStyle='#e0392f';p.fillRect(u-1.1*k,v-4.4*k,2.2*k,8.8*k)
+  for(const d of Object.values(detours)){p.beginPath();path(p,d.line);p.strokeStyle='#ffbe50c8';p.lineWidth=1.9*k;p.stroke()}
   return true
  }
  globalThis.addEventListener?.('resize',()=>{W=0;last=-1})

@@ -64,7 +64,7 @@ import {createMusic} from './music.js'
 import {createMenu,trimLabel} from './menu.js'
 import {DriveFeedback} from './haptics.js'
 import {survey,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,station,wreck as stranded,rise,upon} from './site.js'
-import {lakeFleet,lakeLines} from './lakeside.js'
+import {lakeFleet} from './lakeside.js'
 import {lakeMap} from './minimap.js'
 import {groundMesh} from './groundmesh.js'
 import {buildWorld} from './scenery.js'
@@ -88,7 +88,7 @@ import {createBreakables} from './breakables.js'
 import {createRuin,treeGives} from './ruin.js'
 import {createDrifts} from './drifts.js'
 import {createShards} from './shards.js'
-import {createDamage,keepMirrors,looseLenses} from './damage.js'
+import {createDamage,keepMirrors,looseLenses,looseTrim,bonnetOf} from './damage.js'
 import {free,watch} from './sightline.js'
 import {Driveline,opening} from './driveline.js'
 import {makeFlash} from './afterfire.js'
@@ -130,7 +130,7 @@ let halo=canvas(128,128,c=>{let a=c.createRadialGradient(64,64,0,64,64,64);for(l
 function glow(g,x,y,z,w,h,color,opacity){let a=new T.Sprite(new T.SpriteMaterial({map:halo,color,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));a.scale.set(w,h,1);a.position.set(x,y,z);g.add(a);return a}
 const loader=new T.TextureLoader(),pixels={}
 function surface(name,key){
-let t=loader.load('./art/'+name+'.jpg',a=>{
+let t=loader.load('./art/'+name+'.webp',a=>{
 if(!R.isWebGLRenderer&&key){
 let C=document.createElement('canvas');C.width=1024;C.height=key==='sky'?512:1024
 let ctx=C.getContext('2d');ctx.drawImage(a.image,0,0,C.width,C.height)
@@ -139,7 +139,7 @@ if(key==='sky')coldSky(pixels[key])}
 })
 t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=isTouch?4:key==='sky'?2:8;return t}
 let clouds=surface('dusk','sky'),snowMap=surface('snow_01_Diffuse','snow'),roadMap=surface('asphalt_02_Diffuse','road'),iceMap=surface('Ice003_1K-JPG_Color','ice')
-const firn=R.isWebGLRenderer?loader.load('./art/firn.png'):null
+const firn=R.isWebGLRenderer?loader.load('./art/firn.webp'):null
 if(firn){firn.wrapS=firn.wrapT=T.RepeatWrapping;firn.anisotropy=isTouch?2:4}
 const climate={day:{value:0},night:{value:0},storm:{value:0},horizon:{value:new V(.34,.45,.61)},raySun:{value:new V(-1,.03,-.39)},cloudCover:{value:.56}}
 const daylight=R.isWebGLRenderer?createDaylight({R,scene,climate,clouds,coarse:isTouch}):null
@@ -1260,7 +1260,7 @@ ground.userData.noBatch=true
 // Shade the sky only after opaque surfaces populate the depth buffer.
 sky.renderOrder=2
 function artwork(name){
- let a=loader.load('./art/'+name+'.png');a.colorSpace=T.SRGBColorSpace;a.anisotropy=4;return a}
+ let a=loader.load('./art/'+name+'.webp');a.colorSpace=T.SRGBColorSpace;a.anisotropy=4;return a}
 function letters(parent,word,w,h,d,x,y,z,face,bezel){
  let path=new T.ShapePath()
  for(let [op,...a] of outlines[word]){
@@ -1332,12 +1332,15 @@ if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
 let env=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+// It is black until it has been drawn. That it is there from the start saves
+// building every shader twice, once without reflections and once with them.
+if(R.isWebGLRenderer){scene.environment=env.texture;scene.environmentIntensity=.58}
 let probe=new T.CubeCamera(.15,270,env)
 probe.layers.enable(MIRROR)
 
 let captured=false,settled=false
 const photos={snow:snowMap,asphalt:roadMap,ice:iceMap,snowNormal:surface('snow_01_nor_gl'),iceNormal:surface('Ice003_1K-JPG_NormalGL')}
-const loaded=()=>[clouds,firn,...atDepot?[scene.userData.atlas]:[],...Object.values(photos)].every(t=>t.image)
+const loaded=()=>[clouds,firn,...Object.values(photos)].every(t=>t.image)
 // Measure the sky, aim the sun and take the picture that everything mirrors.
 // It is taken once more when the shadows of all the lamps are in place.
 function bake(){
@@ -1352,7 +1355,7 @@ function bake(){
  probe.update(R,scene);car.visible=true;scene.environment=env.texture;scene.environmentIntensity=.58
  around.whole(outside(),x,z)
 }
-scene.userData.bake=bake;scene.userData.refresh=()=>{captured=false;relight=true}}
+scene.userData.loaded=loaded;scene.userData.bake=bake;scene.userData.refresh=()=>{captured=false;relight=true}}
 // Everything solid that stands still throws a shadow on the snow.
 let relight=true,yard=null
 if(daylight){
@@ -1373,7 +1376,7 @@ const film=R.isWebGLRenderer?createFilm({R,coarse:isTouch,rig,climate}):null
 const snowOn=film&&{field:{value:pack.texture},relief:{value:terrain.texture}}
 const air=film&&createAir({R,coarse:isTouch,film,rig,light:lightField,ground:snowOn,drift:surfaces.drift}),foreground=film&&createAbove({R,cam,depth:air.depth,rig})
 if(film)windSheets(air,lightField,firn,pack.texture,isTouch)
-if(R.isWebGLRenderer&&terrain)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch,paint:atLake?lakeLines:null})
+if(R.isWebGLRenderer&&terrain&&!atLake)sprayedLines({scene,light:lightField,field:pack.texture,relief:terrain.texture,coarse:isTouch})
 const springs=world?[world.course].flat().map(springPoles):null,swayPoles=springs&&((dt,me)=>springs.reduce((n,sway)=>n+sway(dt,me),0))
 // Shadows under what moves on the snow: lumps, trolleys and the like.
 const blots=world?createBlots({scene,uniforms:shared,at:above,fixed:blotsFor(isTouch),shared:isTouch?36:96}):null
@@ -1620,7 +1623,9 @@ function show(on){
 // The other places, from the menu or from the settings.
 $('tag').textContent=tracks.find(t=>t.id===track).place
 document.body.classList.toggle('lake',atLake)
-for(const b of document.querySelectorAll('[data-bana]')){b.setAttribute('aria-pressed',b.dataset.bana===track);b.onclick=()=>{if(travel(b.dataset.bana)){motor?.pause();document.body.classList.add('leaving')}}}
+// Nothing to win here, so nothing is said about it either.
+if(!trials.length)for(const el of [$('contests'),$('trialList'),$('trialList')?.previousElementSibling])if(el)el.hidden=true
+for(const b of document.querySelectorAll('[data-bana]')){b.setAttribute('aria-pressed',b.dataset.bana===track);b.onclick=()=>{if(b.dataset.bana===track){if(!$('glass').hidden)garage.close();return}if(travel(b.dataset.bana)){motor?.pause();document.body.classList.add('leaving')}}}
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('view').onclick=()=>{garage?.cycleCamera();document.activeElement?.blur?.()}
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
@@ -1797,11 +1802,12 @@ const album=openAlbum({get:$,game:badges,onOpen(b){if($('glass').hidden)rest(b)}
 // Dents, see damage.js. The paint is cut most finely, the inside not at all.
 const damage=world?createDamage({fits(mesh){
  const m=mesh.material,k=Array.isArray(m)?'':m.customProgramCacheKey?.()??''
- if(/fleet/.test(k))return {cell:9}
+ // The parked cars are not cut any finer, but their parts come off as well.
+ if(/fleet/.test(k))return {cell:9,split:true}
  if(mesh.parent?.userData.turned)return null
  const optics=m.isShaderMaterial&&(m.uniforms?.kind||mesh.geometry.attributes.circuit)
  if(optics||/pressed-glass/.test(k))return {cell:.09,lens:true}
- return {cell:mesh.userData.cabin?9:/lacquer/.test(k)?.13:/trim/.test(k)?.26:/glazing/.test(k)?.24:mesh.geometry.attributes.position.count<400?.12:9}
+ return {painted:/lacquer/.test(k),cell:mesh.userData.cabin?9:/lacquer/.test(k)?.13:/trim/.test(k)?.26:/glazing/.test(k)?.24:mesh.geometry.attributes.position.count<400?.12:9}
 }}):null
 const measures={}
 // Lamps that are broken don't shine, and neither does what they lit.
@@ -1813,7 +1819,7 @@ function darken(){
 }
 // How much on the car has come loose, for what is heard of it: from 0 to 1.
 const battered=()=>min(1,.18*dented.size+.5*min(1,(min(1,fallen.front)+min(1,fallen.rear))))
-const fallen={front:0,rear:0},steam={left:0,due:0},dented=new Set
+const fallen={front:0,rear:0,lid:0},steam={left:0,due:0},dented=new Set
 const bumperAt=front=>{
  const f=forms[choice],wide=q=>q.x1-q.x0>1.5,there=q=>q.y1<.668&&(front?q.z1<.8-f.nose&&q.z0<.3-f.nose:q.z0>f.tail-.85&&q.z1>f.tail-.35),near=q=>q.y0>.16&&q.y1>.36&&there(q)
  // The beam goes all the way across. What starts above it is grille or badge.
@@ -1821,9 +1827,11 @@ const bumperAt=front=>{
  // Its lower lip and the opening in it go along. The tow bar stays.
  return q=>there(q)&&(wide(q)?near(q)||q.y0>low-.07:q.y0<top-.012&&(near(q)||front&&q.y0>low-.02&&q.z0<.1-f.nose))
 }
-function drop(inside,kind,mass,push){
- const off=damage.tear(body,inside,kind==='lamp');if(!off)return false
- const g=new T.Group,wide=body.scale.x,m=off.box.min,n=off.box.max,mid=[(m.x+n.x)/2*wide,(m.y+n.y)/2,(m.z+n.z)/2],half=[(n.x-m.x)/2*wide,(n.y-m.y)/2,(n.z-m.z)/2]
+// from: the car it falls off. Without one it is the one that is driven.
+function drop(inside,kind,mass,push,from=null){
+ const root=from?from.car.group:body,near=from?new Set(from.car.sets[0]):null
+ const off=damage.tear(root,inside,kind==='lamp',near?m=>near.has(m):undefined);if(!off)return false
+ const g=new T.Group,wide=root.scale.x,m=off.box.min,n=off.box.max,mid=[(m.x+n.x)/2*wide,(m.y+n.y)/2,(m.z+n.z)/2],half=[(n.x-m.x)/2*wide,(n.y-m.y)/2,(n.z-m.z)/2]
  // It still wears the finish of the car, which mirrors the small pictures of
  // the surroundings. On this layer it is left out of them, see nearby.js.
  for(const o of off.meshes){o.matrixAutoUpdate=false;o.frustumCulled=false;o.layers.set(1);g.add(o)}
@@ -1831,17 +1839,22 @@ function drop(inside,kind,mass,push){
  // A bumper has a bar across and an arm along each side.
  const end=mid[2]<0?-1:1,boxes=kind==='bumper'?[[mid[0],mid[1],mid[2]+end*(half[2]-.09),half[0],half[1],.09],[mid[0]-half[0]+.04,mid[1],mid[2],.04,half[1]*.7,half[2]],[mid[0]+half[0]-.04,mid[1],mid[2],.04,half[1]*.7,half[2]]]:[[...mid,...half.map(v=>max(.02,v))]]
  const spec={kind,mass,boxes,grip:.34,bounce:.2,hold:0},M=new T.Matrix4,q=new T.Quaternion,p=new V,one=new V(1,1,1)
- car.updateMatrixWorld(true);const at=new V,turn=new T.Quaternion;body.matrixWorld.decompose(at,turn,new V)
+ if(!from)car.updateMatrixWorld(true)
+ const at=new V,turn=new T.Quaternion;root.matrixWorld.decompose(at,turn,new V)
+ // A parked car is drawn the other way round.
+ if(root.userData.turned)turn.multiply(new T.Quaternion(0,1,0,0))
  const form=boxes.reduce((a,b)=>{const w=b[3]*b[4]*b[5];return [a[0]+b[0]*w,a[1]+b[1]*w,a[2]+b[2]*w,a[3]+w]},[0,0,0,0]),com=new V(form[0]/form[3],form[1]/form[3],form[2]/form[3])
  spec.draw=b=>{q.set(...b.q);M.compose(p.set(b.x,b.y,b.z),q,one).multiply(new T.Matrix4().makeTranslation(-com.x,-com.y,-com.z)).scale(new V(wide,1,1));g.matrix.copy(M);g.updateMatrixWorld(true)}
  spec.drop=()=>{scene.remove(g);for(const o of off.meshes)o.geometry.dispose()}
  // Include the spin of the car at the mounting point. Shed velocity
  // into the obstacle, retaining travel along it on a grazing blow.
- const w=com.clone().applyQuaternion(turn).add(at),c=cos(yaw),s=sin(yaw)
- const dx=vx+omega*(w.z-z),dz=vz-omega*(w.x-x)
+ const w=com.clone().applyQuaternion(turn).add(at),me=from??{x,z,yaw,vx,vz,omega},c=cos(me.yaw),s=sin(me.yaw)
+ const dx=me.vx+me.omega*(w.z-me.z),dz=me.vz-me.omega*(w.x-me.x)
  const nx=push.nu*c+push.nv*s,nz=-push.nu*s+push.nv*c
  const fly=.35+min(1.8,push.force*.07)-min(0,.82*(dx*nx+dz*nz))
- spec.draw(loose.adopt(spec,{x:w.x,y:w.y,z:w.z,q:turn.toArray(),vx:dx*.82+nx*fly,vy:.35+min(1.2,.045*push.force),vz:dz*.82+nz*fly,wx:(rnd()-.5)*2.4,wy:(rnd()-.5)*2.4,wz:(rnd()-.5)*3}));return true
+ // The bonnet goes up and off to one side, clear of the roof.
+ const toss=(rnd()<.5?-1:1)*(2.4+1.6*rnd())
+ spec.draw(loose.adopt(spec,{x:w.x,y:w.y,z:w.z,q:turn.toArray(),vx:dx*.82+nx*fly+(kind==='bonnet'?c*toss:0),vy:(kind==='bonnet'?3.6:.35)+min(1.2,.045*push.force),vz:dz*.82+nz*fly-(kind==='bonnet'?s*toss:0),wx:(rnd()-.5)*2.4,wy:(rnd()-.5)*2.4,wz:(rnd()-.5)*3}));return true
 }
 function comeLoose(h,d){
  const front=h.v<0,name=front?'front':'rear',before=fallen[name],side=Math.sign(h.u)||1
@@ -1856,12 +1869,52 @@ function comeLoose(h,d){
   const corners=new Set([...lenses].map(l=>l.side+2*Math.sign(l.z)))
   for(const k of corners)drop(q=>lenses.has(q.lamp)&&q.lamp.side+2*Math.sign(q.lamp.z)===k,'lamp',.48,h)
  }
+ for(const t of looseTrim(damage.survey(body).parts,{...h,u:h.u/body.scale.x},d,measures,min(isTouch?3:4,1+Math.floor(h.force/6))))if(drop(t.inside,'trim',t.mass,h))hear('plast',3+4*t.mass)
  if(d.part==='side')return
  const now=fallen[name]=before+d.deep*(front?1:1.5)
- if(now>.44&&before<9){if(drop(bumperAt(front),'bumper',9,h)){fallen[name]=99;hear('debris',7)}}
- else if(now>.17&&before<=.17){const a=.10+.35*d.deep;damage.hang(body,bumperAt(front),(X,Y,Z)=>{const far=max(0,X*side+.72);return [0,-far*a,(front?-1:1)*far*far*.022]})}
+ if(front)raise(h,d)
+ if(now>.36&&before<9){if(drop(bumperAt(front),'bumper',9,h)){fallen[name]=99;hear('debris',7)}}
+ else if(now>.12&&before<=.12){const a=.10+.35*d.deep;damage.hang(body,bumperAt(front),(X,Y,Z)=>{const far=max(0,X*side+.72);return [0,-far*a,(front?-1:1)*far*far*.022]})}
  if(front&&d.deep>.13)steam.left=max(steam.left,min(1,d.deep*3)*26)
 }
+// The lock of the bonnet gives way in a hard blow from the front. It springs up
+// on its hinges, and after some more the wind takes it.
+let engineBay=null
+function raise(h,d){
+ if(fallen.lid>9)return
+ const before=fallen.lid,now=fallen.lid=before+d.deep*(h.wide>.6?1:.8)
+ if(now<.15)return
+ const lid=bonnetOf(damage.survey(body).parts,measures);if(!lid)return
+ const {x0,x1,y1,z0,z1}=lid.lid
+ if(!engineBay){
+  // What is below it: a dark hole with an engine in it. The nose may be pushed
+  // in further later on, so all of it is measured from the hinges.
+  engineBay=new T.Group;const l=z1-z0,w=(x1-x0)*.84,top=min(y1-.17,.72),dirty=new T.MeshStandardMaterial({color:0x08090b,roughness:.97}),iron=new T.MeshStandardMaterial({color:0x202326,roughness:.8,metalness:.3}),red=new T.MeshStandardMaterial({color:choice<11?0x4a1210:0x15171a,roughness:.7})
+  const put=(m,x,y,z,a,b,c)=>{const o=box(engineBay,x,y,z*l,a,b,c*l,m);o.userData.noBatch=true;return o}
+  put(dirty,0,top-.2,-.5,w,.03,1)
+  for(const side of [-1,1])put(dirty,side*w*.5,top-.1,-.5,.03,.22,1)
+  put(dirty,0,top-.1,-.03,w,.22,.04)
+  if(models[choice]===2026)put(iron,0,top-.17,-.5,w*.7,.05,.7)
+  else{put(iron,0,top-.12,-.46,.36,.16,.44);put(red,0,top-.03,-.46,.21,.05,.4);put(dirty,w*.35,top-.11,-.22,.24,.15,.14);put(iron,-w*.33,top-.1,-.55,.18,.15,.2)}
+  put(iron,0,top-.12,-.95,w*.62,.17,.05)
+  engineBay.position.z=z1;body.add(engineBay)
+ }
+ engineBay.scale.z=max(.45,1-(crush.nose+.13)/(z1-z0))
+ if(now>.42){if(drop(lid.inside,'bonnet',17,h)){fallen.lid=99;hear('metal',9);hear('debris',6)}}
+ else if(before<.15){
+  const a=.34+min(.42,d.deep*1.1),c=cos(a),s=sin(a),hinge=y1-.02
+  damage.hang(body,lid.inside,(X,Y,Z)=>{const u=Z-z1,v=Y-hinge;return [0,(v*c-u*s)-v,(u*c+v*s)-u]});hear('metal',6)
+ }
+}
+// What a blow does to the way the car stands and rolls: it nods and leans on
+// its springs, and a wheel that has been hit no longer points straight ahead.
+const knock={p:0,r:0,vp:0,vr:0,pull:0,
+ hit(h){
+  const f=min(16,h.force);this.vp+=h.nv*f*.075;this.vr-=h.nu*f*.085
+  if(h.force>6&&h.made!=='snow'&&h.made!=='twigs'&&abs(h.u)>.35&&(h.v<-.7||h.v>1.2))this.pull=cl(this.pull+Math.sign(h.u)*min(.03,(h.force-6)*.0035)*(h.v<0?1:-.5),-.07,.07)
+ },
+ step(dt){for(const [a,b,k] of [['p','vp',95],['r','vr',80]]){this[b]+=(-this[a]*k-this[b]*8.5)*dt;this[a]=cl(this[a]+this[b]*dt,-.11,.11)}},
+ reset(){this.p=this.r=this.vp=this.vr=this.pull=0}}
 const coming=[]
 function strike(h){
  if(!damage)return
@@ -1910,7 +1963,20 @@ function wreck(p){
  // Also one that was hit where it stood has to be mended afterwards.
  p.moved=true
  const d=damage.dent(c.group,{u:dx*k-dz*s,v:dx*s+dz*k,nu:h.nx*k-h.nz*s,nv:h.nx*s+h.nz*k,wide:h.wide,low:.28,top:1.05,force:p.struck*.72},p.size,true)
+ if(d.deep>.02)shaken.push([p,{...h,u:dx*k-dz*s,v:dx*s+dz*k,nu:h.nx*k-h.nz*s,nv:h.nx*s+h.nz*k,low:.28,top:1.05,force:p.struck},d])
  if(d.deep>.03)for(let i=0;i<(isTouch?8:16);i++)shards.fling(i%3?'red':'lens',h.x+(rnd()-.5)*.8,.55+.3*rnd(),h.z+(rnd()-.5)*.8,(rnd()-.5)*4,1+2*rnd(),(rnd()-.5)*4)
+}
+// Once the dents of a parked car are done, what hung loose on it falls off.
+const shaken=[]
+function shakeOff(p,h,d){
+ const parts=damage.survey(p.car.group).parts,end=h.v<0?-1:1,tip=end<0?p.size.nose:p.size.tail
+ p.torn??={}
+ if(h.force>4.6&&abs(h.nv)>.5&&!p.torn[end]){
+  // Both halves of the bumper, with everything that is fixed to it.
+  const low=q=>q.y0>.15&&q.y1<.74&&q.z0*end>-9&&min(q.z0*end,q.z1*end)>tip-.62&&(q.z1-q.z0)<.42
+  if(drop(low,'bumper',8,h,p)){p.torn[end]=true;hear('debris',6,h.x,h.z)}
+ }
+ for(const t of looseTrim(parts,h,d,p.size,h.force>9?2:1))drop(t.inside,'trim',t.mass,h,p)
 }
 // A tree that is hit lets go of the snow on its branches, a load at a time.
 const loads=[]
@@ -1967,6 +2033,7 @@ function crashed(dt){
  if((rubbed-=dt)<0){const h=met.find(h=>h.along>2.4&&(h.made==='metal'||h.made==='pole'||h.made==='rail'));if(h){rubbed=.42+.2*rnd();hear('scrape',min(9,h.along*.6),h.x,h.z)}}
  for(const e of loose?.listen()??[])hear(e.kind,e.force,e.x,e.z)
  met.sort((a,b)=>b.force-a.force)
+ if(met[0]?.force>1.5)knock.hit(met[0])
  if(met[0]?.force>1){rig.jolt(met[0].force,cl(-met[0].nu+(rnd()-.5)*.4,-1,1));peek.seen(met[0])}
  for(const h of met.slice(0,2))if(h.force>1.5&&(!h.broke||h.kind==='tree'))strike(h)
  if(ruin){
@@ -2045,7 +2112,7 @@ function stand(dt=0){
  car.rotation.order='YXZ';car.position.set(x,lift,z);car.rotation.set(climb,yaw,bank)
 }
 const clock120=drivingClock()
-function reset(){clock120.reset();met.length=coming.length=0;crash?.reset();ruin?.reset();if(drifts){drifts.reset();terrain.heal();edge=0}crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=steam.left=0;dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;stand();body.rotation.set(0,0,0)}
+function reset(){clock120.reset();met.length=coming.length=shaken.length=0;crash?.reset();ruin?.reset();if(drifts){drifts.reset();terrain.heal();edge=0}crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.torn=null;p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=fallen.lid=steam.left=0;knock.reset();if(engineBay){engineBay.removeFromParent();for(const o of engineBay.children)o.material.dispose();engineBay=null}dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;stand();body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0;soot.reset();reek=sooty=0;stains?.clear()}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
@@ -2071,7 +2138,7 @@ const sleds=fleet?.sleds?.(obstacles.slice(standing))??[]
 // The camera looks out for the shelters as long as they stand, and for what is
 // left of them afterwards.
 if(loose){watch(obstacles.filter(o=>o[4]==='shelter'));rig.ground=(x,z)=>max(above(x,z),loose.lid(x,z))-lift}
-const crash=createCrash({nearby,loose,parked:sleds,ground:(a,b)=>upon(above,a,b,.7)}),forms=models.map((m,i)=>formOf(m,winterModels[m]||classicSpecs[m]||nineties[m]||variants[m],chassisSet[i])),mover={},met=[]
+const crash=createCrash({nearby,loose,parked:sleds,ground:(a,b)=>upon(above,a,b,.7),ice:(a,b)=>cl(-footing.at(a,b)*1.6,0,1)}),forms=models.map((m,i)=>formOf(m,winterModels[m]||classicSpecs[m]||nineties[m]||variants[m],chassisSet[i])),mover={},met=[]
 // How much shorter the car is after its crashes, and the size that is left.
 const crush={nose:0,rear:0};let hull=forms[0]
 // What the badges see: everything that still stands, where it stands now.
@@ -2085,7 +2152,7 @@ const gas=pedal>.01,stop=pressure>.01,hand=handbrake()
 // Standard axes are positive right. Our steering rack is positive left.
 const stick=controls?.steer||0
 const digital=Number(!!(keys.KeyA||keys.ArrowLeft))-Number(!!(keys.KeyD||keys.ArrowRight))
-const input=cl(axis+sticks.steer-stick+digital,-1,1)
+const input=cl(axis+sticks.steer-stick+digital+knock.pull*min(1,speed/8),-1,1)
 beam=approach(beam,high?1:0,26,dt)
 let fx=-sin(yaw),fz=-cos(yaw),rx=-fz,rz=fx,u=vx*fx+vz*fz,l=vx*rx+vz*rz
 // Preserve each control's return rate when the driver lets go.
@@ -2136,7 +2203,7 @@ for(const h of struck){
  impact=max(impact,h.kind==='shelter'?h.force:h.speed);met.push(h)}
 rpm=chassis.rpm;gear=chassis.gear;roll=chassis.roll;pitch=chassis.pitch
 chassis.omega=omega
-followSnow(dt);body.rotation.set(pitch+snowPitch,0,roll+snowRoll);stand(dt)
+followSnow(dt);knock.step(dt);body.rotation.set(pitch+snowPitch+knock.p,0,roll+snowRoll+knock.r);stand(dt)
 for(let j=0;j<4;j++){
  const w=wheels[j],t=chassis.contacts[j]
  w.pivot.rotation.y=t.angle
@@ -2530,9 +2597,23 @@ const updateWorld=prepareWorld(scene,cars.filter(Boolean),sky,headlight.target,!
 const exhaustFlash=makeFlash(scene,glow,film&&mist.spawn)
 const noDisplayCars=[]
 let cold=!!film
+// Build every shader before the first picture. The driver can work on many of
+// them at once as long as nobody asks for one, and the page stays awake.
+let warming=0
+function warm(){
+ if(warming===2)return true
+ if(warming||!scene.userData.loaded())return false
+ warming=1;updateWorld(car);film.resize()
+ R.setRenderTarget(film.movie)
+ const jobs=[R.compileAsync(scene,cam),wheelMarks.prepare(),air.prepare(cam),foreground.prepare()]
+ R.setRenderTarget(null)
+ Promise.race([Promise.all(jobs),new Promise(go=>setTimeout(go,20000))]).catch(()=>{}).then(()=>{warming=2})
+ return false
+}
 function drawFrame(dt){
  rig.update(cam,dt,playing&&!overlay,x,z,yaw,speed,time,beam,[0,.09,.63,1.24][mode])
  if(!film)return R.render(scene,cam)
+ if(stage.loading&&!warm())return
  // Keep full scale at a stable 30 Hz. Recover one step at a time after a
  // sustained period of headroom, with a long dead band to avoid oscillation.
  // The frames behind the curtain say nothing about how fast the device is.
@@ -2551,7 +2632,7 @@ function drawFrame(dt){
  shade.update(cars[choice],playing?noDisplayCars:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
- stage.loading?yard.step(8):yard.step()
+ stage.loading?yard.step(isTouch?2:8):yard.step()
  scene.userData.bake()
  around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
  reflect()
@@ -2559,9 +2640,7 @@ function drawFrame(dt){
  world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
  land.prepare(cam);verge?.prepare(cam)
  film.resize()
- // Build every shader while the menu shows. The first push on the throttle
- // must not wait for the one that draws the snow.
- if(cold&&scene.environment){cold=false;wheelMarks.prepare();R.setRenderTarget(film.movie);R.compile(scene,cam);air.prepare(cam);foreground.prepare()}
+ cold=false
  R.setRenderTarget(film.movie);R.render(scene,cam);R.setRenderTarget(null)
  verge?.finish();land.finish()
  scene.matrixWorldAutoUpdate=true
@@ -2620,18 +2699,31 @@ if(testing){skyChange(18,3);high=true;beam=1}
 stage=createStage({
  cam,film,scene,coarse:isTouch,get:$,beat:()=>music?.time()??null,wake:()=>music?.wake(),uniforms:shared,textures:surfaces,halo,quick:testing||moved,show,
  still:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
- panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},ready:()=>film?yard.ready&&!cold:true
+ panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},// The lamps finish their shadows behind the title. Waiting for all of them
+ // kept phones behind the curtain on the car park, which has the most.
+ ready:()=>film?!cold:true
 })
 if(stage.leads){playing=true;aboard(true);$('menu').hidden=true}
 let last=performance.now(),time=0
+// One bad picture must not stop all the ones after it. Say so if they all are.
+let failures=0
+function tick(now){
+ try{const wait=frame(now);failures=0;return wait}
+ catch(e){
+  console.error(e);last=now
+  if(++failures===20)globalThis.curtain?.fail(e?.message)
+  if(failures<400)requestAnimationFrame(tick)
+ }
+}
+R.domElement.addEventListener?.('webglcontextlost',e=>{e.preventDefault();globalThis.curtain?.fail('Telefonens grafikminne tog slut')})
 function frame(now){
 if(demo){
  const done=demo.finished
  demo.update(now)
- if(demo.idle){last=now;requestAnimationFrame(frame);return}
+ if(demo.idle){last=now;requestAnimationFrame(tick);return}
  if(demo.finished){
   if(!done)motor?.pause()
-  requestAnimationFrame(frame);return
+  requestAnimationFrame(tick);return
  }
 }
 meter.update(now)
@@ -2645,7 +2737,7 @@ if(playing&&!overlay){if(!demo){
 }
 trail();
 updateMotor(false,now)
-if(damage&&!damage.work(isTouch?2.5:4))while(coming.length)comeLoose(...coming.shift())
+if(damage&&!damage.work(isTouch?2.5:4)){while(coming.length)comeLoose(...coming.shift());if(shaken.length)shakeOff(...shaken.shift())}
 // A little every picture, so that the first crash doesn't have to wait.
 if(damage?.prepare(body,dt<.02?4:2)&&speed>1){
  // The parked cars close by are cut ahead of time as well, one after the other.
@@ -2700,9 +2792,9 @@ blizzard(dt)
 if(film&&!overlay)roofWake(updatePatina(body,dt,mode,speed,playing,x,z))
 plume(dt)
 const pendingFrame=drawFrame(dt)
-if(pendingFrame)return pendingFrame.then(()=>{requestAnimationFrame(frame)})
-requestAnimationFrame(frame)}
-requestAnimationFrame(frame)
+if(pendingFrame)return pendingFrame.then(()=>{requestAnimationFrame(tick)})
+requestAnimationFrame(tick)}
+requestAnimationFrame(tick)
 function renderer(){
 // The scene already has a multisampled colour and depth target. Only a
 // full-screen post pass goes to the canvas. No second MSAA resolve there.

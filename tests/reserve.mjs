@@ -5,8 +5,6 @@ import * as T from '../dist/three.module.js'
 process.env.BANA='skogen'
 const {reserveScenery}=await import('../dist/reserve.js')
 const {reserveLake}=await import('../dist/lakereserve.js')
-const {lakeBends}=await import('../dist/lakeside.js')
-const {checkpoints}=await import('../dist/laps.js')
 const lake=await import('../dist/ammern.js')
 const {survey,woods,zones,lines}=await import('../dist/site.js')
 const {trailShelter,bendMarkers}=await import('../dist/surroundings.js')
@@ -110,24 +108,10 @@ function build(render,plan,trees){
  console.log('PASS forest fallback',bends.length,'bends,',count,'meshes,',triangles,'triangles,',pixels,'shared texture pixels')
 }
 {
- const plan=lake.survey(),bends=lakeBends(plan)
- const {labels,prints,visible,count,triangles,pixels}=build(reserveLake,plan,lake.woods(plan))
- assert.ok(labels.has('KORV & KAFFE'))
- const [x,z]=lake.grid,origin=new T.Vector3(x,1.3,z)
- const banners=prints.filter(o=>o.material.map.words.includes('ÄMMERN RUNT'))
- assert.equal(banners.length,2)
- assert.ok(banners.some(o=>visible(origin,o)),'Start banner is obscured from the grid')
- assert.ok(banners.every(o=>o.geometry.parameters.widthSegments>=4),'Split the banner for a close pass')
- const posts=prints.filter(o=>o.material.map.words.some(word=>/^\d+$/.test(word)))
- assert.equal(posts.length,checkpoints.length*4)
- assert.ok(bends.length>0)
- const faces=new Set()
- for(const [x,z,yaw] of bends){
-  const sign=prints.find(o=>o.parent.position.x===x&&o.parent.position.z===z)
-  assert.ok(sign&&sign.parent.rotation.y===yaw)
-  faces.add(sign.material.map)
- }
- assert.equal(faces.size,2,'One arrow picture per direction')
+ const plan=lake.survey()
+ const {labels,prints,count,triangles,pixels}=build(reserveLake,plan,lake.woods(plan))
+ assert.equal(labels.size,0,'No signs on the lake')
+ assert.ok(prints.every(o=>!o.material.map.words.some(w=>/[a-zåäö]{3}/i.test(w))),'No lettering on the lake')
  assert.ok(triangles<27000&&count<2150&&pixels<950000,'Lake CPU scenery budget')
- console.log('PASS lake fallback',bends.length,'bends,',count,'meshes,',triangles,'triangles,',pixels,'shared texture pixels')
+ console.log('PASS lake fallback',count,'meshes,',triangles,'triangles,',pixels,'shared texture pixels')
 }

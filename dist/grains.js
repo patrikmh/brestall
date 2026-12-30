@@ -54,7 +54,7 @@ export function createAbove({R,cam,depth,rig}){
   const auto=R.autoClear;R.autoClear=false;R.setRenderTarget(null);R.render(scene,cam);R.autoClear=auto
  }
  // Everything is built while the menu shows.
- const prepare=()=>{R.setRenderTarget(null);R.compile(scene,cam)}
+ const prepare=()=>{R.setRenderTarget(null);return R.compileAsync(scene,cam)}
  return {scene,uniforms,render,prepare}
 }
 

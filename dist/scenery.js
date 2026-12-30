@@ -34,7 +34,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  const sale=!atDepot?[]:[[47.0,-73.5,1.7,0],[47.7,-73.2,1.45,0],[48.45,-73.45,1.9,0],[49.1,-73.05,1.35,0],[51.6,-73.3,1.75,0],[52.3,-73.1,1.5,0]].map(t=>[...t,false,.2])
  const woods=forest({R,scene,uniforms,trees:[...trees,...sale],at,coarse})
  if(atDepot)machinery()
- if(!skogen)flags()
+ if(atDepot)flags()
  // Poles and wires that follow the big road.
  function power(kit){
   const xs=poles.map(p=>p[0]),z=poles[0][1]

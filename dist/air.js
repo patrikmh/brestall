@@ -100,6 +100,6 @@ export function createAir({R,coarse,film,rig,light,ground,drift}){
   pass(R,shafts,target,true,true)
   const auto=R.autoClear;R.autoClear=false;R.render(scene,cam);R.setRenderTarget(null);R.autoClear=auto
  }
- function prepare(cam){R.setRenderTarget(target);R.compile(scene,cam)}
+ function prepare(cam){R.setRenderTarget(target);return R.compileAsync(scene,cam)}
  return {scene,depth,threads,subject:rig.U.subject,target,render,prepare}
 }

@@ -32,7 +32,8 @@ export function crumpled(form,nose,rear){const n=form.nose-nose,t=form.tail-rear
 // it is turned.
 // loose: see breakables.js. parked: cars that can be pushed, as boxes with a
 // mass. ground: how high up the car stands.
-export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}){
+// ice: how slippery it is at a place, from 0 on snow to 1 on bare ice.
+export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0,ice=()=>0}={}){
  const hits=[],me={},still={x:0,z:0,w:0,l:0,yaw:0}
  for(const p of parked)Object.assign(p,{home:[p.x,p.z,p.yaw],vx:0,vz:0,omega:0,turn:p.turn??1.7,moving:false,struck:0})
  const lay=o=>{still.x=o[0];still.z=o[1];still.w=o[2];still.l=o[3];still.yaw=o[5]??0}
@@ -136,7 +137,9 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0}={}
   for(const p of parked){
    if(!p.moving)continue
    any=true
-   const v=hypot(p.vx,p.vz),k=v>1e-4?max(0,1-3.1*dt/v):0,w=abs(p.omega),q=w>1e-4?max(0,1-2.4*dt/w):0
+   // Locked wheels. On bare ice there is little to stop them, and a car that
+   // still turns while it slides keeps doing so.
+   const slick=1-.72*ice(p.x,p.z),v=hypot(p.vx,p.vz),k=v>1e-4?max(0,1-3.1*slick*dt/v):0,w=abs(p.omega),q=w>1e-4?max(0,1-2.4*slick*dt/w):0
    p.vx*=k;p.vz*=k;p.omega*=q;p.x+=p.vx*dt;p.z+=p.vz*dt;p.yaw+=p.omega*dt
    for(const o of nearby(p.x,p.z)){
     if(o.off)continue

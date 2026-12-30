@@ -1,10 +1,9 @@
 import * as T from './three.module.js'
 import {paint,paints as P,lettering} from './yardkit.js'
-import {skogen,atLake} from './bana.js'
+import {skogen,atLake,atDepot} from './bana.js'
 import {makeMedallion} from './badges.js'
 import {cityGross} from './retail.js'
 import {sibylla,meal,freight,trolleySign,pennants} from './delivery.js'
-import {lakePennants} from './lakeside.js'
 import {masts,streetLamps,shelters,planters,hedges,flagpoles,trucks,halls,upon} from './site.js'
 
 // What stands on the car park: lamps, trolley shelters, planters, flags,
@@ -15,7 +14,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  // On the lake a chequered plate takes the place of the parking sign.
  const parking=atLake?(c,w,h)=>{c.fillStyle='#f4f5f3';c.fillRect(0,0,w,h);c.fillStyle='#14171d';const q=w/6;for(let j=0;j<h/q;j++)for(let i=j%2;i<6;i+=2)c.fillRect(i*q,j*q,q,q)}:(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1a63ad');g.addColorStop(1,'#0d3f85');c.fillStyle='#eef2f2';c.fillRect(0,0,w,h);c.fillStyle=g;c.fillRect(9,9,w-18,h-18);c.font='900 268px Arial';c.fillStyle='#fbfdff';c.textAlign='center';c.fillText('P',w/2+3,h/2+96)}
  // ── High masts with four floodlights ──
- if(!skogen)masts.forEach(([x,z],i)=>kit.at(x,0,z).pliant({id:'mast'},m=>{
+ if(atDepot)masts.forEach(([x,z],i)=>kit.at(x,0,z).pliant({id:'mast'},m=>{
   const f=m.at(0,0,0).fine()
   m.cyl(0,.24,0,.46,.62,P.concrete,{r2:.4,n:18});m.cyl(0,.585,0,.25,.045,P.zinc,{n:16});m.cyl(0,8.2,0,.135,15.2,P.zinc,{r2:.07,n:12,caps:0})
   for(let b=0;b<8;b++){const a=b*PI/4;f.cyl(.205*sin(a),.63,.205*cos(a),.017,.1,P.zinc,{n:6});f.cyl(.205*sin(a),.62,.205*cos(a),.03,.028,P.zinc,{n:6})}
@@ -397,7 +396,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
   p.bar([.042,1.3,.03],[.03,10.5,.02],.0045,P.white,4);p.box(.05,1.35,.03,.03,.17,.03,P.zinc);p.bar([0,10.28,0],[1.52,10.28,0],.015,P.zinc,6);p.cyl(0,6.15,0,.075,.05,P.zinc,{n:10})
  })
  kit.flagPosts=kit.repeat(pole,flagpoles.map(([x,z])=>[x,at(x,z)*.2,z,-.5]))
- const sheetArt=(atLake?lakePennants:pennants).map(draw=>kit.ink(192,512,draw))
+ const sheetArt=pennants.map(draw=>kit.ink(192,512,draw))
  const cloth=new T.InstancedBufferGeometry,plane=new T.PlaneGeometry(1.46,3.7,coarse?8:14,coarse?12:26)
  cloth.index=plane.index;cloth.setAttribute('position',plane.attributes.position);cloth.setAttribute('uv',plane.attributes.uv);cloth.instanceCount=flagpoles.length
  cloth.setAttribute('spot',new T.InstancedBufferAttribute(new Float32Array(flagpoles.flatMap(([x,z],i)=>[x,at(x,z)*.2,z,i*1.7])),4))

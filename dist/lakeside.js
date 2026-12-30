@@ -2,14 +2,13 @@ import * as T from './three.module.js'
 import {paint,paints as P,lettering} from './yardkit.js'
 import {guardRail,clods,clodTones,gabledHall} from './roadside.js'
 import {rise,upon} from './site.js'
-import {track,lapLength,spot,startAt,gate,angler,detours,lines,heaps,halls,fronts,camp,torches,tents,signs,jetties,barriers,guards} from './ammern.js'
-import {trials} from './laps.js'
+import {angler,lines,heaps,halls,fronts,camp,tents,jetties,guards} from './ammern.js'
 
 // What stands on Ämmern and along its shores. The grill, the masts, the street
 // lamps, the flags and the parked cars are the same as at the depot and are
 // put up by props.js and fleet.js, and the boulders, jetties, fences and bales
-// by outskirts.js. Here is the course itself, with sticks, spruces, gate and
-// boards, and then the villages, the church and the big road.
+// by outskirts.js. Here are the villages, the church, the big road and those
+// who are out on the ice. Nothing here tells anybody where to drive.
 const {sin,cos,PI,min,abs,hypot,floor,atan2}=Math
 
 // Keep the ochre houses and the shuttered cottages on the same shoreline
@@ -31,356 +30,16 @@ export const lakeFleet=[
  {at:[187.4,75.6,2.3],model:'estate',name:'FALKA|2.5 T',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.9,snow:.9,cover:'deep'},
  {at:[-291.4,-109.4,.7],model:'saloon',name:'VIKA|1.8 GLi',colour:0x561a20,metallic:.5,number:'KDL 516',dirt:.95,frost:.4,snow:.6,cover:'swept'}]
 
-// The flags along the start: the name of the lake and the words that people who
-// drive on ice have on everything they own.
-export const lakePennants=[['#17467f','#2559a0','#ffd02c','ÄMMERN'],['#d9a528','#efbf3e','#123478','ISBANAN']].map(([a,b,ink,word])=>(c,w,h)=>{
- const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,0,w,h)
- // The flags have a pair of ice crystals and a sewn edge.
- for(const y of [55,h-55]){
-  c.save();c.translate(w/2,y);c.strokeStyle=ink;c.lineWidth=5
-  c.beginPath()
-  for(let i=0;i<6;i++){
-   c.rotate(PI/3);c.moveTo(0,0);c.lineTo(0,37)
-   for(const a of [-1,1]){c.moveTo(0,18);c.lineTo(a*12,29)}
-  }
-  c.stroke();c.restore()
- }
- for(let y=5;y<h;y+=12)for(const x of [20,w-22]){c.fillStyle=ink;c.fillRect(x,y,2,6)}
- c.fillStyle=ink;c.fillRect(8,0,7,h);c.fillRect(w-15,0,7,h);c.translate(w/2,h/2);c.rotate(-PI/2);c.textAlign='center';c.font='900 92px Arial';c.fillText(word,0,33,h-210)
-})
-
-// Spray the start and the checkpoints on the snow in the flags' colours.
-export function lakeLines(line,between){
- const across=(p,a,b,ahead=0)=>between([p.x+p.u*ahead-p.v*a,p.z+p.v*ahead+p.u*a],[p.x+p.u*ahead-p.v*b,p.z+p.v*ahead+p.u*b])
- for(let row=0;row<3;row++)for(let a=-6.4+row%2*.8;a<6.3;a+=1.6)line(across(gate,a,min(6.4,a+.8),row*.8),.78,'red')
- // The short blue lines bracket the start position. Paired arrows just
- // inside the plough line lead towards the clock, even in a whiteout.
- const on=(d,r)=>{const p=spot(startAt+d);return [p.x-p.v*r,p.z+p.u*r]}
- for(const side of [-1,1]){
-  for(const end of [-1,1]){
-   const d=-17+end*3
-   line(between(on(d,side*1.65),on(d,side*.65)),.16,'blue')
-   line(between(on(d,side*1.65),on(d-end*1.3,side*1.65)),.16,'blue')
-  }
-  for(const d of [-11,-7,-3,6,10,14])for(const offset of [-.8,.8])
-   line(between(on(d-1.6,side*4.8+offset),on(d,side*4.8)),.23,'blue')
- }
- for(const [i,t] of trials.entries())for(const g of t.gates)line(across(g,-g.half+5.4,g.half-5.4),.22,i?'orange':'blue')
-}
-
-// Keep the gate graphics and the course directions identical in both renderers.
-export const lakeBanner=(c,W,H)=>{
- const blue=c.createLinearGradient(0,0,0,H)
- blue.addColorStop(0,'#1c5eaa');blue.addColorStop(.60,'#0e3972');blue.addColorStop(1,'#0a1c39')
- c.fillStyle=blue;c.fillRect(0,0,W,H)
- // Blue spruce silhouettes below the lettering, with the far bank above
- // the near one. The two sides of the actual cloth share this atlas patch.
- for(let pass=0;pass<2;pass++){
-  c.fillStyle=pass?'#0c2850':'#204c84'
-  c.beginPath();c.moveTo(0,H)
-  for(let i=0;i<130;i++){
-   const x=W*i/129,y=H*(.59+.14*pass+.09*sin(i*.158+pass)+.08*cos(i*.29))
-   const h=H*(.055+.16*abs(sin(i*7.26+pass)))
-   c.lineTo(x-H*.064,y);c.lineTo(x,y-h);c.lineTo(x+H*.064,y)
-  }
-  c.lineTo(W,H);c.fill()
- }
- c.fillStyle='#ffcb2e';c.fillRect(0,0,W,H*.055);c.fillRect(0,H*.945,W,H*.055)
- for(const side of [-1,1]){
-  c.save();c.translate(side<0?W:0,0);c.scale(side,1)
-  c.fillStyle='#f9fbff'
-  for(let i=0;i<6;i++)for(let j=0;j<4;j++)if((i+j)%2){
-   const u=H*.22;c.fillRect(i*u,H*.06+j*u,u,u)
-  }
-  for(let j=0;j<3;j++){
-   c.fillStyle=['#4275a6','#699bc6','#ffce32'][j];c.beginPath()
-   for(const [x,y] of [[0,.1],[.22,.1],[.53,.5],[.22,.9],[0,.9],[.31,.5]])c.lineTo((1.57+j*.36+x)*H,y*H)
-   c.fill()
-  }
-  c.restore()
- }
- c.textAlign='center';c.font='italic 900 '+H*.64+'px Arial'
- c.fillStyle='#061d43';c.fillText('ÄMMERN RUNT',W/2+3,H*.71,W*.54)
- c.fillStyle='#f9fcff';c.fillText('ÄMMERN RUNT',W/2,H*.68,W*.54)
- c.fillStyle='#ffcb2e';c.font='900 '+H*.20+'px Arial';c.fillText('START  /  MÅL',W/2,H*.895)
- for(const s of [-1,1])c.fillRect(W/2+s*H*1.66-H*.68,H*.81,H*1.36,H*.032)
- // Light and dark folds radiate from the top ties. Stitch the hem and
- // shade the metal edges of the eyelets once, when the atlas is made.
- const folds=c.createLinearGradient(0,0,W,H*.86)
- for(let i=0;i<=36;i++)folds.addColorStop(i/36,i%2?'rgba(0,12,43,.12)':'rgba(197,235,255,.07)')
- c.fillStyle=folds;c.fillRect(0,0,W,H)
- const ties=18
- for(const edge of [H*.03,H*.97]){
-  for(let i=0;i<=ties;i++){
-   const x=H*.07+i*(W-H*.14)/ties
-   for(const [r,tone] of [[.031,'#97731d'],[.026,'#f3f5ef'],[.016,'#111f35']]){
-    c.beginPath();c.arc(x,edge,r*H,0,2*PI);c.fillStyle=tone;c.fill()
-   }
-  }
- }
-}
-
-export const lakeSleeve=(c,W,H)=>{
- c.fillStyle='#102947';c.fillRect(0,0,W,H)
- for(let j=0;j<3;j++){
-  c.fillStyle=j===1?'#fff':'#ffce38';c.beginPath()
-  for(const [a,b] of [[0,0],[.5,.1],[1,0],[1,.17],[.5,.27],[0,.17]])c.lineTo(a*W,(.075+j*.29+b)*H)
-  c.fill()
- }
-}
-
-export const lakeArrows=way=>(c,W,H)=>{
- const gold=c.createLinearGradient(0,0,0,H),blue=c.createLinearGradient(0,0,0,H)
- gold.addColorStop(0,'#fff291');gold.addColorStop(.32,'#ffcb32');gold.addColorStop(1,'#ef981e')
- blue.addColorStop(0,'#325078');blue.addColorStop(.2,'#192a43');blue.addColorStop(1,'#0b1528')
- c.fillStyle=gold;c.fillRect(0,0,W,H)
- c.fillStyle=blue;c.fillRect(4,4,W-8,H-8)
- for(let i=0;i<3;i++){
-  const x=W*(.19+.31*i),q=way*H
-  c.fillStyle=gold;c.beginPath()
-  for(const [u,v] of [[-.35,.10],[.02,.10],[.35,.50],[.02,.90],[-.35,.90],[-.02,.50]])c.lineTo(x+u*q,v*H)
-  c.fill()
- }
- c.fillStyle='#bcc4c9'
- for(const x of [10,W-10])for(const y of [10,H-10]){c.beginPath();c.arc(x,y,2,0,PI*2);c.fill()}
-}
-
-// Direction and wording must match even when only the CPU is drawing.
-export const lakeBranch=(word,way)=>(c,W,H)=>{
- c.fillStyle='#15181c';c.fillRect(0,0,W,H)
- c.fillStyle='#ffc23c';const q=H*.05;c.fillRect(q,q,W-q*2,H-q*2);c.fillStyle='#15181c'
- c.font='italic 900 '+H*.62+'px Arial';c.textAlign=way<0?'right':way>0?'left':'center'
- const m=H*.95;c.fillText(word,way<0?W-H*.24:way>0?H*.24:W/2,H*.72,W-(way?m+H*.3:H*.4))
- if(way){
-  c.save();c.translate(way<0?H*.6:W-H*.6,H/2);c.scale(way*H/100,H/100)
-  c.beginPath();for(const [x,y] of [[-34,-10],[2,-10],[2,-30],[36,0],[2,30],[2,10],[-34,10]])c.lineTo(x,y)
-  c.closePath();c.fill();c.restore()
- }
-}
-
-export function lakeBends(plan){
- const rows=[]
- for(let s=0;s<lapLength;s+=6.5){
-  const a=spot(s-5),p=spot(s),b=spot(s+5),turn=a.u*b.v-a.v*b.u
-  if(abs(turn)<.28)continue
-  // Put the board on the outside of the bend, facing the approach.
-  const way=turn>0?1:-1,o=-way*(p.wide/2+2.5),x=p.x-p.v*o,z=p.z+p.u*o
-  if(plan.paved(x,z)<1.6||plan.ice(x,z)<.6)continue
-  // Aim down the actual approach. A tangent at the apex would present
-  // the board almost edge-on to a driver entering a hairpin.
-  const approach=spot(s-20)
-  rows.push([x,z,atan2(approach.x-x,approach.z-z),way])
- }
- return rows
-}
-
 export function lakeside({kit,rooms,coarse,at,plan}){
  let k=31873;const rand=()=>((k=(k*9301+49297)%233280)/233280)
  const low=(x,z,share=.35)=>upon(at,x,z,share),pick=list=>list[floor(rand()*list.length)]
- const springy=[],ball=r=>new T.SphereGeometry(r,coarse?7:11,coarse?5:8)
+ const ball=r=>new T.SphereGeometry(r,coarse?7:11,coarse?5:8)
  const wood=paint(0x6d5138,.8,0,'wood'),plank=paint(0x8b7355,.82,0,'wood'),falu=paint(0x7c1f18,.85,0,'wood'),trim=paint(0xe9e6dc,.6),grey=paint(0x9aa2a6,.5,.3,'cladding')
  const tile=paint(0x8c3b26,.8,0,'tiles'),slate=paint(0x30343a,.7,0,'tiles'),lime=paint(0xe6e2d6,.86,0,'render'),stone=paint(0x6f6e6c,.92,0,'concrete'),dark=paint(0x3a4249,.45,.3)
 
- // ── The staked course ──
- // Orange sticks with bands that shine in the headlamps, every third place a
- // small spruce, the way winter roads across a lake have always been marked.
- const n=coarse?5:7,orange=paint(0xeb4611,.5,0,'paint',{night:.18})
- const stick=kit.prototype(p=>{
-  p.cyl(0,.77,0,.039,1.76,orange,{n,caps:1,r2:.033})
-  p.cyl(0,1.47,0,.038,.23,P.reflex,{n,caps:0})
-  p.cyl(0,1.16,0,.038,.09,P.reflex,{n,caps:0})
- })
- // Tiers of boughs droop at the tips. Leave a small collar around the
- // trunk instead of collapsing a whole ring of triangles into one point.
- const needle=paint(0x294331,.95,0,'leaf'),frost=paint(0x647b71,.98,0,'leaf')
- const twig=kit.prototype(p=>{
-  p.cyl(0,.6,0,.014,1.3,paint(0x4a3524,.9,0,'bark'),{n:4,caps:0})
-  const m=coarse?8:10
-  for(let j=0;j<4;j++){
-   const y=.26+j*.26,r=.41-.084*j
-   p.sheet([0,1].map(edge=>Array.from({length:m+1},(_,i)=>{
-    const k=i%m,a=k/m*2*PI+j*2.39
-    const q=edge?r*(k%2?1:.61)*(.96+.12*sin(2*a)):.012
-    return [cos(a)*q,y+(edge?.034*cos(3*a)-.087*(k%2):.34),sin(a)*q]
-   })),j%2?frost:needle,{flat:true})
-  }
- })
- const sticks=[],twigs=[]
- function stake(line,closed,every,skip=0){
-  let gone=every/2,count=0
-  const pts=closed?[...line,line[0]]:line
-  for(let i=1;i<pts.length;i++){
-   const [ax,az,aw]=pts[i-1],[bx,bz]=pts[i],l=hypot(bx-ax,bz-az);if(!l)continue
-   for(;gone<l;gone+=every){
-    const t=gone/l,x=ax+(bx-ax)*t,z=az+(bz-az)*t,nx=-(bz-az)/l,nz=(bx-ax)/l;count++
-    for(const s of [-1,1]){
-     const u=x+nx*s*(aw/2+1.05),v=z+nz*s*(aw/2+1.05),row=[u,low(u,v,.4),v,rand()*6]
-     if(plan.paved(u,v)<.55||hypot(u-gate.x,v-gate.z)<9)continue
-     ;(count%3===skip&&plan.ice(u,v)>1?twigs:sticks).push(row)
-    }
-   }
-   gone-=l
-  }
- }
- stake(track,true,10.5);for(const [name,d] of Object.entries(detours))stake(d.line,false,name==='link'?9:12,1)
- springy.push({mesh:kit.repeat(stick,sticks,{cast:false}),rows:sticks},{mesh:kit.repeat(twig,twigs,{cast:false}),rows:twigs})
- // Boards with arrows stand on the outside of every bend that is tight.
- const bends=lakeBends(plan)
- for(const way of [-1,1]){
-  const draw=lakeArrows(way),rows=bends.filter(row=>row[3]===way).map(([x,z,ry])=>[x,low(x,z,.5),z,ry])
-  const shape=kit.prototype(p=>{
-   for(const s of [-1,1]){
-    p.box(s*.59,.52,-.05,.05,1.32,.04,P.zinc,{r:0})
-    p.quad(s*.59,.55,-.028,.051,.14,P.reflex)
-    p.box(0,1+s*.19,-.077,1.47,.043,.023,P.iron,{r:0})
-   }
-   p.box(0,1,0,1.72,.66,.05,P.dull,{r:.008})
-   p.print(0,1,.028,1.70,.64,320,draw,{glow:.14,night:.54})
-   p.cap(0,1.33,0,1.65,.084,.085,{nx:coarse?4:8,nz:2,over:.022})
-  })
-  if(rows.length)springy.push({mesh:kit.repeat(shape,rows,{cast:false}),rows})
- }
- // Distance boards count down along the main ice course, regardless of
- // which timed route the player eventually takes. Keep them off the detours.
- for(const metres of [1750,1500,1250,1000,750,500,250,100,50]){
-  const station=startAt+lapLength-metres,p=spot(station),from=spot(station-22)
-  for(const side of [1,-1]){
-   const off=side*(p.wide/2+2.7),x=p.x-p.v*off,z=p.z+p.u*off
-   if(plan.paved(x,z)<2||plan.ice(x,z)<2||bends.some(([a,b])=>hypot(a-x,b-z)<3.2))continue
-   const g=kit.at(x,low(x,z),z,atan2(from.x-x,from.z-z))
-   const bg=metres<=250?'#913519':'#103367'
-   g.loose({kind:'sign',remaining:metres,mass:9,hold:1.6,metal:.45,boxes:[[0,.83,0,.04,.96,.04],[0,1.66,0,.84,.48,.04]]},b=>{
-    b.cyl(0,.86,0,.038,2,P.zinc,{n:6})
-    b.box(0,1.66,0,1.68,.96,.065,P.iron,{r:0})
-    b.print(0,1.49,.037,1.65,.58,192,lettering(metres+' m','#fff',bg,{size:.68}),{night:.58})
-    b.print(0,1.95,.037,1.65,.34,192,lettering('HELA SJÖN · KVAR','#102d54','#ffd047',{size:.58}),{night:.46})
-    b.print(0,1.66,-.037,1.65,.94,128,lettering('','#fff','#878f97'),{ry:PI})
-    for(const dy of [.4,.8])b.cyl(0,dy,0,.043,.15,P.reflex,{n:6,caps:0})
-   })
-   break
-  }
- }
- // Names at every place where a way leaves the course.
- for(const [x,z,ry,word,way] of signs){
-  const w=.62+word.length*.235
-  const branch=Object.values(detours).find(t=>t.name.toUpperCase()===word)
-  kit.at(x,low(x,z),z,ry).loose({kind:'sign',mass:20,hold:2.2,metal:1,boxes:[...[-1,1].map(s=>[s*(w/2-.24),1.05,-.03,.032,1.15,.032]),[0,1.86,0,w/2,.33,.02]]},g=>{
-  for(const s of [-1,1])g.cyl(s*(w/2-.24),1.05,-.03,.032,2.3,P.zinc,{n:7})
-  g.box(0,1.86,0,w+.04,.66,.035,P.black,{r:.01});g.cap(0,2.19,0,w,.08,.09,{nz:2,nx:Math.round(w*4),over:.015})
-  if(branch){
-   const length=branch.line.reduce((n,[x,z],i,a)=>n+(i?hypot(x-a[i-1][0],z-a[i-1][1]):0),0)
-   const label=({course:'IS',lane:'VÄG',street:'VÄG',trail:'SKOG'})[branch.kind]+'  ·  '+Math.round(length/10)*10+' m'
-   g.box(0,1.26,0,w,.39,.036,dark,{r:0})
-   g.print(0,1.26,.022,w-.04,.36,224,lettering(label,'#fff',branch.kind==='course'?'#ad3c15':'#143f68',{size:.65}),{night:.46})
-  }
-  for(const s of [-1,1]){
-   g.cyl(s*(w/2-.24),.71,-.03,.04,.24,P.reflex,{n:6,caps:0})
-   g.box(0,1.86+s*.21,-.073,w-.23,.055,.05,P.dull,{r:0})
-  }
-  g.print(0,1.86,.02,w,.62,Math.round(110+word.length*44),lakeBranch(word,way),{glow:.1,night:.34})
-  })
- }
- // Check points: a tall flag on each side with its number.
- const feather=(word,col,title)=>(c,W,H)=>{
-  c.clearRect(0,0,W,H);c.beginPath();c.moveTo(2,H);c.lineTo(2,H*.10)
-  c.quadraticCurveTo(W*.25,-H*.03,W*.8,H*.10);c.quadraticCurveTo(W*1.02,H*.22,W*.98,H*.42)
-  c.lineTo(W*.8,H*.98);c.closePath();c.fillStyle=col;c.fill();c.clip()
-  c.fillStyle='#ffcb2e';c.fillRect(6,0,5,H)
-  c.font='900 '+W*.21+'px Arial';c.textAlign='center';c.fillText(title,W*.46,H*.245,W*.71)
-  c.fillStyle='#fff';c.font='italic 900 '+W*.85+'px Arial';c.fillText(word,W*.47,H*.48)
-  c.fillRect(W*.14,H*.54,W*.62,H*.018);c.font='900 '+W*.2+'px Arial';c.fillText('KONTROLL',W*.46,H*.65,W*.66)
-  c.save();c.translate(0,H*.82);c.rotate(-.29)
-  for(let row=0;row<3;row++)for(let col=row%2;col<9;col+=2)c.fillRect(col*W/8,row*W/8,W/8,W/8)
-  c.restore()
- }
- for(const [i,t] of trials.entries())for(const [j,g] of t.gates.entries()){
-  const draw=feather(i?'AB'[j]:String(j+1),i?'#c4501a':'#1c4f9e',t.short.toUpperCase()),ry=atan2(-g.u,-g.v)
-  for(const s of [-1,1]){
-   const r=g.half-5+1.9,x=g.x-g.v*s*r,z=g.z+g.u*s*r;if(plan.paved(x,z)<.4)continue
-   kit.at(x,low(x,z),z,ry).loose({kind:'stick',mass:5,hold:.6,drag:.5,boxes:[[-.42,1.75,0,.02,1.75,.02],[0,2.05,0,.4,1.3,.01],[-.42,.06,0,.2,.07,.2]]},f=>{f.cyl(-.42,1.75,0,.016,3.5,P.white,{r2:.008,n:6});for(const q of [0,PI])f.print(0,2.05,q?-.006:.006,.86,2.7,150,draw,{ry:q,rough:.8,glow:.06,night:.12});f.cyl(-.42,.05,0,.2,.14,P.iron,{n:12})
-    f.cyl(-.42,.42,0,.05,.59,P.yellow,{n:6,r2:.032})
-    f.cyl(-.42,3.54,0,.042,.1,P.warm,{n:7})
-    f.bar([-.42,.13,.166],[-.42,.41,0],.012,P.zinc,4)})
-  }
- }
- // The gate over the start. Two towers of pipe with a cloth between them.
- {
-  const ry=atan2(-gate.u,-gate.v),g=kit.at(gate.x,0,gate.z,ry),w=gate.wide/2+2.4,f=g.at(0,0,0).fine(),pipe=paint(0xb9c0c6,.35,.8,'steel')
-  const amber=paint(0xffad31,.29,0,'light',{glow:.55,night:3.2})
-  for(const s of [-1,1]){
-   const t=g.at(s*w,0,0)
-   for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]])t.cyl(a*.24,2.75,b*.24,.03,5.6,pipe,{n:7})
-   for(let j=0;j<7;j++)for(const [a,b,c,d] of [[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]])t.bar([a*.24,.25+j*.75,b*.24],[c*.24,1+j*.75,d*.24],.013,pipe,4)
-   t.box(0,.12,0,1.3,.26,1.3,P.concrete,{r:.05});t.cap(0,.25,0,1.3,1.3,.2,{nx:7,nz:7});t.box(0,1.05,0,.66,1.1,.66,s<0?P.red:P.blue,{r:.06})
-   // Race control equipment is anchored above the tower pads.
-   const pa=t.at(0,5.75,.05,-s*.55,.16)
-   t.cyl(0,5.55,0,.07,.45,P.iron,{n:7})
-   pa.cyl(0,0,.08,.105,.48,pipe,{n:10,r2:.32,rx:PI/2})
-   pa.cyl(0,0,.326,.298,.012,dark,{n:10,rx:PI/2})
-   pa.cyl(0,0,.34,.085,.09,P.dull,{n:7,rx:PI/2})
-   t.box(-s*.36,3.32,.08,.45,.065,.36,P.steel,{r:0})
-   const lens=t.at(-s*.5,3.49,.18,-s*.52,.14)
-   lens.box(0,0,0,.28,.24,.43,trim,{r:.02})
-   lens.cyl(0,0,.24,.086,.092,P.black,{n:8,rx:PI/2})
-   lens.cyl(0,0,.29,.059,.014,paint(0x204255,.09,.6),{n:8,rx:PI/2})
-   lens.box(0,.137,.04,.32,.034,.57,P.dull,{r:0})
-   const station=t.at(s*.32,1.03,0,s*PI/2)
-   station.box(0,0,.07,.41,.47,.16,dark,{r:0})
-   station.print(0,.075,.155,.37,.13,112,lettering('230 V','#111','#ffc343',{size:.65}))
-   for(const a of [-.10,.10])station.cyl(a,-.08,.16,.053,.08,P.blue,{rx:PI/2,n:7})
-   if(s===1){
-    // Wind over the ice from the same quarter as the drifts.
-    t.cyl(0,6.63,0,.032,2.4,pipe,{n:7})
-    const sock=t.at(0,7.8,0,-.274-ry,0,-.23)
-    for(const y of [-.29,.29])sock.bar([0,0,0],[.41,y,0],.012,P.iron,4)
-    for(let i=0;i<5;i++)sock.cyl(.595+i*.37,0,0,.29-.04*i,.37,i%2?P.white:P.orange,{n:9,caps:0,r2:.25-.04*i,rz:-PI/2})
-   }else{
-    t.cyl(0,6.5,0,.035,2.2,pipe,{n:7})
-    for(const a of [-.4,.4])t.bar([a,6.38,0],[a,7.32,0],.023,P.iron,5).bar([0,6.85,0],[a,6.85,0],.019,pipe,5)
-    t.cyl(0,7.61,0,.065,.12,amber,{n:8})
-   }
-   // The photo cells face one another. Keep the wiring tight to the
-   // tower and the lamps above eye level, outside the driveable width.
-   const d=t.at(0,0,0).fine()
-   for(const y of [.68,1.44])t.box(0,y,0,.67,.085,.67,P.reflex,{r:.06})
-   t.box(-s*.36,1.04,0,.15,.2,.26,P.black,{r:.01})
-   d.cyl(-s*.45,1.04,0,.062,.07,pipe,{rz:PI/2,n:8}).cyl(-s*.49,1.04,0,.047,.02,dark,{rz:PI/2,n:8})
-   d.tube([[-s*.36,1.04,-.11],[-s*.42,1.27,-.28],[-s*.33,1.66,-.32],[-s*.24,1.9,-.26],[-s*.24,3.3,-.26]],.013,P.rubber,{n:4})
-   t.box(0,2.38,0,.59,1.26,.57,dark,{r:0})
-   for(const b of [-1,1]){
-    t.print(0,2.38,b*.29,.58,1.24,128,lakeSleeve,{ry:b<0?PI:0,glow:.09,night:.32})
-    t.box(0,3.12,b*.26,.58,.17,.14,P.iron,{r:0})
-    for(const u of [-.18,0,.18])t.box(u,3.12,b*.34,.13,.09,.03,amber,{r:0})
-    d.box(0,3.21,b*.29,.61,.025,.27,pipe,{r:0})
-   }
-  }
-  for(const y of [4.86,5.42])for(const b of [-.24,.24])g.bar([-w,y,b],[w,y,b],.028,pipe,7)
-  for(let u=-w+.4;u<w-.3;u+=.8)for(const b of [-.24,.24])g.bar([u,4.86,b],[u+.4,5.42,b],.013,pipe,4).bar([u+.4,5.42,b],[u+.8,4.86,b],.013,pipe,4)
-  for(const q of [0,PI]){
-   const cloth=g.at(0,4.12,q?-.27:.27,q),half=w-.35
-   cloth.print(0,0,0,2*half,1.42,1536,lakeBanner,{rough:.8,glow:.08,night:.55})
-   // A narrow lower edge and tie-offs connect the banner to each tower.
-   cloth.bar([-w,-.71,-.03],[w,-.71,-.03],.019,pipe,5)
-   for(const s of [-1,1])for(const y of [-.66,0,.66]){
-    cloth.bar([s*(half-.094),y,.008],[s*(w-.24),y*1.08,-.03],.014,P.white,4)
-   }
-  }
-  g.cap(0,5.44,0,w*2,.5,.13,{nz:3,nx:coarse?20:40});f.icicles([-w+.4,4.84,.25],[w-.4,4.84,.25],coarse?20:60,.3,4)
-  for(let u=-w+1.2;u<w;u+=(2*w-2.4)/5)for(const b of [-1,1]){g.box(u,4.8,b*.42,.34,.16,.24,P.iron,{r:.02});g.box(u,4.71,b*.42,.28,.02,.18,P.lamp,{r:0})}
-  // Sagging string of bulbs above the cloth. No extra light sources.
-  const span=w-.24
-  for(let i=0;i<22;i++){
-   const point=k=>{const x=k/11-1;return [x*span,4.99+.4*x*x,.32]}
-   const a=point(i),b=point(i+1)
-   g.bar(a,b,.012,P.rubber,4)
-   if(i)g.cyl(a[0],a[1]-.042,a[2],.044,.084,i%3?P.warm:amber,{n:5})
-  }
-  kit.light(gate.x,4.7,gate.z,.8,1)
- }
- // Torches in tins beside the flags.
+ // Flames, for the fire by the shelter.
  const fire=(c,W,H)=>{c.clearRect(0,0,W,H);for(const [r,col] of [[1,'#ff7a1a'],[.68,'#ffb53a'],[.38,'#fff0b0']]){c.fillStyle=col;c.beginPath();c.moveTo(W/2,H*(1-.96*r));c.bezierCurveTo(W*(.5+.26*r),H*(1-.62*r),W*(.5+.48*r),H*(1-.40*r),W*(.5+.30*r),H*.97);c.lineTo(W*(.5-.30*r),H*.97);c.bezierCurveTo(W*(.5-.50*r),H*(1-.34*r),W*(.5-.16*r),H*(1-.62*r),W/2,H*(1-.96*r));c.fill()}}
  const flames=(g,y,size)=>{for(let i=0;i<3;i++)g.print(0,y+size*.62,0,size,size*1.3,96,fire,{ry:i*PI/3,night:6,glow:3})}
- for(const [x,z] of torches){kit.at(x,low(x,z,.5),z).loose({kind:'bin',mass:3,hold:.3,round:.2,boxes:[[0,.1,0,.1,.1,.1]]},g=>{g.cyl(0,.1,0,.085,.2,P.zinc,{r2:.1,n:10});flames(g.fine(),.19,.2)});kit.light(x,.7,z,.3,1)}
 
  // ── Lumps along everything that the plough has touched ──
  {
@@ -717,17 +376,8 @@ export function lakeside({kit,rooms,coarse,at,plan}){
   flames(g,.14,.62);flames(g.at(.18,0,.1,.5),.1,.42);kit.light(x,y+1,z,1.1,1);smoke.push([x,.9,z,2.2])
   for(const [a,b,t] of [[-1.9,-.4,1.5],[1.8,-.8,-1.4]]){const q=g.at(a,.2,b,t);q.cyl(0,.03,0,.19,1.7,paint(0x5a4632,.9,0,'bark'),{rz:PI/2,n:9});q.cap(0,.19,0,1.6,.3,.11,{nx:8,nz:3})}
  }
- // ── Road 134 and the ends of the roads ──
+ // ── Road 134 ──
  guards.forEach(guardRail(kit,at))
- {
-  const number=(c,W,H)=>{c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#1c5fae';c.fillRect(H*.06,H*.06,W-H*.12,H*.88);c.fillStyle='#fff';c.font='bold '+H*.74+'px Arial';c.textAlign='center';c.fillText('134',W/2,H*.77)}
-  for(const [x,z,ry] of [[405.4,319.6,PI/2+.05],[350.8,340.6,2.2],[455.6,325.4,-1.25]])kit.at(x,low(x,z),z,ry).loose({kind:'sign',mass:15,hold:2.4,metal:1,boxes:[[0,1.5,0,.034,1.55,.034],[0,2.6,.03,.49,.28,.014]]},g=>{g.cyl(0,1.5,0,.034,3.1,P.zinc,{n:8});g.box(0,2.6,.03,.98,.56,.02,P.dull);g.print(0,2.6,.045,.96,.54,200,number,{glow:.1});g.print(0,2.6,.015,.96,.54,32,lettering('','#888','#8f979c'),{ry:PI});g.cap(0,2.88,.03,.94,.07,.07,{nz:2,nx:6,over:.015})})
-  const stop=paint(0xc32a20,.45),blink=paint(0xffa614,.3,0,'light',{night:5})
-  for(const [x,z,w,turn] of barriers){
-   const g=kit.at(x,low(x,z,.2),z,turn),m=Math.round(w/2.9)
-   for(let j=0;j<m;j++){const l=w/m-.3;g.at((j-(m-1)/2)*w/m,0,.2*(j%2)).loose({kind:'barrier',mass:24,hold:.6,metal:.5,boxes:[[0,1.02,0,l/2,.15,.02],...[-1,1].flatMap(s=>[[s*(l/2-.4),.5,0,.03,.52,.03],[s*(l/2-.4),.05,0,.05,.05,.45]])]},q=>{for(let i=0;i<l/.5-.2;i++)q.box(-l/2+.25+i*.5,1.02,0,.49,.3,.035,i%2?P.reflex:stop,{r:.006});for(const s of [-1,1]){q.box(s*(l/2-.4),.5,0,.06,1.1,.06,P.zinc);q.box(s*(l/2-.4),.05,0,.1,.1,.9,P.rubber);const e=q.at(s*(l/2-.4),1.28,0);e.cyl(0,0,0,.1,.09,blink,{rx:PI/2,n:14});e.box(0,-.09,0,.14,.1,.1,P.black)}q.cap(0,1.17,0,l,.05,.06,{nz:2,nx:Math.round(l*3),over:.01})})}
-  }
- }
  // Letter boxes where people live.
  for(const [x,z,ry] of [[-186.4,-373.2,PI],[-404,-9,0]])kit.at(x,low(x,z),z,ry).loose({kind:'sign',mass:38,hold:2.2,wood:.6,boxes:[...[-1,1].map(s=>[s*.8,.5,0,.045,.55,.045]),[0,1.24,0,.86,.24,.13]]},g=>{g.box(0,1.02,0,1.9,.07,.3,wood);for(const s of [-.8,.8])g.box(s,.5,0,.09,1.1,.09,wood);[P.yellow,P.dull,P.black,P.red].forEach((c,i)=>{g.box(-.66+i*.44,1.26,.02,.34,.42,.24,c,{r:.02});g.cap(-.66+i*.44,1.48,.02,.34,.26,.12,{nx:4,nz:3})})})
 
@@ -739,5 +389,5 @@ export function lakeside({kit,rooms,coarse,at,plan}){
    for(owed[i]+=dt*(coarse?1.5:2.6);owed[i]>=1;owed[i]--)puff(a+.2*(random()-.5),h,b+.2*(random()-.5),.55+.5*random(),.5+.5*random(),.1+.3*random(),3.6+2.4*random(),.30+.16*random(),size*(1+.6*random()))
   })
  }
- return {course:springy,breathe}
+ return {course:[],breathe}
 }
