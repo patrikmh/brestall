@@ -3,6 +3,8 @@ import * as T from './three.module.js'
 // Fusing the stamped panels and cart parts leaves identical records in the
 // triangle streams. Reuse an index only on bitwise agreement in every channel.
 // Hard edges, UV seams, colours and primitive order must survive unchanged.
+// Gives back where a position in the old stream has gone, for whoever keeps
+// spans of vertices on the mesh.
 function indexExact(g){
  const attrs=Object.values(g.attributes),p=g.attributes.position
  if(g.index||!p||p.count<540||g.groups.length||g.isInstancedBufferGeometry||
@@ -41,6 +43,8 @@ function indexExact(g){
   g.setAttribute(name,new T.BufferAttribute(packed,k,a.normalized))
  }
  g.setIndex(new T.BufferAttribute(count<65535?new Uint16Array(indices):indices,1))
+ const before=new Uint32Array(n+1);for(let i=0,next=0;i<n;i++){if(indices[i]===next)next++;before[i+1]=next}
+ return i=>before[i]
 }
 
 // The only changing transforms belong to the selected car, the lights
@@ -57,7 +61,9 @@ export function prepareWorld(scene,cars,sky,beamTarget,webgl){
   if(!moving.has(o))o.matrixAutoUpdate=false
   const g=o.geometry
   if(!webgl||!o.isMesh||!g||seen.has(g))return
-  seen.add(g);indexExact(g)
+  seen.add(g);const moved=indexExact(g),spans=o.userData.mirrorRanges
+  // The mirrors are told apart by their vertices, see keepMirrors.
+  if(moved&&spans)o.userData.mirrorRanges=spans.map(([a,b,side])=>[moved(a),moved(b),side]).filter(([a,b])=>b>a)
  })
  // Environment captures still use a normal traversal. During driving
  // the other three cars and thousands of parked objects remain untouched.

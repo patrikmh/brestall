@@ -179,8 +179,10 @@ export function createStage(game){
   const out=[]
   // The menu takes over before the camera has looked for the car.
   if(leaving>=0&&(leaving+=dt)>.24){enter();return out}
-  if(act==='load'&&led<-.7)for(let i=0;i<8&&led<-.7;i++)out.push(led=min(-.7,led+.07))
-  else if(act!=='load'||game.ready())out.push(led+=dt)
+  if(act==='load'&&led<-.7)for(let i=0;i<45&&led<-.7;i++)out.push(led=min(-.7,led+.07))
+  // A slow device must not have to draw every one of these pictures.
+  else if(act==='load'){if(game.ready())for(let i=0;i<4&&led<0;i++)out.push(led=min(0,led+.07))}
+  else out.push(led+=dt)
   return out.map(slide)
  }
  if(marquee){

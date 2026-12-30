@@ -1337,7 +1337,7 @@ probe.layers.enable(MIRROR)
 
 let captured=false,settled=false
 const photos={snow:snowMap,asphalt:roadMap,ice:iceMap,snowNormal:surface('snow_01_nor_gl'),iceNormal:surface('Ice003_1K-JPG_NormalGL')}
-const loaded=()=>[clouds,firn,...atDepot?[scene.userData.atlas]:[],...Object.values(photos)].every(t=>t.image)
+const loaded=()=>[clouds,firn,...Object.values(photos)].every(t=>t.image)
 // Measure the sky, aim the sun and take the picture that everything mirrors.
 // It is taken once more when the shadows of all the lamps are in place.
 function bake(){
@@ -2551,7 +2551,7 @@ function drawFrame(dt){
  shade.update(cars[choice],playing?noDisplayCars:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
- stage.loading?yard.step(8):yard.step()
+ stage.loading?yard.step(isTouch?2:8):yard.step()
  scene.userData.bake()
  around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
  reflect()
@@ -2620,18 +2620,31 @@ if(testing){skyChange(18,3);high=true;beam=1}
 stage=createStage({
  cam,film,scene,coarse:isTouch,get:$,beat:()=>music?.time()??null,wake:()=>music?.wake(),uniforms:shared,textures:surfaces,halo,quick:testing||moved,show,
  still:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
- panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},ready:()=>film?yard.ready&&!cold:true
+ panel:()=>overlay&&!$('glass').hidden?$('panel').getBoundingClientRect():null,shine(on){high=on},park(){playing=false;aboard(false);clear();reset()},// The lamps finish their shadows behind the title. Waiting for all of them
+ // kept phones behind the curtain on the car park, which has the most.
+ ready:()=>film?!cold:true
 })
 if(stage.leads){playing=true;aboard(true);$('menu').hidden=true}
 let last=performance.now(),time=0
+// One bad picture must not stop all the ones after it. Say so if they all are.
+let failures=0
+function tick(now){
+ try{const wait=frame(now);failures=0;return wait}
+ catch(e){
+  console.error(e);last=now
+  if(++failures===20)globalThis.curtain?.fail(e?.message)
+  if(failures<400)requestAnimationFrame(tick)
+ }
+}
+R.domElement.addEventListener?.('webglcontextlost',e=>{e.preventDefault();globalThis.curtain?.fail('Telefonens grafikminne tog slut')})
 function frame(now){
 if(demo){
  const done=demo.finished
  demo.update(now)
- if(demo.idle){last=now;requestAnimationFrame(frame);return}
+ if(demo.idle){last=now;requestAnimationFrame(tick);return}
  if(demo.finished){
   if(!done)motor?.pause()
-  requestAnimationFrame(frame);return
+  requestAnimationFrame(tick);return
  }
 }
 meter.update(now)
@@ -2700,9 +2713,9 @@ blizzard(dt)
 if(film&&!overlay)roofWake(updatePatina(body,dt,mode,speed,playing,x,z))
 plume(dt)
 const pendingFrame=drawFrame(dt)
-if(pendingFrame)return pendingFrame.then(()=>{requestAnimationFrame(frame)})
-requestAnimationFrame(frame)}
-requestAnimationFrame(frame)
+if(pendingFrame)return pendingFrame.then(()=>{requestAnimationFrame(tick)})
+requestAnimationFrame(tick)}
+requestAnimationFrame(tick)
 function renderer(){
 // The scene already has a multisampled colour and depth target. Only a
 // full-screen post pass goes to the canvas. No second MSAA resolve there.

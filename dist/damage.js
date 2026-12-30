@@ -196,7 +196,7 @@ export function createDamage({fits=()=>({cell:.2})}={}){
    // Edge subdivision appends midpoints after the original vertices.
    if(mirrorSide)for(const q of seen.values())q.mirrorSide=mirrorSide
    if(mirrorRanges)for(const [a,b,side] of mirrorRanges){
-    for(let i=a;i<b;i++)seen.get(root[i]).mirrorSide=side
+    for(let i=a;i<min(b,n);i++)seen.get(root[i]).mirrorSide=side
    }
    if(p.lens){
     for(const l of p.lamps)Object.assign(l,{x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity})
