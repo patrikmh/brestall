@@ -3,6 +3,7 @@ import {letGo} from './release.js'
 import {inflate} from './inflate.js'
 import {sheet,bodyFinish,glassFinish,LAMPS} from './fleetcoat.js'
 import {CAST} from './yardlight.js'
+import {folkrace} from './bana.js'
 
 // The parked cars. Their shapes are carved and thinned out in advance by
 // native/fleet/build.mjs and lie packed in art/fleet.bin. Here they get
@@ -181,7 +182,8 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
  }
  // The files are unpacked and built, and all that is left of them can go.
  for(const m of models)m.levels=m.snow=m.lines=null
- const steps=coarse?[9,26]:[16,46]
+ // In a race there are many of them close by at the same time.
+ const steps=folkrace?coarse?[6,22]:[12,40]:coarse?[9,26]:[16,46]
  function update(cam){
   for(const c of cars)if(c.lit)for(const [o,v] of c.lit)o.material.color.setRGB(...v).multiplyScalar(c.awake*(1-.93*uniforms.day.value))
   const zoom=max(1,.8/Math.tan(cam.fov*Math.PI/360))
