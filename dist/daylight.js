@@ -101,7 +101,7 @@ vec3 heaven(vec3 n,float discs){
  // The last daylight is a narrow warm horizon under the snow clouds.
  float duskSky=above*(1.-night)*(1.-day)*(1.-storm*.83);
  float gap=exp(-abs(h-.081)*10.4);
- float warm=pow(max(0.,dot(n,normalize(vec3(-.72,.091,-.74)))),3.);
+ float warm=pow(max(0.,dot(n,normalize(vec3(-.72,.091,${vidd?'.74':'-.74'})))),3.);
  c+=duskSky*gap*vec3(.284,.098,.029)*(.21+.79*warm);
  c+=vec3(.093,.037,.008)*night*cloudCover*scatter*(.54+.46*amber);
  c*=1.-duskSky*vec3(.136,.071,.003)*smoothstep(.028,.39,h);
@@ -115,7 +115,18 @@ vec3 heaven(vec3 n,float discs){
   // The sun turns red and dim on its way down through the haze.
   float height=smoothstep(.03,.26,raySun.y);
   light+=(1.-hidden)*(1.-night)*clear*(1.-storm)*mix(vec3(1.,.36,.12),vec3(1.),height)*(vec3(26.,17.5,10.2)*(.16+.84*height)*smoothstep(.99985,.99994,disc)+vec3(1.02,.74,.45)*pow(disc,900.)+vec3(.23,.15,.077)*pow(disc,90.));
-  float moon=max(0.,dot(n,normalize(vec3(-.32,.37,-.69))));
+${vidd?`  // Ice crystals in the cold air over the lake bend the sun by twenty-two
+  // degrees: a ring with a red inner edge, a bright false sun on each side of
+  // the real one, and a pillar above it when it stands low.
+  float frosty=(1.-hidden)*(1.-night)*clear*clear*(1.-storm)*smoothstep(.02,.10,raySun.y)*above;
+  if(frosty>.01&&disc>.80){
+   float off=degrees(acos(min(1.,disc)))-21.7,rise=(n.y-raySun.y)/.0175,out_=max(0.,off);
+   vec3 band=vec3(smoothstep(-.9,.0,off),smoothstep(-.45,.45,off),smoothstep(-.1,.95,off))*vec3(exp(-out_*.62),exp(-out_*.50),exp(-out_*.42));
+   float dogs=exp(-rise*rise*.55),side=atan(n.x*raySun.z-n.z*raySun.x,n.x*raySun.x+n.z*raySun.z);
+   light+=frosty*(band*(.085+.95*dogs)*vec3(1.05,.93,.82)+vec3(.030,.028,.026)*exp(-rise*rise*2.2)*smoothstep(4.,14.,off+21.7));
+   light+=frosty*(1.-height)*vec3(.55,.30,.13)*exp(-pow(degrees(side)/.55,2.))*exp(-max(0.,n.y-raySun.y)*9.)*step(raySun.y,n.y);
+  }
+`:''}  float moon=max(0.,dot(n,normalize(vec3(-.32,.37,${vidd?'.69':'-.69'}))));
   light+=night*clear*(vec3(2.1,2.5,2.9)*smoothstep(.99989,.99995,moon)+vec3(.021,.027,.037)*pow(moon,87.)+vec3(.05,.062,.08)*pow(moon,1500.));
   vec2 stars=vec2((.123+atan(n.x,-n.z)/6.283185)*567.,asin(clamp(n.y,-.999,.999))/3.141593*281.);
   vec2 seed=fract(floor(stars)*vec2(.3287,.27655));
@@ -262,7 +273,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   const sun=smooth(-.012,.13,height)*(hour>7&&hour<17?1:0),low=smooth(.03,.3,height)
   if(night>.5){
    const moon=.115*clear*smooth(.5,1,night)
-   uniforms.keyDir.value.set(-.32,.37,-.69).normalize()
+   uniforms.keyDir.value.set(-.32,.37,vidd?.69:-.69).normalize()
    uniforms.keyTint.value.set(.52,.7,1).multiplyScalar(moon)
    key.level=moon
   }else{

@@ -42,6 +42,7 @@ import {tailAssembly} from './tail.js'
 import {createAir} from './air.js'
 import {createAbove,makeGrains,landing} from './grains.js'
 import {makeSnowfall} from './snowfall.js'
+import {iceDust} from './icedust.js'
 import {createCockpit} from './cockpit.js'
 import {testDrive} from './testdrive.js'
 import {createEyes} from './eyes.js'
@@ -1414,6 +1415,7 @@ if(world)rig.ground=(a,b)=>above(a,b)-lift
 // The snowfall. On the graphics card the flakes move by themselves. The
 // processor has its own, simpler set.
 const snowfall=film?makeSnowfall({above:foreground,light:lightField,coarse:isTouch}):null
+const crystals=film&&(vidd||folkrace)?iceDust({above:foreground,light:lightField,coarse:isTouch}):null
 const N=film?0:isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
 let numSnow=0,mode=2
 for(let i=0;i<N;i++){flakes[i*3]=rnd()*50-25;flakes[i*3+1]=rnd()*12;flakes[i*3+2]=rnd()*50-25;flakeType[i]=rnd()}
@@ -1423,7 +1425,7 @@ function skyChange(hour,weather){
  const storm=[0,.16,.12,1][mode],cloudCover=[.025,1,.62,1][mode]
  let a=(hour-7.5)*pi/9
  Object.assign(climate.day,{value:day});climate.night.value=night;climate.storm.value=storm;climate.cloudCover.value=cloudCover
- climate.raySun.value.set(cos(a),max(.026,.38*sin(a)),-.56).normalize()
+ climate.raySun.value.set(cos(a),max(.026,(vidd?.20:.38)*sin(a)),vidd?.56:-.56).normalize()
  climate.horizon.value.set(.34+.458*day-.259*night,.45+.413*day-.33*night,.61+.291*day-.396*night)
  scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?skogen?.0072:vidd?.00085:.0021:.00397)+storm*.0099+cloudCover*(daylight?vidd?.0003:.0005:.00137)
  scene.background.copy(scene.fog.color)
@@ -1453,6 +1455,7 @@ const gaze=new V
 function blizzard(dt){
  if(!playing||stage.leads)cam.getWorldDirection(gaze);else gaze.set(-sin(view),0,-cos(view))
  snowfall?.(dt,{amount:mode<2?0:mode===2?.5:1,storm:climate.storm.value,time,view:atan2(-gaze.x,-gaze.z),vx:playing?vx:0,vz:playing?vz:0,rush:playing&&!overlay?rig.stretch:0})
+ crystals?.(atan2(-gaze.x,-gaze.z))
  if(!numSnow)return
  let squall=climate.storm.value,wind=.31+squall*(4.1+1.6*sin(time*1.3)),lift=min(1,speed*.08)
  for(let j=0;j<numSnow;j++){
@@ -2052,6 +2055,7 @@ function crashed(dt){
    else if(e.kind==='tick'||e.kind==='ready'||e.kind==='lap')chime=1
    else if(e.kind==='out')hear('metal',5,e.car.x,e.car.z)
   }
+  crew.forEach(rut)
   // Their wheels throw snow about as well.
   crew.forEach((p,i)=>{
    const v=hypot(p.vx,p.vz);if(v<4||hypot(p.x-cam.position.x,p.z-cam.position.z)>85)return
@@ -2212,6 +2216,24 @@ const crew=folkrace?sleds.filter((p,i)=>guests[i]?.rival):[]
 const heat=crew.length?createHeat({cars:crew,line:lines[0].line,start:zones[0].at,finish:finishLine,plan}):null
 if(heat)startNumbers({cars:crew,canvas,numbers:guests.filter(g=>g.rival).map(g=>g.name.split('|')[1])})
 const thrown=crew.map(()=>0)
+// The ruts of the others. Where they cut a corner through the snow it is
+// pressed down for good, and the one who comes next has it easier.
+const treads=crew.map(()=>Array.from({length:4},()=>({x:NaN,z:0,rolled:0})))
+function rut(p,i){
+ if(!wheelMarks)return
+ const v=hypot(p.vx,p.vz),s=sin(p.yaw),c=cos(p.yaw),seen=v>.5&&hypot(p.x-x,p.z-z)<(isTouch?31:44),skid=abs(p.vx*c-p.vz*s)
+ treads[i].forEach((w,k)=>{
+  if(!seen){w.x=NaN;return}
+  const side=(k%2?1:-1)*(p.size.w-.17),along=k<2?.75-p.size.tail:p.size.nose-.75,X=p.x+s*along+c*side,Z=p.z+c*along-s*side,l=hypot(X-w.x,Z-w.z)
+  if(l<.10)return
+  if(l<3){
+   const deep=pack.sample(X,Z);w.rolled+=l
+   wheelMarks.add(4+i*4+k,w.x,w.z,X,Z,.20,min(1,.66+deep*1.6),min(1,skid*.17),w.rolled,cl(skid*.12,0,.6)*(k%2?1:-1),.35+min(.65,deep*4+skid*.08),'studded')
+   if(k<2&&deep>.03)pack.crush(X,Z,-(Z-w.z)/l,(X-w.x)/l,(k%2?1:-1)*.25)
+  }
+  w.x=X;w.z=Z
+ })
+}
 // Whom the audience in the stand looks at: the one who plays, and the others.
 const passing=world?.crowd?[null,...crew].map(()=>({x:9999,z:9999,speed:0})):null
 if(passing)world.racing.list=passing

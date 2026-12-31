@@ -541,7 +541,9 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    vertexShader:'attribute float inner;varying float deep,seen;varying vec3 w,face;varying vec2 uv_;void main(){deep=mod(inner,2.);seen=inner>1.5?smoothstep('+(AFAR-70)+'.,'+AFAR+'.,distance(position.xz,cameraPosition.xz)):1.;w=position;face=normal;uv_=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
    fragmentShader:`varying float deep,seen;varying vec3 w,face;varying vec2 uv_;uniform sampler2D strip;${lit}${edge}
    void main(){
-    vec4 t=texture2D(strip,uv_);t.rgb/=max(t.a,.12);t.a=cover(t.a*seen*smoothstep(.0,.55,deep+.25*sin(uv_.x*151.)*sin(uv_.x*67.)),.35);if(t.a<.08)discard;
+    // No tree reaches the top of the picture. In the small copies the foot of
+    // the other row shows there, as specks in the sky.
+    vec4 t=texture2D(strip,uv_);t.a*=1.-smoothstep(.885,.915,mod(uv_.y,.5)/.478);t.rgb/=max(t.a,.12);t.a=cover(t.a*seen*smoothstep(.0,.55,deep+.25*sin(uv_.x*151.)*sin(uv_.x*67.)),.35);if(t.a<.08)discard;
     float up=clamp(face.y,0.,1.),lump=sin(uv_.x*47.)*.5+sin(uv_.x*113.+2.)*.4;
     vec3 v=normalize(vec3(face.x,0.,face.z)),n=normalize(v*.6+vec3(v.z,0.,-v.x)*lump*.55+vec3(0.,.25+.45*up,0.));
     gl_FragColor=vec4(misted(shine(t.rgb*t.rgb,n,w,.26+.6*up,0.,.55),w),t.a);

@@ -137,6 +137,7 @@ export const heaps=own.heaps??[[-233,-300.6,4,2.6,1.7],[-182.6,-343.6,2.8,2.6,1.
 export const poles=[]
 // Where the ice has pushed itself up. It grows in the cold, has nowhere to go
 // and breaks into slabs along a line. Bends of each ridge, on the open ice.
+export const ways=own.ways??[]
 export const ridges=own.ridges??[[[-140,-205],[-128,-186],[-131,-170]],[[60,-12],[74,6],[70,24],[84,38]],[[214,128],[232,148],[252,156]],[[372,236],[352,252],[346,268]],[[-330,-160],[-352,-150],[-366,-132]]]
 // A place along the lap: where it is, how wide and which way it goes.
 export function spot(s){
@@ -343,12 +344,16 @@ export function woods(plan){
  }
  // The spruce that the gnome uses to hide behind.
  out.push([gnome[0],gnome[1],5.2,0,true])
+ for(const [x,z,h,k] of own.planted??[])out.push([x,z,h,k,false])
  // Along the shore, thickest in the first rows since those hide the rest.
  for(const poly of every){
   const isle=poly!==limit
   along(poly,isle?2.4:vidd?2.1:4.2,Object.assign((x,z)=>{
    x+=3*(rand()-.5);z+=3*(rand()-.5);const d=-plan.ice(x,z);if(d<1.3)return
-   const open=tame(x,z),wood=noise(x/38+3,z/38);if(rand()<open*.8*(d<7?.55:1))return
+   const open=tame(x,z),wood=noise(x/38+3,z/38)
+   // On the plain round Roxen the trees stand in groves with fields between.
+   if(vidd){const grove=noise(x/64+11,z/64);if(rand()<open*(grove>.56?.12:grove>.48?.72:.975))return}
+   else if(rand()<open*.8*(d<7?.55:1))return
    // Birch and alder by the water, spruce behind, and pine where it is dry.
    const k=rand(),spruce=(d<5?.32:.62)-.3*open*(wood<.5?1:0),pine=d<4?.06:wood>.52?.30:.10,kind=k<spruce?0:k<spruce+pine?3:1
    plant(x,z,d<4?4.5+5.5*rand():(kind===1?7:8)+(kind===1?6.5:9.5)*rand(),kind,d<9?2.3:2.9,1.7)

@@ -11,8 +11,8 @@ import {halls,locks,castle,city,by} from './roxen.js'
 const {sin,cos,PI,abs,round,max,min}=Math
 export function roxenside({kit,coarse,at}){
  let k=7717;const rand=()=>((k=(k*9301+49297)%233280)/233280)
- const rubble=paint(0x93867a,.93,0,'concrete'),plaster=paint(0xa89a8a,.9,0,'render'),ochre=paint(0xd8bd82,.86,0,'render'),trim=paint(0xe9e6dc,.6),tile=paint(0x8c3b26,.8,0,'tiles'),slate=paint(0x30343a,.7,0,'tiles')
- const stone=paint(0x8b8780,.92,0,'concrete'),lime=paint(0xb9b2a4,.9,0,'concrete'),wood=paint(0x3b2f26,.85,0,'wood'),plank=paint(0x8b7355,.82,0,'wood'),dark=paint(0x0c0d10,.9),copper=paint(0x5f8f7c,.6,.2,'steel'),gold=paint(0xd9a63c,.18,.9,'steel')
+ const rubble=paint(0x8f8375,.93,0,'stone'),plaster=paint(0xa39583,.92,0,'render'),ochre=paint(0xd8bd82,.86,0,'render'),trim=paint(0xe9e6dc,.6),tile=paint(0x8c3b26,.8,0,'tiles'),slate=paint(0x30343a,.7,0,'tiles')
+ const stone=paint(0x8b8780,.92,0,'stone'),lime=paint(0xb9b2a4,.9,0,'concrete'),wood=paint(0x3b2f26,.85,0,'wood'),plank=paint(0x8b7355,.82,0,'wood'),dark=paint(0x0c0d10,.9),copper=paint(0x5f8f7c,.6,.2,'steel'),gold=paint(0xd9a63c,.18,.9,'steel')
  // A pane with bars, lit from behind after dark.
  const pane=(c,W,H)=>{c.fillStyle='#efe9da';c.fillRect(0,0,W,H);const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#c78c46');g.addColorStop(.5,'#ffdc98');g.addColorStop(1,'#d99a50');c.fillStyle=g;for(let i=0;i<2;i++)for(let j=0;j<3;j++)c.fillRect(W*(.1+.42*i),H*(.06+.31*j),W*.37,H*.27)}
 
@@ -45,13 +45,27 @@ export function roxenside({kit,coarse,at}){
    const [a,b,c,m,t]=halls[name],q=gabledHall(kit,coarse,[a,b,m,c,t],{wall:ochre,roof:tile,trim,rise:3.4,over:.45,y,ry:PI/2})
    for(const s of [-1,1])for(const u of [-1,1])q.box(s*(m+.01),t/2,u*(c+.01),.5,t,.5,trim,{r:0})
    for(const s of [-1,1])for(let i=0;i<5;i++)for(let f=0;f<2;f++){const u=-m+1.9+i*(2*m-3.8)/4,v=1.75+f*3;q.print(u,v,s*(c+.035),1.02,1.62,96,pane,{ry:s>0?0:PI,night:(i*3+f+e+s)%5<2?1.2:.06,tone:(i*3+f+e+s)%5<2?0xffffff:0x7d8a98});q.box(u,v-.88,s*(c+.08),1.2,.1,.18,trim,{r:0})}
-   for(const f of [0,1])q.at(m,0,0,PI/2).print(0,1.75+f*3,.035,1.02,1.62,96,pane,{night:f?.06:1.2});q.at(m,0,0,PI/2).print(0,7.3,.03,.8,1,96,pane,{night:.06,tone:0x7d8a98})
+   // Both gables have three windows on each floor and a round one in the attic.
+   for(const s of [-1,1]){const end=q.at(s*m,0,0,s*PI/2),lit=i=>(i+e+s+7)%3===0
+    for(const f of [0,1])for(const i of [-1,0,1]){
+     const u=i*c*.56,v=1.75+f*3
+     if(!f&&!i){end.box(0,1.15,.05,1.7,2.7,.12,trim,{r:0});end.box(0,1.1,.09,1.3,2.3,.1,wood,{r:0});end.print(0,2.02,.15,1.1,.42,64,pane,{night:1.2});for(let k=0;k<3;k++)end.box(0,-.1-.16*k,.55+.34*k,2.6+.5*k,.18,.5,lime,{r:0});end.cap(0,2.55,.18,1.9,.5,.12,{nx:4,nz:3});continue}
+     end.box(u,v,.03,1.30,1.92,.09,trim,{r:0});end.print(u,v,.085,1.02,1.62,96,pane,{night:lit(i+2*f)?1.2:.06,tone:lit(i+2*f)?0xffffff:0x7d8a98});end.box(u,v-.93,.12,1.36,.1,.22,trim,{r:0});end.cap(u,v-.88,.12,1.3,.2,.07,{nx:4,nz:2,over:.02})
+    }
+    end.cyl(0,7.45,.05,.62,.12,trim,{rx:PI/2,n:16});end.cyl(0,7.45,.09,.48,.10,dark,{rx:PI/2,n:16});end.box(0,7.45,.16,.05,.96,.03,trim,{r:0});end.box(0,7.45,.16,.96,.05,.03,trim,{r:0})
+    // A band between the floors and a moulding under the gable.
+    end.box(0,3.12,.05,2*c+.1,.16,.10,trim,{r:0});end.box(0,t-.05,.09,2*c+.5,.24,.20,trim,{r:0});end.cap(0,t+.07,.14,2*c+.4,.26,.09,{nx:9,nz:2,over:.02})
+   }
+   for(const s of [-1,1]){q.box(0,.22,s*(c+.03),2*m+.2,.62,.12,stone,{r:0});q.box(s*(m+.03),.22,0,.12,.62,2*c+.2,stone,{r:0});q.box(0,3.12,s*(c+.03),2*m+.1,.16,.08,trim,{r:0})}
    if(e>0){q.box(-1,t+4.4,0,1.5,2.2,1.5,trim,{r:.02});for(const s of [0,1,2,3])q.at(-1,0,0,s*PI/2).quad(0,t+4.5,.76,.7,1.3,dark);q.cyl(-1,t+6.6,0,1.25,2.4,copper,{r2:.05,n:8});q.cyl(-1,t+8.3,0,.03,1.2,gold,{n:6});q.box(-1,t+8.6,0,.5,.05,.05,gold,{r:0})}
    kit.light(a-e*(c+1.4),y+2.4,b,.5,1)
   }
   // The terrace towards the lake, with steps down in the middle.
   const edge=d+27;for(const s of [-1,1]){g.box(s*15.5,.1,edge,23,1.5,.7,stone,{r:0});g.cap(s*15.5,.85,edge,23,.7,.22,{nx:16,nz:3});g.box(s*4.2,.55,edge,.9,2.4,.9,lime,{r:0});g.cap(s*4.2,1.75,edge,.9,.9,.3,{nx:4,nz:4})}
   for(let i=0;i<8;i++)g.box(0,-.05-.16*i,edge+.2+.34*i,7.4,.18,.42,lime,{r:0})
+  // Floodlights at the foot of the front, and lanterns by the steps.
+  for(const u of [-9,-3.2,3.2,9]){g.box(u,.35,d+5.2,.5,.34,.32,P.iron,{r:.02,rx:-.5});g.box(u,.45,d+5.02,.40,.05,.24,P.lamp,{r:0,rx:-.5});kit.light(x+u,y+1.6,z+d+3.4,1.5,0)}
+  for(const s of [-1,1]){g.cyl(s*4.2,2.9,edge,.05,2.3,P.iron,{n:8});g.box(s*4.2,4.25,edge,.34,.46,.34,P.lamp,{r:.03});g.box(s*4.2,4.55,edge,.46,.10,.46,P.iron,{r:.02});g.cap(s*4.2,4.60,edge,.44,.44,.14,{nx:4,nz:4});kit.light(x+s*4.2,y+4.2,z+edge+.4,1.1,0)}
   g.at(6.6,0,edge+.3).loose({kind:'sign',mass:16,hold:1.6,wood:.6,boxes:[[0,.8,0,.06,.8,.06],[0,1.5,.05,.95,.3,.03]]},q=>{q.box(0,.8,0,.1,1.6,.1,plank);q.print(0,1.5,.08,1.9,.56,320,lettering('STJÄRNORPS SLOTTSRUIN','#f6f1df','#5b2f22',{size:.5}),{glow:.12})})
  }
 

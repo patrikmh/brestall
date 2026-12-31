@@ -4,7 +4,7 @@ import {guardRail,clods,clodTones,gabledHall} from './roadside.js'
 import {rise,upon} from './site.js'
 import {vidd} from './bana.js'
 import {fleet as roxenFleet} from './roxen.js'
-import {ridges,angler,lines,heaps,halls,fronts,camp,tents,jetties,guards} from './ammern.js'
+import {ridges,ways,angler,lines,heaps,halls,fronts,camp,tents,jetties,guards} from './ammern.js'
 
 // What stands on Ämmern and along its shores. The grill, the masts, the street
 // lamps, the flags and the parked cars are the same as at the depot and are
@@ -31,6 +31,12 @@ export const lakeFleet=vidd?roxenFleet:[
  {at:[-187,-297.6,1.5],model:'volt',name:'LYS|77',colour:0xdde2e6,metallic:.3,number:'XEL 04K',dirt:.5,frost:.1,snow:.15},
  {at:[187.4,75.6,2.3],model:'estate',name:'FALKA|2.5 T',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.9,snow:.9,cover:'deep'}]
 
+// Metres from a place to a line.
+function beside(x,z,line){
+ let near=1e9
+ for(let i=1;i<line.length;i++){const [a,b]=line[i-1],[c,d]=line[i],t=Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2)));near=Math.min(near,hypot(x-a-(c-a)*t,z-b-(d-b)*t))}
+ return near
+}
 export function lakeside({kit,rooms,coarse,at,plan}){
  let k=31873;const rand=()=>((k=(k*9301+49297)%233280)/233280)
  const low=(x,z,share=.35)=>upon(at,x,z,share),pick=list=>list[floor(rand()*list.length)]
@@ -73,7 +79,7 @@ export function lakeside({kit,rooms,coarse,at,plan}){
    for(let s=.3;s<l;s+=coarse?1.05:.72){
     seed++
     const t=s/l,wave=.5*sin(seed*.9)+.35*(rand()-.5),x=ax+(bx-ax)*t+wave*cos(along),z=az+(bz-az)*t-wave*sin(along)
-    if(plan.ice(x,z)<5||plan.paved(x,z)<3)continue
+    if(plan.ice(x,z)<5||plan.paved(x,z)<3||ways.some(w=>beside(x,z,w)<8))continue
     const lean=(seed%4<2?1:-1)*(.24+.62*rand()),big=.46+.40*rand()**1.4,y=at(x,z)
     if(seed%2===0){
      const c=cos(lean),h=big*sin(Math.abs(lean))
