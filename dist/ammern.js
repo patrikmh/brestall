@@ -127,6 +127,9 @@ export const heaps=[[-233,-300.6,4,2.6,1.7],[-182.6,-343.6,2.8,2.6,1.5],[-162,-3
  // Where the roads that lead away have not been opened yet.
  [463,322.5,4.6,3.4,1.7],[311,379.6,4.4,3.6,1.7],[-215.4,-379.4,4,3,1.6],[-420.6,-2.4,4,3,1.6]]
 export const poles=[]
+// Where the ice has pushed itself up. It grows in the cold, has nowhere to go
+// and breaks into slabs along a line. Bends of each ridge, on the open ice.
+export const ridges=[[[-140,-205],[-128,-186],[-131,-170]],[[60,-12],[74,6],[70,24],[84,38]],[[214,128],[232,148],[252,156]],[[372,236],[352,252],[346,268]],[[-330,-160],[-352,-150],[-366,-132]]]
 // A place along the lap: where it is, how wide and which way it goes.
 export function spot(s){
  s=((s%lapLength)+lapLength)%lapLength

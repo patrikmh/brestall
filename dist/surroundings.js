@@ -303,12 +303,24 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  function vergeGrass(){
   const straw=paint(0xa78a59,.84),tips=paint(0xdcc69b,.94)
   const tuft=kit.prototype(g=>{
-   for(let i=0;i<8;i++){
-    const s=i%2?1:-1,h=.26+.25*(.5+.5*sin(i*8)),r=(.17+.045*i)*s
-    const a=2.4*i,x=.13*cos(a),z=.13*sin(a)
-    g.quad(x,h/2,z,.018,h+.08,straw,{ry:a,rz:r})
-    g.quad(x-sin(r)*h*.5*cos(a),h*.5*(1+cos(r)),z+sin(r)*h*.5*sin(a),.035,.13,tips,{ry:a,rz:r})
+   // Each straw bends over under its own seed head, which is a loose brush of
+   // thin husks and not a leaf.
+   const blade=(P,D,w,m)=>{const g=new T.BufferGeometry,v=[],n=P.length-1,side=[-D[1],0,D[0]]
+    for(let i=0;i<=n;i++){const q=w*(1-i/n)*.5;for(const k of [-1,1])v.push(P[i][0]+side[0]*q*k,P[i][1],P[i][2]+side[2]*q*k)}
+    // The last piece ends in a point, so it is a single triangle.
+    const f=[];for(let i=0;i<n;i++){const a=i*2;f.push(a,a+1,a+2,a+2,a+1,a);if(i<n-1)f.push(a+1,a+3,a+2,a+2,a+3,a+1)}
+    g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(f);g.computeVertexNormals()
+    const o=g.attributes.normal;for(let i=0;i<o.count;i++)o.setXYZ(i,D[0]*.45,.8,D[1]*.45)
+    blades.push([g,m])}
+   const blades=[]
+   for(let i=0;i<9;i++){
+    const a=2.4*i,c=Math.cos(a),q=sin(a),h=.34+.26*(.5+.5*sin(i*8)),out=.05+.022*i,x=.10*c,z=.10*q
+    const on=t=>[x+c*out*t*(1+1.7*t),h*(t-.17*t*t*t),z+q*out*t*(1+1.7*t)]
+    blade([0,.35,.7,1].map(on),[c,q],.011,straw)
+    if(i%4===3)continue
+    for(let k=0;k<(coarse?4:7);k++){const t=.74+(coarse?.08:.045)*k,p=on(t),b=a+(k%2?1:-1)*(.8+.3*sin(k*5+i)),l=.055*(1.25-(coarse?.16:.09)*k);blade([p,[p[0]+Math.cos(b)*l*.5+c*l*.3,p[1]+l*.62,p[2]+sin(b)*l*.5+q*l*.3]],[c,q],.013,tips)}
    }
+   for(const [o,m] of blades)g.mesh(o,m)
   }),rows=[]
   for(const {line,verge} of lines)for(let i=1;i<line.length;i++){
    const [a,b,w]=line[i-1],[c,d]=line[i],l=hypot(c-a,d-b)

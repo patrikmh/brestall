@@ -376,7 +376,14 @@ export function winterWheel({T,spec,model,wheel,loft,rim,bright,mould,std,mesh,c
  const ring=(profile,m=metal,count=36)=>loft(wheel,
   profile.map(([r,d])=>span(0,2*PI,count,t=>point(r,d,s*t))),m)
  // The 13-inch rim meets the common tyre carcass at its innermost edge.
- rim(max(.2,lip-.003),.2,recess)
+ const open=!ev&&!steel
+ if(open){
+  // An open barrel. The brake sits in it, a hand's breadth behind the spokes.
+  rim(max(.2,lip-.003),.1,recess,-.045)
+  ring([[lip-.012,.004],[lip-.012,.1]],std(0x55585d,.46,.5,{side:T.DoubleSide}),28)
+  const rotor=std(0xa3a5a4,.34,.82),worn=std(0x5d5a56,.62,.5),r=min(.77*radius,.152)
+  rim(r,.021,rotor,.040);rim(r*.985,.006,worn,.029);rim(r*.60,.024,worn,.040);rim(r*.5,.046,worn,.045)
+ }else rim(max(.2,lip-.003),.2,recess)
  if(ev){
   // Seven deep grooves cut into an almost closed black aero cover.
   // The cover hides all fasteners, including the individual bolt recesses.
@@ -387,10 +394,6 @@ export function winterWheel({T,spec,model,wheel,loft,rim,bright,mould,std,mesh,c
   ring([[b-.003,.1],[b,.116],[b+.004,.116],[radius-.003,.105],
    [radius+.004,.107],[lip-.007,.115],[lip,.11],[lip-.003,.099]])
   ring([[lip-.01,.113],[lip-.006,.117],[lip-.003,.114]],bright)
-  if(!merc&&!granada){
-   // A dim annular swept surface behind the openings, inside the barrel.
-   ring([[.075,.101],[.76*radius,.101],[.77*radius,.1]],std(0x515359,.4,.55),28)
-  }
  }
  // The Model Y has 132.5 mm from each track centre to the outer
  // skin of the arch. Its shallow dish keeps the aero cap inboard.

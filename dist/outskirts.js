@@ -1,8 +1,8 @@
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
-import {skogen,atLake} from './bana.js'
+import {skogen,atLake,atDepot} from './bana.js'
 import {glades,letterboxes,portals,roads} from './ulrika.js'
-import {bales,timber,tower,rocks,fences,walls,jetties,angler,site,halls,polygon,upon} from './site.js'
+import {heaps,bales,timber,tower,rocks,fences,walls,jetties,angler,site,halls,polygon,upon} from './site.js'
 
 // What stands along the edges of the map, away from the shop: bales, logs, a
 // hunting tower, boulders, fences, the jetty and all that lies about in a wood.
@@ -106,14 +106,14 @@ export function outskirts({kit,coarse,at,plan}){
  const boulder=(v,fine)=>kit.prototype(p=>{
   const g=weld(new T.IcosahedronGeometry(1,fine)),q=g.attributes.position,n=new T.Vector3
   // Cut by the ice along a few planes, and worn round since.
-  const cuts=Array.from({length:12},(_,i)=>[new T.Vector3(sin(i*2.4+v),-.25+1.25*((i*.618+v*.23)%1),cos(i*2.4+v)).normalize(),.72+.17*sin(i*3.1+v)])
+  const cuts=Array.from({length:17},(_,i)=>[new T.Vector3(sin(i*2.4+v),-.25+1.25*((i*.618+v*.23)%1),cos(i*2.4+v)).normalize(),.74+.17*sin(i*3.1+v)])
   for(let i=0;i<q.count;i++){
    n.fromBufferAttribute(q,i);let r=1.06+.07*sin(n.x*3.1+v)+.06*sin(n.y*4+n.z*3.3+v*2)
    // A soft minimum leaves every edge a little worn.
    for(const [c,d] of cuts){const e=n.dot(c);if(e>.12){const w=d/e,h=max(0,min(1,.5+.5*(w-r)/.07));r=w*(1-h)+r*h-.07*h*(1-h)}}
-   r+=.022*sin(n.x*17+v*3)*sin(n.y*15+1)*sin(n.z*16+v);q.setXYZ(i,n.x*r,n.y*r*.70+.42,n.z*r)
+   r+=.026*sin(n.x*17+v*3)*sin(n.y*15+1)*sin(n.z*16+v)+.034*abs(sin(n.x*6.3+n.y*8.1+v))*sin(n.z*7.7-n.y*5.2);q.setXYZ(i,n.x*r,n.y*r*.70+.42,n.z*r)
   }
-  g.computeVertexNormals();p.mesh(g,paint(skogen?0x59604a:0x77746f,.94,0,'concrete'))
+  g.computeVertexNormals();p.mesh(g,paint(skogen?0x6d6a64:0x7d7973,.94,0,'stone',{wear:skogen?1:.25}))
   // The snow is the upper side of the same stone, lifted and rounded. How
   // steep the stone is decides, smoothed so that the snow bridges a crack.
   const s=g.clone(),m=s.attributes.position,o=s.attributes.normal,near=Array.from({length:m.count},()=>new Set),id=s.index.array
@@ -135,14 +135,50 @@ export function outskirts({kit,coarse,at,plan}){
    const patch=sin(x*7+v)*sin(z*8-y*5)+.46*cos(y*17+x*3+v)
    const lichen=min(1,max(0,patch+.54*normal.getY(i)-.23))
    const value=.70+.30*min(1,max(0,y*2.4))+.09*sin(bedding*29+v)
-   tint.setXYZ(i,tint.getX(i)*value+.13*vein+.086*lichen,
-    tint.getY(i)*value+.12*vein+.089*lichen,tint.getZ(i)*value+.12*vein-.044*lichen)
+   tint.setXYZ(i,tint.getX(i)*value+.10*vein+.05*lichen,
+    tint.getY(i)*value+.095*vein+.052*lichen,tint.getZ(i)*value+.12*vein-.044*lichen)
   }
  }
  {
-  const piles=[[],[],[]];rocks.forEach(([x,z,r],i)=>piles[i%3].push([x,upon(at,x,z,.4)-.12*r,z,i*2.1,r*.92]))
+  const piles=[[],[],[]];rocks.forEach(([x,z,r],i)=>piles[i%3].push([x,upon(at,x,z,.4)-.22*r,z,i*2.1,r*.96]))
   // They lie all round the lake, so there only the closest are drawn.
   piles.forEach((l,i)=>kit.repeat(stones[i],l,atLake?{cast:true,near:coarse?90:170,most:coarse?20:44}:{cast:true}))
+  // Water seeps out of the ground behind the boulders in the forest and has
+  // frozen over the side of them that faces the road, in thick pillars.
+  if(skogen){
+   const old=paint(0xc4dde2,.14,0,'ice',{wear:.2}),pale=paint(0xe2eff3,.20,0,'ice',{wear:.2});// The large ones close to the road, which are those that anybody sees.
+   const wet=[...rocks.entries()].map(([i,[x,z,r]])=>({i,x,z,r,d:plan.paved(x,z)})).filter(o=>o.r>=.85&&o.d<=12&&o.d>=1.2&&o.i%2===0).sort((a,b)=>b.r-b.d*.12-a.r+a.d*.12).slice(0,coarse?9:14)
+   for(const {i,x,z,r} of wet){
+    const gx=plan.paved(x+.8,z)-plan.paved(x-.8,z),gz=plan.paved(x,z+.8)-plan.paved(x,z-.8),face=Math.atan2(-gx,-gz),base=upon(at,x,z,.4)-.22*r,g=kit.at(x,base,z,face)
+    // Feel along the boulder itself, turned the way it lies, so that the ice
+    // hugs it. The first half of its corners is the rock.
+    const own=stones[i%3].attributes.position,turn=i*2.1-face,c=Math.cos(turn),q=sin(turn),k=r*.96,pts=[]
+    for(let n=0;n<own.count/2;n++){const a=own.getX(n)*k,y=own.getY(n)*k,b=own.getZ(n)*k;pts.push([Math.atan2(a*c+b*q,b*c-a*q),y,hypot(a,b)])}
+    const crown=max(...pts.map(p=>p[1])),reach=(a,y)=>{let d=0,w=0;for(const [u,v,l] of pts){const e=((u-a)/.42)**2+((v-y)/(.30*k))**2;if(e<6){const f=Math.exp(-e*1.6);d+=l*f;w+=f}}return w>1e-4?d/w:0}
+    const across=coarse?20:28,down=coarse?5:7,wide=.72+.22*rand(),shift=rand()*9
+    const rows=Array.from({length:down+1},(_,j)=>{
+     const t=j/down,y=crown*(.93-.99*t)
+     return Array.from({length:across+1},(_,n)=>{
+      const u=n/across*2-1,rim=sqrt(max(0,1-u*u)),a=u*wide*(.78+.22*t)
+      // Pillars run down it. They grow together at the foot and spread out.
+      const pillar=.5+.5*Math.cos(a*14+2*sin(a*5+shift)+.35*sin(t*7+a*9)),thick=(.20*pillar*(.45+.55*t)-.085*(1-t*.75))*rim*min(1,t*5+.2)+.24*(max(0,t-.72)/.28)**1.6*rim
+      const l=max(reach(a,y),.35*k*t)+thick-(rim<.05?.10:0)
+      return [sin(a)*l,max(y,.0),Math.cos(a)*l]
+     })
+    })
+    g.sheet(rows,old,{flip:true})
+    // Icicles from the upper edge, where it still drips.
+    for(let n=0;n<(coarse?3:7);n++){const a=(rand()*2-1)*wide*.7,y=crown*(.62+.2*rand()),l=reach(a,y)+.07,h=.18+.35*rand();g.cyl(sin(a)*l,y-h/2,Math.cos(a)*l,.003,h,pale,{r2:.022,n:6,caps:0})}
+   }
+  }
+  // The plough at the car park has scraped up old ice with sand in it.
+  if(atDepot){
+   const dirty=[paint(0xb4c6cb,.30,0,'ice'),paint(0xd3e2e6,.26,0,'ice'),paint(0x9aa7aa,.42,0,'ice')],blocks=dirty.map((m,i)=>kit.prototype(p=>{p.box(0,.08,0,.62,.24,.42,m,{r:0,rx:.16,rz:.1*i});p.box(.16,.17,-.06,.34,.16,.30,m,{r:0,ry:.7,rz:.3});p.cap(-.05,.19,.03,.36,.24,.05,{nx:3,nz:3})})),lie=[[],[],[]]
+   for(const [i,[x,z,w,d]] of heaps.entries())for(let k=0;k<(coarse?7:16);k++){
+    const a=rand()*6.28,q=.86+.38*rand(),u=x+Math.cos(a)*w*q,v=z+sin(a)*d*q;lie[(i+k)%3].push([u,at(u,v)-.02,v,rand()*7,.35+.95*rand()**2,.5*(rand()-.5),.5*(rand()-.5)])
+   }
+   lie.forEach((l,i)=>kit.repeat(blocks[i],l,{cast:false,near:coarse?55:110,most:coarse?30:90}))
+  }
   // Many smaller ones beyond the bank and between the trees.
   const small=[[],[],[]];for(let i=0;i<(skogen?1500:atLake?900:210);i++){const x=site.x0+2+(site.w-4)*rand(),z=site.z0+2+(site.h-4)*rand(),e=plan.inside(x,z);if(e>-1.5||e<-20||plan.paved(x,z)<5)continue;small[i%3].push([x,upon(at,x,z,.7)-.1,z,rand()*7,.3+.8*rand()**2])}
   small.forEach((l,i)=>kit.repeat(pebbles[i],l,{cast:false,near:coarse?60:110,most:coarse?14:36}))

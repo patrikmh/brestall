@@ -152,15 +152,19 @@ export function looseTrim(parts,hit,field,size,most=3){
 }
 // The bonnet, with the folded edges along it. Every car has one of its own.
 export function bonnetOf(parts,size){
- let lid=null
+ let lid=null,of=null
  for(const p of parts)if(!p.lens&&p.pieces)for(const q of p.pieces){
   if(q.seam||q.gone||q.x1-q.x0<1.15||q.z1-q.z0<.9||q.z1>-.45||q.z0>.75-size.nose||(q.y0+q.y1)/2<.6||(q.y0+q.y1)/2>1.05)continue
-  if(p.painted!==false&&(!lid||q.y1>lid.y1))lid=q
+  if(p.painted!==false&&(!lid||q.y1>lid.y1)){lid=q;of=p}
  }
  if(!lid)return null
  const inside=r=>r.x0>=lid.x0-.03&&r.x1<=lid.x1+.03&&r.z0>=lid.z0-.03&&r.z1<=lid.z1+.02&&r.y0>=lid.y0-.02&&r.y1<=lid.y1+.05&&(r===lid||r.y1>lid.y1-.13)
  inside.seams=true
- return {lid,inside}
+ // How much lower it is at the front than at the hinges, along the middle
+ // and out towards the sides.
+ const ridge=(z0,z1,wide)=>{let y=-9;for(let i=0;i<of.root.length;i++)if(of.root[i]===lid.id){const x=abs(of.rest[i*3]),z=of.rest[i*3+2];if(z>=z0&&z<=z1&&x>=wide-.2&&x<=wide+.12)y=max(y,of.rest[i*3+1])}return y>-9?y:null}
+ const l=lid.z1-lid.z0,half=(lid.x1-lid.x0)/2,back=ridge(lid.z1-.3*l,lid.z1,half*.7),front=ridge(lid.z0+.06*l,lid.z0+.34*l,half*.7)
+ return {lid,inside,fall:back!==null&&front!==null?Math.atan2(max(0,back-front),l*.65):0}
 }
 
 // Keeps the damage of every car. fits(mesh): how finely a mesh has to be cut to

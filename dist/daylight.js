@@ -260,7 +260,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   const height=.38*sin((hour-7.5)*PI/9),clear=(1-cloudCover)*(1-storm)
   const sun=smooth(-.012,.13,height)*(hour>7&&hour<17?1:0),low=smooth(.03,.3,height)
   if(night>.5){
-   const moon=.05*clear*smooth(.5,1,night)
+   const moon=.115*clear*smooth(.5,1,night)
    uniforms.keyDir.value.set(-.32,.37,-.69).normalize()
    uniforms.keyTint.value.set(.52,.7,1).multiplyScalar(moon)
    key.level=moon
@@ -272,7 +272,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   }
   key.colour.setRGB(...uniforms.keyTint.value.toArray())
   // Under a thick cover the sun lights the cloud, which lights the ground.
-  uniforms.skyGain.value=1.22+2.2*(1-day)*(1-night)+3.*night+day*cloudCover*.42
+  uniforms.skyGain.value=1.22+2.2*(1-day)*(1-night)+4.1*night+day*cloudCover*.42
   return key
  }
  // Northern lights come and go on clear nights. They are far too faint to

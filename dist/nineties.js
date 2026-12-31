@@ -22,7 +22,7 @@ export function alloyWheel({T,fwd,s,wheel,loft,tor,rim,bright,mould,std,mesh,cyl
  const {sin,cos,PI}=Math
  const k=1/wheel.scale.y,depth=1/wheel.scale.x
  const face=std(fwd?0x8c9298:0xbfc4c7,.31,.52,{side:T.DoubleSide})
- const recess=std(0x303337,.46,.24,{side:T.DoubleSide}),disc=std(0x646565,.43,.48)
+ const recess=std(0x303337,.46,.24,{side:T.DoubleSide}),disc=std(0xa0a2a1,.34,.8)
  const lip=(fwd?.2032:.1905),count=fwd?5:10
  const point=(r,a,d)=>[s*d*depth,k*r*sin(a),k*r*cos(a)]
  const ring=(profile,mat,n=gpu?40:24)=>{

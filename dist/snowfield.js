@@ -466,7 +466,7 @@ ${atDepot?` #ifndef COARSE
    float a=fissure(p+jag,.0068,.46,fine_),b=fissure(p-dive*.11+jag,.0068,.46,fine_),c=fissure(p.yx*1.03+jag*.7+31.,.0151,.52,fine_+1.1);
    float line=1.-smoothstep(.006,.022+pixel*.8,a),deep=(1.-smoothstep(.01,.11+pixel,b))*.45,hair=(1.-smoothstep(.002,.010+pixel*.6,c))*.55;
    float cloud=smoothstep(.42,.74,wide*.7+veins*.35+(drift.b-.5)*.2),bubble=smoothstep(.72,.9,texture2D(mixed,p/1.9).b)*close;`}
-   vec3 lake=mix(vec3(.0065,.017,.024),vec3(.030,.066,.082),cloud)*(.8+.6*veins);${atLake?`
+   vec3 lake=mix(${atLake?'vec3(.0068,.0225,.0275),vec3(.034,.086,.096)':'vec3(.0065,.017,.024),vec3(.030,.066,.082)'},cloud)*(.8+.6*veins);${atLake?`
    // Flecks of crushed ice catch on the margins of a fissure and at
    // the foot of a drift. Let the thin branch lines fade below one pixel.
    hair*=min(1.,.017/max(pixel,.001));
@@ -490,8 +490,12 @@ ${atDepot?` #ifndef COARSE
    lake+=vec3(.049,.071,.077)*milky*(1.-.91*polish);
    lake*=1.-.24*polish-.42*faultShadow;
    lake+=vec3(.19,.28,.33)*(.36*nick+.57*frost);
+   // The walls of the cracks and the pearls are inside the ice, so the
+   // polish on top of them stays unbroken.
+   lake=mix(lake,wall/max(.001,walled),walled*(.30+.62*life));
+   lake+=vec3(.36,.47,.50)*pearls;
    cloud=cloud*(1.-.4*polish)+.85*nick+frost;`:''}
-   lake+=vec3(.40,.50,.56)*clamp(line*min(1.,.05/max(pixel,.012))+deep*.55*vec3(.55,.85,1.)+hair*.5+bubble*.35,0.,1.)*.62;
+   lake+=vec3(.40,.50,.56)*clamp(line*min(1.,.05/max(pixel,.012))+deep*${atLake?'.22':'.55'}*vec3(.55,.85,1.)+hair*.5+bubble*.35,0.,1.)*.62;
    ice=mix(ice,lake,frozen);white=mix(white,cloud*.10+line*.3,frozen);
   }
   hoar=smoothstep(.55,.9,drift.b*.6+cross_.b*.5)*.38*(1.-wetness)*(1.-cut.r)*(1.-.75*frozen);
