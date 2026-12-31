@@ -1,5 +1,5 @@
 import {skogen,atDepot,folkrace} from './bana.js'
-import {loop} from './forestplan.js?v=70'
+import {loop} from './forestplan.js?v=71'
 import {lines,masts,zones} from './site.js'
 
 // Four small challenges out on the site. Each one begins by itself when the
@@ -26,10 +26,10 @@ function along(s){
  return {x:a+(c-a)*t,z:b+(d-b)*t,u:(c-a)/l,v:(d-b)/l,wide:w+(q-w)*t}
 }
 const START=(()=>{const [x,z]=zones[0].at;let best=0,d=1e9;for(let s=0;s<LAP;s+=.5){const p=along(s),k=hypot(p.x-x,p.z-z);if(k<d){d=k;best=s}}return best+24})()
-export const GATES=8,lapGates=skogen?Array.from({length:GATES},(_,i)=>along(START+i*LAP/GATES)):[]
+export const GATES=folkrace?16:8,lapGates=skogen?Array.from({length:GATES},(_,i)=>along(START+i*LAP/GATES)):[]
 // A lap is worth more the shorter it takes, so the score is what is left of
 // ten minutes.
-const FULL=600,lap=folkrace?[62,55,50]:[195,165,145]
+const FULL=600,lap=folkrace?[88,72,61]:[195,165,145]
 const besideGate=(g,s,o)=>({x:g.x-g.v*s*(g.wide/2+o),z:g.z+g.u*s*(g.wide/2+o)})
 const clock=t=>{const c=Math.round(t*10);return floor(c/600)+':'+String(floor(c/10)%60).padStart(2,'0')+','+c%10}
 // medals: what it takes for bronze, silver and gold. at: where the car is put
@@ -244,7 +244,7 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
  function through(g,car){
   if(!last)return 0
   const a=(last.x-g.x)*g.u+(last.z-g.z)*g.v,b=(car.x-g.x)*g.u+(car.z-g.z)*g.v
-  return a*b<=0&&a!==b&&hypot(car.x-g.x,car.z-g.z)<g.wide/2+9?sign(b-a):0
+  return (!folkrace||a!==0)&&a*b<=0&&a!==b&&hypot(car.x-g.x,car.z-g.z)<g.wide/2+9?sign(b-a):0
  }
  // Across and along the box, seen from its middle.
  function inBox(b,car){const c=cos(b.way),s=sin(b.way),dx=car.x-b.x,dz=car.z-b.z;return [dx*c-dz*s,dx*s+dz*c]}

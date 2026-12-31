@@ -2,8 +2,8 @@
 // The shoreline is traced from a map, so x still grows to the east and z to
 // the south. Metres. The ice lies at height nought, like the car park does.
 import {follow,chart,railings} from './outline.js?v=56'
-import {vidd} from './bana.js?v=70'
-import * as roxen from './roxen.js?v=70'
+import {vidd} from './bana.js?v=71'
+import * as roxen from './roxen.js?v=71'
 // The other lake is made in the same way. What it has of its own comes first.
 const own=vidd?roxen:{}
 const {min,max,hypot,abs,floor,sign}=Math

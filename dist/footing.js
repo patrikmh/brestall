@@ -1,4 +1,4 @@
-import {skogen,atLake} from './bana.js'
+import {folkrace,skogen,atLake} from './bana.js'
 import {site,lake,lines,polygon,yards} from './site.js'
 import {lakeFooting} from './lakesnow.js'
 
@@ -51,7 +51,7 @@ function iced(){
    const [ax,az,aw]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az),n=ceil(l/6)
    for(let j=0;j<n;j++){
     const p=j/n,q=(j+1)/n,at=s+l*p,shade=sin(at*.047+.8)+.6*sin(at*.121+1)
-    out.push([ax+(bx-ax)*p,az+(bz-az)*p,ax+(bx-ax)*q,az+(bz-az)*q,aw/2+.4,shade>.95?ICE:shade>.55?GLAZED:WORN])
+    out.push([ax+(bx-ax)*p,az+(bz-az)*p,ax+(bx-ax)*q,az+(bz-az)*q,aw/2+.4,folkrace?.82+.06*sin(at*.13):shade>.95?ICE:shade>.55?GLAZED:WORN])
    }
    s+=l
   }
@@ -92,6 +92,15 @@ export function createFooting(random,plan=null){
    lay(x-r,z-r,x+r,z+r,value,(u,v)=>{const p=((u-x)*c+(v-z)*n)/w,q=((v-z)*c-(u-x)*n)/h;return (hypot(p,q)-1)*min(w,h)})
   }
   if(!skogen)along(round)
+ }
+ if(folkrace&&plan){
+  for(let i=0;i<map.length;i++){
+   const d=plan.ground[i],side=Math.abs(plan.across[i])
+   if(d<0){
+    const racing=Math.exp(-((side-1.6)**2)/3.2)
+    map[i]=(.70+.19*racing+.045*sin(plan.along[i]*.19+side*.4))*(.64+.36*clip(-d/1.45))
+   }
+  }
  }
  function at(x,z){
   const u=clip((x-site.x0)*n,0,W-1.001),v=clip((z-site.z0)*n,0,H-1.001),i=floor(u),j=floor(v),k=j*W+i,f=u-i

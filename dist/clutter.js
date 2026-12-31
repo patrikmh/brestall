@@ -13,6 +13,18 @@ const {PI,sin,cos,hypot,max,min,abs,atan2,floor}=Math
 // more there is to know about it.
 const between=(a,b,n)=>Array.from({length:n},(_,i)=>[a[0]+(b[0]-a[0])*i/(n-1),a[1]+(b[1]-a[1])*i/(n-1)])
 const arc=(x,z,r,from,to,n)=>Array.from({length:n},(_,i)=>{const a=from+(to-from)*i/(n-1);return [x+r*cos(a),z+r*sin(a),-a]})
+// Along one side of the track in Kisa, from one place to another. gap: how far
+// out from its edge, step: how far apart. Everything faces the track.
+function beside(from,to,side,gap,step){
+ const line=lines.find(l=>l.name===loop).line,near=([x,z])=>line.reduce((q,p,i)=>hypot(p[0]-x,p[1]-z)<hypot(line[q][0]-x,line[q][1]-z)?i:q,0),out=[],end=near(to);let left=0
+ for(let i=near(from);i!==end;i=(i+1)%line.length){
+  const [a,b,w]=line[i],[c,d]=line[(i+1)%line.length],l=hypot(c-a,d-b);if(!l)continue
+  const u=(c-a)/l,v=(d-b)/l,o=side*(w/2+gap)
+  for(;left<l;left+=step)out.push([a+u*left+v*o,b+v*left-u*o,atan2(-v*side,u*side)])
+  left-=l
+ }
+ return out
+}
 export const places={
  parkeringen:()=>[
   ['tyres',-66,-52,0,4],['tyres',-65,-50.6,.4,3],['tyres',-66.6,-50.4,1,4],['drum',-64.4,-53.4,0,0],['drum',-63.6,-52.6,0,1],['drum',-64.9,-52.4,0,2],
@@ -44,20 +56,26 @@ export const places={
   ['crates',-399,20,.2,5],['pallets',-398,-10,.1,6],['crates',-384,-24,1,4],['tyres',-392,20,0,4]
  ],
  kisa:()=>[
-  // Tyres where the corners are cut and where the cars run wide.
-  ...arc(-77,20,8.4,PI*.72,PI*1.36,8).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
-  ...arc(-28,-73,7.6,PI*.8,PI*1.62,7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
-  ...arc(24,-66,8.6,-PI*.42,PI*.28,6).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
-  ...arc(38,-22,4.6,PI*.4,PI*1.0,4).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
-  ...arc(91,16,6.4,-PI*.36,PI*.42,7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
-  ...arc(-52,-34,4.4,-PI*.5,PI*.1,4).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
-  // Boards along the straight and round the big hairpin.
-  ...between([-46,72.4],[-14,73.6],7).map(([x,z],i)=>['board',x,z,PI,i]),...between([12,73.8],[44,73.4],7).map(([x,z],i)=>['board',x,z,PI,i+3]),
-  ...between([-34,55],[34,56],9).map(([x,z],i)=>['board',x,z,0,i+1]),...between([-26,-101.6],[18,-101.4],7).map(([x,z],i)=>['board',x,z,0,i+4]),
-  ['round',-108,8,.2],['round',-107.6,14,.4],['round',-104.6,33,.9],['round',114.6,4,.1],['round',115,10,.3],['round',112,29,.4],['round',-55.6,-80,.5],['round',-50,-92,.9],['round',52,-52,1.9],['round',52.4,-62,1.5],
-  ['drum',57,99,0,0],['drum',58,98.4,0,1],['drum',57.6,100,0,2],['drum',-55,96,0,3],['drum',-56,97,0,0],['tyres',52,102,0,4],['tyres',50.9,101.4,0,3],['tyres',51.6,103.2,0,4],['tyres',-48,94,0,4],['tyres',-47,95,0,3],
-  ['crates',20,113,.2,5],['pallets',16,114,.1,6],['crates',-50,108,.5,4],['wall',-20,30,.2,6],['wall',22,16,1.3,5],['wall',-52,20,.8,5],['blocks',6,20,.4,4],['blocks',-4,-66,.2,4],['hut',-62,104,.4,1],
-  ['canopy',-30,97,.1,0],['canopy',-19,95,-.1,1],['canopy',36,93,.2,2],['canopy',45,95.4,-.2,3],['canopy',-6,111,.05,4]
+  // Tyres where the corners are cut.
+  ...beside([-79,-43],[-60,-53],-1,1.2,2.7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
+  ...beside([-29,-42],[-28,-22],-1,1.2,2.7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
+  ...beside([-51,28],[-34,33],1,1.2,2.7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
+  ...beside([88,-35],[106,-14],-1,1.2,2.7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
+  ...beside([26,41],[16,64],1,1.2,2.7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
+  ...beside([79,94],[76,112],-1,1.2,2.7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
+  ...beside([-70,116],[-88,106],-1,1.2,2.7).map(([x,z,a],i)=>['tyres',x,z,a,3+i%2]),
+  // Boards where people run wide and along the straight past the paddock.
+  ...beside([-46,-53],[-34,-48],1,2.6,5.6).map(([x,z,a],i)=>['board',x,z,a,i]),...beside([-90,14],[-90,-14],-1,2.6,5.6).map(([x,z,a],i)=>['board',x,z,a,i+2]),
+  ...beside([-2,10],[4,-4],-1,2.4,5.6).map(([x,z,a],i)=>['board',x,z,a,i+1]),...beside([30,-17],[52,-21],-1,2.6,5.6).map(([x,z,a],i)=>['board',x,z,a,i+3]),
+  ...beside([97,24],[84,37],1,2.6,5.6).map(([x,z,a],i)=>['board',x,z,a,i]),...beside([62,79],[72,83],1,2.6,5.6).map(([x,z,a],i)=>['board',x,z,a,i+4]),
+  ...beside([4,109],[-26,107],-1,2.6,5.6).map(([x,z,a],i)=>['board',x,z,a,i+2]),
+  // Hay in plastic on the outside, and snow piled up to be driven through.
+  ...beside([-24,-30],[-28,-20],1,3,3.4).map(([x,z,a])=>['round',x,z,a]),...beside([-49,28],[-42,33],-1,3.2,3.4).map(([x,z,a])=>['round',x,z,a]),...beside([107,-12],[107,2],1,2.2,4.2).map(([x,z,a])=>['round',x,z,a]),
+  ['wall',-64,-12,.3,6],['wall',-5,60,1.2,6],['wall',70,10,.8,5],['wall',42,64,.1,5],['blocks',-38,70,.4,5],['blocks',2,-26,.2,5],['blocks',60,-60,.6,4],['blocks',-55,85,.9,4],
+  // The paddock, with what everybody has brought along.
+  ['canopy',-124,34,.05,0],['canopy',-107,34,0,1],['canopy',-107,61,.06,2],
+  ['drum',-106,29,0,0],['drum',-107,28.4,0,1],['drum',-106.6,30,0,2],['drum',-105.6,66,0,3],['drum',-106.6,66.8,0,0],['tyres',-106,39,0,4],['tyres',-107.1,39.6,0,3],['tyres',-106.4,40.8,0,4],['tyres',-128.6,76,0,4],['tyres',-129.6,77,0,3],
+  ['crates',-129,28,.2,5],['pallets',-129,40,.1,6],['crates',-112,104,.5,4],['pallets',-116,107,.2,5],['crates',-129,62,.1,4],['hut',-133,-6,.4,1]
  ]
 }
 // Beside the road, where a car that slides wide can reach them. There is one

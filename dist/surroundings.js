@@ -1,3 +1,4 @@
+import {arena} from './arena.js'
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {furnitureFront,travFront,showroomFront,showroomMetal} from './neighbours.js'
@@ -105,7 +106,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   }
  }})
  const depot=wayTo('Depot Mantorp',-1),preem=wayTo('Preem 24 h',1)
- if(skogen)woodSigns();else{
+ if(folkrace)arena(kit,text,sign);else if(skogen)woodSigns();else{
  sign(-91.4,133.6,0,[street('Runvägen')]);sign(-80.4,-70,PI/2,[street('Runvägen'),{...limit30('30'),y:2.2}]);sign(90,131.4,0,[street('Hedvägen')]);sign(110.8,108.4,-PI/2,[street('Hedvägen'),{...limit30('50'),y:2.2}]);sign(-40.6,-216.4,-.55,[street('Bygdevägen')]);sign(261.6,31.8,PI,[street('Hedvägen')])
  sign(-81.4,135.4,PI,[yieldTo]);sign(94.4,126,PI,[yieldTo]);sign(-28.8,150.2,0,[yieldTo]);sign(108.2,99.2,PI/2,[yieldTo]);sign(251,44.6,-PI/2,[yieldTo])
  sign(63.6,30.6,-PI/2,[preem]);sign(88.6,56.8,-2.2,[depot,{...preem,y:2.05}]);sign(112.2,129.6,-.2,[depot,{...preem,y:2.05}])
@@ -222,21 +223,10 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  // What belongs to the race in Kisa: the gate over the start line, the lights
  // beside it, the names on the houses and the loudspeakers.
  function raceway(){
-  const [x,z,wide]=ulrika.gantry,steel=paint(0x8f979c,.42,.5,'steel'),deep=paint(0x14253f,.5,0,'plastic'),bulb=paint(0xff3a20,.4,0,'light',{night:2.6,glow:1.2}),off=paint(0x1c1512,.5,0,'plastic')
-  const g=kit.at(x,0,z,PI/2)
-  for(const s of [-1,1]){
-   const q=g.at(s*wide,0,0);for(const a of [-.17,.17])for(const b of [-.17,.17])q.bar([a,0,b],[a,5.6,b],.032,steel,5)
-   for(let i=0;i<9;i++){const y=.3+i*.6;q.bar([-.17,y,-.17],[.17,y+.55,-.17],.016,steel,4).bar([.17,y,.17],[-.17,y+.55,.17],.016,steel,4).bar([-.17,y,.17],[-.17,y+.55,-.17],.016,steel,4)}
-   for(let i=0;i<4;i++)q.at(0,.18+.24*i,0,i).cyl(0,0,0,.42,.21,i%2?P.reflex:P.rubber,{n:coarse?10:16})
-   q.cap(0,.98,0,.7,.7,.14,{nx:5,nz:5});kit.light(x,4.6,z+s*wide*.7,.34,1)
-  }
-  for(const y of [4.45,5.45])g.box(0,y,0,wide*2+.5,.09,.42,steel,{r:0})
-  g.box(0,4.95,0,wide*2-.5,.92,.16,deep,{r:0});g.cap(0,5.5,0,wide*2+.4,.44,.2,{nx:20,nz:3})
-  for(const s of [-1,1])g.at(0,0,0,s>0?0:PI).print(0,4.95,.09,wide*2-.7,.84,900,(c,W,H)=>{
-   c.fillStyle='#14253f';c.fillRect(0,0,W,H);for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2){c.fillStyle='#f3f1ea';c.fillRect(i*H/4,j*H/4,H/4,H/4);c.fillRect(W-H+i*H/4,j*H/4,H/4,H/4)}
-   c.fillStyle='#ffd21f';c.font='bold '+H*.72+'px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('KISA FOLKRACE',W/2,H*.54,W-H*2.5)},{glow:.22,night:.7})
-  const l=g.at(wide-1.5,3.9,.1);l.box(0,0,0,1.3,.5,.2,P.black,{r:.03});for(let i=0;i<3;i++)for(const s of [-1,1])l.cyl(-.4+i*.4,0,s*.11,.14,.03,i?off:bulb,{rx:PI/2,n:12})
-  // The line itself has been sprayed on the snow.
+  // The gate itself is in arena.js. Its start lamp and the lights on its legs.
+  const [x,z,wide]=ulrika.gantry,bulb=paint(0xff3a20,.4,0,'light',{night:2.6,glow:1.2}),off=paint(0x1c1512,.5,0,'plastic'),g=kit.at(x,0,z)
+  for(const s of [-1,1])kit.light(x+s*wide*.7,4.4,z,.34,1)
+  const l=g.at(wide-2,3.95,.1);for(const s of [-1,1])l.box(s*.4,.36,0,.05,.3,.05,P.zinc);l.box(0,0,0,1.3,.5,.2,P.black,{r:.03});for(let i=0;i<3;i++)for(const s of [-1,1])l.cyl(-.4+i*.4,0,s*.11,.14,.03,i?off:bulb,{rx:PI/2,n:12})
   const [a,b,,d]=halls.cottage,p=kit.at(a,0,b-d,PI);p.box(0,2.72,.11,4.5,.56,.1,dark,{r:0});p.print(0,2.72,.17,4.4,.5,420,text('KAFFE · KORV · VÅFFLOR','#fff5dc','#7a1f18'),{glow:.2,night:.6});kit.light(a,2.6,b-d-.8,.7,1)
   const [e,f,,h]=halls.school,s=kit.at(e,0,f-h,PI);s.box(0,2.66,.11,3.5,.5,.1,dark,{r:0});s.print(0,2.66,.17,3.4,.44,340,text('SEKRETARIAT','#14253f','#ffd21f'),{glow:.16})
   const [m,n,,o]=halls.barn,v=kit.at(m,0,n-o,PI);v.box(0,1.75,.06,4.4,3.5,.1,paint(0x552018,.78,0,'wood'),{r:0});v.box(0,3.6,.1,4.8,.16,.2,trim,{r:0});v.print(0,4.1,.1,4.2,.52,380,text('BESIKTNING','#fff5dc','#204637'),{glow:.14});kit.light(m,3.4,n-o-.8,.6,1)

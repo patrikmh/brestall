@@ -4,10 +4,10 @@
 // There are three of them: this one, the woods by Ulrika in ulrika.js and the
 // lake in ammern.js. The one that has been chosen in bana.js is what everybody
 // else gets to see. The lake has the same names for its things as this file.
-import {skogen,atLake,folkrace} from './bana.js?v=70'
+import {skogen,atLake,folkrace} from './bana.js?v=71'
 import {follow,polygon,chart,railings} from './outline.js?v=56'
-import * as ulrika from './forestplan.js?v=70'
-import * as ammern from './ammern.js?v=70'
+import * as ulrika from './forestplan.js?v=71'
+import * as ammern from './ammern.js?v=71'
 export {follow,polygon}
 const other=atLake?ammern:null
 const {min,max,hypot,abs,floor,sin,cos,PI}=Math
@@ -190,6 +190,11 @@ function front(add){
 export function obstacles(){
  if(other)return other.obstacles()
  const list=[],add=(kind,...rows)=>{for(const r of rows)list.push([...r,kind])}
+ if(folkrace){
+  for(const [x,a,b] of ulrika.barriers)add('guard',[x,(a+b)/2,.18,(b-a)/2])
+  add('wall',[-74,57,3.55,11.3])
+  for(const z of [22,34,46,58,70])for(const x of [-127,-121])for(const offset of [-3,3])add('post',[x,z+offset,.06,.06])
+ }
  for(const [x,z,w,h] of Object.values(halls))add('wall',[x,z,w,h])
  for(const [x,z] of poles)add('pole',[x,z,.22,.22])
  if(!skogen)front(add)

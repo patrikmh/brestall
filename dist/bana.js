@@ -4,7 +4,7 @@ export const tracks=[
  {id:'parkeringen',name:'Parkeringen',place:'Depot Mantorp'},
  {id:'skogen',name:'Trollskogen',place:'Grusvägarna norr om Ulrika'},
  {id:'ammern',name:'Ämmern',place:'Öppen is på sjön, utan bana'},
- {id:'kisa',name:'Kisa folkrace',place:'Grusbanan i Kisa, sex bilar i heatet'},
+ {id:'kisa',name:'Kisa folkrace',place:'Folkrace på grus, sex bilar i heatet'},
  {id:'roxen',name:'Roxen',place:'Helt öppen is norr om Linköping'}
 ]
 const KEY='brestall-bana',MOVED='brestall-flyttad'

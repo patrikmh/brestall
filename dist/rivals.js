@@ -28,10 +28,10 @@ export function racingLine(line){
 }
 
 // cars: those that somebody drives, as crash.js has them. line: the way round.
-// start: where the line across the track is, as a point. plan: how far out the
-// track goes. me(): where the player's car is.
-export function createHeat({cars,line,start,plan,random=Math.random}){
- const path=racingLine(line),{n,own}=path,base=path.near(start[0]-14,start[1]).k,crew=cars.map((p,i)=>({p,...drivers[i%drivers.length],v:null}))
+// start: where the player waits. finish: a point on the line that every lap
+// counts from. plan: how far out the track goes.
+export function createHeat({cars,line,start,finish=start,plan,random=Math.random}){
+ const path=racingLine(line),{n,own}=path,base=path.near(...finish).k,crew=cars.map((p,i)=>({p,...drivers[i%drivers.length],v:null}))
  for(const c of crew){c.v=path.pace(4.3*c.nerve,21*c.nerve,3.6)}
  const us={k:0,s:0,lap:0,done:0,last:null,best:0},order=[];let state='idle',time=0,ready=0,events=[],early=false,place=0
  // Metres driven since the line, counted on for every lap.
@@ -101,10 +101,10 @@ export function createHeat({cars,line,start,plan,random=Math.random}){
    if(state==='race'&&!c.done&&c.s>=path.length*LAPS){c.done=time;order.push(c)}
   }
   if(state==='race'&&!us.done){
-   // Nobody gets a lap for a way across the field: a quarter, half and three
-   // quarters round one has to be on the track.
-   const part=((us.s%path.length)+path.length)%path.length/path.length;for(let i=0;i<3;i++)if(abs(part-.25*(i+1))<.06&&us.off<path.wide[us.k]/2+2.5)us.gates|=1<<i
-   if(us.s>=path.length*(us.lap+1)&&us.gates!==7){us.s-=path.length;us.gates=0;us.warned=time;events.push({kind:'cut'})}
+   // Nobody gets a lap for a way across the field. At seven places round it one
+   // has to be on the track.
+   const part=((us.s%path.length)+path.length)%path.length/path.length;for(let i=0;i<7;i++)if(abs(part-.125*(i+1))<.03&&us.off<path.wide[us.k]/2+2.5)us.gates|=1<<i
+   if(us.s>=path.length*(us.lap+1)&&us.gates!==127){us.s-=path.length;us.gates=0;us.warned=time;events.push({kind:'cut'})}
    const lap=floor(max(0,us.s)/path.length)
    if(lap>us.lap){us.lap=lap;us.gates=0;if(lap<LAPS)events.push({kind:'lap',lap})}else if(us.s<0){us.lap=0;us.gates=0}
    place=1+crew.filter(c=>c.done||!c.out&&c.s>us.s).length

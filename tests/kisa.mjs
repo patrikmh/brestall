@@ -2,8 +2,8 @@
 // without anybody at the wheel being stuck, and a short cut is no lap.
 import assert from 'node:assert/strict'
 process.env.BANA='kisa'
-const S=await import('../dist/site.js'),{createHeat,LAPS}=await import('../dist/rivals.js'),{visitors,loop,trials}={...await import('../dist/forestplan.js?v=70'),...await import('../dist/trials.js')},{createCrash}=await import('../dist/crash.js'),{places}=await import('../dist/clutter.js')
-const {hypot,abs}=Math,plan=S.survey(),line=S.lines.find(l=>l.name===loop).line,solid=[...S.obstacles(),...S.extras()].filter(o=>!['heap','bale'].includes(o[4])),trees=S.woods(plan)
+const S=await import('../dist/site.js'),{createHeat,LAPS}=await import('../dist/rivals.js'),{visitors,loop,finish,trials}={...await import('../dist/forestplan.js?v=70'),...await import('../dist/trials.js')},{createCrash}=await import('../dist/crash.js'),{places}=await import('../dist/clutter.js')
+const {hypot,abs}=Math,plan=S.survey(),line=S.lines.find(l=>l.name===loop).line,solid=[...S.obstacles(),...S.extras()].filter(o=>!['heap','bale','straw'].includes(o[4])),trees=S.woods(plan)
 let long=0
 for(let i=1;i<line.length;i++){
  const [ax,az,w]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az);long+=l
@@ -13,23 +13,23 @@ for(let i=1;i<line.length;i++){
   for(const t of trees)assert(t[3]===4||hypot(t[0]-x,t[1]-z)>w/2+1.2,'a tree on the track')
   for(const [kind,a,b] of places.kisa())assert(hypot(a-x,b-z)>w/2-1.6,`${kind} at ${a|0}, ${b|0} lies on the racing line`)}
 }
-assert(long>600&&long<760)
+assert(long>860&&long<940)
 assert.deepEqual(trials.map(t=>t.id),['heat','rundan'])
 const [sx,sz,yaw]=S.zones[0].at,rows=visitors.filter(v=>v.rival);assert.equal(rows.length,5)
 const setup=()=>{const cars=rows.map(v=>({x:v.at[0],z:v.at[1],yaw:v.at[2],w:.87,l:2.2,mass:1300,turn:1.7}))
  // Like in the game their own boxes are among the obstacles.
  const boxes=cars.map(p=>Object.assign([p.x,p.z,2.2,.9],{loose:true})),near=(x,z)=>[...solid.filter(o=>abs(o[0]-x)<12&&abs(o[1]-z)<12),...boxes]
- return {cars,boxes,crash:createCrash({parked:cars,nearby:near}),heat:createHeat({cars,line,start:S.zones[0].at,plan,random:()=>.5})}}
+ return {cars,boxes,crash:createCrash({parked:cars,nearby:near}),heat:createHeat({cars,line,start:S.zones[0].at,finish,plan,random:()=>.5})}}
 {
  const {cars,boxes,crash,heat}=setup(),me={x:sx,z:sz,yaw,vx:0,vz:0,omega:0,speed:0},laps=cars.map(()=>[]);let t=0,go=0,still=0
- for(;t<230&&!heat.crew.every(c=>c.done);t+=1/60){
+ for(;t<300&&!heat.crew.every(c=>c.done);t+=1/60){
   for(const e of heat.step(1/60,me))if(e.kind==='go'){go=t;me.x=900}
   crash.slide(1/60);cars.forEach((p,i)=>{boxes[i][0]=p.x;boxes[i][1]=p.z;if(p.struck>.8)heat.hit(p,p.struck);p.struck=0;assert(Number.isFinite(p.x+p.z+p.yaw)&&plan.inside(p.x,p.z)>-1,'off the map')})
   if(go&&t>go+4)still=Math.max(still,heat.crew.filter(c=>!c.done&&hypot(c.p.vx,c.p.vz)<.5).length)
   heat.crew.forEach((c,i)=>{const n=Math.floor(c.s/heat.path.length);if(c.s>0&&n>=laps[i].length)laps[i][n]=t})
  }
  assert(go>3&&go<5);assert(heat.crew.every(c=>c.done&&!c.out),'everybody comes home when nobody hits them');assert.equal(still,0)
- const best=Math.min(...laps.flatMap(l=>l.slice(1).map((v,i)=>v-l[i])));assert(best>43&&best<53,`best lap ${best}`)
+ const best=Math.min(...laps.flatMap(l=>l.slice(1).map((v,i)=>v-l[i])));assert(best>60&&best<72,`best lap ${best}`)
  assert(laps.every(l=>l.length>=LAPS))
 }
 {
@@ -38,7 +38,10 @@ const setup=()=>{const cars=rows.map(v=>({x:v.at[0],z:v.at[1],yaw:v.at[2],w:.87,
   const {heat}=setup(),me={x:sx,z:sz,vx:0,vz:0,speed:0},events=[];let s=0,k=heat.us.k
   for(let i=0;i<300;i++)events.push(...heat.step(1/60,me).map(e=>e.kind))
   const way=heat.path.own,from=heat.path.near(sx,sz).k,n=way.length
-  for(let i=0;i<n*3.2;i++){const j=(from+i)%n,q=cheat?.35:1,mx=0,mz=24;me.x=mx+(way[j][0]-mx)*q;me.z=mz+(way[j][1]-mz)*q;events.push(...heat.step(1/30,me).map(e=>e.kind))}
+  // The cheat leaves the track after a third of the way and goes straight over
+  // to where two thirds have been driven.
+  const [a,b]=[.33,.66].map(k=>way[(from+Math.round(k*n))%n])
+  for(let i=0;i<n*3.2;i++){const part=i%n/n,cut=cheat&&part>.33&&part<.66,k=(part-.33)/.33;[me.x,me.z]=cut?[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]:way[(from+i)%n];events.push(...heat.step(1/30,me).map(e=>e.kind))}
   if(cheat)assert(!events.includes('lap')&&!events.includes('end'),'a way across the field counts');else assert(events.includes('end')&&events.filter(e=>e==='lap').length===2,events.join())
  }
 }

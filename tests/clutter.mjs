@@ -9,5 +9,5 @@ const {createCrash}=await import('../dist/crash.js'),{places,trolls,TROLLS}=awai
  assert(p.z>14&&Math.abs(p.x)<.01,`slid to ${p.x}, ${p.z}`)
  for(let i=0;i<900;i++)crash.slide(1/60);assert(p.z<27.4,'through the wall')
 }
-for(const [name,list] of Object.entries(places))if(name!=='skogen')for(const [kind,x,z] of list())assert(kind&&Number.isFinite(x+z),name)
-console.log('PASS pushed cars slide freely, '+Object.entries(places).filter(([n])=>n!=='skogen').map(([n,l])=>n+' '+l().length).join(', ')+' stacks to drive into')
+for(const [name,list] of Object.entries(places))if(!['skogen','kisa'].includes(name))for(const [kind,x,z] of list())assert(kind&&Number.isFinite(x+z),name)
+console.log('PASS pushed cars slide freely, '+Object.entries(places).filter(([n])=>!['skogen','kisa'].includes(n)).map(([n,l])=>n+' '+l().length).join(', ')+' stacks to drive into')

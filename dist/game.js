@@ -50,7 +50,7 @@ import {createHeat} from './rivals.js'
 import {sunbeams} from './sunbeams.js'
 import {letGo,leave,lost,watchOver} from './release.js'
 import {startNumbers} from './numbers.js'
-import {visitors} from './forestplan.js'
+import {visitors,finish as finishLine} from './forestplan.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
@@ -1346,7 +1346,7 @@ const FOUND='brestall-paskagg-1',hunt=createHunt({saved:(()=>{try{return JSON.pa
  keep:list=>{try{localStorage.setItem(FOUND,JSON.stringify(list))}catch{}}})
 const secrets=world?surprises({scene,kit:world.kit,uniforms:shared,coarse:isTouch,canvas,at:above,plan,trees,obstacles,models:await cast()??{},hunt}):null
 world?.kit.flush()
-const watchers=world&&skogen?createEyes({scene,plan,trees,at:above,coarse:isTouch}):null
+const watchers=world&&track==='skogen'?createEyes({scene,plan,trees,at:above,coarse:isTouch}):null
 if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
@@ -1390,7 +1390,7 @@ if(daylight){
   centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{carried,axlePoints,seconds,...glare}})
 }
 const verge=daylight&&vergeDetail({scene,plan,footing,uniforms:ground.material.uniforms,coarse:isTouch})
-if(daylight&&skogen)sunbeams({scene,uniforms:{...climate,...daylight.uniforms,seconds},lines,at:above,coarse:isTouch})
+if(daylight&&track==='skogen')sunbeams({scene,uniforms:{...climate,...daylight.uniforms,seconds},lines,at:above,coarse:isTouch})
 const lightField={...climate,...shared,lampSites:lampField,center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
 // The picture of the world, the air in front of it and what flies closest to
 // the lens. See film.js, air.js and grains.js.
@@ -2202,7 +2202,7 @@ if(loose){watch(obstacles.filter(o=>o[4]==='shelter'));rig.ground=(x,z)=>max(abo
 const crash=createCrash({nearby,loose,parked:sleds,ground:(a,b)=>upon(above,a,b,.7),ice:(a,b)=>cl(-footing.at(a,b)*1.6,0,1)}),forms=models.map((m,i)=>formOf(m,winterModels[m]||classicSpecs[m]||nineties[m]||variants[m],chassisSet[i])),mover={},met=[]
 // The others in the heat in Kisa: five of the parked cars have a driver.
 const crew=folkrace?sleds.filter((p,i)=>guests[i]?.rival):[]
-const heat=crew.length?createHeat({cars:crew,line:lines[0].line,start:zones[0].at,plan}):null
+const heat=crew.length?createHeat({cars:crew,line:lines[0].line,start:zones[0].at,finish:finishLine,plan}):null
 if(heat)startNumbers({cars:crew,canvas,numbers:guests.filter(g=>g.rival).map(g=>g.name.split('|')[1])})
 const thrown=crew.map(()=>0)
 // What is heard of the three nearest: how loud, from where, and how they rev.

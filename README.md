@@ -4,11 +4,11 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
-## Fem banor i version 70
+## Fem banor i version 71
 
 | Bana | Vad du gör där |
 |---|---|
-| **Kisa folkrace** | Tre varv på en grusbana, 670 m runt, mot fem andra bilar. Stanna på startplattan så släcks lamporna. Den som genar får inget varv. Banans form är påhittad för spelet |
+| **Kisa folkrace** | Tre varv på en grusbana, 910 m runt, mot fem andra bilar. Stanna på startplattan så släcks lamporna. Den som genar får inget varv. Du kan också köra ett varv på tid genom 16 kontroller. Det packade spåret ger bäst grepp. Banans form är påhittad för spelet |
 | **Roxen** | Drygt 50 hektar öppen is utan öar. I väster ligger Berg och Vreta kloster |
 | **Trollskogen** | Bredare vägar med ljus mellan granarna. I **Trolljakten** kör du omkull femton troll så fort du kan |
 | **Ämmern** | Två fisketält i stället för sex |
@@ -18,7 +18,7 @@ På alla banor finns nya saker som går sönder: däckstaplar, tunnor, lådor, l
 
 På en telefon ritas spegelbilden i isen varannan bild, och skuggor och omgivning i bilden emellan. Spelet tar också mindre minne. Om webbläsaren ändå stänger sidan mitt i en körning sänker spelet upplösningen lite på just den telefonen nästa gång. Det sköts i `release.js`.
 
-Provkör reglerna med `node tests/kisa.mjs`, `tests/roxen.mjs` och `tests/clutter.mjs`.
+Provkör reglerna med `node tests/kisa.mjs`, `tests/kisaTrack.mjs`, `tests/roxen.mjs` och `tests/clutter.mjs`.
 
 ## Styrning i version 67
 
@@ -82,7 +82,7 @@ De nio nya bilarnas motorljud följer belastning och varvtal. I Trollskogen och 
 
 ## Starta spelet
 
-Version 70 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och fem banor. På mobilen kan du nu [ställa in känsligheten för gas och broms](#dubbla-spakar). Instrumenten har mindre reflexer i dagsljus. Spelet laddar nu samma version av modulerna för [Ämmern](#ämmern-i-version-56) och de andra banorna i både huvudsidan, ljudtråden och reservrenderaren. Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
+Version 71 är spelklar i `dist/` med [alla 20 bilarna](docs/garage.md) och fem banor. På mobilen kan du nu [ställa in känsligheten för gas och broms](#dubbla-spakar). Instrumenten har mindre reflexer i dagsljus. Spelet laddar nu samma version av modulerna för [Ämmern](#ämmern-i-version-56) och de andra banorna i både huvudsidan, ljudtråden och reservrenderaren. Tidigare versioner lade till [Trollskogen](#trollskogen-i-version-54), [större ljud när något går sönder](#större-ljud-i-version-51), [skyltfönster som krossas och elstolpar som faller](#skyltfönster-och-elstolpar-i-version-49) och [snöhögar du kan plöja igenom](#mer-att-förstöra-i-version-48). Från version 47 kommer tre nyheter: [ett eget chassi för varje bil och trimnivå](#chassin-i-version-46), [två kameror från förarplatsen](#förarplatsen-i-version-46) och [skador som syns på omgivningen](#skador-på-omgivningen-i-version-46), med tätare hinder och starkare helljus. Från projektets rot kan du starta en lokal webbserver med Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
