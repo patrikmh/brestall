@@ -224,7 +224,9 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
    // its shadow over the snow that lies there.
    draw(){
     const [a,b,t]=c.home,s=sin(this.yaw),k=cos(this.yaw),x=this.x-s*mid,z=this.z-k*mid
-    c.x=x;c.z=z;c.turn=this.yaw;c.group.position.set(x,0,z);c.group.rotation.y=this.yaw;c.group.updateMatrixWorld(true);c.own.turn.value.set(k,s);c.drape(x,z,this.yaw)
+    c.x=x;c.z=z;c.turn=this.yaw;c.group.position.set(x,0,z);c.group.rotation.y=this.yaw
+    // prepareWorld has locked everything that stands still, so ask for the matrix.
+    c.group.updateMatrix();c.group.updateMatrixWorld(true);c.own.turn.value.set(k,s);c.drape(x,z,this.yaw)
     turned.makeRotationY(this.yaw-t).setPosition(x,0,z).multiply(back.makeTranslation(-a,0,-b))
     for(const o of c.snow.flat()){o.matrix.copy(turned);o.matrixWorld.copy(turned)}
     box[0]=this.x;box[1]=this.z;box[2]=abs(k)*this.w+abs(s)*this.l;box[3]=abs(s)*this.w+abs(k)*this.l;this.moved=true

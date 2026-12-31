@@ -45,7 +45,7 @@ export function createHeat({cars,line,start,finish=start,plan,random=Math.random
  function reset(x,z){
   state='idle';time=ready=0;early=false;place=0;order.length=0
   for(const c of crew){c.p.pilot=null;c.stuck=c.back=c.wrong=0;c.hurt=0;c.out=false;c.lane=c.side;settle(c,c.p.x,c.p.z)}
-  settle(us,x,z);us.last=[x,z];us.lap=us.gates=0;us.off=0;us.warned=-9
+  settle(us,x,z);us.last=[x,z];us.near=false;us.lap=us.gates=0;us.off=0;us.warned=-9
  }
  const grid=[start[0],start[1]]
  // One of them, for a short moment. This takes the place of the locked wheels
@@ -88,7 +88,13 @@ export function createHeat({cars,line,start,finish=start,plan,random=Math.random
  function step(dt,me){
   const {x,z}=me;if(us.last&&hypot(x-us.last[0],z-us.last[1])>12)settle(us,x,z);else follow(us,x,z);us.last=[x,z]
   const home=hypot(x-grid[0],z-grid[1])
-  if(state==='idle'){ready=home<4&&me.speed<.7?ready+dt:0;if(ready>.7){state='count';time=0;events.push({kind:'ready'})}}
+  if(state==='idle'){
+   ready=home<4&&me.speed<.7?ready+dt:0
+   if(ready>.7){state='count';time=0;events.push({kind:'ready'})}
+   // Whoever drives off before the lamps are lit gets the others along at once.
+   else if(us.near&&home>1.6&&home<14&&me.speed>.7)launch()
+   us.near=home<4||us.near&&home<14
+  }
   else if(state==='count'){
    const was=floor(time);time+=dt;if(floor(time)>was&&time<3)events.push({kind:'tick'})
    if(home>40){state='idle';ready=0}else if(home>1.6){early=true;launch()}else if(time>=3)launch()

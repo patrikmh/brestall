@@ -45,4 +45,17 @@ const setup=()=>{const cars=rows.map(v=>({x:v.at[0],z:v.at[1],yaw:v.at[2],w:.87,
   if(cheat)assert(!events.includes('lap')&&!events.includes('end'),'a way across the field counts');else assert(events.includes('end')&&events.filter(e=>e==='lap').length===2,events.join())
  }
 }
-console.log('PASS five others race three laps in Kisa, '+Math.round(long)+' m round, and nobody can cut across')
+{
+ // Whoever drives off at once gets the others along, without a false start.
+ const {cars,heat}=setup(),me={x:sx,z:sz,yaw,vx:0,vz:0,speed:0},events=[];heat.step(1/60,me);me.speed=6
+ for(let i=0;i<90;i++){me.z-=.1;events.push(...heat.step(1/60,me).map(e=>e.kind));for(const p of cars)p.pilot?.(p,1/60)}
+ assert.deepEqual(events,['go']);assert.equal(heat.state,'race');assert(cars.every(p=>hypot(p.vx,p.vz)>1),'the others stay on the grid')
+}
+{
+ // The picture of a car goes where the car goes, although prepareWorld has
+ // locked everything that stood still when the game began.
+ const T=await import('../dist/three.module.js'),{prepareWorld}=await import('../dist/visibility.js'),scene=new T.Scene,group=new T.Group,panel=new T.Mesh;panel.matrixAutoUpdate=false;group.add(panel);scene.add(group)
+ prepareWorld(scene,[],new T.Object3D,new T.Object3D,false);const {readFileSync}=await import('node:fs'),text=readFileSync(new URL('../dist/fleet.js',import.meta.url),'utf8')
+ assert.match(text,/c\.group\.updateMatrix\(\);c\.group\.updateMatrixWorld\(true\)/);group.position.set(5,0,2);group.updateMatrix();group.updateMatrixWorld(true);assert.equal(panel.matrixWorld.elements[12],5)
+}
+console.log('PASS five others race three laps in Kisa, '+Math.round(long)+' m round, can be seen doing it, and nobody can cut across')
