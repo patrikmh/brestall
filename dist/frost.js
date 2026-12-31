@@ -203,6 +203,27 @@ export const iceDetailGLSL=`
    vec2 underIce=ray.xz/max(.44,-ray.y);
    vec2 fault=p+.16*(drift.xy-.5)+.026*(grain.xy-.5)+.28*vec2(wide,fine);
    vec2 surface=textureGrad(traffic,fault/29.,slant.xy/29.,slant.zw/29.).rg;
+   // A crack is a wall that stands in the ice, seldom quite upright. Follow
+   // the sight line down through it a slice at a time. Near slices hide the
+   // ones behind, and all of them turn bluer with depth.
+   vec2 leaning=(vec2(wide,fine)-.5)*.9+(drift.xy-.5)*.35;
+   vec3 wall=vec3(0.);float walled=0.;
+   if(pixel<.22){
+    #ifdef COARSE
+    const int SLICES=4;
+    #else
+    const int SLICES=8;
+    #endif
+    for(int i=0;i<SLICES;i++){
+     float t=(float(i)+.35+.6*grain.b)/float(SLICES),m=.36*t;
+     vec2 g=textureGrad(traffic,(fault+(underIce+leaning)*m)/29.,slant.xy/29.,slant.zw/29.).rg;
+     // Feathered fractures run off the main one and stop at uneven depths.
+     float a=(.62*g.r+.40*g.g*smoothstep(.30,.72,cross_.b+.3*drift.a))*(1.-t)*(1.6/float(SLICES)*4.);
+     a=min(.8,a)*(1.-walled);
+     wall+=mix(vec3(.60,.76,.80),vec3(.050,.235,.290),sqrt(t))*a;walled+=a;
+    }
+    float far_=1.-smoothstep(.09,.22,pixel);wall*=far_;walled*=far_;
+   }
    vec2 below=textureGrad(traffic,(fault+.108*underIce)/29.,slant.xy/29.,slant.zw/29.).rg;
    mat2 twist=mat2(.8,.6,-.6,.8);
    float minor=textureGrad(traffic,twist*fault/11.2+.22,twist*slant.xy/11.2,twist*slant.zw/11.2).r;
@@ -217,6 +238,19 @@ export const iceDetailGLSL=`
     float top=textureGrad(traffic,(p+.018*underIce)/6.7,slant.xy/6.7,slant.zw/6.7).b;
     float bottom=textureGrad(traffic,(p+.082*underIce)/3.1+.63,slant.xy/3.1,slant.zw/3.1).b;
     bubble=(.64*top+.44*bottom)*shoal*(1.-smoothstep(.012,.064,pixel));
+   }
+   // Gas from the bottom froze in as white discs, one below the other. They
+   // stand in columns, which come apart as the eye moves to one side.
+   float pearls=0.;
+   if(pixel<.05){
+    float field_=smoothstep(.50,.74,.6*wide+.5*film);
+    if(field_>.01){
+     for(int i=0;i<4;i++){
+      float t=float(i)/3.,disc=textureGrad(traffic,(p+(.02+.30*t)*underIce)/17.+.37,slant.xy/17.,slant.zw/17.).b;
+      pearls=max(pearls,smoothstep(.16,.62,disc)*(1.-.68*t));
+     }
+     pearls*=field_*(1.-smoothstep(.02,.05,pixel));
+    }
    }
    float rim=max(0.,surface.g-surface.r)*middle*life;
    // Light reaches the face of a crack, but the clear ice immediately

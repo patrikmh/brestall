@@ -9,10 +9,10 @@ import {createBodies,shape,turnOf} from './bodies.js'
 const {abs,cos,hypot,max,min,PI,sin}=Math
 const cell=8,key=(i,j)=>i*4096+j
 // What they are made of decides how they sound and what flies off them.
-export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',bonnet:'metal',trim:'plast',mirror:'plast',lamp:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass',bale:'soft',boat:'wood',tent:'soft'}
+export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',bonnet:'metal',trim:'plast',mirror:'plast',lamp:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass',bale:'soft',boat:'wood',tent:'soft',slab:'glass'}
 // How much of the speed of the car it takes to pull something out of the snow,
 // as the push in newton seconds.
-const roots={sign:620,barrier:90,bin:120,bench:260,table:240,pillar:1500,sandbox:140,shelter:4300,stick:12,bale:700,boat:260}
+const roots={sign:620,barrier:90,bin:120,bench:260,table:240,pillar:1500,sandbox:140,shelter:4300,stick:12,bale:700,boat:260,slab:240}
 
 // Where a thing has its middle and what the car can reach of it.
 export function footing(t){
@@ -165,6 +165,8 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   }
   t.body=world.add(t.form,{x:t.cx,y:t.cy,z:t.cz,q:turnOf(t.yaw),grow:t.kind==='cart'?.34:1,...start,thing:t})
   if(t.kind==='cart'&&pool.length)take(t)
+  // Ice cracks off the edges of a slab that is hit.
+  if(t.kind==='slab')for(let i=0;i<(coarse?6:14);i++)chips('ice',t.cx+Math.random()-.5,t.cy+.3*Math.random(),t.cz+Math.random()-.5,car.vx*.5*Math.random()+Math.random()*3-1.5,1+2.4*Math.random(),car.vz*.5*Math.random()+Math.random()*3-1.5)
   cover(t);shake(t,snow,car)
   return t.body
  }

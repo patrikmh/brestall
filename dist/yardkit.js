@@ -8,7 +8,7 @@ import {siteGLSL,lampSites} from './site.js'
 // vertex carries its own colour, gloss, metal and kind of surface, so a zinc
 // post, a brick wall and a cushion of snow can be drawn in the same call.
 const {max,min,abs,hypot,sin,cos,PI,floor,sqrt}=Math
-export const kinds={paint:0,zinc:1,concrete:2,plastic:3,cladding:4,wood:5,brick:6,steel:7,light:8,pane:9,snow:10,reflex:11,ice:12,cloth:13,tiles:14,print:15,render:16,bark:17,leaf:18,straw:19}
+export const kinds={paint:0,zinc:1,concrete:2,plastic:3,cladding:4,wood:5,brick:6,steel:7,light:8,pane:9,snow:10,reflex:11,ice:12,cloth:13,tiles:14,print:15,render:16,bark:17,leaf:18,straw:19,stone:20}
 const colour=new T.Color
 // night: a lamp that is only lit after dark. glow: 1 is as bright as paper.
 export function paint(hex,rough=.5,metal=0,kind='paint',{glow=0,night=0,wear=.5}={}){
@@ -104,6 +104,17 @@ const surface=`
   float stalk=texture2D(wearMap,vec2(strawUV.x*9.,strawUV.y*.21)).a,clump=texture2D(wearMap,vec2(strawUV.x*2.3+.4,strawUV.y*.13+strawUV.x*.3)).a;
   base*=(.34+.95*smoothstep(.12,.72,stalk))*(.72+.55*clump);base=mix(base,base.rgr*vec3(1.05,.86,.42),.35*clump);dent*=.8;
  }
+ else if(kitKind==20){
+  // Granite: pale feldspar and dark mica, old cracks, and moss and lichen on
+  // the shoulders where it stays damp.
+  vec4 g=texture2D(grainMap,kitUV*1.3),w=texture2D(driftMap,kitUV*.47+.2),k=texture2D(driftMap,kitUV.yx*1.9+.6);
+  float close_=1.-smoothstep(.006,.035,kitPix),speck=smoothstep(.54,.76,g.b)*close_,mica=(1.-smoothstep(.20,.40,g.b))*close_;
+  base*=.70+.62*w.b;base=mix(base,vec3(.46,.42,.39),speck*.42);base*=1.-.52*mica;
+  float crack=(1.-smoothstep(.006,.040,abs(w.a-.47+.05*(k.b-.5))))*(1.-smoothstep(.02,.09,kitPix));base*=1.-.66*crack;
+  float lichen=smoothstep(.60,.78,k.b*.6+w.a*.45)*.55,moss=smoothstep(.25,.85,kitBase.y*.75+(w.b-.42)*1.7+(k.b-.5)*.5)*(.22+.78*kitWear);
+  base=mix(base,vec3(.40,.42,.35),lichen*(1.-moss));base=mix(base,mix(vec3(.036,.047,.014),vec3(.105,.118,.030),g.b*.6+k.b*.5),moss*.88);
+  dent=dent*.3+(g.xy*2.-1.)*.55*close_+(k.xy*2.-1.)*(.85+.6*moss);roughnessFactor=.93-.12*speck;
+ }
  else if(kitKind==17){base*=.4+1.1*texture2D(wearMap,vec2(kitUV.x*3.1,kitUV.y*.35)).a;dent*=1.2;}
  else if(kitKind==18){
   // Clipped branches: dark gaps, dull green tips and frost on the outermost.
@@ -196,8 +207,17 @@ export function kitMaterial({uniforms,textures,coarse,pane=false,lofty=false}){
     vec3 h=normalize(kitV+keyDir);
     if(kitFar<30.)c+=keyTint*kitSun*glint(kitUV,normalize(vec3(dot(h,kitX),dot(h,kitBase),dot(h,kitY))),kitPix)*4.*(1.-smoothstep(16.,30.,kitFar));
     if(kitKind==12){
-     float rim=pow(1.-abs(dot(kitN,kitV)),2.);
-     c=mix(c*.4,totalSpecular*1.6+light_*vec3(.36,.48,.56),.5+.3*rim)+skyLight(-kitV)*skyGain*vec3(.40,.46,.50)*(1.-.6*rim)*(.3+.7*kitOpen);
+     // Clear ice. What shows is the light behind it, bent on the way in and
+     // coloured by the ice, with clouds of air and old cracks inside.
+     float rim=pow(1.-abs(dot(kitN,kitV)),2.6);vec3 in_=refract(-kitV,kitN,.76);
+     vec2 inside=vec2(dot(in_,kitX),dot(in_,kitY))*.16;
+     vec4 deep_=texture2D(driftMap,(kitUV+inside)*.61+.13),fine_=texture2D(driftMap,(kitUV+inside*.45)*2.3+.4);
+     float air=smoothstep(.50,.86,deep_.b*.72+fine_.b*.36),split=(1.-smoothstep(.004,.030,abs(fine_.a-.47)))*smoothstep(.45,.7,deep_.a)*near_;
+     vec3 water=pow(kitTint.rgb,vec3(1.5)),through=skyLight(normalize(vec3(in_.x,abs(in_.y)*.6+.12,in_.z)))*skyGain*(.3+.7*kitOpen)*(.24+.30*max(0.,kitBase.y*.5+.5));
+     c=through*water+light_*(air*.42+split*.30)*vec3(.62,.74,.78)+keyTint*kitSun*water*pow(max(0.,dot(-kitV,keyDir)),4.)*1.1;
+     // Water that froze as it ran is white with air, in streaks down the fall.
+     if(kitWear<.3){float run_=texture2D(driftMap,vec2(kitUV.x*1.7,kitUV.y*.16)+.3).b,milk=clamp(.34+.75*(run_-.35)+.30*air,.12,.85);c=mix(c,light_*vec3(.60,.75,.82)*(.72+.40*run_),milk);}
+     c=mix(c,skyLight(reflect(-kitV,kitN))*skyGain*(.3+.7*kitOpen),.04+.62*rim)+totalSpecular*1.6;
     }
     outgoingLight=c;
    }

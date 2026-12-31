@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 import {paint,paints as P,lettering} from './yardkit.js'
 import {guardRail,clods,clodTones,gabledHall} from './roadside.js'
 import {rise,upon} from './site.js'
-import {angler,lines,heaps,halls,fronts,camp,tents,jetties,guards} from './ammern.js'
+import {ridges,angler,lines,heaps,halls,fronts,camp,tents,jetties,guards} from './ammern.js'
 
 // What stands on Ämmern and along its shores. The grill, the masts, the street
 // lamps, the flags and the parked cars are the same as at the depot and are
@@ -52,6 +52,37 @@ export function lakeside({kit,rooms,coarse,at,plan}){
    }
   }
   kit.clods=piles.map((list,i)=>kit.repeat(shapes[i],list,{tones:clodTones,cast:false,fine:true,near:coarse?42:75,most:coarse?70:200}))
+ }
+
+ // ── Pressure ridges ──
+ // Slabs of clear ice on edge, the biggest in the middle of the line and
+ // rubble to both sides. The large ones can be knocked over.
+ {
+  const clear=paint(0x84bfc8,.06,0,'ice'),milky=paint(0xb9dadf,.16,0,'ice'),rime=paint(0xe9eef4,.9,0,'snow')
+  // Broken ice has straight sides and sharp corners. Bottom and top differ a
+  // little, so that the edge catches the light in facets.
+  const slab=(p,seed,r,thick,m)=>{
+   const n=5+seed%3,ring=(y,k)=>Array.from({length:n+1},(_,i)=>{const j=i%n,a=2*PI*(j+.34*sin(seed*7.1+j*4.7))/n,q=r*k*(.74+.30*sin(seed*3.3+j*2.9));return [cos(a)*q*1.08,y,sin(a)*q]})
+   const b=ring(-thick/2,.96),c=ring(thick/2-.012,1.02),d=ring(thick/2,.95)
+   p.sheet([b,c,d],m,{flat:true,flip:true});p.sheet([d,d.map(()=>[0,thick/2+.004,0])],milky,{flat:true,flip:true});p.sheet([b.map(()=>[0,-thick/2,0]),b],m,{flat:true,flip:true})
+  }
+  const shapes=[1,2,3,4].map(i=>kit.prototype(p=>slab(p,i,.42,.13,i%2?clear:milky))),small=[[],[],[],[]];let seed=0
+  for(const line of ridges)for(let i=1;i<line.length;i++){
+   const [ax,az]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az),along=atan2(bx-ax,bz-az)
+   for(let s=.3;s<l;s+=coarse?1.05:.72){
+    seed++
+    const t=s/l,wave=.5*sin(seed*.9)+.35*(rand()-.5),x=ax+(bx-ax)*t+wave*cos(along),z=az+(bz-az)*t-wave*sin(along)
+    if(plan.ice(x,z)<5||plan.paved(x,z)<3)continue
+    const lean=(seed%4<2?1:-1)*(.24+.62*rand()),big=.46+.40*rand()**1.4,y=at(x,z)
+    if(seed%2===0){
+     const c=cos(lean),h=big*sin(Math.abs(lean))
+     kit.at(x,y+h*.42,z,along+.6*(rand()-.5)).loose({kind:'slab',mass:70*big,hold:2.4,grip:.12,slick:.2,bounce:.12,boxes:[[0,0,0,big*c*.95,Math.max(h*.5,.08),big*.72]]},g=>{slab(g.at(0,0,0,.25*(rand()-.5),0,lean),seed,big,.10+.06*rand(),seed%4?clear:milky)
+      if(seed%6===0)g.at(0,.1,0,0,0,lean).cap(0,.06,0,big*1.1,big*.9,.09,{nx:4,nz:4})})
+    }
+    for(let k=0;k<(coarse?2:4);k++){const o=(rand()<.5?-1:1)*(.35+1.5*rand()**1.6),u=x+o*cos(along)+.6*(rand()-.5),v=z-o*sin(along)+.6*(rand()-.5),q=.22+.85*rand()**2;small[(seed+k)%4].push([u,at(u,v)+.03+.10*q*rand(),v,rand()*7,q,1.5*(rand()-.5),1.5*(rand()-.5)])}
+   }
+  }
+  small.forEach((rows,i)=>{if(rows.length)kit.repeat(shapes[i],rows,{cast:true,near:coarse?70:140,most:coarse?60:160})})
  }
 
  // ── Houses ──
