@@ -2,6 +2,8 @@ import * as T from './three.module.js'
 import {paint,paints as P,lettering} from './yardkit.js'
 import {guardRail,clods,clodTones,gabledHall} from './roadside.js'
 import {rise,upon} from './site.js'
+import {vidd} from './bana.js'
+import {fleet as roxenFleet} from './roxen.js'
 import {ridges,angler,lines,heaps,halls,fronts,camp,tents,jetties,guards} from './ammern.js'
 
 // What stands on Ämmern and along its shores. The grill, the masts, the street
@@ -19,7 +21,7 @@ for(const [i,level] of [1,.9,0,1,1,.08,1,.9,1,.1,1].entries()){
 }
 
 // Spectators and people who fish have parked out on the ice.
-export const lakeFleet=[
+export const lakeFleet=vidd?roxenFleet:[
  {at:[-227.4,-291.6,.05],model:'estate',name:'FALKA|2.5 T',colour:0x16304c,metallic:.8,number:'JDN 497',dirt:.65,frost:.35,snow:.5,cover:'swept',askew:.03},
  {at:[-224.2,-292.2,-.04],model:'cross',name:'RIMNER|4×4',colour:0x8298a8,metallic:.8,number:'ATJ 07B',dirt:.8,frost:.05,snow:.1,awake:1},
  {at:[-220.8,-291.4,.08],model:'van',name:'KARGA|320',side:'VINTERHJÄLPEN|SNÖRÖJNING · SANDNING · TAKSKOTTNING',colour:0xdfe2e0,number:'KRT 21L',dirt:.95,frost:.3,snow:.5,cover:'swept'},
@@ -27,8 +29,7 @@ export const lakeFleet=[
  {at:[-196.6,-334.6,3.2],model:'hatch',name:'TRANA|1.4',colour:0x9a1418,number:'MTP 883',dirt:.55,frost:.95,snow:.9,cover:'deep'},
  {at:[-186.6,-309.4,1.62],model:'saloon',name:'VIKA|1.8 GLi',colour:0x1f3a2c,metallic:.4,number:'BSE 85P',dirt:.75,frost:.5,snow:.6,cover:'swept'},
  {at:[-187,-297.6,1.5],model:'volt',name:'LYS|77',colour:0xdde2e6,metallic:.3,number:'XEL 04K',dirt:.5,frost:.1,snow:.15},
- {at:[187.4,75.6,2.3],model:'estate',name:'FALKA|2.5 T',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.9,snow:.9,cover:'deep'},
- {at:[-291.4,-109.4,.7],model:'saloon',name:'VIKA|1.8 GLi',colour:0x561a20,metallic:.5,number:'KDL 516',dirt:.95,frost:.4,snow:.6,cover:'swept'}]
+ {at:[187.4,75.6,2.3],model:'estate',name:'FALKA|2.5 T',colour:0x14171b,metallic:.6,number:'BRG 16U',dirt:.6,frost:.9,snow:.9,cover:'deep'}]
 
 export function lakeside({kit,rooms,coarse,at,plan}){
  let k=31873;const rand=()=>((k=(k*9301+49297)%233280)/233280)
@@ -151,6 +152,7 @@ export function lakeside({kit,rooms,coarse,at,plan}){
   return g
  }
  for(const [name,[tone,level]] of Object.entries(lakeCottages)){
+  if(!halls[name])continue
   const roof=name.startsWith('cabin')&&(name.charCodeAt(5)-65)%3===0?slate:tile
   cottage(name,{wall:tone===0x7c1f18?falu:paint(tone,.85,0,'wood'),roof,level})
  }
@@ -191,7 +193,7 @@ export function lakeside({kit,rooms,coarse,at,plan}){
   entrance.box(0,4.36,1.843,.105,1.03,.095,P.iron,{r:0})
   entrance.box(0,4.50,1.843,.69,.095,.095,P.iron,{r:0})
   entrance.box(0,3.35,1.852,2.58,.32,.084,stone,{r:0})
-  entrance.print(0,3.35,1.899,2.46,.27,240,lettering('TJÄRSTAD','#e6dec6','#4c4a48',{size:.71}),{night:.28})
+  entrance.print(0,3.35,1.899,2.46,.27,240,lettering(vidd?'VRETA KLOSTER':'TJÄRSTAD','#e6dec6','#4c4a48',{size:.71}),{night:.28})
   for(const s of [-1,1]){
    entrance.bar([s*.128,1.10,1.90],[s*.128,1.47,1.90],.026,P.steel,6)
    entrance.box(s*.977,1.5,1.84,.171,3.0,.13,trim,{r:0})
@@ -229,7 +231,7 @@ export function lakeside({kit,rooms,coarse,at,plan}){
   }
   // Graves, and the small lights that people leave.
   const light=paint(0xff9a3a,.4,0,'light',{night:7}),grave=[]
-  for(let i=0;i<20;i++){const u=-424+(i%10)*3+rand(),v=-28.6+floor(i/10)*2.8+rand()*.6;if(plan.paved(u,v)<1.8)continue;grave.push([u,rise(u,v),v,.1*(rand()-.5),.8+.4*rand()]);if(rand()<.6){const q=kit.at(u+.3,rise(u+.3,v+.5),v+.5);q.cyl(0,.12,0,.05,.16,P.zinc,{n:7});q.cyl(0,.22,0,.035,.09,light,{n:6})}}
+  for(let i=0;i<20;i++){const u=x-16.4+(i%10)*3+rand(),v=z+8.4+floor(i/10)*2.8+rand()*.6;if(plan.paved(u,v)<1.8)continue;grave.push([u,rise(u,v),v,.1*(rand()-.5),.8+.4*rand()]);if(rand()<.6){const q=kit.at(u+.3,rise(u+.3,v+.5),v+.5);q.cyl(0,.12,0,.05,.16,P.zinc,{n:7});q.cyl(0,.22,0,.035,.09,light,{n:6})}}
   kit.repeat(kit.prototype(p=>{p.box(0,.5,0,.72,1,.16,stone,{r:.05});p.cap(0,.98,0,.72,.2,.16,{nx:5,nz:2,over:.03});p.cap(0,.1,.7,1,1.3,.16,{nx:4,nz:4})}),grave)
  }
 
@@ -237,7 +239,7 @@ export function lakeside({kit,rooms,coarse,at,plan}){
  const ring=new T.TorusGeometry(.263,.068,coarse?4:6,coarse?12:18)
  const rescue=paint(0xef4820,.6,0,'plastic'),shutter=paint(0x5e1712,.85,0,'wood')
  const iceEdge=paint(0x86b6c8,.19,0,'ice'),reed=paint(0xb58d55,.94,0,'straw')
- for(const [i,name] of ['boatA','boatB','boatC','boatD','boatE'].entries()){
+ for(const [i,name] of ['boatA','boatB','boatC','boatD','boatE'].slice(0,jetties.length).entries()){
   const [x,z,w,d,h]=halls[name],ry=jetties[i][3]+PI,y=rise(x,z)*.6,across=abs(sin(ry))>.5,wide=across?d:w,deep=across?w:d
   gabledHall(kit,coarse,[x,z,deep,wide,h],{wall:falu,roof:i>2?slate:tile,trim,rise:1.6,over:.32,y,ry:ry+PI/2})
   const front=kit.at(x,y,z,ry).at(0,0,deep),f=front.at(0,0,0).fine()
@@ -384,7 +386,7 @@ export function lakeside({kit,rooms,coarse,at,plan}){
   for(let j=0;j<6;j++)log(back,[-2.1,.12+j*.18,-1.25],[2.1,.12+j*.18,-1.25],.085);log(back,[-2.4,2.3,1.35],[2.4,2.3,1.35])
   back.at(0,1.72,.1,0,-.41).box(0,0,0,4.9,.08,3.7,plank);back.at(0,1.76,.1,0,-.41).cap(0,0,0,4.8,3.6,.34,{cell:.45});back.at(0,0,0).fine().icicles([-2.4,2.38,1.86],[2.4,2.38,1.86],coarse?8:22,.35,3);back.box(0,.42,-.1,3.8,.1,1.6,plank)
   back.box(0,2.04,1.385,1.97,.31,.073,wood,{r:0})
-  back.print(0,2.04,1.428,1.91,.27,240,lettering('STORA ÖN','#f6deb3','#55321e',{size:.74}),{night:.44})
+  back.print(0,2.04,1.428,1.91,.27,240,lettering(vidd?'SANDVIK':'STORA ÖN','#f6deb3','#55321e',{size:.74}),{night:.44})
   const lamp=back.at(1.55,1.73,1.38)
   lamp.bar([0,.57,0],[0,.13,0],.007,P.iron,4)
   lamp.cyl(0,0,0,.087,.22,P.lamp,{n:7}).cyl(0,.15,0,.15,.09,P.red,{n:7,r2:.052}).cyl(0,-.14,0,.107,.076,P.red,{n:7})
@@ -410,7 +412,7 @@ export function lakeside({kit,rooms,coarse,at,plan}){
  // ── Road 134 ──
  guards.forEach(guardRail(kit,at))
  // Letter boxes where people live.
- for(const [x,z,ry] of [[-186.4,-373.2,PI],[-404,-9,0]])kit.at(x,low(x,z),z,ry).loose({kind:'sign',mass:38,hold:2.2,wood:.6,boxes:[...[-1,1].map(s=>[s*.8,.5,0,.045,.55,.045]),[0,1.24,0,.86,.24,.13]]},g=>{g.box(0,1.02,0,1.9,.07,.3,wood);for(const s of [-.8,.8])g.box(s,.5,0,.09,1.1,.09,wood);[P.yellow,P.dull,P.black,P.red].forEach((c,i)=>{g.box(-.66+i*.44,1.26,.02,.34,.42,.24,c,{r:.02});g.cap(-.66+i*.44,1.48,.02,.34,.26,.12,{nx:4,nz:3})})})
+ for(const [x,z,ry] of vidd?[[-449.6,-18,PI/2]]:[[-186.4,-373.2,PI],[-404,-9,0]])kit.at(x,low(x,z),z,ry).loose({kind:'sign',mass:38,hold:2.2,wood:.6,boxes:[...[-1,1].map(s=>[s*.8,.5,0,.045,.55,.045]),[0,1.24,0,.86,.24,.13]]},g=>{g.box(0,1.02,0,1.9,.07,.3,wood);for(const s of [-.8,.8])g.box(s,.5,0,.09,1.1,.09,wood);[P.yellow,P.dull,P.black,P.red].forEach((c,i)=>{g.box(-.66+i*.44,1.26,.02,.34,.42,.24,c,{r:.02});g.cap(-.66+i*.44,1.48,.02,.34,.26,.12,{nx:4,nz:3})})})
 
  // Smoke from chimneys and from the fire drifts away when the car is near.
  const owed=smoke.map(()=>0)

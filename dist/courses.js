@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {snowRadiance} from './snowlight.js'
 import {atDepot} from './bana.js'
-import {trials,poles} from './trials.js'
+import {lapGates,trials,poles} from './trials.js'
 import {alley,skittles} from './snowmen.js'
 
 // What can be seen of the four challenges: signs, poles that give way when the
@@ -66,7 +66,7 @@ export function courses({kit,at}){
   p.cyl(0,.86,0,.034,1.92,paint(0xffffff,.45,0,'plastic'),{n:8});p.cyl(0,1.3,0,.037,.13,P.reflex,{n:8}).cyl(0,.9,0,.037,.13,P.reflex,{n:8})
   p.box(.2,1.66,0,.37,.26,.006,paint(0xffffff,.8,0,'cloth'),{r:0})
  })
- const rows=poles.map(p=>[p.x,at(p.x,p.z)*.4,p.z,p.trial==='rutan'?trials[0].box.way:p.trial==='rundan'?atan2(trials[0].laps[p.gate].u,trials[0].laps[p.gate].v):0]),tones=poles.map(p=>({rutan:orange,vallen:yellow,rundan:p.gate?yellow:orange})[p.trial]??(p.gate%2?blue:red))
+ const rows=poles.map(p=>[p.x,at(p.x,p.z)*.4,p.z,p.trial==='rutan'?trials[0].box.way:p.trial==='rundan'?atan2(lapGates[p.gate].u,lapGates[p.gate].v):0]),tones=poles.map(p=>({rutan:orange,vallen:yellow,rundan:p.gate?yellow:orange})[p.trial]??(p.gate%2?blue:red))
  const mesh=kit.repeat(pole,rows,{tones,cast:false})
  return {mesh,rows}
 }

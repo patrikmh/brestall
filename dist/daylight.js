@@ -1,3 +1,4 @@
+import {vidd} from './bana.js'
 import * as T from './three.module.js'
 import {pass} from './film.js'
 
@@ -105,7 +106,7 @@ vec3 heaven(vec3 n,float discs){
  c+=vec3(.093,.037,.008)*night*cloudCover*scatter*(.54+.46*amber);
  c*=1.-duskSky*vec3(.136,.071,.003)*smoothstep(.028,.39,h);
  c=mix(c,horizon*(.88+.12*skyCol),storm*.58);
- float hidden=0.;if(n.y<.06&&discs>0.)c=skyline(c,n,fine,hidden);
+ float hidden=0.;if(${vidd?"false&&":""}n.y<.06&&discs>0.)c=skyline(c,n,fine,hidden);
  vec3 light=sRGBTransferEOTF(vec4(max(c,vec3(0.)),1.)).rgb;
  // Brightness that a photograph cannot hold.
  light*=1.+duskSky*warm*gap*.75;

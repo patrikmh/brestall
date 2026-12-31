@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {letGo} from './release.js'
 import {inflate} from './inflate.js'
 import {sheet,bodyFinish,glassFinish,LAMPS} from './fleetcoat.js'
 import {CAST} from './yardlight.js'
@@ -144,7 +145,7 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
   used.forEach((r,i)=>{plateArt(c,0,i*112,W/2,112,r.number);if(r.name)nameArt(c,W/2,i*112,W/2,112,r.name)})
   painted.forEach((text,i)=>sideArt(c,0,(used.length+3*i)*112,W,336,text))
  })
- plateMap.anisotropy=4
+ plateMap.anisotropy=4;letGo(plateMap);letGo(shut)
  for(const [i,r] of used.entries()){
   const m=byName[r.model],g=new T.Group();g.position.set(r.x,0,r.z);g.rotation.y=r.turn;g.updateMatrixWorld()
   if(!built.has(r.model))built.set(r.model,[0,1,2].map(k=>level(m,k)))
@@ -178,6 +179,8 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
   g.userData.turned=true
   cars.push({x:r.x,z:r.z,turn:r.turn,tail:m.rear,sets:[near,middle,far],snow,shown:-1,awake:r.awake??0,lit,breath:0,group:g,own,model:m,drape,home:[r.x,r.z,r.turn]})
  }
+ // The files are unpacked and built, and all that is left of them can go.
+ for(const m of models)m.levels=m.snow=m.lines=null
  const steps=coarse?[9,26]:[16,46]
  function update(cam){
   for(const c of cars)if(c.lit)for(const [o,v] of c.lit)o.material.color.setRGB(...v).multiplyScalar(c.awake*(1-.93*uniforms.day.value))

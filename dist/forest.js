@@ -1,4 +1,6 @@
 import * as T from './three.module.js'
+import {letGo} from './release.js'
+import {pass} from './film.js'
 import {updatePrefix} from './yardkit.js'
 import {CAST} from './yardlight.js'
 import {skogen,atLake} from './bana.js'
@@ -118,7 +120,7 @@ export function treeOrder(trees,limit=Infinity){
 }
 
 export function forest({R,scene,uniforms,trees,at,coarse}){
- const art=treeArt(coarse?1:2),sheet=new T.CanvasTexture(art);Object.assign(sheet,{colorSpace:T.NoColorSpace,premultiplyAlpha:true,anisotropy:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const art=treeArt(coarse?1:2),sheet=letGo(new T.CanvasTexture(art));Object.assign(sheet,{colorSpace:T.NoColorSpace,premultiplyAlpha:true,anisotropy:4,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  // part: 0 bark, 1 spruce needles, 2 twigs, 3 birch bark, 4 lichen, 5 pine bark, 6 reeds
  // and 7 pine needles
  function model(build){
@@ -384,8 +386,15 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    gl_FragColor=vec4(misted(shine(c.rgb,m,w,.35+.65*hollow,lamp,leafy?1.:0.),w),c.a);
    #endif
   }`})
+ // The pictures are taken with several samples to a pixel, and those take four
+ // times the room of the picture. Move it over and give them back.
+ function develop(film){
+  const {width,height,texture:t}=film,print=new T.WebGLRenderTarget(width,height,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:t.wrapS,wrapT:t.wrapT,anisotropy:t.anisotropy})
+  const m=new T.ShaderMaterial({depthTest:false,depthWrite:false,blending:T.NoBlending,uniforms:{film:{value:t}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D film;void main(){gl_FragColor=texelFetch(film,ivec2(gl_FragCoord.xy),0);}'})
+  pass(R,m,print);film.dispose();m.dispose();return print
+ }
  // Photograph every model from the side, without light.
- const cell=coarse?[192,384]:[256,512],shots=new T.WebGLRenderTarget(cell[0]*kinds.length,cell[1],{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:4,samples:4})
+ const cell=coarse?[192,384]:[256,512];let shots=new T.WebGLRenderTarget(cell[0]*kinds.length,cell[1],{generateMipmaps:false,anisotropy:4,samples:4})
  {
   const cam=new T.OrthographicCamera(-.275,.275,1.06,-.04,.1,10),studio=new T.Scene;cam.position.z=5
   const old=R.getClearColor(new T.Color),alpha=R.getClearAlpha();R.setClearColor(0x101010,0)
@@ -398,6 +407,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   kinds.forEach((g,i)=>{const m=new T.Mesh(g,plain[+airy(i)]);if(low(i))m.scale.setScalar(.62);studio.clear();studio.add(m);shots.viewport.set(i*cell[0],0,...cell);shots.scissor.set(i*cell[0],0,...cell);shots.scissorTest=true;R.setRenderTarget(shots);R.render(studio,cam)})
   shots.scissorTest=false;shots.viewport.set(0,0,shots.width,shots.height)
   R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
+  shots=develop(shots)
  }
  // Trees beyond the map stand along the ridges, closest together near the bank.
  const all=trees.map(([x,z,h,type,solid,up=0],i)=>({x,z,y:(skogen?at(x,z)-min(.5,at(x,z)*.4):upon(at,x,z,.6))-.05+up,h,kind:type*2+i%2,own:true,solid,lean:null}))
@@ -468,7 +478,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  // Whole stands of trees, one behind the other up the hills. All of them share
  // two long pictures that join up with themselves at the ends.
  function stands(){
-  const long=80,high=20,size=coarse?[1024,256]:[2048,512],strip=new T.WebGLRenderTarget(size[0],size[1]*2,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,anisotropy:4,samples:4})
+  const long=80,high=20,size=coarse?[1024,256]:[2048,512];let strip=new T.WebGLRenderTarget(size[0],size[1]*2,{generateMipmaps:false,wrapS:T.RepeatWrapping,anisotropy:4,samples:4})
   const cam=new T.OrthographicCamera(-long/2,long/2,high,0,.1,60),studio=new T.Scene,plain=[0,1].map(bare=>{
    const m=near.clone();m.defines={PLAIN:1,BARE:bare};m.uniforms={sheet:shared.sheet,seconds:{value:0},storm:{value:0}}
    return bare?Object.assign(m,{alphaToCoverage:false,transparent:true,depthWrite:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}):m
@@ -484,6 +494,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
    for(const f of ['viewport','scissor'])strip[f].set(0,row*size[1],...size);strip.scissorTest=true;R.setRenderTarget(strip);R.render(studio,cam)
   }
   strip.scissorTest=false;strip.viewport.set(0,0,strip.width,strip.height);R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
+  strip=develop(strip)
   const p=[],n=[],u=[],f=[],rims=[]
   for(const [ring,D] of (coarse?[9,30,64,118,200,310]:[7,20,38,62,94,136,190,260,350]).entries()){
    // Along the sides of the map and round its corners.

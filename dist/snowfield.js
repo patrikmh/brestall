@@ -220,7 +220,7 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   fragmentShader:`${shade?.declare??''}
 varying vec3 v,lean;
 uniform sampler2D depthField,relief,planMap,kindMap,traffic,yardMap,sunMask,mixed,dents,driftMap,grainMap,reflection;
-uniform mat4 mirrorView;uniform vec3 carFoot,axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
+uniform mat4 mirrorView;uniform vec2 carried;uniform vec3 carFoot,axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
 uniform float day,night,storm,cloudCover,skyGain,seconds,fogDensity,lampNear;
 ${siteGLSL}${countryGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}${iceLampGLSL}
 ${atLake?iceDepthGLSL:''}
@@ -614,6 +614,10 @@ ${atLake?' float shopFace=max(0.,(N.y+.4)/1.4);':` vec3 shopTo=normalize(vec3(0.
  #endif
  if(gloss>.01){
   vec4 mp=mirrorView*vec4(v.x,min(v.y,.04),v.z,1.);
+  #ifdef COARSE
+  // The picture can be a moment old. The car has moved on since then.
+  mp-=mirrorView*vec4(carried.x,0.,carried.y,0.)*(1.-smoothstep(12.,40.,dot(k,k)));
+  #endif
   vec2 st=mp.xy/max(mp.w,.001)*.5+.5;
   st+=vec2(-N.x,-N.z)*vec2(.05,.10)*(.4+rough);
   float level=.6+rough*5.4,lean=(.006+.055*rough)*(1.+wetness*.6);

@@ -14,6 +14,7 @@ import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {parts} from './parts.js'
 import {skogen,atLake,atDepot} from './bana.js'
+import {clutter} from './clutter.js'
 import {halls,site,poles} from './site.js'
 import {lakeside} from './lakeside.js'
 
@@ -28,6 +29,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  outskirts({kit,coarse,at,plan})
  const shore=atLake?lakeside({kit,rooms,coarse,at,plan}):null,course=shore?.course??courses({kit,at})
  if(poles.length)power(kit,coarse)
+ clutter({kit,coarse,at,plan})
  kit.scars=scarArt(kit)
  kit.flush();rooms.flush()
  // A few Christmas trees are left in front of the shop.
@@ -100,7 +102,7 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
    }`}))
   m.frustumCulled=false;m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m)
  }
- const middle=(halls.depot??halls.church).slice(0,2)
+ const middle=(halls.depot??halls.church??Object.values(halls)[0]).slice(0,2)
  function update(cam){
   kit.update(cam);woods.update(cam)
   for(const s of swap){const d=hypot(cam.position.x-s.x,cam.position.z-s.z),on=d<(s.wide??(coarse?15:26))*max(1,.8/Math.tan(cam.fov*PI/360));for(const m of s.near)m.visible=on;s.rough.visible=!on}

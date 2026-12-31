@@ -245,9 +245,12 @@ export const iceDetailGLSL=`
    if(pixel<.05){
     float field_=smoothstep(.50,.74,.6*wide+.5*film);
     if(field_>.01){
-     for(int i=0;i<4;i++){
-      float t=float(i)/3.,disc=textureGrad(traffic,(p+(.02+.30*t)*underIce)/17.+.37,slant.xy/17.,slant.zw/17.).b;
-      pearls=max(pearls,smoothstep(.16,.62,disc)*(1.-.68*t));
+     // Read a blurred copy, or the discs would be rings. Every column has its
+     // own spacing, and the lower discs are smaller and dimmer.
+     float gap=.10+.22*smoothstep(.3,.7,cross_.b);
+     for(int i=0;i<3;i++){
+      float t=float(i)*.5,disc=textureGrad(traffic,(p+(.02+gap*(t+.35*t*t))*underIce)/17.+.37,slant.xy/5.+.0011,slant.zw/5.+.0011).b;
+      pearls=max(pearls,smoothstep(.10+.05*t,.34+.10*t,disc)*(.62-.46*t));
      }
      pearls*=field_*(1.-smoothstep(.02,.05,pixel));
     }

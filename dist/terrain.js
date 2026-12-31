@@ -2,6 +2,7 @@ import * as T from './three.module.js'
 import {pass} from './film.js'
 import {noiseGLSL} from './snowtex.js'
 import {skogen,atLake} from './bana.js'
+import {letGo} from './release.js'
 import {site,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges} from './site.js'
 import {lakeSurface,landTexture} from './lakeland.js'
 
@@ -89,18 +90,19 @@ export function planTextures(plan){
  return {map,kind:make(kind,T.UnsignedByteType),
   // The distance to the end of the track is only needed for the banks. Once they
   // are drawn its place is taken by what lies on the ground, see footing.js.
-  lay(footing){for(let k=0;k<W*H;k++)data[k*4+1]=half(footing.map[k]);map.needsUpdate=true}}
+  lay(footing){for(let k=0;k<W*H;k++)data[k*4+1]=half(footing.map[k]);map.needsUpdate=true;letGo(map)}}
 }
 
 export function makeTerrain(R,coarse,plan,survey){
  const W=coarse||atLake?site.w*2:site.w*3,H=W*site.h/site.w,dx=site.w/W,dz=site.h/H
  const flat={depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}'}
- const raw=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:false})
+ // Only the height and the dirt, so two channels are enough.
+ const raw=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,format:T.RGFormat,depthBuffer:false})
  const out=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:coarse?2:4})
  const draw=new T.ShaderMaterial({...flat,uniforms:{plan:{value:plan}},fragmentShader:`varying vec2 vUV;${shape}
   void main(){gl_FragColor=vec4(surface(vUV*SITE.zw+SITE.xy),0.,1.);}`})
  // Hills have their own slopes, since steps in the height would show.
- const land=atLake?landTexture(survey):null
+ const land=atLake?letGo(landTexture(survey)):null
  const slope=new T.ShaderMaterial({...flat,uniforms:{raw:{value:raw.texture},land:{value:land}},fragmentShader:`varying vec2 vUV;uniform sampler2D raw${atLake?',land':''};
   void main(){
    vec2 e=vec2(${(1/W).toFixed(8)},${(1/H).toFixed(8)});vec4 c=texture2D(raw,vUV);
@@ -148,7 +150,7 @@ function carver({R,raw,out,slope,grid,W,H,w,h}){
  // One cut along the car. It gives back how much snow was in the way.
  function carve(c){
   if(!first){
-   first=grid.slice();kept=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,depthBuffer:false});copy.uniforms.from.value=raw.texture;pass(R,copy,kept)
+   first=grid.slice();kept=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,format:T.RGFormat,depthBuffer:false});copy.uniforms.from.value=raw.texture;pass(R,copy,kept)
   }
   used=true
   const far=c.r+2.6,x0=min(c.ax,c.bx)-far,x1=max(c.ax,c.bx)+far,z0=min(c.az,c.bz)-far,z1=max(c.az,c.bz)+far

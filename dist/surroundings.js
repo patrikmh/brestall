@@ -2,8 +2,8 @@ import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {furnitureFront,travFront,showroomFront,showroomMetal} from './neighbours.js'
 import {halls,limit,lines,heaps,polygon,guards} from './site.js'
-import {skogen} from './bana.js'
-import * as ulrika from './ulrika.js'
+import {skogen,folkrace} from './bana.js'
+import * as ulrika from './forestplan.js'
 import {elk} from './outskirts.js'
 import {guardRail,clods,clodTones,gabledHall} from './roadside.js'
 
@@ -19,7 +19,7 @@ export function trailMap(c,W,H){
  for(const {line,kind,name} of lines){
   c.beginPath()
   for(const [x,z] of line)c.lineTo(X(z),Y(x))
-  const loop=name==='Ulrikarundan'
+  const loop=name===ulrika.loop
   c.lineWidth=H*(loop?.022:kind==='trail'?.009:.015)
   c.strokeStyle=loop?'#a12d19':'#8c9c6e';c.stroke()
  }
@@ -31,12 +31,12 @@ export function trailMap(c,W,H){
   c.fillText(name,u,v+H*(x>0?-.045:.08),W*.26)
  }
  c.textAlign='left';c.font='bold '+H*.10+'px Arial'
- c.fillText('ULRIKARUNDAN',W*.04,H*.15,W*.55)
+ c.fillText(ulrika.loop.toUpperCase(),W*.04,H*.15,W*.55)
 }
 export function bendMarkers(plan){
  if(!skogen)return []
- const way=lines.find(l=>l.name==='Ulrikarundan').line,markers=[]
- for(const [x,z,turn] of [[-18,278,1],[-27,257,-1],[-88,230,1],[-85,-356,1],[-80,-360,1],[-75,-362,1],
+ const way=lines.find(l=>l.name===ulrika.loop).line,markers=[]
+ for(const [x,z,turn] of ulrika.chevrons??[[-18,278,1],[-27,257,-1],[-88,230,1],[-85,-356,1],[-80,-360,1],[-75,-362,1],
    [32,-337,1],[36,-334,1],[56,-243,1],[55,-237,1],[6,-73,-1],[9,-69,-1],[48,233,-1]]){
   let best=Infinity,i=0
   for(let j=1;j<way.length-1;j++){
@@ -115,7 +115,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  // Along the way round by Ulrika. A sign stands to the right of those who are
  // meant to read it.
  function woodSigns(){
-  const way=lines.find(l=>l.name==='Ulrikarundan').line
+  const way=lines.find(l=>l.name===ulrika.loop).line
   const named=name=>({y:2.35,w:.55+name.length*.155,h:.44,px:Math.round(220+name.length*62),draw:text(name,'#ffffff','#1c5fae'),glow:.13})
   const trolls={y:2.62,w:.92,h:.80,shape:'warn',px:320,draw:(c,W,H)=>{c.clearRect(0,0,W,H);const t=(q,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(W/2,q*2);c.lineTo(W-q*1.73,H-q);c.lineTo(q*1.73,H-q);c.closePath();c.fill()};t(2,'#c4211c');t(W*.078,'#ffd21f')
    // A stooping fellow with a large nose, a tail and hair like a spruce.
@@ -219,6 +219,28 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  }
  // A trail shelter at the start in Ulrika. Its back is sunk into the bank
  // between two spruces. Use the actual loop on the information board.
+ // What belongs to the race in Kisa: the gate over the start line, the lights
+ // beside it, the names on the houses and the loudspeakers.
+ function raceway(){
+  const [x,z,wide]=ulrika.gantry,steel=paint(0x8f979c,.42,.5,'steel'),deep=paint(0x14253f,.5,0,'plastic'),bulb=paint(0xff3a20,.4,0,'light',{night:2.6,glow:1.2}),off=paint(0x1c1512,.5,0,'plastic')
+  const g=kit.at(x,0,z,PI/2)
+  for(const s of [-1,1]){
+   const q=g.at(s*wide,0,0);for(const a of [-.17,.17])for(const b of [-.17,.17])q.bar([a,0,b],[a,5.6,b],.032,steel,5)
+   for(let i=0;i<9;i++){const y=.3+i*.6;q.bar([-.17,y,-.17],[.17,y+.55,-.17],.016,steel,4).bar([.17,y,.17],[-.17,y+.55,.17],.016,steel,4).bar([-.17,y,.17],[-.17,y+.55,-.17],.016,steel,4)}
+   for(let i=0;i<4;i++)q.at(0,.18+.24*i,0,i).cyl(0,0,0,.42,.21,i%2?P.reflex:P.rubber,{n:coarse?10:16})
+   q.cap(0,.98,0,.7,.7,.14,{nx:5,nz:5});kit.light(x,4.6,z+s*wide*.7,.34,1)
+  }
+  for(const y of [4.45,5.45])g.box(0,y,0,wide*2+.5,.09,.42,steel,{r:0})
+  g.box(0,4.95,0,wide*2-.5,.92,.16,deep,{r:0});g.cap(0,5.5,0,wide*2+.4,.44,.2,{nx:20,nz:3})
+  for(const s of [-1,1])g.at(0,0,0,s>0?0:PI).print(0,4.95,.09,wide*2-.7,.84,900,(c,W,H)=>{
+   c.fillStyle='#14253f';c.fillRect(0,0,W,H);for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2){c.fillStyle='#f3f1ea';c.fillRect(i*H/4,j*H/4,H/4,H/4);c.fillRect(W-H+i*H/4,j*H/4,H/4,H/4)}
+   c.fillStyle='#ffd21f';c.font='bold '+H*.72+'px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('KISA FOLKRACE',W/2,H*.54,W-H*2.5)},{glow:.22,night:.7})
+  const l=g.at(wide-1.5,3.9,.1);l.box(0,0,0,1.3,.5,.2,P.black,{r:.03});for(let i=0;i<3;i++)for(const s of [-1,1])l.cyl(-.4+i*.4,0,s*.11,.14,.03,i?off:bulb,{rx:PI/2,n:12})
+  // The line itself has been sprayed on the snow.
+  const [a,b,,d]=halls.cottage,p=kit.at(a,0,b-d,PI);p.box(0,2.72,.11,4.5,.56,.1,dark,{r:0});p.print(0,2.72,.17,4.4,.5,420,text('KAFFE · KORV · VÅFFLOR','#fff5dc','#7a1f18'),{glow:.2,night:.6});kit.light(a,2.6,b-d-.8,.7,1)
+  const [e,f,,h]=halls.school,s=kit.at(e,0,f-h,PI);s.box(0,2.66,.11,3.5,.5,.1,dark,{r:0});s.print(0,2.66,.17,3.4,.44,340,text('SEKRETARIAT','#14253f','#ffd21f'),{glow:.16})
+  const [m,n,,o]=halls.barn,v=kit.at(m,0,n-o,PI);v.box(0,1.75,.06,4.4,3.5,.1,paint(0x552018,.78,0,'wood'),{r:0});v.box(0,3.6,.1,4.8,.16,.2,trim,{r:0});v.print(0,4.1,.1,4.2,.52,380,text('BESIKTNING','#fff5dc','#204637'),{glow:.14});kit.light(m,3.4,n-o-.8,.6,1)
+ }
  function trailhead(){
   const [x,y,z]=trailShelter,g=kit.at(...trailShelter),f=g.at(0,0,0).fine()
   const pine=paint(0x24493a,.78,0,'wood'),sawn=paint(0xbf8951,.82,0,'wood')
@@ -333,6 +355,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   }
   kit.repeat(tuft,rows,{fine:true,cast:false,near:coarse?30:52,most:coarse?64:160})
  }
+ if(folkrace){village();bends();vergeGrass();raceway();return}
  if(skogen){village();trailhead();farmDetails();bends();vergeGrass();forestDetails(kit,at,coarse,text,trim,falu);return}
  cottage(halls.cottage,falu);barn(halls.barn)
  // The hamlets along the way round, and the church in Ulrika.
@@ -342,6 +365,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
    if(name==='church'||name==='tower')continue
    if(/barn|hay|mill$/.test(name))barn(hall);else cottage(hall,coat[ulrika.coats[name]],name==='cottage'||name==='yellow')
   }
+  if(!halls.church)return
   {
    const [x,z,w,d,h]=halls.church,g=gabled(halls.church,white,slate,4.8,.4)
    // Tall windows with light in them, and the door in the long side.

@@ -4,9 +4,9 @@
 // There are three of them: this one, the woods by Ulrika in ulrika.js and the
 // lake in ammern.js. The one that has been chosen in bana.js is what everybody
 // else gets to see. The lake has the same names for its things as this file.
-import {skogen,atLake} from './bana.js?v=69'
+import {skogen,atLake,folkrace} from './bana.js?v=69'
 import {follow,polygon,chart,railings} from './outline.js?v=56'
-import * as ulrika from './ulrika.js?v=54'
+import * as ulrika from './forestplan.js?v=70'
 import * as ammern from './ammern.js?v=69'
 export {follow,polygon}
 const other=atLake?ammern:null
@@ -139,7 +139,7 @@ export function wooded(x,z){
 }
 const mix=(a,b,t)=>a+(b-a)*t
 // Every lamp that reaches the ground: x, height, z, strength.
-export const lampSites=other?.lampSites??[...masts.map(([x,z])=>[x,15.5,z,1]),...streetLamps.map(([x,z,u,v])=>[x+u*1.4,7.9,z+v*1.4,.62])]
+export const lampSites=other?.lampSites??[...masts.map(([x,z])=>[x,15.5,z,1]),...streetLamps.map(([x,z,u,v])=>[x+u*1.4,7.9,z+v*1.4,folkrace?.95:.62])]
 // Artics on the south side: middle, half length, turned across, what it pulls.
 export const trucks=skogen?ulrika.trucks:other?.trucks??[[-68,87.4,8.3,0,'box'],[-62.6,84.4,8.1,0,'curtain'],[-29.5,88.8,12.4,0,'double'],[-1.4,80.6,8.4,0,'reefer'],
  [13,81,12.2,0,'double'],[19.6,80.5,8.4,0,'curtain'],[58.4,89.6,8.6,0,'tank'],[31,-204.4,4.4,0,'rigid'],[41.6,-203.8,7.9,0,'box']]
@@ -200,6 +200,7 @@ export function obstacles(){
  for(const [x,z,l,turn] of trucks)add('truck',turn?[x,z,l,1.3]:[x,z,1.3,l])
  for(const [x,z,w,h] of planters)add('kerb',[x,z,w,h])
  if(!skogen)for(const [x,a,b] of hedges)for(const [z,l] of pieces(a,b,2))add('hedge',[x,z,.7,l])
+ for(const [x,z] of skogen?ulrika.posts:[])add('post',[x,z,.3,.3])
  for(const [x,z,w,h] of heaps)add('heap',[x,z,w*.7,h*.7])
  const s=station
  if(!skogen){for(const k of [-6.6,6.6])add('pump',[s.x,s.z+k,.62,2.1])
@@ -260,17 +261,19 @@ export function woods(plan){
   // front of them stand the crooked ones that have died and never fallen.
   const crooked=(n,low,high,gap,clear,where,pick)=>{const from=out.length;plant(n,x0,X1,z0,Z1,1,low,high,gap,clear,where,0,pick);for(let i=from;i<out.length;i++)out[i][3]=5}
   const edge_=[];for(let k=0;k<plan.W*plan.H;k++)if(plan.edge[k]<-.9&&plan.edge[k]>-5)edge_.push(k)
-  crooked(230,6,12,8,2.2,undefined,()=>{const k=edge_[floor(rand()*edge_.length)];return [x0+(k%plan.W)/2+.5*rand(),z0+floor(k/plan.W)/2+.5*rand()]})
-  rows(2500,1.1,7,.84,11,23,2.7,2.2,.08);rows(1500,7,22,.86,16,26,4.2,3,.10)
+  // The place in Kisa is smaller, and what cannot be seen is left out there.
+  const share=folkrace?.42:1
+  crooked(floor(230*share),6,12,8,2.2,undefined,()=>{const k=edge_[floor(rand()*edge_.length)];return [x0+(k%plan.W)/2+.5*rand(),z0+floor(k/plan.W)/2+.5*rand()]})
+  rows(floor(2500*share),1.1,7,.84,11,23,2.7,2.2,.08);rows(floor(1500*share),7,22,.86,16,26,4.2,3,.10)
   // Young spruces fill the gaps down to the snow.
-  rows(700,.9,8,.95,1.2,4.2,1.7,2.1,0)
+  rows(floor(700*share),.9,8,.95,1.2,4.2,1.7,2.1,0)
   // In the glades old giants stand by themselves, with room for a car between
   // them. On the bog there are only dead and stunted ones. Fields have neither.
   const some=k=>ulrika.glades.filter(g=>g.kind===k).map(g=>g.line),on=lists=>(x,z)=>plan.inside(x,z)>3.4&&lists.some(l=>polygon(l,x,z)<-3)
   const cut=[...some('glanta'),...some('mosse')],open_=on(cut),clear_=(x,z)=>hypot(x-ulrika.ring.x,z-ulrika.ring.z)>17
   const inner=[];for(let k=0;k<plan.W*plan.H;k++)if(plan.edge[k]>3.4){const x=x0+(k%plan.W)/2,z=z0+floor(k/plan.W)/2;if(plan.ground[k]>2&&cut.some(l=>polygon(l,x,z)<-3))inner.push([x,z])}
   const spot=()=>{const [x,z]=inner[floor(rand()*inner.length)];return [x+.5*rand(),z+.5*rand()]},glade=on(some('glanta')),bog=(x,z)=>!glade(x,z)&&clear_(x,z)
-  plant(40,0,1,0,1,.86,17,25,8.6,4.4,glade,.1,spot);crooked(18,6,11,8,4.2,glade,spot);crooked(18,4,8,7,4,bog,spot);plant(150,0,1,0,1,.95,.7,1.7,2.2,2.4,(x,z)=>glade(x,z)||bog(x,z),0,spot)
+  if(inner.length){plant(40,0,1,0,1,.86,17,25,8.6,4.4,glade,.1,spot);crooked(18,6,11,8,4.2,glade,spot);crooked(18,4,8,7,4,bog,spot);plant(150,0,1,0,1,.95,.7,1.7,2.2,2.4,(x,z)=>glade(x,z)||bog(x,z),0,spot)}
   for(let i=0;i<2600;i++){const x=x0+w*rand(),z=z0+h*rand(),e=plan.inside(x,z);if(e>-3&&e<9&&(e<1.2||open_(x,z)&&clear_(x,z))&&free(x,z,2.6,1.7)&&rand()<.55)out.push([x,z,.6+1.3*rand()**2,2,false])}
   // Reeds in dense patches round every tarn.
   for(const l of lakes)for(let i=0;i<620;i++){
