@@ -1,5 +1,5 @@
-import {site,lampSites,station} from './site.js?v=71'
-import {atLake,atDepot,skogen} from './bana.js?v=71'
+import {site,lampSites,station} from './site.js?v=72'
+import {atLake,atDepot,skogen} from './bana.js?v=72'
 
 // Software path for devices without WebGL2. The snow has the same grid as in
 // the real renderer, with one packed surface sample per pixel. What the plan

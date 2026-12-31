@@ -2,8 +2,9 @@ import * as T from './three.module.js'
 import {pass} from './film.js'
 import {hazeGLSL,skyLightGLSL} from './daylight.js'
 import {skogen,atLake,atDepot,folkrace} from './bana.js'
-import {site,siteGLSL,lampSites,lampSitesGLSL,stops,doorways,station,countryGLSL} from './site.js'
+import {site,field,siteGLSL,lampSites,lampSitesGLSL,stops,doorways,station,countryGLSL} from './site.js'
 import {noiseGLSL} from './snowtex.js'
+import {shadeGLSL} from './daylight.js'
 import {crushedStoneGLSL,gravelGLSL,rockColourGLSL,ploughGLSL,iceDepthGLSL,iceSheetGLSL,iceDetailGLSL,lakePowderGLSL,snowFaceGLSL} from './frost.js'
 import {groundVertex} from './groundmesh.js'
 import {trackGLSL} from './tracks.js'
@@ -162,13 +163,13 @@ vec3 iceLamps(vec3 w,vec3 eye,vec3 n,float grit){
 // them gives round shapes, where straight lines would show every square.
 export const splineGLSL=`
 float smoothDepth(vec2 uv){
- vec2 n=SITE.zw*4.,t=uv*n-.5,i=floor(t),f=t-i,o=1.-f;
+ vec2 n=FIELD*4.,t=uv*n-.5,i=floor(t),f=t-i,o=1.-f;
  vec2 w0=o*o*o/6.,w1=2./3.-f*f*(2.-f)*.5,w3=f*f*f/6.,g=w0+w1,a=(i-.5+w1/g)/n,b=(i+1.5+w3/(1.-g))/n;
  return mix(mix(texture2D(depthField,b).r,texture2D(depthField,vec2(a.x,b.y)).r,g.x),mix(texture2D(depthField,vec2(b.x,a.y)).r,texture2D(depthField,a).r,g.x),g.y);
 }
 // Its slope per metre.
 vec2 smoothSlope(vec2 uv){
- vec2 n=SITE.zw*4.,t=uv*n-.5,i=floor(t),f=t-i,o=1.-f;
+ vec2 n=FIELD*4.,t=uv*n-.5,i=floor(t),f=t-i,o=1.-f;
  vec2 w0=o*o*o/6.,w1=2./3.-f*f*(2.-f)*.5,w3=f*f*f/6.,g=w0+w1,a=(i-.5+w1/g)/n,b=(i+1.5+w3/(1.-g))/n;
  vec2 k=.5+f-f*f,c=(i-.5+(2.*f-1.5*f*f)/k)/n,d=(i+1.5+.5*f*f/k)/n;
  float x=mix(texture2D(depthField,vec2(d.x,b.y)).r-texture2D(depthField,vec2(c.x,b.y)).r,texture2D(depthField,vec2(d.x,a.y)).r-texture2D(depthField,vec2(c.x,a.y)).r,g.y);
@@ -183,6 +184,8 @@ const points=rows=>`vec2[${rows.length}](${rows.map(([x,z])=>`vec2(${x.toFixed(1
 // The lamps of the place as every shader sees them. One that is broken has no
 // strength, see ruin.js.
 export const lampField={value:lampSites.map(p=>new T.Vector4(...p))}
+// On the large lake most of the ground lies beyond the fine map of the snow.
+const wide=field.round,beyond=p=>`smoothstep(${field.w/2-56}.,${field.w/2-20}.,max(abs(${p}.x-cameraPosition.x),abs(${p}.y-cameraPosition.z)))`
 export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,tracks,car,centre,grid,reflection,mirrorView,shade,extra}){
  const uniforms={...climate,...light.uniforms,...shade?.uniforms,...car,...extra,
   depthField:{value:field},relief:{value:relief},planMap:{value:plan.map},kindMap:{value:plan.kind},centre:{value:centre},
@@ -191,11 +194,12 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   mixed:{value:null},dents:{value:null},traffic:{value:null},driftMap:{value:textures.drift},grainMap:{value:textures.grain},
   trackMap:{value:tracks.texture},trackInfo:{value:tracks.info},reflection:{value:reflection},mirrorView:{value:mirrorView}}
  const material=new T.ShaderMaterial({uniforms,defines:{...coarse?{COARSE:1}:{},TRAFFIC_LOD:coarse?'4.6':'5.6',SHADE_TAPS:coarse?6:14,RUT_STEPS:coarse?5:9},
-  vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed${atDepot?'':',planMap'};${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}${countryGLSL}
+  vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed${atDepot?'':',planMap'}${wide?',kindMap':''};${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}${countryGLSL}
   void main(){
    vec3 g=latticePoint();float rough=max(0.,log2(g.y*3.));
    vec4 land=textureLod(relief,siteUV(g.xz),rough);
    float h=.714*(g.y<.6?smoothDepth(fieldUV(g.xz)):texture2D(depthField,fieldUV(g.xz)).r)+land.x;
+   ${wide?`h=mix(h,.714*texture2D(kindMap,planUV(g.xz)).g+land.x,${beyond('g.xz')});`:''}
    ${atDepot?`if(land.w>.02&&g.y<1.1)h+=(textureLod(mixed,g.xz/8.,2.6+rough).a-.36)*.46*land.w*${lumpy};`:`
    // Only the edge of a ploughed surface carries the chunks. Off the
    // course deep snow is still soft and its silhouette should stay round.
@@ -222,6 +226,7 @@ varying vec3 v,lean;
 uniform sampler2D depthField,relief,planMap,kindMap,traffic,yardMap,sunMask,mixed,dents,driftMap,grainMap,reflection;
 uniform mat4 mirrorView;uniform vec2 carried;uniform vec3 carFoot,axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
 uniform float day,night,storm,cloudCover,skyGain,seconds,fogDensity,lampNear;
+${wide?shadeGLSL:''}
 ${folkrace?`// The others in the race are always on their way, so the sun is stopped by two
 // boxes for each: the body and the cabin. Its edge is as soft as it is long.
 uniform vec4 rivalAt[5];
@@ -255,9 +260,12 @@ void main(){
  float close=1.-smoothstep(.0025,.02,narrow),middle=1.-smoothstep(.02,.16,narrow);
 
  // ── Shape ──
- vec2 cell=.25/SITE.zw,at=fieldUV(p),plot=siteUV(p);
+ vec2 cell=.25/FIELD,at=fieldUV(p),plot=siteUV(p);
  vec4 plan=texture2D(planMap,planUV(p)),way=texture2D(kindMap,planUV(p));
- #ifdef COARSE
+${wide?` // The fine map only covers what is round the car. Further away a rough one
+ // tells where the snow lies, in a channel that has no other use here.
+ float past=${beyond('p')},roughly=.714*way.g;way.g=0.;
+`:''} #ifdef COARSE
  const float fold=1.;
  #else
  float fold=smoothstep(.04,.09,narrow);
@@ -268,7 +276,7 @@ void main(){
  #ifndef COARSE
  if(fold<1.)tilt+=.714*(1.-fold)*smoothSlope(at);
  #endif
- vec4 land=texture2D(relief,plot);tilt+=land.yz;
+${wide?' tilt*=1.-past;\n':''} vec4 land=texture2D(relief,plot);tilt+=land.yz;
  // Beyond the map only the hills give the snow its shape.
  vec2 rim_=abs(p-vec2(${(site.x0+site.w/2).toFixed(1)},${(site.z0+site.h/2).toFixed(1)}))-vec2(${site.w/2}.,${site.h/2}.);float abroad=smoothstep(-7.,0.,max(rim_.x,rim_.y));
  if(abroad>0.){land.w*=1.-abroad;float e=country(p);tilt+=vec2(country(p+vec2(1.5,0.))-e,country(p+vec2(0.,1.5))-e)/1.5;}
@@ -281,8 +289,8 @@ void main(){
  vec4 cross_=texture2D(driftMap,mat2(.36,.933,-.933,.36)*q/4.7+.31);
  #endif
  // Crumbs along every edge hide that the snow is kept in squares.
- vec2 crumb=at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/SITE.zw;
- float depth=.714*${atLake?'iceDepth(crumb)':'texture2D(depthField,crumb).r'},low=depth+${piled};
+ vec2 crumb=at+((grain.xy-.5)*.34+(cross_.xy-.5)*.9)/FIELD;
+ float depth=.714*${atLake?'iceDepth(crumb)':'texture2D(depthField,crumb).r'};${wide?'depth=mix(depth,roughly,past);':''}float low=depth+${piled};
  float bank=${atLake?'smoothstep(.12,.5,land.w)':'smoothstep(.03,.2,land.x)'},slabs=0.;
  ${atDepot?'':ploughGLSL}
  vec3 along_=dFdx(v),down_=dFdy(v);
@@ -578,7 +586,7 @@ ${atDepot?` #ifndef COARSE
  }`}
  // ── Light ──
  vec4 fixed_=texture2D(yardMap,plot);fixed_.rgb*=fixed_.rgb*2.;fixed_=mix(fixed_,vec4(0.,0.,0.,.9),abroad);
- float open=fixed_.a*pit,sunlit=texture2D(sunMask,plot).r;sunlit*=sunlit;sunlit=mix(sunlit,1.,abroad)*sunIn;
+ float open=fixed_.a*pit,sunlit=${wide?'yardShade(v+vec3(0.,.06,0.),vec3(0.,1.,0.))':'texture2D(sunMask,plot).r;sunlit*=sunlit'};sunlit=mix(sunlit,1.,abroad)*sunIn;
  ${folkrace?'if(keyTint.g>.01&&d<90.)for(int i=0;i<5;i++)sunlit*=othersShade(rivalAt[i],v);':''}
  vec3 sky=skyLight(N)*skyGain;
  vec3 L=sky*open+skyLight(vec3(0.,1.,0.))*skyGain*.13*(1.-fixed_.a);

@@ -2,13 +2,16 @@
 // The shoreline is traced from a map, so x still grows to the east and z to
 // the south. Metres. The ice lies at height nought, like the car park does.
 import {follow,chart,railings} from './outline.js?v=56'
-import {vidd} from './bana.js?v=71'
-import * as roxen from './roxen.js?v=71'
+import {vidd} from './bana.js?v=72'
+import * as roxen from './roxen.js?v=72'
 // The other lake is made in the same way. What it has of its own comes first.
 const own=vidd?roxen:{}
 const {min,max,hypot,abs,floor,sign}=Math
 const sat=x=>max(0,min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x)}
-export const site={x0:-512,z0:-400,w:1024,h:800}
+export const site=own.site??{x0:-512,z0:-400,w:1024,h:800}
+// Metres to a cell of the plan, and to the squares that the finer maps are kept
+// in. The large lake has fewer cells to the metre, but as many in all.
+export const cell=vidd?4:1
 
 export const limit=own.limit??[[-341.1,-330.4],[-341.1,-271.9],[-330.8,-223.1],[-350.8,-188.3],[-344.8,-179.4],[-333,-178],[-335.2,-168.3],[-371.5,-160.9],[-378.1,-153.6],[-376.7,-141.7],[-401.8,-112.1],[-429.9,-136.5],
  [-446.2,-135.1],[-459.5,-123.2],[-459.5,-116.5],[-444.7,-100.3],[-423.3,-97.3],[-421.1,-95.1],[-417.4,-70.7],[-413.7,-62.5],[-406.3,-60.3],[-398.1,-65.5],[-381.1,-44.8],[-374.4,-44.8],[-363.3,-50],
@@ -43,7 +46,7 @@ const lap=own.lap??[[-262,-268,13],[-236,-275,13.5],[-206,-279,14],[-174,-275,14
  [-315,-195,12.5],[-315,-221,12],[-299,-243,12],[-281,-259,12.5]]
 // Close the ring with a spline that runs through its own beginning.
 function ring(pts){
- const n=pts.length,all=follow([pts[n-2],pts[n-1],...pts,pts[0],pts[1]],2)
+ const n=pts.length,all=follow([pts[n-2],pts[n-1],...pts,pts[0],pts[1]],vidd?9:2)
  const at=p=>all.findIndex(q=>abs(q[0]-p[0])+abs(q[1]-p[1])<1e-6)
  const from=at(pts[0]),out=all.slice(from);return out.slice(0,out.findIndex((q,i)=>i>9&&abs(q[0]-pts[0][0])+abs(q[1]-pts[0][1])<1e-6))
 }
@@ -124,8 +127,9 @@ export const mooseSpots=own.mooseSpots??[[245.7,180.4,.23],[182.4,138.7,.18],[-1
 export const hares=own.hares??[[-252,-213,.6],[226,170,1.2],[-400,-125,2],[300,226,-1],[-60,-205,2.4],[150,110,1],[-139,-321,.4],[88,-52,-2]]
 export const {goat,angler,gnome}=vidd?roxen:{goat:[-191,-261.4,.5],angler:[72,-14.6,2.4],gnome:[-229.4,-196.6,.5]},wreck=[away,away,0]
 export const bales=[],timber=[],walls=[],shopRails=[],tower=[away,away],jetty=[away,away,9]
-// The land outside this map is level, see country() in site.js.
-export const countryGLSL='\nfloat country(vec2 p){return 0.;}'
+// The land outside this map is level, see country() in site.js. By Roxen the
+// woods of the fault go on up beyond it.
+export const country=own.country??(()=>0),wooded=own.wooded??(()=>0),countryGLSL=own.countryGLSL??'\nfloat country(vec2 p){return 0.;}'
 // Snow that the plough has pushed together: middle, radii, height.
 export const heaps=own.heaps??[[-233,-300.6,4,2.6,1.7],[-182.6,-343.6,2.8,2.6,1.5],[-162,-306,2.4,3,1.4],[-198,-346,2.4,2,1.2],
  // Where the roads that lead away have not been opened yet.
@@ -172,7 +176,7 @@ export function noise(x,z){
 export const crust=(x,z)=>{const u=.963*x+.27*z,v=.963*z-.27*x;return ease((.62*noise(x/41+11,z/41)+.38*noise(u/27,v/4.6)-.43)/.17)}
 // Open and low around the villages, steep and wooded along the narrows.
 const villages=own.villages??[[-176,-362,74],[-414,-24,78],[404,330,52]]
-const tame=(x,z)=>villages.reduce((a,[u,v,r])=>max(a,1-ease((hypot(x-u,z-v)-r*.55)/(r*.75))),0)
+const tame=(x,z)=>villages.reduce((a,[u,v,r])=>max(a,1-ease((hypot(x-u,z-v)-r*.55)/(r*.75))),vidd?.94*roxen.plain(x,z):0)
 function wild(t,x,z,span){
  if(t<=0)return 0
  const k=.62*noise(x/83+4,z/83)+.38*noise(x/31,z/31+7),calm=tame(x,z)
@@ -191,7 +195,7 @@ export const shore=(x,z)=>-wet_(x,z)
 // for the picture of the ground, with asphalt and trails on land and the mark
 // of a lake on all the ice.
 export function survey(){
- const {W,H,box,rim,fill,read}=chart(site,1),n=W*H,far=24,wide=64
+ const {W,H,box,rim,fill,read}=chart(site,1/cell),n=W*H,far=24,wide=64
  const paved=new Float32Array(n).fill(far),shore=new Float32Array(n).fill(wide),edge=new Float32Array(n),land=new Float32Array(n)
  const across=new Float32Array(n),along=new Float32Array(n),lane=new Uint8Array(n*4),kind=new Uint8Array(n*4)
  rim(limit,shore,wide);for(const p of isles)rim(p,shore,wide)
@@ -226,9 +230,14 @@ export function survey(){
  for(let k=0;k<n;k++)if(shore[k]>0)kind[k*4+3]=255
  // Hills, then a level place for every house, and last the roads, which
  // climb gently and cut into the slope or are banked up beside it.
- for(let k=0,j=0;j<H;j++)for(let i=0;i<W;i++,k++)if(shore[k]<0)land[k]=wild(-shore[k],site.x0+i,site.z0+j,wet[k]?30:50)
- const level=(x,z,w,h,rim_=5)=>{const y=read(land,x,z);box([x-w,x+w],[z-h,z+h],rim_+2,(k,u,v)=>{const out=hypot(max(0,abs(u-x)-w-1.4),max(0,abs(v-z)-h-1.4));land[k]+=(y-land[k])*(1-ease(out/rim_))*(shore[k]<0?1:0)})}
- for(const [name,[x,z,w,h]] of Object.entries(halls))if(!name.startsWith('boat')&&!['depot','kiosk','tower'].includes(name))level(x,z,name==='church'?w+4.6:w,h)
+ for(let k=0,j=0;j<H;j++)for(let i=0;i<W;i++,k++)if(shore[k]<0){
+  const x=site.x0+i*cell,z=site.z0+j*cell;land[k]=wild(-shore[k],x,z,wet[k]?30:50)
+  // The fault rises behind the north shore of Roxen.
+  if(vidd&&wet[k]!==2)land[k]+=roxen.fell(x,z)*ease(-shore[k]/26)
+ }
+ const level=(x,z,w,h,rim_=5,y=read(land,x,z))=>{box([x-w,x+w],[z-h,z+h],rim_+2,(k,u,v)=>{const out=hypot(max(0,abs(u-x)-w-1.4),max(0,abs(v-z)-h-1.4));land[k]+=(y-land[k])*(1-ease(out/rim_))*(shore[k]<0?1:0)})}
+ for(const t of own.terraces??[])level(...t)
+ for(const [name,[x,z,w,h]] of Object.entries(halls))if(x<away&&!name.startsWith('boat')&&!['depot','kiosk','tower'].includes(name))level(x,z,name==='church'?w+4.6:w,h)
  for(const [x,z,l] of trucks)level(x,z,1.6,l)
  const slopes=[...Object.values(detours).map(d=>d.line),...closed.map(r=>follow(r.pts,2))]
  for(const line of slopes){
@@ -272,10 +281,11 @@ export function survey(){
  const packed=new Float32Array(n)
  for(let k=0,j=0;j<H;j++)for(let i=0;i<W;i++,k++){
   if(shore[k]<0){packed[k]=1;continue}
-  packed[k]=max(crust(site.x0+i,site.z0+j),1-ease((abs(hypot(site.x0+i-stage[0],site.z0+j-stage[1])-11.6)-3)/2))
+  const x=site.x0+i*cell,z=site.z0+j*cell
+  packed[k]=max(crust(x,z),1-ease((abs(hypot(x-stage[0],z-stage[1])-11.6)-3)/2))
  }
  const ice=wet_=(x,z)=>read(shore,x,z)
- return {W,H,ground:paved,edge,across,along,kind,lane,packed,shore,land,read,paved:(x,z)=>read(paved,x,z),inside:(x,z)=>read(edge,x,z),ice,rise,driven:(x,z)=>read(packed,x,z)}
+ return {W,H,cell,x0:site.x0,z0:site.z0,ground:paved,edge,across,along,kind,lane,packed,shore,land,read,paved:(x,z)=>read(paved,x,z),inside:(x,z)=>read(edge,x,z),ice,rise,driven:(x,z)=>read(packed,x,z)}
 }
 
 // Everything that can be hit, as centre, half size and what it is.
@@ -301,7 +311,8 @@ export const rocks=(()=>{
  const free=(x,z,r)=>!near(x,z,r)&&Object.values(halls).every(([a,b,w,h])=>abs(x-a)>w+r+1||abs(z-b)>h+r+1)&&jetties.every(j=>{const [c,d]=tip(j);return hypot((j[0]+c)/2-x,(j[1]+d)/2-z)>7})
  for(const poly of [limit,...isles])for(let i=0;i<poly.length;i++){
   const [ax,az]=poly[i],[bx,bz]=poly[(i+1)%poly.length],l=hypot(bx-ax,bz-az)
-  for(let left=l*(.05+.09*rand());left>0;left--){
+  // No stones on the clay of the plain.
+  for(let left=l*(.05+.09*rand())*(vidd&&poly===limit?.62*(1-.96*roxen.plain(ax,az)):1);left>0;left--){
    if(left<1&&rand()>left)break
    const t=rand(),o=-1.6+4.2*rand(),r=.5+1.05*rand()**2.2,x=ax+(bx-ax)*t+(bz-az)/l*o,z=az+(bz-az)*t-(bx-ax)/l*o
    if(free(x,z,r))stones.push([+x.toFixed(2),+z.toFixed(2),+r.toFixed(2)])
@@ -314,7 +325,7 @@ export const rocks=(()=>{
 export function woods(plan){
  let seed=90217;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const out=[],cells=new Map(),key=(x,z)=>floor(x/6)*4096+floor(z/6),solid=obstacles(),every=[limit,...isles]
- const glades=[...mooseSpots.map(([x,z])=>[x,z,4.2]),[gnome[0],gnome[1],2.6],[wreck[0],wreck[1],3.6],[goat[0],goat[1],9],[angler[0],angler[1],6],[camp[0],camp[1],7],...tents.map(([x,z])=>[x,z,5])]
+ const glades=[...own.views??[],...mooseSpots.map(([x,z])=>[x,z,4.2]),[gnome[0],gnome[1],2.6],[wreck[0],wreck[1],3.6],[goat[0],goat[1],9],[angler[0],angler[1],6],[camp[0],camp[1],7],...tents.map(([x,z])=>[x,z,5])]
  const outside=(x,z)=>x<site.x0+3||x>site.x0+site.w-3||z<site.z0+3||z>site.z0+site.h-3
  function plant(x,z,h,k,gap,clear){
   if(outside(x,z)||plan.paved(x,z)<clear)return false
@@ -335,7 +346,7 @@ export function woods(plan){
  // Along the shore, thickest in the first rows since those hide the rest.
  for(const poly of every){
   const isle=poly!==limit
-  along(poly,isle?2.4:4.2,Object.assign((x,z)=>{
+  along(poly,isle?2.4:vidd?2.1:4.2,Object.assign((x,z)=>{
    x+=3*(rand()-.5);z+=3*(rand()-.5);const d=-plan.ice(x,z);if(d<1.3)return
    const open=tame(x,z),wood=noise(x/38+3,z/38);if(rand()<open*.8*(d<7?.55:1))return
    // Birch and alder by the water, spruce behind, and pine where it is dry.
@@ -347,10 +358,10 @@ export function woods(plan){
   // Bushes at the water's edge.
   along(poly,.11,Object.assign((x,z)=>{if(plan.ice(x,z)<.3)plant(x,z,.7+1.7*rand()**1.6,2,1.9,1.5)},{far:()=>rand()*2.4*(rand()<.5?-1:1)}))
   // Reeds stand frozen in the bays, in dense patches.
-  along(poly,.95,Object.assign((x,z)=>{
-   const d=plan.ice(x,z);if(d<.1||d>4.2||noise(x/21+8,z/21)<.53||plan.paved(x,z)<1.4||jetties.some(j=>{const [c,e]=tip(j);return hypot(x-(j[0]+c)/2,z-(j[1]+e)/2)<6}))return
+  along(poly,vidd?1.7:.95,Object.assign((x,z)=>{
+   const d=plan.ice(x,z);if(d<.1||d>(vidd?4.2+15*roxen.plain(x,z):4.2)||noise(x/21+8,z/21)<(vidd?.56-.30*roxen.plain(x,z):.53)||plan.paved(x,z)<1.4||jetties.some(j=>{const [c,e]=tip(j);return hypot(x-(j[0]+c)/2,z-(j[1]+e)/2)<6}))return
    if(glades.every(([a,b,r])=>hypot(x-a,z-b)>r))out.push([x,z,1.1+.8*rand(),4,false])
-  },{far:()=>(rand()<.5?-1:1)*(.2+4*rand())}))
+  },{far:()=>(rand()<.5?-1:1)*(.2+(vidd?14:4)*rand())}))
  }
  // Last summer's grass sticks up beside the roads.
  for(const {line} of Object.values(detours))for(let i=0;i<line.length*2.6;i++){

@@ -45,7 +45,7 @@ import {makeSnowfall} from './snowfall.js'
 import {createCockpit} from './cockpit.js'
 import {testDrive} from './testdrive.js'
 import {createEyes} from './eyes.js'
-import {track,tracks,skogen,atLake,atDepot,folkrace,moved,go as travel} from './bana.js'
+import {track,tracks,skogen,atLake,atDepot,folkrace,vidd,moved,go as travel} from './bana.js'
 import {createHeat} from './rivals.js'
 import {sunbeams} from './sunbeams.js'
 import {letGo,leave,lost,watchOver} from './release.js'
@@ -112,7 +112,10 @@ import {mergeGeometries} from './geometry.js'
 import * as T from './three.module.js'
 // Let the curtain start to move before everything is built in one go.
 await globalThis.curtain?.building()
-const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.16,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
+const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.16,vidd?4200:900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
+// The plain renderer keeps a whole place in one map, and Roxen is too large for
+// that. Such a phone gets the smaller lake.
+if(vidd&&!R.isWebGLRenderer)travel('ammern')
 document.body.prepend(R.domElement)
 const isTouch=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches
 const rig=chase()
@@ -169,7 +172,7 @@ if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height){
 idle=false;carried.value.set(0,0);taken.set(x,0,z)
 lastReflection=now;previousEye.copy(cam.position);previousView.copy(cam.quaternion)
 target.setSize(w,height)
-mirrored.copy(cam);mirrored.far=atLake?430:130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.layers.enable(MIRROR);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
+mirrored.copy(cam);mirrored.far=vidd?900:atLake?430:130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.layers.enable(MIRROR);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
 mirrored.lookAt(reflectAim.add(mirrored.position));mirrored.updateMatrixWorld()
 mirrorView.multiplyMatrices(mirrored.projectionMatrix,mirrored.matrixWorldInverse)
 ground.visible=marks.visible=false
@@ -1271,7 +1274,7 @@ const axlePoints={value:new V(.735,.73,1.385)}
 const maps=daylight?planTextures(plan):null,terrain=daylight?makeTerrain(R,isTouch,maps.map,plan):null,surfaces=daylight?snowTextures(R,isTouch):null
 maps?.lay(footing)
 const wheelMarks=daylight?wheelTracks(R,isTouch):null,seconds={value:0}
-const land=daylight?groundMesh(isTouch):null,ground=land?.mesh??mesh(scene,new T.PlaneGeometry(8,8),flat(0x9fb0c8))
+const land=daylight?vidd?groundMesh(isTouch,9,50):groundMesh(isTouch):null,ground=land?.mesh??mesh(scene,new T.PlaneGeometry(8,8),flat(0x9fb0c8))
 if(land)scene.add(ground)
 ground.userData.noBatch=true
 // Shade the sky only after opaque surfaces populate the depth buffer.
@@ -1422,7 +1425,7 @@ function skyChange(hour,weather){
  Object.assign(climate.day,{value:day});climate.night.value=night;climate.storm.value=storm;climate.cloudCover.value=cloudCover
  climate.raySun.value.set(cos(a),max(.026,.38*sin(a)),-.56).normalize()
  climate.horizon.value.set(.34+.458*day-.259*night,.45+.413*day-.33*night,.61+.291*day-.396*night)
- scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?skogen?.0072:.0021:.00397)+storm*.0099+cloudCover*(daylight?.0005:.00137)
+ scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?skogen?.0072:vidd?.00085:.0021:.00397)+storm*.0099+cloudCover*(daylight?vidd?.0003:.0005:.00137)
  scene.background.copy(scene.fog.color)
  scene.userData.depotSign?.color.setHex(0xffe9bd).multiplyScalar(2.1).lerp(new T.Color(0x273342),T.MathUtils.smoothstep(day,.046,.928))
  hemi.color.set(0xc0d8ff).lerp(new T.Color(0xe4f0ff),day)
@@ -2711,6 +2714,7 @@ function drawFrame(dt){
  shade.update(cars[choice],playing?noDisplayCars:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
+ yard.look(x,z)
  if(stage.loading)yard.step(isTouch?2:8)
  scene.userData.bake()
  // A phone gets the picture in the ice in one frame and the shadows and the
@@ -2842,7 +2846,7 @@ band();stage.camera(dt,{x,z,yaw,angle:a,lift:inspect.lift,zoom:inspect.zoom})
 sit(dt,a)
 sky.position.copy(cam.position)
 if(!playing)beam=approach(beam,high?1:0,26,dt)
-pack.flush(R)
+pack.follow?.(x,z);pack.flush(R)
 updateBeams(dt)
 if(!film)R.launchFloor(cam)
 uni.pos.value.set(x,z);uni.dir.value.set(-sin(yaw),-cos(yaw));seconds.value=time

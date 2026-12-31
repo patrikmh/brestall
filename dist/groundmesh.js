@@ -13,8 +13,9 @@ vec3 latticePoint(){
  return vec3(w.x,c,w.y);
 }`
 
-export function groundMesh(coarse){
- const N=coarse?80:128,levels=7,half=N/2,first=coarse?.25:.125
+// levels: how many grids there are. Two more reach four times as far.
+export function groundMesh(coarse,levels=7,top=4.6){
+ const N=coarse?80:128,half=N/2,first=coarse?.25:.125
  const at=[],faces=[]
  for(let l=0;l<levels;l++)for(let j=-half;j<=half;j++)for(let i=-half;i<=half;i++)at.push(i,j,first*2**l)
  // step 2 leaves out every second vertex. That is enough for the small
@@ -53,7 +54,7 @@ export function groundMesh(coarse){
   let n=0,end=-1,run
   for(const t of small?light:fine){
    const c=t.cell,x=Math.floor(centre.x/(2*c)+.5)*2*c,z=Math.floor(centre.y/(2*c)+.5)*2*c
-   box.min.set(x+(t.x0-1)*c,-.1,z+(t.z0-1)*c);box.max.set(x+(t.x1+1)*c,4.6,z+(t.z1+1)*c)
+   box.min.set(x+(t.x0-1)*c,-.1,z+(t.z0-1)*c);box.max.set(x+(t.x1+1)*c,top,z+(t.z1+1)*c)
    if(!view.intersectsBox(box))continue
    if(t.start!==end){run=runs[n]??={start:0,count:0,materialIndex:0};run.start=t.start;geo.groups[n++]=run}
    end=t.start+t.count;run.count=end-run.start

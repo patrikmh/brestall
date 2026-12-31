@@ -3,6 +3,7 @@ import {paint,paints as P,lettering} from './yardkit.js'
 import {track,skogen} from './bana.js'
 import {rise,lines} from './site.js'
 import {loop} from './forestplan.js'
+import {berg} from './roxen.js'
 
 // Things that stand about to be driven into: stacks of tyres, drums, crates,
 // walls of snow blocks, boards, logs, huts on the ice and trolls of wood. They
@@ -44,16 +45,18 @@ export const places={
   ...between([-120,-232],[8,-92],9).map(([x,z],i)=>['twig',x+3*sin(i*2),z,i,1]),...between([170,46],[300,150],10).map(([x,z],i)=>['twig',x,z+3*sin(i*2.3),i,1])
  ],
  roxen:()=>[
-  // The way across that Berg and the farms to the east share in cold winters. It
-  // is marked with small spruces, as such roads have always been.
-  ...between([-360,-20],[420,-40],40).flatMap(([x,z],i)=>[-1,1].map(s=>['twig',x,z+30*sin(x*.011)+s*7,i*1.7+s,1.25])),
-  ['hut',-210,-120,.5,0],['hut',-198,-128,2.2,1],['hut',-206,-104,-.6,2],['hut',250,170,.9,1],['hut',262,160,2.6,0],['hut',90,-210,-.4,2],
+  // The way across from Berg to Sandvik that people have shared in cold winters.
+  // It is marked with small spruces, as such roads have always been.
+  ...[...between([-2690,96],[-1040,-330],31),...between([-1000,-352],[-268,-1000],19)].flatMap(([x,z],i)=>[-1,1].map(s=>['twig',x+s*5.5,z+s*7,i*1.7+s,1.25])),
+  // Those who sail on the ice have left their yachts where the wind died.
+  ['yacht',-940,-478,.6,0],['yacht',-925,-500,.9,1],['yacht',-958,-505,.35,2],['yacht',-985,-1070,1.4,3],['yacht',-2560,60,2.2,1],['yacht',-1900,900,.2,0],['yacht',2610,-500,1.9,2],['yacht',2622,-478,1.6,3],['yacht',700,-600,-.8,1],
+  ['hut',-1180,-120,.5,0],['hut',-1168,-128,2.2,1],['hut',-1176,-104,-.6,2],['hut',-820,-1090,.9,1],['hut',2540,-440,2.6,0],['hut',2526,-452,.4,2],['hut',-2040,1010,1.2,1],['hut',480,-700,2,0],
   // Somebody has built with blocks sawn out of the snow.
-  ['blocks',60,60,0,6],['blocks',-60,-70,.6,5],['blocks',300,-60,.3,5],['blocks',-250,90,1.1,4],['blocks',150,190,.2,5],['blocks',-120,220,.8,4],
-  ['wall',-20,10,.3,7],['wall',36,22,1.9,6],['wall',170,-100,.7,7],['wall',-300,30,1.6,6],['wall',10,-170,0,7],['wall',340,90,1.2,6],['wall',-170,130,.4,6],
-  ...arc(120,60,26,0,2*PI*11/12,12).map(([x,z],i)=>['drum',x,z,0,i%4]),
-  ...Array.from({length:4},(_,k)=>Array.from({length:k+1},(_,j)=>['drum',-120-1.5*k,-10+(j-k/2)*1.5,0,(k+j)%4])).flat(),
-  ['crates',-399,20,.2,5],['pallets',-398,-10,.1,6],['crates',-384,-24,1,4],['tyres',-392,20,0,4]
+  ['blocks',-1060,-500,0,6],['blocks',-1085,-430,.6,5],['blocks',-900,-420,.3,5],['blocks',-2610,170,1.1,4],['blocks',-990,-1130,.2,5],['blocks',2660,-470,.8,4],['blocks',-1930,1000,.5,5],
+  ['wall',-1040,-400,.3,7],['wall',-960,-390,1.9,6],['wall',-880,-520,.7,7],['wall',-2640,90,1.6,6],['wall',-900,-1120,0,7],['wall',2690,-520,1.2,6],['wall',-1990,900,.4,6],['wall',-2100,-700,.9,6],['wall',1200,-600,.2,6],
+  ...arc(-1000,-560,26,0,2*PI*11/12,12).map(([x,z],i)=>['drum',x,z,0,i%4]),
+  ...Array.from({length:4},(_,k)=>Array.from({length:k+1},(_,j)=>['drum',-1120-1.5*k,-450+(j-k/2)*1.5,0,(k+j)%4])).flat(),
+  ['crates',...berg(-391,20),.2,5],['pallets',...berg(-390,-10),.1,6],['crates',...berg(-380,-24),1,4],['tyres',...berg(-386,20),0,4]
  ],
  kisa:()=>[
   // Tyres where the corners are cut.
@@ -116,6 +119,18 @@ export function clutter({kit,coarse,at,plan}){
   round(g){g.loose({kind:'round',mass:210,hold:1.4,grip:.5,bounce:.1,boxes:[[0,.60,0,.60,.58,.60]]},b=>{const n=coarse?14:22;b.cyl(0,.60,0,.62,1.10,white,{n});for(const s of [-1,1])b.cyl(0,.60+s*.565,0,.57,.06,white,{n});for(const y of [.32,.62,.90])b.cyl(0,y,0,.628,.012,paint(0xb9bfbd,.5,0,'plastic'),{n,caps:0});b.cap(0,1.19,0,1.0,1.0,.24,{nx:7,nz:7,over:.04})})},
   // A young spruce stuck in a hole in the ice.
   twig(g,size){const h=1.5*size;g.loose({kind:'twig',mass:2.4,hold:.2,wood:1,drag:.6,grip:.5,boxes:[[0,h*.5,0,.05*size,h*.5,.05*size]]},t=>{t.cyl(0,h*.5,0,.010,h,bark,{r2:.022,n:5,caps:0});const tiers=coarse?5:8;for(let j=0;j<tiers;j++){const q=j/tiers,y=h*(.20+.74*q),r=.36*size*(1-q*.86),k=coarse?5:7,rows=[Array.from({length:k*2+1},()=>[0,y+r*.42,0]),Array.from({length:k*2+1},(_,i)=>{const a=(i+j*.7)*PI/k,s=i%2?.34:1;return [r*s*cos(a),y-r*.30*s,r*s*sin(a)]})];t.sheet(rows,needle,{flat:true});t.sheet(rows,needle,{flat:true,flip:true});if(j%2===1)t.cap(0,y+r*.10,0,r*1.1,r*1.1,.05,{nx:3,nz:3,over:.02})}})},
+  // An ice yacht: a plank on three runners, a mast and a sail that is still up.
+  yacht(g,i){
+   const hull=paint([0xb3261e,0x1f4f95,0xf0b323,0x2c6a44][i%4],.4),cloth=paint([0xf1eee4,0xe9e4d6,0xc8372b,0xf1eee4][i%4],.85,0,'cloth')
+   g.loose({kind:'yacht',mass:74,hold:1.1,wood:.6,metal:.3,grip:.10,slick:.25,drag:.5,boxes:[[0,.42,0,.24,.14,2.7],[0,.34,-.5,1.75,.05,.12],[0,2.9,.5,.05,2.5,.05]]},b=>{
+    b.sheet([[-2.8,.05],[-1.6,.24],[.2,.27],[1.6,.20],[2.9,.03]].map(([z,w])=>[[-w,.32,z],[-w*.9,.56,z],[0,.62,z],[w*.9,.56,z],[w,.32,z],[0,.24,z],[-w,.32,z]]),hull,{flip:true});b.box(0,.40,-.5,3.5,.07,.24,wood,{r:.01})
+    for(const [u,v] of [[-1.7,-.5],[1.7,-.5],[0,2.55]]){b.box(u,.2,v,.05,.26,.14,dark,{r:0});b.box(u,.05,v,.035,.09,.95,steel[2],{r:0})}
+    b.bar([0,.5,.55],[0,5.6,.2],.045,wood,6);b.bar([0,1.0,.5],[0,1.05,-2.35],.035,wood,5)
+    b.sheet([[[0,1.08,.44],[.10,1.10,-.9],[.03,1.12,-2.3]],[[0,2.6,.36],[.17,2.6,-.6],[.05,2.6,-1.6]],[[0,4.2,.28],[.12,4.2,-.25],[.04,4.2,-.82]],[[0,5.5,.21],[.02,5.5,.12],[.01,5.5,.02]]],cloth);b.sheet([[[0,1.08,.44],[.10,1.10,-.9],[.03,1.12,-2.3]],[[0,2.6,.36],[.17,2.6,-.6],[.05,2.6,-1.6]],[[0,4.2,.28],[.12,4.2,-.25],[.04,4.2,-.82]],[[0,5.5,.21],[.02,5.5,.12],[.01,5.5,.02]]],cloth,{flip:true})
+    b.sheet([[[0,.75,2.5],[.05,.8,1.5],[0,.85,.66]],[[0,4.4,.4],[.02,4.4,.35],[0,4.4,.3]]],cloth);b.sheet([[[0,.75,2.5],[.05,.8,1.5],[0,.85,.66]],[[0,4.4,.4],[.02,4.4,.35],[0,4.4,.3]]],cloth,{flip:true});for(const s of [-1,1])b.bar([s*1.6,.44,-.5],[0,4.9,.24],.008,P.zinc,3)
+    b.print(.16,3.0,-.35,.62,.62,96,lettering('RX'+(i*7+11),'#16305a',null,{size:.5}),{ry:PI/2});b.cap(0,.6,-.6,.5,1.6,.1,{nx:4,nz:6,over:.02})
+   })
+  },
   // A folding canopy over whoever is working on a car.
   canopy(g,i){const cloth=paint([0xb3261e,0x1f4f95,0xe7e3d6,0x2c6a44,0xe08a1c][i%5],.8,0,'cloth'),w=1.5,h=2.05;g.loose({kind:'canopy',mass:19,hold:.7,metal:.7,drag:.75,grip:.4,boxes:[...[-1,1].flatMap(a=>[-1,1].map(b=>[a*w,h/2,b*w,.03,h/2,.03])),[0,h+.2,0,w,.2,w]]},t=>{
    for(const a of [-1,1])for(const b of [-1,1]){t.bar([a*w,0,b*w],[a*w,h,b*w],.022,P.zinc,5);t.bar([a*w,h-.5,b*w],[a*(w-.5),h-.02,b*w],.012,P.zinc,4)}

@@ -4,10 +4,10 @@
 // There are three of them: this one, the woods by Ulrika in ulrika.js and the
 // lake in ammern.js. The one that has been chosen in bana.js is what everybody
 // else gets to see. The lake has the same names for its things as this file.
-import {skogen,atLake,folkrace} from './bana.js?v=71'
+import {skogen,atLake,folkrace} from './bana.js?v=72'
 import {follow,polygon,chart,railings} from './outline.js?v=56'
-import * as ulrika from './forestplan.js?v=71'
-import * as ammern from './ammern.js?v=71'
+import * as ulrika from './forestplan.js?v=72'
+import * as ammern from './ammern.js?v=72'
 export {follow,polygon}
 const other=atLake?ammern:null
 const {min,max,hypot,abs,floor,sin,cos,PI}=Math
@@ -110,7 +110,7 @@ function gaps(x,z,near,far){
  return g
 }
 export function country(x,z){
- if(other)return 0
+ if(other)return other.country(x,z)
  const d=hypot(max(abs(x-midX)-site.w/2+6,0),max(abs(z-midZ)-site.h/2+6,0));if(d<=0)return 0
  const tall=skogen?13+7*sin(x*.009+z*.004):4.5+15*(1-ramp(-180,60,x))*ramp(-330,-140,z)+11*ramp(180,330,z)
  const roll=.62+.24*sin(x*.0131+1.7*sin(z*.0083)+.6)+.18*sin(z*.0117-1.1*sin(x*.0071)+2.1)
@@ -130,7 +130,7 @@ float country(vec2 p){
 // How thickly the woods stand out there, from open field to closed forest. The
 // view to the church in the north-west is kept free.
 export function wooded(x,z){
- if(other)return 0
+ if(other)return other.wooded(x,z)
  if(skogen)return gaps(x,z,7,13)
  const way=Math.atan2(x-40,-z),notch=ramp(.07,.17,abs(Math.atan2(sin(way+.652),cos(way+.652)))),d=hypot(max(abs(x-88)-232,0),max(abs(z+32)-280,0))
  const north=ramp(-250,-330,z),east=ramp(300,340,x)*(1-ramp(170,250,z)),wave=.5+.5*sin(x*.019+1.3*sin(z*.013)+z*.011)
@@ -454,11 +454,15 @@ function reach(a,b,p){
 }
 
 // GLSL that turns a position into the coordinates of each map.
+// Metres to a cell of the plan, and how far the fine map of the snow reaches. On
+// the large lake that map only covers what lies round the car, and moves along.
+export const cell=other?.cell??.5,field=cell>1?{w:512,h:512,round:true}:{w:site.w,h:site.h,round:false}
 export const siteGLSL=`
 const vec4 SITE=vec4(${site.x0}.,${site.z0}.,${site.w}.,${site.h}.);
 vec2 siteUV(vec2 p){return (p-SITE.xy)/SITE.zw;}
-vec2 fieldUV(vec2 p){return (p-SITE.xy+.125)/SITE.zw;}
-vec2 planUV(vec2 p){return (p-SITE.xy+${atLake?'.5':'.25'})/SITE.zw;}`
+const vec2 FIELD=vec2(${field.w}.,${field.h}.);
+vec2 fieldUV(vec2 p){return ${field.round?'(p+.125)/FIELD':'(p-SITE.xy+.125)/SITE.zw'};}
+vec2 planUV(vec2 p){return (p-SITE.xy+${(cell/2).toFixed(2)})/SITE.zw;}`
 // Which way the light from the lamps comes, weighed by how much each gives.
 export const lampSitesGLSL=`
 uniform vec4 lampSites[${lampSites.length}];

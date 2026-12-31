@@ -1,5 +1,5 @@
 import {skogen,atDepot,folkrace} from './bana.js'
-import {loop} from './forestplan.js?v=71'
+import {loop} from './forestplan.js?v=72'
 import {lines,masts,zones} from './site.js'
 
 // Four small challenges out on the site. Each one begins by itself when the

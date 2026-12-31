@@ -1,3 +1,4 @@
+import {field} from './site.js'
 // The forest has no car park. Reuse the three channels for old parking
 // manoeuvres for aggregate instead. The alpha channel still carries the
 // weather map. The height channel replaces asphalt green on the forest
@@ -132,9 +133,11 @@ export const ploughGLSL=`
 export const iceDepthGLSL=`
 float iceDepth(vec2 uv){
  ivec2 last=textureSize(depthField,0)-1;
- vec2 p=clamp(uv*vec2(last+1)-.5,vec2(0.),vec2(last));
+ ${field.round?`// The map goes round and round, see widesnow.js.
+ vec2 p=uv*vec2(last+1)-.5,f=fract(p);
+ ivec2 a=ivec2(floor(p))&last,b=(a+1)&last;`:`vec2 p=clamp(uv*vec2(last+1)-.5,vec2(0.),vec2(last));
  ivec2 a=ivec2(p),b=min(a+1,last);
- vec2 f=fract(p);
+ vec2 f=fract(p);`}
  return mix(mix(texelFetch(depthField,a,0).r,texelFetch(depthField,ivec2(b.x,a.y),0).r,f.x),
             mix(texelFetch(depthField,ivec2(a.x,b.y),0).r,texelFetch(depthField,b,0).r,f.x),f.y);
 }`

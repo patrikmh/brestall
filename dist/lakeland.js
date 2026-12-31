@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {site,heaps,masts,flagpoles,halls} from './ammern.js'
+import {site,cell,heaps,masts,flagpoles,halls} from './ammern.js'
 
 // The lie of the land round the lake, for terrain.js. The large shapes come
 // from the plan and are worked out on the processor, since the car drives on
@@ -48,13 +48,13 @@ vec2 surface(vec2 p){
  return vec2(h,max(slabs,.42*smoothstep(.04,.14,h)));
 }`
 
-// Height and slope of the land as a texture, one texel to the metre.
+// Height and slope of the land as a texture, one texel to a cell of the plan.
 export function landTexture({W,H,land}){
  const data=new Uint16Array(W*H*4),half=T.DataUtils.toHalfFloat,zero=half(0)
  for(let j=0,k=0;j<H;j++)for(let i=0;i<W;i++,k++){
   const y=land[k],a=land[i?k-1:k],b=land[i<W-1?k+1:k],c=land[j?k-W:k],d=land[j<H-1?k+W:k]
   if(!y&&!a&&!b&&!c&&!d){data[k*4]=data[k*4+1]=data[k*4+2]=zero;continue}
-  data[k*4]=half(y);data[k*4+1]=half((b-a)/2);data[k*4+2]=half((d-c)/2)
+  data[k*4]=half(y);data[k*4+1]=half((b-a)/2/cell);data[k*4+2]=half((d-c)/2/cell)
  }
  return Object.assign(new T.DataTexture(data,W,H,T.RGBAFormat,T.HalfFloatType),{minFilter:T.LinearFilter,magFilter:T.LinearFilter,needsUpdate:true})
 }

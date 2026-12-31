@@ -94,7 +94,7 @@ vec3 heaven(vec3 n,float discs){
  c+=halo*above*mix(vec3(.53,.225,.058),vec3(.24,.194,.113),day)*(1.-night);
  // City glow catches the underside of low stratus. Stars fade with cloud and light.
  float scatter=exp(-abs(h-.087)*8.7)*above;
- float amber=pow(max(0.,dot(n,normalize(vec3(-.212,.09,-.958)))),5.);
+ float amber=pow(max(0.,dot(n,normalize(vec3(${vidd?'-.30,.09,.95':'-.212,.09,-.958'})))),5.);
  c+=vec3(.184,.072,.022)*(1.-day)*scatter*(.247+amber)*(.46+skyCol.r*.72);
  c+=vec3(.104,.052,.023)*above*halo*(1.-night)*smoothstep(.18,.68,skyCol.r);
  c+=above*day*(skyCol-.51)*.101;
@@ -144,10 +144,9 @@ vec3 skyLight(vec3 n){
  return max(vec3(0.),skySH[0]+skySH[1]*n.y+skySH[2]*n.z+skySH[3]*n.x+skySH[4]*n.x*n.y+skySH[5]*n.y*n.z
   +skySH[6]*(3.*n.z*n.z-1.)+skySH[7]*n.x*n.z+skySH[8]*(n.x*n.x-n.y*n.y));
 }`
-export const keyGLSL=`
-uniform highp sampler2DShadow yardSun;uniform highp mat4 yardSunView;uniform vec4 yardSunInfo;
-uniform vec3 keyDir,keyTint;
 // Shadow of the sun or the moon from buildings, masts and carts.
+export const shadeGLSL=`
+uniform highp sampler2DShadow yardSun;uniform highp mat4 yardSunView;uniform vec4 yardSunInfo;
 float yardShade(vec3 w,vec3 n){
  if(yardSunInfo.w<.5)return 1.;
  vec4 h=yardSunView*vec4(w+n*yardSunInfo.z,1.);
@@ -161,6 +160,7 @@ float yardShade(vec3 w,vec3 n){
   +texture(yardSun,s+vec3(-.7,.7,0.)*vec3(t,1.))+texture(yardSun,s+vec3(.7,.7,0.)*vec3(t,1.)));
  #endif
 }`
+export const keyGLSL=`uniform vec3 keyDir,keyTint;`+shadeGLSL
 
 // Every fogged material gets the coloured haze. The arrays are shared by
 // reference, so one update reaches all of them.

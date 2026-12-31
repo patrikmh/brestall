@@ -1,6 +1,6 @@
 // Which of the places in the woods the game builds from. Everything that asks
 // about the woods asks here, so none of it has to know that there are two.
-import {folkrace} from './bana.js?v=71'
+import {folkrace} from './bana.js?v=72'
 import * as ulrika from './ulrika.js?v=71'
 import * as kisa from './kisa.js?v=71'
 const own=folkrace?kisa:{loop:'Ulrikarundan',posts:[],...ulrika}
