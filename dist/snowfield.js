@@ -235,6 +235,19 @@ float othersShade(vec4 at,vec3 w){
  vec2 q=w.xz-at.xy;if(dot(q,q)>190.)return 1.;
  vec3 o=vec3(q.x*at.w-q.y*at.z,w.y,q.x*at.z+q.y*at.w),r=vec3(keyDir.x*at.w-keyDir.z*at.z,max(keyDir.y,.02),keyDir.x*at.z+keyDir.z*at.w);r+=vec3(lessThan(abs(r),vec3(.001)))*.001;
  return 1.-.97*max(boxShade(o-vec3(0.,.60,0.),r,vec3(.84,.30,2.10)),boxShade(o-vec3(0.,1.12,-.18),r,vec3(.68,.26,1.30)));
+}
+// What their lamps throw on the ground: a pool that widens ahead of each car
+// and a red shine right behind it.
+vec3 othersBeam(vec4 at,vec3 w,vec3 n){
+ vec2 q=w.xz-at.xy;float far2=dot(q,q);if(far2>900.)return vec3(0.);
+ float side=q.x*at.w-q.y*at.z,along=q.x*at.z+q.y*at.w,a=along-2.05,b=-along-2.05;vec3 sum=vec3(0.);
+ if(a>0.){
+  float wide=.62+.26*a,twin=max(exp(-pow((side-.55)/wide,2.)*2.2),exp(-pow((side+.55)/wide,2.)*2.2));
+  vec3 to=normalize(vec3(at.x+2.*at.z,.65,at.y+2.*at.w)-w);
+  sum=vec3(1.,.86,.66)*twin*smoothstep(.1,2.2,a)*exp(-a*.10)*(1.-smoothstep(20.,28.,a))*(.55+2.2*max(0.,dot(n,to)-to.y*.8));
+ }
+ if(b>0.)sum+=vec3(1.,.05,.02)*.15*exp(-b*1.7)*exp(-side*side*.9);
+ return sum;
 }`:''}
 ${siteGLSL}${countryGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}${iceLampGLSL}
 ${atLake?iceDepthGLSL:''}
@@ -621,6 +634,7 @@ ${atLake?' float shopFace=max(0.,(N.y+.4)/1.4);':` vec3 shopTo=normalize(vec3(0.
  vec3 beams=headlamps(v,N,.12+.20*s,day)*(1.+.7*s)+taillamps(v,N,day);
  if(flame.w>0.){vec3 e=v-flame.xyz;beams+=vec3(1.,.3,.05)*flame.w*1.3*exp(-dot(e,e)*3.4);}
  beams+=blaze(v,N)*(.4+.6*open);
+ ${folkrace?'if(day<.98&&d<110.)for(int i=0;i<5;i++)beams+=othersBeam(rivalAt[i],v,N)*(1.-day)*1.25;':''}
  vec3 direct=keyTint*key*sunlit+lamps+beams;
  vec3 c=albedo*(L+direct);
 

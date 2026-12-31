@@ -35,7 +35,16 @@ for(const {line} of S.lines)for(const [x,z] of line)for(const [name,[a,b,w,d]] o
  pack.crush(x,z);pack.follow(x+3000,z);for(let i=0;i<3;i++)pack.follow(x+3000,z)
  pack.follow(...S.zones[0].at);spots.forEach((p,i)=>assert(abs(pack.sample(...p)-before[i])<1e-6,'other snow on the way back'))
  // A wheel leaves a rut, also where the map begins anew.
+ for(let i=0;i<4;i++)pack.follow(-2600,60)
  for(const [a,b] of [[-2560,130],[-2559.9,0],[-2700,1e-3]]){let k=null;for(let i=0;i<4000&&!k;i++){const p=[a+(i%60)*.5,b+floorish(i/60)*.5];if(pack.sample(...p)>.05)k=p}if(!k)continue;const d=pack.sample(...k);for(let i=0;i<6;i++)pack.crush(...k);assert(pack.sample(...k)<d*.8,'no rut')}
 }
 function floorish(v){return Math.floor(v)}
+// The lake follows a real map, so the sun stands in the south and is seen over
+// the bay towards Linköping when one starts, late in the afternoon.
+{
+ const {readFileSync}=await import('node:fs'),game=readFileSync(new URL('../dist/game.js',import.meta.url),'utf8'),[,south]=game.match(/raySun\.value\.set\(cos\(a\),max\([^)]*\)[^,]*,vidd\?([-.\d]+):/)??[]
+ assert(+south>0,'the sun stands in the north')
+ const [x,z,yaw]=S.zones[0].at;assert(-Math.cos(yaw)>.4&&-Math.sin(yaw)<-.4,'one starts with the back to the sunset');assert(plan.ice(x,z)>40)
+ for(const line of A.ridges)for(const [a,b] of line)assert(plan.ice(a,b)>5,'a ridge on land')
+}
 console.log('PASS '+Math.round(ice/1e4)+' hectares of ice on Roxen, '+(wide/1000).toFixed(1)+' km from Berg to Norsholm')

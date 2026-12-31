@@ -2658,7 +2658,7 @@ function plume(dt){
   let age=breath/flow,jet=.96+.36*rnd()+load*3.27+exhaustFlash.energy*6.4+.22*pulse,across=(rnd()-.53)*(.58+load*1.52)+sin(time*7.9)*.26
   mist.spawn(true,ox+age*sn*jet,outlet.y+.02*rnd(),oz+age*cs*jet,
    sn*jet+cs*across+vx*.66+climate.storm.value*1.86,.086+rnd()*.37+load*.16,cs*jet-sn*across+vz*.66,
-   1.89+rnd()*.87+load*.19,(film?(playing?.52:.24)+.22*load:.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),(1.51+.73*rnd()+load*.61)*(film?1.12:1))
+   1.89+rnd()*.87+load*.19,(film?(playing?.31:.24)+.36*load:.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),(1.51+.73*rnd()+load*.61)*(film?1.12:1))
  }
  // A radiator that has been hit boils for a while.
  if(steam.left>0){

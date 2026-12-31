@@ -207,13 +207,15 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   void main(){gl_FragColor=vec4(heaven(normalize(v),1.),1.);}`}))
  scene.add(sky)
  // Six small faces for the light and one strip around the horizon for haze.
+ // Across Roxen one sees so far that the shore has to fade into the very foot
+ // of the sky, or it would shine against it at sunset.
  const N=16,atlas=new T.WebGLRenderTarget(N*6,N+2,{depthBuffer:false,magFilter:T.NearestFilter,minFilter:T.NearestFilter})
  const measure=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:look,
   vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`${heavens}
   void main(){
    vec2 p=gl_FragCoord.xy;vec3 d;
-   if(p.y>${N}.){float a=p.x/${N*6}.*6.283185;d=vec3(cos(a),p.y>${N+1}.?.11:.05,sin(a));}
+   if(p.y>${N}.){float a=p.x/${N*6}.*6.283185;d=vec3(cos(a),p.y>${N+1}.?${vidd?'.030:.012':'.11:.05'},sin(a));}
    else{
     float face=floor(p.x/${N}.);vec2 q=fract(p/${N}.)*2.-1.;
     d=face<1.?vec3(1.,q.y,-q.x):face<2.?vec3(-1.,q.y,q.x):face<3.?vec3(q.x,1.,-q.y):face<4.?vec3(q.x,-1.,q.y):face<5.?vec3(q.x,q.y,1.):vec3(-q.x,q.y,-1.);
