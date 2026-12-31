@@ -1,6 +1,6 @@
 import {allModels as models} from './classics.js'
 import {skogen,atLake,atDepot} from './bana.js'
-import {snowmen as woodland} from './ulrika.js'
+import {snowmen as woodland} from './kisa.js'
 import {men as icemen} from './ammern.js'
 import {halls,masts,station,streetLamps} from './site.js'
 

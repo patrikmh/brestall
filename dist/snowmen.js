@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {skyLightGLSL,keyGLSL} from './daylight.js'
 import {skogen,atDepot} from './bana.js'
-import {snowmen as woodland} from './ulrika.js'
+import {snowmen as woodland} from './kisa.js'
 import {siteGLSL,men as other} from './site.js'
 
 // Snowmen stand all over the place, as x, z, the way they face, which one of the

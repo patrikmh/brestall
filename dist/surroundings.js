@@ -1,9 +1,11 @@
+import {arena} from './arena.js'
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {furnitureFront,travFront,showroomFront,showroomMetal} from './neighbours.js'
 import {halls,limit,lines,heaps,polygon,guards} from './site.js'
-import {skogen} from './bana.js'
-import * as ulrika from './ulrika.js'
+import {loopName} from './kisa.js'
+import {kisa,skogen} from './bana.js'
+import * as ulrika from './kisa.js'
 import {elk} from './outskirts.js'
 import {guardRail,clods,clodTones,gabledHall} from './roadside.js'
 
@@ -19,7 +21,7 @@ export function trailMap(c,W,H){
  for(const {line,kind,name} of lines){
   c.beginPath()
   for(const [x,z] of line)c.lineTo(X(z),Y(x))
-  const loop=name==='Ulrikarundan'
+  const loop=name===loopName
   c.lineWidth=H*(loop?.022:kind==='trail'?.009:.015)
   c.strokeStyle=loop?'#a12d19':'#8c9c6e';c.stroke()
  }
@@ -34,8 +36,8 @@ export function trailMap(c,W,H){
  c.fillText('ULRIKARUNDAN',W*.04,H*.15,W*.55)
 }
 export function bendMarkers(plan){
- if(!skogen)return []
- const way=lines.find(l=>l.name==='Ulrikarundan').line,markers=[]
+ if(!skogen||kisa)return []
+ const way=lines.find(l=>l.name===loopName).line,markers=[]
  for(const [x,z,turn] of [[-18,278,1],[-27,257,-1],[-88,230,1],[-85,-356,1],[-80,-360,1],[-75,-362,1],
    [32,-337,1],[36,-334,1],[56,-243,1],[55,-237,1],[6,-73,-1],[9,-69,-1],[48,233,-1]]){
   let best=Infinity,i=0
@@ -105,7 +107,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   }
  }})
  const depot=wayTo('Depot Mantorp',-1),preem=wayTo('Preem 24 h',1)
- if(skogen)woodSigns();else{
+ if(kisa)arena(kit,text,sign);else if(skogen)woodSigns();else{
  sign(-91.4,133.6,0,[street('Runvägen')]);sign(-80.4,-70,PI/2,[street('Runvägen'),{...limit30('30'),y:2.2}]);sign(90,131.4,0,[street('Hedvägen')]);sign(110.8,108.4,-PI/2,[street('Hedvägen'),{...limit30('50'),y:2.2}]);sign(-40.6,-216.4,-.55,[street('Bygdevägen')]);sign(261.6,31.8,PI,[street('Hedvägen')])
  sign(-81.4,135.4,PI,[yieldTo]);sign(94.4,126,PI,[yieldTo]);sign(-28.8,150.2,0,[yieldTo]);sign(108.2,99.2,PI/2,[yieldTo]);sign(251,44.6,-PI/2,[yieldTo])
  sign(63.6,30.6,-PI/2,[preem]);sign(88.6,56.8,-2.2,[depot,{...preem,y:2.05}]);sign(112.2,129.6,-.2,[depot,{...preem,y:2.05}])
@@ -115,7 +117,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  // Along the way round by Ulrika. A sign stands to the right of those who are
  // meant to read it.
  function woodSigns(){
-  const way=lines.find(l=>l.name==='Ulrikarundan').line
+  const way=lines.find(l=>l.name===loopName).line
   const named=name=>({y:2.35,w:.55+name.length*.155,h:.44,px:Math.round(220+name.length*62),draw:text(name,'#ffffff','#1c5fae'),glow:.13})
   const trolls={y:2.62,w:.92,h:.80,shape:'warn',px:320,draw:(c,W,H)=>{c.clearRect(0,0,W,H);const t=(q,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(W/2,q*2);c.lineTo(W-q*1.73,H-q);c.lineTo(q*1.73,H-q);c.closePath();c.fill()};t(2,'#c4211c');t(W*.078,'#ffd21f')
    // A stooping fellow with a large nose, a tail and hair like a spruce.
@@ -333,6 +335,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   }
   kit.repeat(tuft,rows,{fine:true,cast:false,near:coarse?30:52,most:coarse?64:160})
  }
+ if(kisa){village();vergeGrass();return}
  if(skogen){village();trailhead();farmDetails();bends();vergeGrass();forestDetails(kit,at,coarse,text,trim,falu);return}
  cottage(halls.cottage,falu);barn(halls.barn)
  // The hamlets along the way round, and the church in Ulrika.
