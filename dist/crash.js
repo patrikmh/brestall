@@ -146,7 +146,9 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0,ice
    p.vx*=k;p.vz*=k;p.omega*=q;p.x+=p.vx*dt;p.z+=p.vz*dt;p.yaw+=p.omega*dt
    }
    for(const o of nearby(p.x,p.z)){
-    if(o.off)continue
+    // Cars are among the obstacles too, and this one is not in its own way.
+    // How they meet each other comes further down.
+    if(o.off||o.loose)continue
     lay(o)
     const h=overlap(p,still,p.vx,p.vz);if(!h)continue
     p.x+=h.nx*h.depth;p.z+=h.nz*h.depth;const s=bump(p,null,h);if(s>1){p.struck=max(p.struck,s);p.hit={x:h.x,z:h.z,nx:h.nx,nz:h.nz,wide:h.wide,speed:s}}

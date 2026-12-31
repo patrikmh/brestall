@@ -7,7 +7,7 @@ const S=await import('../dist/site.js'),A=await import('../dist/ammern.js'),{mak
 const {createTrials,trials,clock}=await import('../dist/laps.js'),{atLake,tracks}=await import('../dist/bana.js'),contests=await import('../dist/contests.js')
 const {PI,abs,hypot,max,min,atan2}=Math,{track,detours,lapLength,spot,alongLap}=A
 const plan=S.survey(),things=[...S.obstacles(),...A.extras()],trees=A.woods(plan),solid=trees.filter(t=>t[5])
-assert(atLake&&tracks.length===3&&contests.trials===trials&&trials.length===0&&contests.createTrials===createTrials)
+assert(atLake&&tracks.length===5&&contests.trials===trials&&trials.length===0&&contests.createTrials===createTrials)
 // Whatever the plan asks the lake for has to be there. A name that is missing
 // would put a piece of the depot on the ice without a word.
 const plain=readFileSync(new URL('../dist/site.js',import.meta.url),'utf8')

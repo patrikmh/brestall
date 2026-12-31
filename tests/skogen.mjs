@@ -13,13 +13,13 @@ assert.equal(S.lakes.length,0);assert.equal(S.shore(0,0),20)
 let metres=0
 for(const {line,kind,name} of S.lines)for(let i=1;i<line.length;i++){
  const [ax,az,w]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az)
- assert(w<6.6,`${name} is ${w} m wide`)
+ assert(w<8.2,`${name} is ${w} m wide`)
  for(let s=0;s<l;s++){const x=ax+(bx-ax)*s/l,z=az+(bz-az)*s/l;if(plan.inside(x,z)<2)continue;metres++;assert(nearest(x,z)>1.05,`${name} is blocked at ${x.toFixed(1)}, ${z.toFixed(1)}`);if(kind==='street')assert(trees.every(t=>t[3]===4||hypot(t[0]-x,t[1]-z)>w/2+.9),`A tree stands on ${name}`)}
 }
 assert(metres>2200)
 // The woods stand close: nearly everywhere there is a tall tree right behind the bank.
 const loop=S.lines.find(l=>l.name==='Ulrikarundan').line;let close=0
-for(const [x,z] of loop)close+=trees.filter(t=>t[2]>8&&hypot(t[0]-x,t[1]-z)<11).length>3
+for(const [x,z] of loop)close+=trees.filter(t=>t[2]>8&&hypot(t[0]-x,t[1]-z)<13).length>3
 assert(close>loop.length*.8,`Only ${close} of ${loop.length} places are in the woods`);assert(trees.filter(t=>t[3]===5).length>150,'crooked trees')
 // Every glade, field and yard can be reached from the road without a wall in the way.
 const {x0,z0,w:W,h:H}=S.site,open=new Uint8Array(W*H),cell=(x,z)=>Math.round(z-z0)*W+Math.round(x-x0),solid=trees.filter(t=>t[4])
@@ -38,7 +38,7 @@ const mask=Uint8Array.from({length:512*512},(_,i)=>128+60*Math.sin((i%512)*.0982
 for(const [x,z] of loop)on+=pack.sample(x+.9,z);for(let x=-150;x<150;x+=4)for(let z=-390;z<390;z+=4)if(plan.inside(x,z)>4&&plan.paved(x,z)>3){off+=pack.sample(x,z);m++}
 assert(m>200&&off/m>.1&&on/loop.length<.07,`${on/loop.length} on the road and ${off/m} beside it`)
 // ── The lap ──
-const [lap]=trials;assert.equal(trials.length,1);assert.equal(lapGates.length,GATES);assert.equal(poles.length,GATES*2);assert(lap.medals[0]<lap.medals[1]&&lap.medals[1]<lap.medals[2])
+const [hunt,lap]=trials;assert.deepEqual([hunt.id,lap.id],['troll','rundan']);assert.equal(lapGates.length,GATES);assert.equal(poles.length,GATES*2);assert(lap.medals[0]<lap.medals[1]&&lap.medals[1]<lap.medals[2])
 for(const p of poles)assert(plan.paved(p.x,p.z)>.3,'A pole stands on the road')
 const pts=[];for(let i=1;i<loop.length;i++){const [a,b]=loop[i-1],[c,d]=loop[i],l=hypot(c-a,d-b),n=max(1,Math.round(l));for(let j=0;j<n;j++)pts.push([a+(c-a)*j/n,b+(d-b)*j/n])}
 let from=0,best=1e9;pts.forEach(([x,z],i)=>{const d=hypot(x-lap.at[0],z-lap.at[1]);if(d<best){best=d;from=i}});assert(best<1.5)

@@ -1,7 +1,8 @@
 import * as T from './three.module.js'
 import {paint,paints as P,lettering} from './yardkit.js'
 import {track,skogen} from './bana.js'
-import {rise} from './site.js'
+import {rise,lines} from './site.js'
+import {loop} from './forestplan.js'
 
 // Things that stand about to be driven into: stacks of tyres, drums, crates,
 // walls of snow blocks, boards, logs, huts on the ice and trolls of wood. They
@@ -19,7 +20,7 @@ export const places={
  ],
  skogen:()=>[
   // The trolls stand by the road, all the way round. There are fifteen.
-  ...trolls.map(([x,z,a,i])=>['troll',x,z,a,i]),
+  ...trolls().map(([x,z,a,i])=>['troll',x,z,a,i]),
   ['logs',-20,253,.4,5],['logs',64,-216,1.1,5],['logs',-106,134,1.2,4],['logs',10,257,.2,4],
   ['round',-118,-84,.3],['round',-124,-92,1],['round',-112,-70,.7],['round',-130,-78,2],['round',-36,-74,.5],['round',-42,-80,1.6],['round',-30,-81,2.4],
   ['pallets',86,-324,.3,5],['crates',88,-318,.1,5],['drum',80,-316,0,0],['drum',81,-315,0,2],['crates',58,350,.4,4],['pallets',38,366,.1,5],['drum',61.6,352,0,3],
@@ -59,8 +60,17 @@ export const places={
   ['canopy',-30,97,.1,0],['canopy',-19,95,-.1,1],['canopy',36,93,.2,2],['canopy',45,95.4,-.2,3],['canopy',-6,111,.05,4]
  ]
 }
-// Beside the road, where a car that slides wide can reach them.
-export const trolls=[[-62,249,1.3,0],[-99,196,.4,1],[-117,130,.2,2],[-111.4,95,-.3,0],[-103,40,.2,1],[-93,-56,-.4,2],[-88,-150,.2,0],[-73.6,-230,.1,1],[-66,-300,.5,2],[-22,-336,1.6,0],[37,-352,1.9,1],[54,-270,3.0,2],[43,-190,2.8,0],[31,-96,3.4,1],[62,70,2.9,2]]
+// Beside the road, where a car that slides wide can reach them. There is one
+// for every fifteenth part of the way round, on alternate sides.
+export const TROLLS=15
+export function trolls(){
+ const line=lines.find(l=>l.name===loop).line,mile=[0];for(let i=1;i<line.length;i++)mile.push(mile[i-1]+hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]))
+ return Array.from({length:TROLLS},(_,n)=>{
+  const s=(n+.62)*mile.at(-1)/TROLLS,i=max(1,mile.findIndex(v=>v>=s)),[a,b,w]=line[i-1],[c,d]=line[i],t=(s-mile[i-1])/(mile[i]-mile[i-1]),u=(c-a)/(mile[i]-mile[i-1]),v=(d-b)/(mile[i]-mile[i-1]),k=n%2?1:-1,o=k*(w/2+.75)
+  // Each looks at whoever comes along the road.
+  return [a+(c-a)*t+v*o,b+(d-b)*t-u*o,atan2(-v*k-u*.6,u*k-v*.6),n%3]
+ })
+}
 
 export function clutter({kit,coarse,at,plan}){
  const rows=(places[track]??(()=>[]))(),low=(x,z,k=.5)=>{const y=rise(x,z);return y+(at(x,z)-y)*k}
@@ -102,12 +112,28 @@ export function clutter({kit,coarse,at,plan}){
    for(const s of [-1,1])g.box(s*.8,.05,0,.10,.10,2.5,dark,{r:0})
   },
   // Sawn out of thick stems with a chainsaw, as one sees them by the road.
-  troll(g,i){const h=1.35+.16*(i%3),moss=paint([0x4e5f2b,0x5c5a33,0x44603a][i%3],.95,0,'leaf'),skin=paint([0x9a7a52,0x8a6a46,0xa58a62][i%3],.86,0,'wood'),eye=paint(0xffd24a,.4,0,'light',{night:2.2,glow:.18}),n=coarse?9:14
-   g.loose({kind:'troll',mass:34,hold:.8,wood:1,grip:.5,bounce:.16,boxes:[[0,h/2,0,.30,h/2,.26]]},t=>{
-    t.cyl(0,h*.27,0,.27,h*.54,skin,{r2:.33,n});t.cyl(0,h*.30,.02,.30,h*.40,moss,{r2:.36,n,caps:0});t.mesh(grain,skin,{y:h*.68,sx:1,matrix:new T.Matrix4().makeScale(.27,.25,.25).setPosition(0,h*.68,.02)})
-    t.mesh(grain,skin,{matrix:new T.Matrix4().makeScale(.075,.085,.20).setPosition(0,h*.655,.30)});for(const s of [-1,1]){t.mesh(grain,skin,{matrix:new T.Matrix4().makeScale(.10,.13,.045).setPosition(s*.30,h*.70,.02)});t.mesh(grain,eye,{matrix:new T.Matrix4().makeScale(.030,.034,.02).setPosition(s*.095,h*.725,.255)});t.bar([s*.30,h*.50,.02],[s*.40,h*.22,.16],.075,skin,6);t.box(s*.13,.05,.10,.17,.12,.30,skin,{r:.03})}
-    for(let k=0;k<(coarse?9:15);k++){const a=k*2.4,r=.13+.012*k;t.bar([r*cos(a),h*.80,r*sin(a)*.8-.03],[r*1.7*cos(a),h*(.93+.09*sin(k*5)),r*1.6*sin(a)-.06],.030,moss,4)}
-    t.bar([-.10,h*.575,.255],[.11,h*.590,.25],.022,dark,4);t.cap(0,h*.86,-.02,.34,.32,.10,{nx:4,nz:4,over:.02})})}
+  troll(g,i){
+   const tall=[1,1.14,.9][i%3],skin=paint([0x8f6c47,0x7d6040,0x9b7a52][i%3],.88,0,'bark'),face=paint([0xa98357,0x977450,0xb38e62][i%3],.84,0,'wood'),coat=paint([0x3c4a2a,0x4a3a2c,0x35443a][i%3],.95,0,'cloth'),hair=paint([0x2c231b,0x54493c,0x3a2417][i%3],.95,0,'bark'),eye=paint(0xf2b535,.35,0,'light',{night:1.5,glow:.10}),gap=paint(0x1c130d,.95,0,'wood'),n=coarse?10:16
+   // Turned on a lathe that wobbles. Every ring is height, radius and how far
+   // forward it leans.
+   const turned=(t,rings,m,deep=.86,wild=0)=>t.sheet(rings.map(([y,r,z],j)=>Array.from({length:n+1},(_,k)=>{const a=k/n*2*PI,q=r*(1+.035*sin(a*3+i+j)+wild*(k%2?-.16:.10)*(j?0:1));return [q*cos(a),(y+(j?0:wild*(k%2?.07:-.03)))*tall,z+q*deep*sin(a)]})),m,{flip:true})
+   const lump=(t,x,y,z,a,b,c,m,rx=0)=>t.mesh(grain,m,{matrix:new T.Matrix4().compose(new T.Vector3(x,y*tall,z),new T.Quaternion().setFromEuler(new T.Euler(rx,0,0)),new T.Vector3(a,b,c))})
+   g.loose({kind:'troll',mass:34,hold:.8,wood:1,grip:.5,bounce:.16,boxes:[[0,.62*tall,.03,.32,.62*tall,.27]]},t=>{
+    turned(t,[[.05,.19,.02],[.14,.29,.02],[.30,.36,.03],[.48,.35,.03],[.66,.27,.05],[.80,.19,.09],[.86,.10,.11]],skin)
+    turned(t,[[.15,.325,.02],[.32,.385,.03],[.50,.372,.03],[.68,.292,.05],[.79,.215,.08]],coat,.88,1)
+    for(const e of [-1,1]){
+     lump(t,e*.15,.055,.13,.115,.065,.20,face);for(let k=0;k<3;k++)lump(t,e*.15+(k-1)*.062,.05,.31,.034,.036,.045,face)
+     t.tube([[e*.24,.70*tall,.06],[e*.39,.53*tall,.10],[e*.36,.36*tall,.24],[e*.24,.33*tall,.34]],.058,coat,{n:6,step:1});lump(t,e*.22,.33,.36,.065,.055,.075,face)
+     // Ears like leaves that hang out to the sides.
+     t.sheet([[[e*.20,.97*tall,.10],[e*.21,1.09*tall,.11]],[[e*.34,.93*tall,.07],[e*.36,1.09*tall,.05]],[[e*.52,.98*tall,.0],[e*.53,1.0*tall,.0]]],face,{flat:false});t.sheet([[[e*.20,.97*tall,.10],[e*.21,1.09*tall,.11]],[[e*.34,.93*tall,.07],[e*.36,1.09*tall,.05]],[[e*.52,.98*tall,.0],[e*.53,1.0*tall,.0]]],face,{flat:false,flip:true})
+     lump(t,e*.095,1.045,.315,.034,.030,.026,eye);lump(t,e*.10,1.085,.32,.070,.024,.045,skin,.3)
+    }
+    turned(t,[[.84,.13,.12],[.89,.22,.13],[.99,.255,.13],[1.09,.235,.12],[1.17,.15,.10],[1.20,.03,.09]],face,.92)
+    lump(t,0,.985,.40,.062,.075,.10,face);lump(t,0,.93,.475,.072,.088,.075,face);lump(t,.055,.905,.47,.02,.02,.03,gap)
+    t.tube([[-.145,.905*tall,.315],[-.07,.868*tall,.362],[.03,.862*tall,.368],[.13,.90*tall,.325]],.013,gap,{n:5,step:1});t.box(.055,.874*tall,.365,.026,.036,.014,P.white,{r:0})
+    const locks=coarse?16:30;for(let k=0;k<locks;k++){const a=k*2.399,q=.05+.17*Math.sqrt(k/locks),x=q*cos(a),z=.08+q*sin(a)*.8,y=1.19-.55*q*q*4,out=1.5+.7*sin(k*1.7);t.bar([x,y*tall,z],[x*out+.03*sin(k*3),(y+.13+.08*sin(k*2.3))*tall,z*1+(z-.08)*out*.6],.017,hair,4)}
+    t.tube([[0,.22*tall,-.27],[.05,.10*tall,-.44],[.18,.16*tall,-.56],[.22,.34*tall,-.55]],.022,skin,{n:5,step:1});lump(t,.225,.39,-.55,.045,.085,.045,hair)
+    t.cap(0,1.215*tall,.07,.20,.20,.07,{nx:3,nz:3,over:.02});for(const e of [-1,1])t.cap(e*.26,.715*tall,.06,.15,.17,.045,{nx:3,nz:3,over:.02,rz:-e*.5})})}
  }
  function block(g,seed,top,deep=.44){
   const w=.84+.02*sin(seed*3);g.loose({kind:'block',mass:26,hold:.4,grip:.55,bounce:.05,boxes:[[0,0,0,w/2,.19,deep/2]]},b=>{b.box(0,0,0,w,.375,deep,seed%3?pack:face,{r:coarse?0:.03});if(top)b.cap(0,.185,0,w-.03,deep-.02,.07,{nx:4,nz:3,over:.02})})

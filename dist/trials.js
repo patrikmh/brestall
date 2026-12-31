@@ -39,6 +39,7 @@ export const trials=skogen?[
  // The heat is run by rivals.js. Here is only what comes of it: seven less the
  // place at the finish, so that more is better as for the others.
  ...folkrace?[{id:'heat',name:'Heatet',rule:'Tre varv mot fem andra. Stanna på startplattan så släcks lamporna',medals:[4,5,6],unit:'',at:zones[0].at,signs:[]}]:[],
+ ...folkrace?[]:[{id:'troll',name:'Trolljakten',short:'Troll',rule:'Kör omkull alla femton trollen längs Ulrikarundan så fort du kan',medals:[FULL-330,FULL-260,FULL-205],unit:'',at:zones[0].at,signs:[]}],
  {id:'rundan',name:loop,short:'Varv',rule:'Kör ett helt varv på tid, åt vilket håll du vill',medals:lap.map(t=>FULL-t),unit:'',laps:lapGates,at:zones[0].at,
   signs:[1,-1].map(s=>{const g=lapGates[0],p=besideGate(g,s,1.9);return [p.x,p.z,atan2(-g.u*s,-g.v*s)+.12]})}
 ]:[
@@ -78,7 +79,7 @@ for(let q=15;q<=58;q+=7)poles.push({...besideBend(q,.75),trial:'vallen',gate:-1}
 export const cleared=skogen?[]:[[post[0],post[1],22,2.4],[box.x,box.z,9],[37.6,-9,6],[39.6,3,6],...gates.map(g=>[g.x,g.z,8]),...gates.slice(1).map((g,i)=>[-32,(g.z+gates[i].z)/2,7])]
 
 const decimal=(v,n)=>v.toFixed(n).replace('.',',')
-export const shown=(id,score)=>id==='heat'?'Plats '+(7-score):id==='rundan'?clock(FULL-score):id==='stolpen'?decimal(floor(score*10+1e-6)/10,1)+' varv':id==='portar'?floor(score)+' av 5'+(score%1?', '+decimal(60*(1-score%1/.99),1)+' s':''):id==='vallen'?floor(score)+' m':Math.round(score)+' poäng'
+export const shown=(id,score)=>id==='troll'?clock(FULL-score):id==='heat'?'Plats '+(7-score):id==='rundan'?clock(FULL-score):id==='stolpen'?decimal(floor(score*10+1e-6)/10,1)+' varv':id==='portar'?floor(score)+' av 5'+(score%1?', '+decimal(60*(1-score%1/.99),1)+' s':''):id==='vallen'?floor(score)+' m':Math.round(score)+' poäng'
 export const medal=(t,score)=>t.medals.filter(m=>score>=m-1e-9).length
 // What an earlier visit has left behind. Anything else than a result is thrown
 // away, and the medals follow the limits as they are now.
@@ -107,6 +108,7 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
   return abs(a)<.9&&abs(b)<2.3
  }
  const rules={
+  troll:{distance:()=>1e3,ready(){},step(){},live:()=>''},
   heat:{distance:()=>1e3,ready(){},step(){},live:()=>''},
   rundan:{
    distance:(t,car)=>max(0,hypot(car.x-t.laps[0].x,car.z-t.laps[0].z)-32),

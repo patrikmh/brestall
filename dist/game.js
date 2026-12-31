@@ -47,6 +47,7 @@ import {testDrive} from './testdrive.js'
 import {createEyes} from './eyes.js'
 import {track,tracks,skogen,atLake,atDepot,folkrace,moved,go as travel} from './bana.js'
 import {createHeat} from './rivals.js'
+import {sunbeams} from './sunbeams.js'
 import {letGo,leave,lost,watchOver} from './release.js'
 import {startNumbers} from './numbers.js'
 import {visitors} from './forestplan.js'
@@ -1389,6 +1390,7 @@ if(daylight){
   centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{carried,axlePoints,seconds,...glare}})
 }
 const verge=daylight&&vergeDetail({scene,plan,footing,uniforms:ground.material.uniforms,coarse:isTouch})
+if(daylight&&skogen)sunbeams({scene,uniforms:{...climate,...daylight.uniforms,seconds},lines,at:above,coarse:isTouch})
 const lightField={...climate,...shared,lampSites:lampField,center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
 // The picture of the world, the air in front of it and what flies closest to
 // the lens. See film.js, air.js and grains.js.
@@ -1621,7 +1623,7 @@ function updateMotor(ignition=false,now){
   session:trip,model:models[choice],ignition,trim,boost:charged(trim,models[choice])?driveUnit.spool:0,
   rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle:chassis.engine.electric&&footBrake?0:throttle*(1-chassis.tc),regen:chassis.regen,frontDrive:chassis.frontDrive,frontRPM:chassis.frontRPM,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake()&&!chassis.engine.electric,high,flash:indicatorPhase(),impact,pop,
-  storm:climate.storm.value,camera:rig.view,inside:rig.inside?1:0,hurt:battered(),chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,air:place.air,calls:place.take()
+  storm:climate.storm.value,camera:rig.view,inside:rig.inside?1:0,hurt:battered(),chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,pack:heat?others():null,air:place.air,calls:place.take()
  })
  impact=chime=pat=wailing=howling=0;noises=[]
 }
@@ -2107,8 +2109,13 @@ function judge(dt){
  if(!heat?.busy)for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  const now=referee.view(),news=hunt.view(dt,!!referee.running)
- if(news?.fresh)chime=5
- board.draw(news??(heat?.busy?{t:trials[0],...heat.view()}:now))
+ if(news?.fresh)chime=5 // One more troll is down. The clock starts with the first of them.
+ if(trolls.length){
+  const n=trolls.reduce((a,t)=>a+(t.loose?1:0),0);hunted.show-=dt;if(hunted.n&&!hunted.done)hunted.time+=dt
+  if(n>hunted.n){hunted.n=n;hunted.show=4.2;chime=2;if(n===trolls.length&&!hunted.done){hunted.done=true;const r=referee.award('troll',max(1,600-hunted.time),'Alla trollen ligger ner');chime=3+(r?.medal??0)}}
+ }
+ const chase=hunted.show>0&&!hunted.done?{state:'run',t:trials.find(t=>t.id==='troll'),score:hunted.n+' av '+trolls.length,note:shownTime(hunted.time)+(hunted.n===1?', klockan går':''),bar:hunted.n/trolls.length,medal:0}:null
+ board.draw(news??chase??(heat?.busy?{t:trials[0],...heat.view()}:now))
  const {man,felled,score}=snowmen.update(dt,me)
  if(man!==null){impact=max(impact,1.6);vx*=.93;vz*=.93;hear('snow',7)}
  // The skittles are small. A slide goes on right through them.
@@ -2165,7 +2172,7 @@ function stand(dt=0){
  car.rotation.order='YXZ';car.position.set(x,lift,z);car.rotation.set(climb,yaw,bank)
 }
 const clock120=drivingClock()
-function reset(){clock120.reset();met.length=coming.length=shaken.length=0;crash?.reset();heat?.reset(x,z);ruin?.reset();if(drifts){drifts.reset();terrain.heal();edge=0}crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.torn=null;p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=fallen.lid=steam.left=0;knock.reset();for(const g of [engineBay,innerSide])if(g){g.removeFromParent();for(const o of g.children){o.geometry.dispose();o.material.dispose()}}engineBay=innerSide=null;sparks?.clear();dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;stand();body.rotation.set(0,0,0)}
+function reset(){clock120.reset();met.length=coming.length=shaken.length=0;crash?.reset();heat?.reset(x,z);Object.assign(hunted,{n:0,time:0,show:0,done:false});ruin?.reset();if(drifts){drifts.reset();terrain.heal();edge=0}crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.torn=null;p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=fallen.lid=steam.left=0;knock.reset();for(const g of [engineBay,innerSide])if(g){g.removeFromParent();for(const o of g.children){o.geometry.dispose();o.material.dispose()}}engineBay=innerSide=null;sparks?.clear();dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;stand();body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0;soot.reset();reek=sooty=0;stains?.clear()}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
@@ -2198,6 +2205,16 @@ const crew=folkrace?sleds.filter((p,i)=>guests[i]?.rival):[]
 const heat=crew.length?createHeat({cars:crew,line:lines[0].line,start:zones[0].at,plan}):null
 if(heat)startNumbers({cars:crew,canvas,numbers:guests.filter(g=>g.rival).map(g=>g.name.split('|')[1])})
 const thrown=crew.map(()=>0)
+// What is heard of the three nearest: how loud, from where, and how they rev.
+function others(){
+ return crew.map((p,i)=>{
+  const dx=p.x-cam.position.x,dz=p.z-cam.position.z,d=hypot(dx,dz),v=hypot(p.vx,p.vz),out=heat.crew[i].out,gears=[0,8,13,18.5,26];let g=1;while(g<4&&v>gears[g])g++
+  const rpm=out?0:v<1?1050+(heat.state==='count'?1500+900*sin(time*5+i*2):0):2300+3900*(v-gears[g-1]*.55)/(gears[g]-gears[g-1]*.55)
+  return [out?0:.62/(1+(d/9)**1.5),d>2?(cos(view)*dx-sin(view)*dz)/d*min(1,d/6):0,rpm/30*(1+.03*i),v<1?.25:.9]
+ }).sort((a,b)=>b[0]-a[0]).slice(0,3)
+}
+// The trolls in the woods, and how long it has taken since the first one fell.
+const trolls=skogen&&!folkrace&&world?world.kit.things.filter(t=>t.kind==='troll'):[],hunted={n:0,time:0,show:0,done:false}
 // How much shorter the car is after its crashes, and the size that is left.
 const crush={nose:0,rear:0};let hull=forms[0]
 // What the badges see: everything that still stands, where it stands now.

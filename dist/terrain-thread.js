@@ -1,4 +1,4 @@
-import {softwareFloor,span} from './software.js?v=69'
+import {softwareFloor,span} from './software.js?v=70'
 // Interleaved rows give each worker the same mix of sky, ice and snow.
 const paint=softwareFloor()
 let pixels,mask,field,chart,lane,count,engine=null

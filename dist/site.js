@@ -4,10 +4,10 @@
 // There are three of them: this one, the woods by Ulrika in ulrika.js and the
 // lake in ammern.js. The one that has been chosen in bana.js is what everybody
 // else gets to see. The lake has the same names for its things as this file.
-import {skogen,atLake,folkrace} from './bana.js?v=69'
+import {skogen,atLake,folkrace} from './bana.js?v=70'
 import {follow,polygon,chart,railings} from './outline.js?v=56'
 import * as ulrika from './forestplan.js?v=70'
-import * as ammern from './ammern.js?v=69'
+import * as ammern from './ammern.js?v=70'
 export {follow,polygon}
 const other=atLake?ammern:null
 const {min,max,hypot,abs,floor,sin,cos,PI}=Math
@@ -264,9 +264,9 @@ export function woods(plan){
   // The place in Kisa is smaller, and what cannot be seen is left out there.
   const share=folkrace?.42:1
   crooked(floor(230*share),6,12,8,2.2,undefined,()=>{const k=edge_[floor(rand()*edge_.length)];return [x0+(k%plan.W)/2+.5*rand(),z0+floor(k/plan.W)/2+.5*rand()]})
-  rows(floor(2500*share),1.1,7,.84,11,23,2.7,2.2,.08);rows(floor(1500*share),7,22,.86,16,26,4.2,3,.10)
+  rows(floor(2500*share),1.7,7.6,.84,11,23,2.7,2.2,.08);rows(floor(1500*share),7,22,.86,16,26,4.2,3,.10)
   // Young spruces fill the gaps down to the snow.
-  rows(floor(700*share),.9,8,.95,1.2,4.2,1.7,2.1,0)
+  rows(floor(700*share),1.2,8,.95,1.2,4.2,1.7,2.1,0)
   // In the glades old giants stand by themselves, with room for a car between
   // them. On the bog there are only dead and stunted ones. Fields have neither.
   const some=k=>ulrika.glades.filter(g=>g.kind===k).map(g=>g.line),on=lists=>(x,z)=>plan.inside(x,z)>3.4&&lists.some(l=>polygon(l,x,z)<-3)

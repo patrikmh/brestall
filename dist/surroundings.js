@@ -414,13 +414,13 @@ export function surroundings({kit,rooms,coarse,at,plan}){
 // In the snowbank on the outside of the driveable map. The last number
 // points the front of the prop towards the road, in both directions of travel.
 export const forestStops={
- bus:[12.54,322.66,2.12],carving:[1.17,284.17,-.62],ski:[-64.49,234.85,-.18],
- milk:[-122.8,141.87,-1.2],drain:[-127.44,102.04,-1.83],hay:[-109.44,-35.35,1.29],
- gate:[-98.22,-99.56,1.42],snag:[-80.59,-155.37,-1.62],berries:[-79.34,-226.96,1.73],
- stone:[-79.16,-325.64,-1.63],timber:[-37.69,-343.18,2.84],store:[40.61,-304.24,1.47],
- feeder:[44.07,-205.93,-1.85],honey:[10.84,-131.83,1.35],hive:[11.09,-74.24,-1.25],
- birds:[35.25,63.24,1.62],buck:[58.86,102.23,-1.46],birch:[70.35,171.68,-1.5],
- bog:[51.6,243.18,-1.61],wind:[58.42,290.64,-1.58],station:[58.91,331.61,-1.46]
+ bus:[11.23,322.98,2.12],carving:[1.62,283.06,-.62],ski:[-64.39,233.65,-.18],
+ milk:[-121.74,141.31,-1.2],drain:[-126.09,102.04,-1.83],hay:[-110.62,-35.54,1.29],
+ gate:[-99.4,-101.65,1.42],snag:[-79.39,-155.37,-1.62],berries:[-80.47,-226.56,1.73],
+ stone:[-77.81,-325.64,-1.63],timber:[-37.73,-341.98,2.84],store:[39.41,-304.19,1.47],
+ feeder:[45.27,-205.93,-1.85],honey:[9.65,-131.66,1.35],hive:[12.2,-74.69,-1.25],
+ birds:[34.19,65.56,1.62],buck:[60.06,102.23,-1.46],birch:[71.55,171.68,-1.5],
+ bog:[52.88,241.91,-1.61],wind:[59.62,290.64,-1.58],station:[60.26,331.61,-1.46]
 }
 
 function forestDetails(kit,at,coarse,text,trim,falu){

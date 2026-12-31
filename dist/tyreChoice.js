@@ -13,7 +13,7 @@ export function winterBite(tyre,foot){
  if(foot<.65)return tyre.glaze+(tyre.snow-tyre.glaze)*foot/.65
  return tyre.snow*(1.2-foot)/.55
 }
-export const standardTyre=track=>track==='ammern'||track==='skogen'?'ice':'studded'
+export const standardTyre=track=>track==='ammern'||track==='roxen'||track==='skogen'?'ice':'studded'
 export function fitTyres({track,cars,get,buttons,testing=false}){
  const standard=standardTyre(track),key='brestall-tyres-1-'+track
  let saved

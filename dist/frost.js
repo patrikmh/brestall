@@ -208,7 +208,9 @@ export const iceDetailGLSL=`
    // ones behind, and all of them turn bluer with depth.
    vec2 leaning=(vec2(wide,fine)-.5)*.9+(drift.xy-.5)*.35;
    vec3 wall=vec3(0.);float walled=0.;
-   if(pixel<.22){
+   // A blurred copy of the same picture tells whether there is a crack within
+   // reach. Most of the lake has none, and needs none of this.
+   if(pixel<.22&&textureLod(traffic,(fault+(underIce+leaning)*.18)/29.,TRAFFIC_LOD).g>.0004){
     #ifdef COARSE
     const int SLICES=4;
     #else

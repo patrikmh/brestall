@@ -64,14 +64,29 @@ const voices={
  soft:{modes:[[66,26,1.4],[150,46,.6]],burst:[.6,60],rattle:[0,1,0],deep:.5,level:.2}
 }
 voices.shed=voices.metal;voices.tree=voices.wood
+// The engines of the others in a race. Not recordings: every bang in a cylinder
+// is a push at a pipe that rings, a little uneven from one cylinder to the next.
+const uneven=[1,.82,1.08,.74]
+class Rival{
+ constructor(rate){this.dt=1/rate;this.gain=this.to=0;this.pan=this.panTo=0;this.hz=this.hzTo=70;this.load=.5;this.p=0;this.n=0;this.low=this.y1=this.y2=this.z1=this.z2=0;this.k=[128,342].map((f,i)=>{const r=exp(-[210,330][i]*this.dt);return [2*r*cos(2*PI*f*this.dt),r*r]})}
+ step(noise){
+  this.gain+=.0009*(this.to-this.gain);this.pan+=.0009*(this.panTo-this.pan);this.hz+=.0011*(this.hzTo-this.hz);this.p+=this.hz*this.dt
+  if(this.p>=1){this.p-=1;this.n=(this.n+1)&3}
+  const push=uneven[this.n]*(exp(-this.p*9)-.13)*(.55+.45*this.load)+noise*.16*this.load*exp(-this.p*3),[a,b]=this.k[0],[c,d]=this.k[1]
+  const u=push*.085+a*this.y1-b*this.y2;this.y2=this.y1;this.y1=u;const v=push*.06+c*this.z1-d*this.z2;this.z2=this.z1;this.z1=v
+  const w=u*1.5+v*1.1+push*.22;this.low+=.34*(w/(1+Math.abs(w)*.8)-this.low);return this.low*this.gain*.21
+ }
+}
 export class Crash{
+ // list: how loud, from which side, how many bangs a second and how much gas.
+ field(list){this.pack??=[0,1,2].map(()=>new Rival(this.rate));this.pack.forEach((o,i)=>{const q=list?.[i];o.to=q?q[0]:0;if(q){o.panTo=q[1];o.hzTo=q[2];o.load=q[3]}})}
  // shots: where the recorded ones are played.
  // more: the file with the large sounds, once it is here.
  more(bank){this.wreck=bank;this.grind=new Texture(bank,'grind',this.rate)}
  use(bank,shots){this.bank=bank;this.shots=shots;this.horns=bank?['horn','siren'].map(k=>new Texture(bank,k,this.rate)):null}
  constructor(rate){this.turn=0;this.told={};this.bank=this.wreck=this.grind=null;this.rubs=this.rubbed=this.rubAt=this.rubTo=0;this.siren=this.sirens=0;this.rate=rate;this.dt=1/rate;this.list=[];this.seed=4127;this.l=this.r=0;this.alarm=this.horn=0;this.horned=0;this.a=this.b=0}
  rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)|0;return this.seed/2147483648}
- get busy(){return this.list.length>0||this.horn>.0005||this.alarm>0||this.siren>0||this.sirens>.0005||this.rubs>0||this.rubbed>.0005}
+ get busy(){return this.list.length>0||this.pack?.some(o=>o.gain>.0005||o.to>0)||this.horn>.0005||this.alarm>0||this.siren>0||this.sirens>.0005||this.rubs>0||this.rubbed>.0005}
  // force: how hard it was in metres per second. pan: -1 is left.
  add(kind,force,pan=0){
   if(!(force>.2))return
@@ -123,6 +138,7 @@ export class Crash{
    this.horned+=this.dt;const on=this.horned%.74>.37?1:0;this.a+=(on-this.a)*.004;const p=this.horned*2*PI
    const q=(sin(p*417)+.42*sin(p*834+.4)+.3*sin(p*1251)+.8*sin(p*522)+.34*sin(p*1044))*.085*this.a*this.horn;l+=q;r+=q
   }else if(!this.alarm)this.horned=0
+  if(this.pack)for(const o of this.pack)if(o.gain>.0005||o.to>0){const q=o.step(this.rand());l+=q*(1-o.pan*.7);r+=q*(1+o.pan*.7)}
   this.l=l;this.r=r
  }
 }
