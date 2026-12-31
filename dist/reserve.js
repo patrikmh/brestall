@@ -2,8 +2,9 @@ import {cityGross,hours,pharmacy,sportia,recycling,postbox} from './retail.js'
 import {sibylla,meal,trolleySign,pennants,freight} from './delivery.js'
 import {masters,trend,travshop,dealer} from './neighbours.js'
 import {preem,bear,prices,priceSignYaw} from './fuelstation.js'
-import {skogen} from './bana.js'
-import {coats,stops} from './ulrika.js'
+import {kisa,skogen} from './bana.js'
+import {flag} from './arena.js'
+import {barriers,coats,stops} from './kisa.js'
 import {trailShelter,trailMap,bendMarkers} from './surroundings.js'
 import {trials,poles as courses} from './trials.js'
 import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,station,limit,lines,bales,timber,tower,rocks,fences,walls,jetty,goat,angler} from './site.js'
@@ -38,6 +39,20 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
    c.fillRect(i*w/6,h*.76,w*.118,h*.24)
   }
   c.fillRect(0,0,w,h*.04);c.fillRect(0,h*.93,w,h*.07)
+ }
+ if(kisa){
+  for(const [x,a,b] of barriers)for(let i=a;i<b;i+=4)box(scene,x,.39,i+2,.34,.78,Math.min(4,b-i),i%8<4?0xbd3219:0xe4e1ce)
+  for(const s of [-1,1]){
+   box(scene,-90+9*s,2.7,56,.24,5.4,.28,0x809099)
+   mark(scene,-90,5,56+s*.2,18.4,1.22,flag,s>0?0:Math.PI)
+  }
+  for(let i=0;i<6;i++)box(scene,-77+i,.275+i*.215,57,1,.55+i*.43,22,i%3?0xbd3219:0xe4e1ce)
+  for(const z of [46.2,51.6,57,62.4,67.8])box(scene,-71.55,2.6,z,.16,5.2,.16,0x809099)
+  box(scene,-74.4,5.15,57,7,.2,22.6,0xbd3219)
+  for(const z of [22,34,46,58,70]){
+   box(scene,-124,3,z,6.4,.4,6.4,0xf2eee6)
+   for(const x of [-127,-121])for(const s of [-3,3])box(scene,x,1.5,z+s,.12,3,.12,0x707070)
+  }
  }
  if(skogen)hamlets();else{
  // ── Depot ──

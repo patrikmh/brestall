@@ -46,7 +46,7 @@ import {createCockpit} from './cockpit.js'
 import {testDrive} from './testdrive.js'
 import {createEyes} from './eyes.js'
 import {track,tracks,skogen,atLake,atDepot,moved,go as travel} from './bana.js'
-import {visitors} from './ulrika.js'
+import {visitors} from './kisa.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
@@ -1332,7 +1332,7 @@ const FOUND='brestall-paskagg-1',hunt=createHunt({saved:(()=>{try{return JSON.pa
  keep:list=>{try{localStorage.setItem(FOUND,JSON.stringify(list))}catch{}}})
 const secrets=world?surprises({scene,kit:world.kit,uniforms:shared,coarse:isTouch,canvas,at:above,plan,trees,obstacles,models:await cast()??{},hunt}):null
 world?.kit.flush()
-const watchers=world&&skogen?createEyes({scene,plan,trees,at:above,coarse:isTouch}):null
+const watchers=world&&track==='skogen'?createEyes({scene,plan,trees,at:above,coarse:isTouch}):null
 if(!world){fuse(scene)}
 
 if(R.isWebGLRenderer){
@@ -1790,7 +1790,7 @@ function followSnow(dt){
  body.position.y=heave
 }
 // The four challenges. They only look at how the car moves.
-const RESULTS=skogen?'brestall-skogen-1':atLake?'brestall-ammern-1':'brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
+const RESULTS=track==='kisa'?'brestall-kisa-1':skogen?'brestall-skogen-1':atLake?'brestall-ammern-1':'brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
  keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
 const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
 let chime=0,bang=0,pat=0

@@ -1,4 +1,5 @@
-import {skogen,atDepot} from './bana.js'
+import {loopName} from './kisa.js'
+import {kisa,skogen,atDepot} from './bana.js'
 import {lines,masts,zones} from './site.js'
 
 // Four small challenges out on the site. Each one begins by itself when the
@@ -18,24 +19,24 @@ const bend=!atDepot?[[0,0,8],[1,0,8]]:lines.find(l=>l.kind==='street'&&l.line[0]
 // Eight gates, evenly spread, which all have to be passed in order. That leaves
 // it to the driver to cut a corner over a clear-cut, but not to take the track
 // across to the other side.
-const around_=skogen?lines.find(l=>l.name==='Ulrikarundan').line:[[0,0,8],[1,0,8]]
+const around_=skogen?lines.find(l=>l.name===loopName).line:[[0,0,8],[1,0,8]]
 const sum=around_.slice(1).reduce((a,[x,z],i)=>[...a,a.at(-1)+hypot(x-around_[i][0],z-around_[i][1])],[0]),LAP=sum.at(-1)
 function along(s){
  s=(s%LAP+LAP)%LAP;const i=max(1,sum.findIndex(v=>v>=s)),[a,b,w]=around_[i-1],[c,d,q]=around_[i],l=sum[i]-sum[i-1],t=(s-sum[i-1])/l
  return {x:a+(c-a)*t,z:b+(d-b)*t,u:(c-a)/l,v:(d-b)/l,wide:w+(q-w)*t}
 }
 const START=(()=>{const [x,z]=zones[0].at;let best=0,d=1e9;for(let s=0;s<LAP;s+=.5){const p=along(s),k=hypot(p.x-x,p.z-z);if(k<d){d=k;best=s}}return best+24})()
-export const GATES=8,lapGates=skogen?Array.from({length:GATES},(_,i)=>along(START+i*LAP/GATES)):[]
+export const GATES=kisa?16:8,lapGates=skogen?Array.from({length:GATES},(_,i)=>along(START+i*LAP/GATES)):[]
 // A lap is worth more the shorter it takes, so the score is what is left of
 // ten minutes.
-const FULL=600,lap=[195,165,145]
+const FULL=600,lap=kisa?[88,72,61]:[195,165,145]
 const besideGate=(g,s,o)=>({x:g.x-g.v*s*(g.wide/2+o),z:g.z+g.u*s*(g.wide/2+o)})
 const clock=t=>{const c=Math.round(t*10);return floor(c/600)+':'+String(floor(c/10)%60).padStart(2,'0')+','+c%10}
 // medals: what it takes for bronze, silver and gold. at: where the car is put
 // when the challenge is picked from the menu or tried again. signs: position
 // and heading, where zero faces south.
 export const trials=skogen?[
- {id:'rundan',name:'Ulrikarundan',short:'Varv',rule:'Kör ett helt varv på tid, åt vilket håll du vill',medals:lap.map(t=>FULL-t),unit:'',laps:lapGates,at:zones[0].at,
+ {id:'rundan',name:loopName,short:'Varv',rule:'Kör ett helt varv på tid, åt vilket håll du vill',medals:lap.map(t=>FULL-t),unit:'',laps:lapGates,at:zones[0].at,
   signs:[1,-1].map(s=>{const g=lapGates[0],p=besideGate(g,s,1.9);return [p.x,p.z,atan2(-g.u*s,-g.v*s)+.12]})}
 ]:[
  {id:'rutan',name:'Rutan',rule:'Bromsa med HAND eller mellanslag och stanna baklänges i rutan',medals:[50,70,88],unit:'poäng',box,at:[43,24,.16],signs:[[45.4,3.2,.1]]},
@@ -113,7 +114,7 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
     if(way===run.step){
      if(run.next++<GATES)return say('point',{id:t.id})
      // The next lap starts where this one ends, while the time is still shown.
-     const {step,time}=run;finish(FULL-time,time<lap[2]?'Rekordfart genom skogen':step>0?'Norrut först':'Söderut först');if(FULL-time<=0)return
+     const {step,time}=run;finish(FULL-time,kisa?'Kisa • Grusvarv':time<lap[2]?'Rekordfart genom skogen':step>0?'Norrut först':'Söderut först');if(FULL-time<=0)return
      run={t,time:0,loose:0,score:0,best:0,next:1,step,flying:true};return
     }
     // Over the line again before the lap is done: it starts anew, whichever way
@@ -237,7 +238,7 @@ export function createTrials({edge,saved:old=null,keep=()=>{}}){
  function through(g,car){
   if(!last)return 0
   const a=(last.x-g.x)*g.u+(last.z-g.z)*g.v,b=(car.x-g.x)*g.u+(car.z-g.z)*g.v
-  return a*b<=0&&a!==b&&hypot(car.x-g.x,car.z-g.z)<g.wide/2+9?sign(b-a):0
+  return (!kisa||a!==0)&&a*b<=0&&a!==b&&hypot(car.x-g.x,car.z-g.z)<g.wide/2+9?sign(b-a):0
  }
  // Across and along the box, seen from its middle.
  function inBox(b,car){const c=cos(b.way),s=sin(b.way),dx=car.x-b.x,dz=car.z-b.z;return [dx*c-dz*s,dx*s+dz*c]}

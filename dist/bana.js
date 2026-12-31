@@ -3,6 +3,7 @@
 export const tracks=[
  {id:'parkeringen',name:'Parkeringen',place:'Depot Mantorp'},
  {id:'skogen',name:'Trollskogen',place:'Grusvägarna norr om Ulrika'},
+ {id:'kisa',name:'Kisa',place:'Kisa • Folkrace på grus'},
  {id:'ammern',name:'Ämmern',place:'Öppen is på sjön, utan bana'}
 ]
 const KEY='brestall-bana',MOVED='brestall-flyttad'
@@ -13,7 +14,7 @@ const query=typeof URLSearchParams==='undefined'?new Map:new URLSearchParams(pag
 // ?bana=skogen or ?bana=ammern in the address comes first. The frame rate test
 // always drives round the same car park.
 export const track=query.get('test')==='30'?'parkeringen':known(query.get('bana'))??known(globalThis.process?.env?.BANA)??known(kept('localStorage',KEY))??'parkeringen'
-export const skogen=track==='skogen',atLake=track==='ammern',atDepot=track==='parkeringen'
+export const kisa=track==='kisa',skogen=kisa||track==='skogen',atLake=track==='ammern',atDepot=track==='parkeringen'
 // Whoever has just changed places has already seen the title.
 export const moved=kept('sessionStorage',MOVED)===track
 try{globalThis.sessionStorage?.removeItem(MOVED)}catch{}
