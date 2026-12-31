@@ -164,7 +164,7 @@ const now=performance.now(),stable=previousEye.distanceToSquared(cam.position)<.
 if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height){
  // On a phone the picture is taken every other time. Whatever stands still is
  // looked up where it was, and the car's own image is carried along with it.
- if(stable&&now-lastReflection<(playing?31:46)||(idle=!idle)){carried.value.set(x-taken.x,z-taken.z);return}
+ if(stable&&now-lastReflection<(playing?31:46)||(idle=!idle)){carried.value.set(x-taken.x,z-taken.z);return false}
 }
 idle=false;carried.value.set(0,0);taken.set(x,0,z)
 lastReflection=now;previousEye.copy(cam.position);previousView.copy(cam.quaternion)
@@ -175,7 +175,7 @@ mirrorView.multiplyMatrices(mirrored.projectionMatrix,mirrored.matrixWorldInvers
 ground.visible=marks.visible=false
 frontUnit.aim(mirrored,body)
 R.setRenderTarget(target);R.render(scene,mirrored);R.setRenderTarget(null)
-ground.visible=marks.visible=true}
+ground.visible=marks.visible=true;return true}
 const hemi=new T.HemisphereLight(0xc0d8ff,0x48576c,1.21);scene.add(hemi)
 let sun=new T.DirectionalLight(0xffe6ca,1.31);sun.position.set(-5,5,7);scene.add(sun)
 const headlight=new T.SpotLight(0xffe6ba,0,65,.435,.74,1.6)
@@ -2708,10 +2708,15 @@ function drawFrame(dt){
  shade.update(cars[choice],playing?noDisplayCars:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
- stage.loading?yard.step(isTouch?2:8):yard.step()
+ if(stage.loading)yard.step(isTouch?2:8)
  scene.userData.bake()
- around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
- reflect()
+ // A phone gets the picture in the ice in one frame and the shadows and the
+ // surroundings in the next, so that no frame has to wait for all of them.
+ const mirroredNow=reflect()
+ if(!isTouch||!mirroredNow){
+  if(!stage.loading)yard.step()
+  around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
+ }
  frontUnit.aim(cam,body)
  world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
  land.prepare(cam);verge?.prepare(cam)

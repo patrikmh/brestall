@@ -40,7 +40,7 @@ export function surroundView({R,coarse}){
  const probe=new T.CubeCamera(.15,270,target)
  probe.coordinateSystem=R.coordinateSystem;probe.updateCoordinateSystem()
  const uniforms={nearby:{value:target.texture},nearbyInfo:{value:new T.Vector4(size,Math.log2(size),1,0)}}
- let turn=0,left=0,signature='',ready=false,rest=false
+ let turn=0,left=0,signature='',ready=false
  // stage: what has to be moved out of the way, and back, for each picture.
  function take(face,{scene,sky,land,car,layer}){
   const camera=probe.children[face],eye=sky.position.clone(),seen=car.visible
@@ -58,13 +58,13 @@ export function surroundView({R,coarse}){
   for(let i=0;i<6;i++){if(i===5)target.texture.generateMipmaps=true;take(i,stage)}
   ready=true;left=0
  }
- // One side per picture on the screen, or per second one on phones. A car
- // that stands still in unchanged light needs no new ones.
+ // One side at a time. A car that stands still in unchanged light needs no
+ // new ones. Phones ask in the frames that do not renew the picture in the ice.
  function step(stage,x,z,light=''){
   if(!ready)return
   const now=x.toFixed(1)+z.toFixed(1)+light
   if(now!==signature){signature=now;left=order.length}
-  if(!left||coarse&&(rest=!rest))return
+  if(!left)return
   left--;stand(x,z);take(order[turn++%order.length],stage)
  }
  const patch=shader=>{
