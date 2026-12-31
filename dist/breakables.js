@@ -9,10 +9,12 @@ import {createBodies,shape,turnOf} from './bodies.js'
 const {abs,cos,hypot,max,min,PI,sin}=Math
 const cell=8,key=(i,j)=>i*4096+j
 // What they are made of decides how they sound and what flies off them.
-export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',bonnet:'metal',trim:'plast',mirror:'plast',lamp:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass',bale:'soft',boat:'wood',tent:'soft',slab:'glass'}
+export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',bonnet:'metal',trim:'plast',mirror:'plast',lamp:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass',bale:'soft',boat:'wood',tent:'soft',slab:'glass',tyre:'soft',drum:'metal',crate:'wood',block:'soft',board:'wood',log:'wood',round:'soft',twig:'wood',panel:'wood',lid:'shed',troll:'wood',canopy:'metal'}
+// What breaks off them, how much of it, and how large a part flies up.
+const debris={slab:['ice',14],crate:['wood',9],pallet:['wood',6],panel:['wood',10],lid:['wood',8],log:['wood',5],board:['wood',5],troll:['wood',12],twig:['straw',5],block:['lump',5],round:['straw',9]}
 // How much of the speed of the car it takes to pull something out of the snow,
 // as the push in newton seconds.
-const roots={sign:620,barrier:90,bin:120,bench:260,table:240,pillar:1500,sandbox:140,shelter:4300,stick:12,bale:700,boat:260,slab:240}
+const roots={sign:620,barrier:90,bin:120,bench:260,table:240,pillar:1500,sandbox:140,shelter:4300,stick:12,bale:700,boat:260,slab:240,tyre:26,drum:70,crate:70,block:90,board:40,log:180,round:520,twig:8,troll:150,hut:900,canopy:60}
 
 // Where a thing has its middle and what the car can reach of it.
 export function footing(t){
@@ -46,6 +48,8 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
  }
  // A shelter is one thing until it falls. Its lamps go with it.
  shelters.forEach((o,n)=>{const g=groups.get('shelter'+n);if(!g)return;o.loose=true;g.box={x:o[0],z:o[1],w:o[2],l:o[3],yaw:0};g.obstacle=o;g.lights=kit.lights.filter(([x,y,z])=>abs(x-o[0])<2&&abs(z-o[1])<2&&y<3).map(l=>({l,power:l[3]}))})
+ // Anything else that is a group stands until its box is hit.
+ for(const g of groups.values())if(!g.box){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const {foot:f} of g.parts)if(f&&f.w){x0=min(x0,f.x);x1=max(x1,f.x);z0=min(z0,f.z);z1=max(z1,f.z)}if(x1>x0){const p=g.parts.find(q=>q.foot);g.box={x:(x0+x1)/2,z:(z0+z1)/2,w:hypot(p.foot.x-(x0+x1)/2,p.foot.z-(z0+z1)/2)+.03,yaw:p.yaw};g.box.l=g.box.w}}
  const near=(x,z)=>squares.get(key(Math.floor(x/cell),Math.floor(z/cell)))??none
 
  // ---- How they are drawn.
@@ -165,8 +169,9 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   }
   t.body=world.add(t.form,{x:t.cx,y:t.cy,z:t.cz,q:turnOf(t.yaw),grow:t.kind==='cart'?.34:1,...start,thing:t})
   if(t.kind==='cart'&&pool.length)take(t)
-  // Ice cracks off the edges of a slab that is hit.
-  if(t.kind==='slab')for(let i=0;i<(coarse?6:14);i++)chips('ice',t.cx+Math.random()-.5,t.cy+.3*Math.random(),t.cz+Math.random()-.5,car.vx*.5*Math.random()+Math.random()*3-1.5,1+2.4*Math.random(),car.vz*.5*Math.random()+Math.random()*3-1.5)
+  // Ice cracks off the edges of a slab that is hit, and wood splinters.
+  const [stuff,much]=debris[t.kind]??[]
+  if(stuff&&car.speed>2.4)for(let i=0;i<(coarse?much*.45:much);i++)chips(stuff,t.cx+Math.random()-.5,t.cy+.3*Math.random(),t.cz+Math.random()-.5,car.vx*.5*Math.random()+Math.random()*3-1.5,1+2.4*Math.random(),car.vz*.5*Math.random()+Math.random()*3-1.5)
   cover(t);shake(t,snow,car)
   return t.body
  }
@@ -195,15 +200,18 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
  }}
  function fell(g,car){
   if(g.down)return
-  g.down=true;tally.shelters++;if(g.obstacle)g.obstacle.off=true
+  const hut=!g.obstacle
+  g.down=true;if(!hut)tally.shelters++;if(g.obstacle)g.obstacle.off=true
   for(const {l} of g.lights)l[3]=0
-  tell('glass',7,g.box.x,g.box.z);tell('shed',11,g.box.x,g.box.z)
+  if(!hut)tell('glass',7,g.box.x,g.box.z);tell('shed',hut?7:11,g.box.x,g.box.z)
   for(const t of g.parts){
    if(t.kind==='glass'){shatter(t,car);continue}
    const side=Math.sign(t.cx-g.box.x),a=()=>Math.random()-.5
    if(t.kind==='roof')loosen(t,car,{vx:car.vx*.12,vz:car.vz*.12,wx:a()*.5+car.vz*.03,wz:a()*.5-car.vx*.03}).ground=deck(g)
    else if(t.kind==='gable')loosen(t,car,{wz:-side*(.3+.5*Math.random())*(a()<-.2?-1:1),wx:a()*.3})
-   else loosen(t,car,{vy:.4,wx:a()})
+   // The walls of a hut fall outwards, and the roof comes down where it stood.
+   else if(t.kind==='panel'){const dx=t.cx-g.box.x,dz=t.cz-g.box.z,l=hypot(dx,dz)||1;loosen(t,car,{vx:dx/l*1.7+car.vx*.45*Math.random(),vz:dz/l*1.7+car.vz*.45*Math.random(),vy:.9,wx:dz/l*2.4+a(),wz:-dx/l*2.4+a()})}
+   else loosen(t,car,{vy:t.kind==='lid'?1.6:.4,vx:t.kind==='lid'?car.vx*.35:0,vz:t.kind==='lid'?car.vz*.35:0,wx:a()})
   }
  }
  // me: the car as a box with vx, vz, omega, mass and its centre of mass cx, cz.
@@ -221,9 +229,9 @@ export function createBreakables({kit,at,walls=()=>[],burst=()=>{},chips=()=>{},
   for(const g of groups.values()){
    if(g.down||!g.box||abs(me.x-g.box.x)>7||abs(me.z-g.box.z)>7)continue
    const h=overlap(me,g.box,me.vx,me.vz);if(!h)continue
-   const v=speed(h),gives=v>5
+   const v=speed(h),gives=v>(g.obstacle?5:1.6)
    if(gives)fell(g,car)
-   solid(h,v,{kind:'shelter',mass:500,gives,take:gives?roots.shelter:0})
+   solid(h,v,{kind:'shelter',mass:g.obstacle?500:90,gives,take:gives?g.obstacle?roots.shelter:roots.hut:0})
   }
  }
  // Moves everything that is loose. Gives back what hit the car, and where.

@@ -2,9 +2,9 @@ import {cityGross,hours,pharmacy,sportia,recycling,postbox} from './retail.js'
 import {sibylla,meal,trolleySign,pennants,freight} from './delivery.js'
 import {masters,trend,travshop,dealer} from './neighbours.js'
 import {preem,bear,prices,priceSignYaw} from './fuelstation.js'
-import {kisa,skogen} from './bana.js'
+import {folkrace,skogen} from './bana.js'
 import {flag} from './arena.js'
-import {barriers,coats,stops} from './kisa.js'
+import {barriers,coats,stops} from './forestplan.js'
 import {trailShelter,trailMap,bendMarkers} from './surroundings.js'
 import {trials,poles as courses} from './trials.js'
 import {halls,masts,streetLamps,shelters,flagpoles,trucks,planters,hedges,heaps,station,limit,lines,bales,timber,tower,rocks,fences,walls,jetty,goat,angler} from './site.js'
@@ -40,7 +40,7 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   }
   c.fillRect(0,0,w,h*.04);c.fillRect(0,h*.93,w,h*.07)
  }
- if(kisa){
+ if(folkrace){
   for(const [x,a,b] of barriers)for(let i=a;i<b;i+=4)box(scene,x,.39,i+2,.34,.78,Math.min(4,b-i),i%8<4?0xbd3219:0xe4e1ce)
   for(const s of [-1,1]){
    box(scene,-90+9*s,2.7,56,.24,5.4,.28,0x809099)

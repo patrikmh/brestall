@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {skogen,atLake,atDepot} from './bana.js'
-import {glades,letterboxes,portals,roads} from './kisa.js'
+import {glades,letterboxes,portals,roads} from './forestplan.js'
 import {heaps,bales,timber,tower,rocks,fences,walls,jetties,angler,site,halls,polygon,upon} from './site.js'
 
 // What stands along the edges of the map, away from the shop: bales, logs, a

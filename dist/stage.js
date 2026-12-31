@@ -4,7 +4,7 @@ import {free} from './sightline.js'
 import {size,page} from './logotype.js'
 import {BAR} from './music.js'
 import {skogen,atLake} from './bana.js'
-import {ring as tarn} from './kisa.js'
+import {ring as tarn} from './forestplan.js'
 import {stage as onIce} from './ammern.js'
 
 // Everything around the driving: the picture while the game loads, the title

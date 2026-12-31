@@ -190,7 +190,7 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   yardMap:{value:yard.map.texture},sunMask:{value:yard.sunMap.texture},
   mixed:{value:null},dents:{value:null},traffic:{value:null},driftMap:{value:textures.drift},grainMap:{value:textures.grain},
   trackMap:{value:tracks.texture},trackInfo:{value:tracks.info},reflection:{value:reflection},mirrorView:{value:mirrorView}}
- const material=new T.ShaderMaterial({uniforms,defines:{...coarse?{COARSE:1}:{},SHADE_TAPS:coarse?6:14,RUT_STEPS:coarse?5:9},
+ const material=new T.ShaderMaterial({uniforms,defines:{...coarse?{COARSE:1}:{},TRAFFIC_LOD:coarse?'4.6':'5.6',SHADE_TAPS:coarse?6:14,RUT_STEPS:coarse?5:9},
   vertexShader:`varying vec3 v,lean;uniform sampler2D depthField,relief,mixed${atDepot?'':',planMap'};${siteGLSL}${splineGLSL}${groundVertex(grid)}${lampSitesGLSL}${countryGLSL}
   void main(){
    vec3 g=latticePoint();float rough=max(0.,log2(g.y*3.));
@@ -220,7 +220,7 @@ export function snowfield({coarse,climate,light,yard,textures,field,relief,plan,
   fragmentShader:`${shade?.declare??''}
 varying vec3 v,lean;
 uniform sampler2D depthField,relief,planMap,kindMap,traffic,yardMap,sunMask,mixed,dents,driftMap,grainMap,reflection;
-uniform mat4 mirrorView;uniform vec3 carFoot,axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
+uniform mat4 mirrorView;uniform vec2 carried;uniform vec3 carFoot,axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
 uniform float day,night,storm,cloudCover,skyGain,seconds,fogDensity,lampNear;
 ${siteGLSL}${countryGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}${iceLampGLSL}
 ${atLake?iceDepthGLSL:''}
@@ -310,12 +310,10 @@ ${atDepot?` #ifndef COARSE
  float shallow=1.-smoothstep(.07,.1,low);
  if(shallow>0.||lanes+way.b>.01){
   n=texture2D(traffic,atPatch).a;fine=texture2D(traffic,atFine).a-.5;wide=texture2D(traffic,atWide).a;
-  scraped=(texture2D(traffic,atScrape).a-.48)*shallow;streak=(texture2D(traffic,atStreak).a-.48)*shallow;
+  ${atLake?'// No plough has scraped the open ice.\n  if(plan.x<1.2||way.a<.96)':''}{scraped=(texture2D(traffic,atScrape).a-.48)*shallow;streak=(texture2D(traffic,atStreak).a-.48)*shallow;}
   ${atDepot?`vec2 old=texture2D(traffic,p/128.+.5).rg*inLot;
   pressed=clamp(old.g*.9+old.r*.75,0.,1.)*(1.-.94*smoothstep(.02,.085,depth))*(1.-bank)*shallow;`:''}
  }
- // Photographed snow gives the packed parts their stains and small dents.
- float photo=texture2D(mixed,mat2(.866,.5,-.5,.866)*p/2.2).r*1.4;photo*=photo;
  float cover=n+fine*.10+(drift.b-.5)*.10+(cross_.b-.5)*.09+scraped*.42+streak*.20*middle;
  float s=smoothstep(.385,.44,cover)*.9+.1*smoothstep(.30,.385,cover);
  float soft=smoothstep(.006,.05,low+(drift.b-.5)*.012);
@@ -450,7 +448,9 @@ ${atDepot?` #ifndef COARSE
  vec3 ice=vec3(0.);float white=0.,hoar=0.,rough=.9;
  ${atLake?'float polish=0.,scar=0.;':''}
  if(s<.995){
-  ${skogen?rockColourGLSL:`float stone=texture2D(mixed,atStone).g,chip=texture2D(mixed,atChip).g;
+  ${skogen?rockColourGLSL:`float stone=.3,chip=.3;
+  // Under the ice of the lake there is no road to be seen.
+  if(frozen<1.){stone=texture2D(mixed,atStone).g;chip=texture2D(mixed,atChip).g;}
   vec3 road=mix(vec3(.047,.049,.054),vec3(.24,.245,.25),slab)*(.34+1.25*stone+1.1*chip*close+.35*chip);
   road=mix(road,vec3(.44,.45,.44)*(.55+.9*chip),paint*(.42+.5*smoothstep(.3,.55,stone+chip*.4))*.85);`}
   road*=1.-.35*wetness;
@@ -516,7 +516,8 @@ ${atDepot?` #ifndef COARSE
  float grit=grain.a*close*smoothstep(.36,.62,wide+fine*.3)*packedSnow*(1.-loose);
  vec3 snow=mix(vec3(.83,.865,.905),vec3(.60,.635,.675),packedSnow*.72);
  snow*=.955+.09*(drift.b*.55+cross_.b*.45)+.08*(grain.b-.5)*close;
- snow*=mix(1.,photo,(.12+.36*packedSnow)*middle);${atDepot?'':snowFaceGLSL}
+ // Photographed snow gives the packed parts their stains and small dents.
+ if(middle>0.&&s>.002){float photo=texture2D(mixed,mat2(.866,.5,-.5,.866)*p/2.2).r*1.4;photo*=photo;snow*=mix(1.,photo,(.12+.36*packedSnow)*middle);}${atDepot?'':snowFaceGLSL}
  ${skogen?`
  // Thrown sand sticks to the bottom of the cut. The upper snow is clean.
  float splash=max(wallSnow,fragmentZone*smoothstep(.012,.061,depth))*(1.-smoothstep(.08,.38,strata+.21*(cross_.b-.5)));
@@ -614,6 +615,10 @@ ${atLake?' float shopFace=max(0.,(N.y+.4)/1.4);':` vec3 shopTo=normalize(vec3(0.
  #endif
  if(gloss>.01){
   vec4 mp=mirrorView*vec4(v.x,min(v.y,.04),v.z,1.);
+  #ifdef COARSE
+  // The picture can be a moment old. The car has moved on since then.
+  mp-=mirrorView*vec4(carried.x,0.,carried.y,0.)*(1.-smoothstep(12.,40.,dot(k,k)));
+  #endif
   vec2 st=mp.xy/max(mp.w,.001)*.5+.5;
   st+=vec2(-N.x,-N.z)*vec2(.05,.10)*(.4+rough);
   float level=.6+rough*5.4,lean=(.006+.055*rough)*(1.+wetness*.6);

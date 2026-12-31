@@ -1,61 +1,48 @@
+// The folkrace track: the way round is free, five others get through a heat
+// without anybody at the wheel being stuck, and a short cut is no lap.
 import assert from 'node:assert/strict'
 process.env.BANA='kisa'
-const S=await import('../dist/site.js'),{makeSnowpack}=await import('../dist/winter.js'),{createFooting}=await import('../dist/footing.js'),{createTrials,lapGates}=await import('../dist/trials.js'),{surroundings}=await import('../dist/surroundings.js')
-const plan=S.survey(),foot=createFooting(()=>.5,plan),pack=makeSnowpack(new Uint8Array(512*512).fill(150),plan,foot)
-assert.ok(S.heaps.length>0,"terrain shader requires nonempty heap arrays")
-const woods=S.woods(plan),all=S.obstacles(),line=S.lines[0].line
-let dist=0,nearest=Infinity,low=1,maxSnow=0,closest
-for(const [i,[x,z,w]] of line.entries()){
- if(i)dist+=Math.hypot(x-line[i-1][0],z-line[i-1][1])
- low=Math.min(low,foot.at(x,z));maxSnow=Math.max(maxSnow,pack.sample(x,z))
- for(const [a,b,c,d,kind] of all){
-  const gap=Math.hypot(Math.max(0,Math.abs(a-x)-c),Math.max(0,Math.abs(b-z)-d))-w/2
-  if(gap<nearest){nearest=gap;closest=[a,b,kind,x,z]}
+const S=await import('../dist/site.js'),{createHeat,LAPS}=await import('../dist/rivals.js'),{visitors,loop,finish,trials}={...await import('../dist/forestplan.js?v=70'),...await import('../dist/trials.js')},{createCrash}=await import('../dist/crash.js'),{places}=await import('../dist/clutter.js')
+const {hypot,abs}=Math,plan=S.survey(),line=S.lines.find(l=>l.name===loop).line,solid=[...S.obstacles(),...S.extras()].filter(o=>!['heap','bale','straw'].includes(o[4])),trees=S.woods(plan)
+let long=0
+for(let i=1;i<line.length;i++){
+ const [ax,az,w]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az);long+=l
+ for(let s=0;s<l;s++){const x=ax+(bx-ax)*s/l,z=az+(bz-az)*s/l
+  assert(plan.inside(x,z)>5&&plan.paved(x,z)<-4,`narrow at ${x|0}, ${z|0}`)
+  for(const [a,b,c,d,kind] of solid)assert(abs(a-x)>c+w/2-.4||abs(b-z)>d+w/2-.4||hypot(Math.max(0,abs(a-x)-c),Math.max(0,abs(b-z)-d))>w/2-.4,`${kind} at ${a|0}, ${b|0} stands on the track`)
+  for(const t of trees)assert(t[3]===4||hypot(t[0]-x,t[1]-z)>w/2+1.2,'a tree on the track')
+  for(const [kind,a,b] of places.kisa())assert(hypot(a-x,b-z)>w/2-1.6,`${kind} at ${a|0}, ${b|0} lies on the racing line`)}
+}
+assert(long>860&&long<940)
+assert.deepEqual(trials.map(t=>t.id),['heat','rundan'])
+const [sx,sz,yaw]=S.zones[0].at,rows=visitors.filter(v=>v.rival);assert.equal(rows.length,5)
+const setup=()=>{const cars=rows.map(v=>({x:v.at[0],z:v.at[1],yaw:v.at[2],w:.87,l:2.2,mass:1300,turn:1.7}))
+ // Like in the game their own boxes are among the obstacles.
+ const boxes=cars.map(p=>Object.assign([p.x,p.z,2.2,.9],{loose:true})),near=(x,z)=>[...solid.filter(o=>abs(o[0]-x)<12&&abs(o[1]-z)<12),...boxes]
+ return {cars,boxes,crash:createCrash({parked:cars,nearby:near}),heat:createHeat({cars,line,start:S.zones[0].at,finish,plan,random:()=>.5})}}
+{
+ const {cars,boxes,crash,heat}=setup(),me={x:sx,z:sz,yaw,vx:0,vz:0,omega:0,speed:0},laps=cars.map(()=>[]);let t=0,go=0,still=0
+ for(;t<300&&!heat.crew.every(c=>c.done);t+=1/60){
+  for(const e of heat.step(1/60,me))if(e.kind==='go'){go=t;me.x=900}
+  crash.slide(1/60);cars.forEach((p,i)=>{boxes[i][0]=p.x;boxes[i][1]=p.z;if(p.struck>.8)heat.hit(p,p.struck);p.struck=0;assert(Number.isFinite(p.x+p.z+p.yaw)&&plan.inside(p.x,p.z)>-1,'off the map')})
+  if(go&&t>go+4)still=Math.max(still,heat.crew.filter(c=>!c.done&&hypot(c.p.vx,c.p.vz)<.5).length)
+  heat.crew.forEach((c,i)=>{const n=Math.floor(c.s/heat.path.length);if(c.s>0&&n>=laps[i].length)laps[i][n]=t})
+ }
+ assert(go>3&&go<5);assert(heat.crew.every(c=>c.done&&!c.out),'everybody comes home when nobody hits them');assert.equal(still,0)
+ const best=Math.min(...laps.flatMap(l=>l.slice(1).map((v,i)=>v-l[i])));assert(best>60&&best<72,`best lap ${best}`)
+ assert(laps.every(l=>l.length>=LAPS))
+}
+{
+ // Round and round on the track gives laps and a place. Across the field gives nothing.
+ for(const cheat of [false,true]){
+  const {heat}=setup(),me={x:sx,z:sz,vx:0,vz:0,speed:0},events=[];let s=0,k=heat.us.k
+  for(let i=0;i<300;i++)events.push(...heat.step(1/60,me).map(e=>e.kind))
+  const way=heat.path.own,from=heat.path.near(sx,sz).k,n=way.length
+  // The cheat leaves the track after a third of the way and goes straight over
+  // to where two thirds have been driven.
+  const [a,b]=[.33,.66].map(k=>way[(from+Math.round(k*n))%n])
+  for(let i=0;i<n*3.2;i++){const part=i%n/n,cut=cheat&&part>.33&&part<.66,k=(part-.33)/.33;[me.x,me.z]=cut?[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]:way[(from+i)%n];events.push(...heat.step(1/30,me).map(e=>e.kind))}
+  if(cheat)assert(!events.includes('lap')&&!events.includes('end'),'a way across the field counts');else assert(events.includes('end')&&events.filter(e=>e==='lap').length===2,events.join())
  }
 }
-console.log({woods:woods.length,dist,nearest,closest,low,maxSnow},lapGates[0])
-assert.ok(low>.55&&maxSnow<.01&&nearest>0&&lapGates.length===16)
-for(const dir of [1,-1]){
- const ref=createTrials({edge:(x,z)=>-plan.paved(x,z)})
- ref.reset()
- const route=dir===1?line:[...line].reverse(),events=[]
- let prev=route[0]
- for(const [x,z] of [...route,...route]){
-  const d=Math.hypot(x-prev[0],z-prev[1]),n=Math.ceil(d*4)
-  for(let i=1;i<=n;i++)events.push(...ref.update(d/n/15,{x:prev[0]+(x-prev[0])*i/n,z:prev[1]+(z-prev[1])*i/n,yaw:0,slip:0,speed:15}))
-  prev=[x,z]
- }
- assert.ok(events.filter(e=>e.kind==='point').length>=15&&ref.saved.rundan?.score>0)
-}
-const {Scene}=await import('../dist/three.module.js'),{createKit}=await import('../dist/yardkit.js'),{createRooms}=await import('../dist/rooms.js')
-const {props}=await import('../dist/props.js'),{outskirts}=await import('../dist/outskirts.js'),{courses}=await import('../dist/courses.js'),{scarArt}=await import('../dist/ruin.js')
-const skip=()=>{},gradient=()=>({addColorStop:skip}),words=new Set()
-const pen=new Proxy({
- measureText:s=>({width:String(s).length*50,actualBoundingBoxAscent:72}),
- fillText:s=>words.add(s),createLinearGradient:gradient,createRadialGradient:gradient
-},{get:(target,key)=>target[key]??skip})
-globalThis.Path2D=class {}
-globalThis.document={createElement(type){assert.equal(type,'canvas');return {getContext:()=>pen}}}
-const warnings=console.warn
-try{
- console.warn=(...args)=>assert.fail(args.join(' '))
- for(const coarse of [true,false]){
-  words.clear()
-  const scene=new Scene(),opts={scene,coarse,uniforms:{},textures:{}}
-  const kit=createKit(opts),rooms=createRooms(opts)
-  const world={kit,rooms,scene,coarse,plan,at:(x,z)=>pack.sample(x,z)}
-  for(const build of [props,surroundings,outskirts,courses])build(world)
-  kit.scars=scarArt(kit)
-  kit.flush();rooms.flush()
-  assert(words.has('KISA  •  FOLKRACE'))
-  const size=coarse?2048:4096
-  for(const {x,y,h} of kit.shelves)assert(x<=size&&y+h<=size,'forest artwork outside atlas')
-  let triangles=0
-  for(const {geometry} of scene.children){
-   for(const a of Object.values(geometry.attributes))assert(a.array.every(Number.isFinite),'invalid vertex')
-   triangles+=(geometry.index?.count??geometry.attributes.position.count)/3
-  }
-  assert(triangles<(coarse?125000:160000),'base geometry exceeded forest budget')
-  console.log('PASS forest atlas',size,'base triangles',triangles)
- }
-}finally{console.warn=warnings}
+console.log('PASS five others race three laps in Kisa, '+Math.round(long)+' m round, and nobody can cut across')

@@ -1,4 +1,4 @@
-import {kisa,skogen,atLake} from './bana.js'
+import {folkrace,skogen,atLake} from './bana.js'
 import {site,lake,lines,polygon,yards} from './site.js'
 import {lakeFooting} from './lakesnow.js'
 
@@ -51,7 +51,7 @@ function iced(){
    const [ax,az,aw]=line[i-1],[bx,bz]=line[i],l=hypot(bx-ax,bz-az),n=ceil(l/6)
    for(let j=0;j<n;j++){
     const p=j/n,q=(j+1)/n,at=s+l*p,shade=sin(at*.047+.8)+.6*sin(at*.121+1)
-    out.push([ax+(bx-ax)*p,az+(bz-az)*p,ax+(bx-ax)*q,az+(bz-az)*q,aw/2+.4,kisa?.82+.06*sin(at*.13):shade>.95?ICE:shade>.55?GLAZED:WORN])
+    out.push([ax+(bx-ax)*p,az+(bz-az)*p,ax+(bx-ax)*q,az+(bz-az)*q,aw/2+.4,folkrace?.82+.06*sin(at*.13):shade>.95?ICE:shade>.55?GLAZED:WORN])
    }
    s+=l
   }
@@ -93,7 +93,7 @@ export function createFooting(random,plan=null){
   }
   if(!skogen)along(round)
  }
- if(kisa&&plan){
+ if(folkrace&&plan){
   for(let i=0;i<map.length;i++){
    const d=plan.ground[i],side=Math.abs(plan.across[i])
    if(d<0){

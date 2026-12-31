@@ -37,13 +37,14 @@ body.dip::after{animation:dip .5s ease-out}
 #tyreQuick::after{content:"";width:.32em;height:.32em;margin:0 2px .2em .25em;transform:rotate(45deg);border:solid var(--accent);border-width:0 2px 2px 0}
 /* Which place it is, as a picture of each. A new one takes the page a while,
    so the picture of the old one goes. */
-.places{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;pointer-events:auto}
+.places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;pointer-events:auto}
 .places button{position:relative;padding:0;min-height:44px;border:2px solid var(--line);border-radius:4px;overflow:hidden;background:#0b1526 var(--picture) 50% 50%/cover;transition:border-color .16s,filter .16s}
 .places span{position:absolute;inset:auto 0 0;padding:14px 4px 5px;background:linear-gradient(0deg,#070f1ef2,#070f1e00);color:#fff;font:600 14px/1 Barlow,Arial,sans-serif;text-align:center;white-space:nowrap}
 .places [aria-pressed=true]{border-color:var(--accent)}.places [aria-pressed=true] span{color:var(--accent)}
 .places button:not([aria-pressed=true]){filter:saturate(.8) brightness(.86)}.places button:hover{filter:none}
-#track{width:clamp(330px,36vw,580px);margin-top:.75em}#track button{height:clamp(52px,5vw,92px)}
-#trackList{grid-template-columns:repeat(2,minmax(0,1fr))}#trackList button{height:76px}
+#track{grid-template-columns:repeat(5,minmax(0,1fr));width:clamp(446px,50vw,820px);margin-top:.75em}#track button{height:clamp(52px,5vw,92px)}
+#track span{font-size:clamp(13px,1vw,16px);padding-inline:1px}
+#trackList button{height:76px}
 body.leaving::after{opacity:1;transition:opacity .25s}
 .testing :is(#track,#tyreQuick){display:none}
 /* High beam lights the lamps of the logo too. */
@@ -151,7 +152,7 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
  #track{margin-top:10px}#track button{height:44px}
 }
 @media(max-width:450px) and (min-aspect-ratio:1/1){
- #track{width:300px}#track span{font-size:12px;padding-inline:0}
+ #track{grid-template-columns:repeat(3,minmax(0,1fr));width:270px}.places span{font-size:13px}
  #tyreQuick{padding:0}
  #tyreQuick svg{display:none}
 }
@@ -162,7 +163,7 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
  #menu::before{background:linear-gradient(180deg,#070f1ea6 0,#070f1e00 24%),linear-gradient(0deg,#070f1ef2 0,#070f1ed1 34%,#070f1e00 62%)}
  #menu header{top:calc(var(--top) + 62px)}
  #menu h1{width:min(56vw,340px)}
- #track{width:min(100vw - 2*var(--edge),440px)}#track button{height:64px}
+ #track{grid-template-columns:repeat(6,minmax(0,1fr));width:min(100vw - 2*var(--edge),440px)}#track button{grid-column:span 2;height:52px}#track button:nth-child(n+4){grid-column:span 3}
  #select{grid-template-columns:minmax(0,1fr);grid-template-areas:"card" "setup" "start";gap:16px;bottom:max(26px,calc(env(safe-area-inset-bottom) + 8px))}
  #card{width:auto}#model{font-size:clamp(38px,11.4vw,60px)}
  #setup{margin-inline:.45em;height:46px;gap:7px}
@@ -283,4 +284,3 @@ kbd{font:inherit;font-size:12px;color:#fff;padding:1px 5px 2px;border-radius:3px
  .gamepad #padHelp kbd{font-size:10px;margin-right:1px}
  .gamepad #select{bottom:max(40px,calc(26px + env(safe-area-inset-bottom)))}
 }
-#track span{font-size:clamp(11px,1.1vw,14px);padding-inline:0}

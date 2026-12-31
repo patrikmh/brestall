@@ -7,9 +7,9 @@ import {Band,clip} from './redblock.js?v=42'
 import {Engine} from './engine.js?v=67'
 import {engines,tapeOf} from './voices.js?v=67'
 import {specification,charged} from './specifications.js?v=67'
-import {Road} from './road-audio.js?v=70'
-import {Crash} from './crash-audio.js?v=57'
-import {Around} from './around.js?v=70'
+import {Road} from './road-audio.js?v=71'
+import {Crash} from './crash-audio.js?v=71'
+import {Around} from './around.js?v=71'
 import {Shots,Texture} from './sampler.js?v=42'
 
 const defaults={
@@ -120,7 +120,7 @@ export class Motor{
  }
  set(data){
   const prev=this.controls
-  const s={...prev,impact:0,pop:0,chime:0,ignition:false,resume:false,crash:null,alarm:0,siren:0,calls:null,...data}
+  const s={...prev,impact:0,pop:0,chime:0,ignition:false,resume:false,crash:null,alarm:0,siren:0,pack:null,calls:null,...data}
   // The game may lose count for a moment. Then the last number goes on.
   for(const k in s)if(s[k]!==s[k])s[k]=prev[k]
   s.electric=!!specification(s.model,s.trim).engine.electric
@@ -140,6 +140,7 @@ export class Motor{
   this.crash.turn++
   if(s.crash)for(const [kind,force,pan] of s.crash)this.crash.add(kind,force,pan)
   this.crash.alarm=s.alarm;this.crash.siren=s.siren
+  if(s.pack||this.crash.pack)this.crash.field(s.pack)
   if(s.calls)for(const [name,gain,pan,dull] of s.calls)this.shots.play(this.around.bank?.shots[name]?this.around.bank:this.winter,name,gain,{pan,dull})
   if(s.chime>0){
    const notes=chimes[s.chime-1]??[],real=this.winter

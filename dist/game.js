@@ -45,8 +45,12 @@ import {makeSnowfall} from './snowfall.js'
 import {createCockpit} from './cockpit.js'
 import {testDrive} from './testdrive.js'
 import {createEyes} from './eyes.js'
-import {track,tracks,skogen,atLake,atDepot,moved,go as travel} from './bana.js'
-import {visitors} from './kisa.js'
+import {track,tracks,skogen,atLake,atDepot,folkrace,moved,go as travel} from './bana.js'
+import {createHeat} from './rivals.js'
+import {sunbeams} from './sunbeams.js'
+import {letGo,leave,lost,watchOver} from './release.js'
+import {startNumbers} from './numbers.js'
+import {visitors,finish as finishLine} from './forestplan.js'
 import {terrainPool,composite} from './terrain-pool.js'
 import {makeRaster} from './raster.js'
 import {softwareFloor,siteChart} from './software.js'
@@ -63,7 +67,7 @@ import {createStage} from './stage.js'
 import {createMusic} from './music.js'
 import {createMenu,trimLabel} from './menu.js'
 import {DriveFeedback} from './haptics.js'
-import {survey,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,station,wreck as stranded,rise,upon} from './site.js'
+import {survey,lines,woods,shore,obstacles as siteObstacles,extras,heaps,masts,lampSites,zones,station,wreck as stranded,rise,upon} from './site.js'
 import {lakeFleet} from './lakeside.js'
 import {lakeMap} from './minimap.js'
 import {groundMesh} from './groundmesh.js'
@@ -116,7 +120,9 @@ const launchOptions=new URLSearchParams(globalThis.location?.search||'')
 const testing=launchOptions.get('test')==='30'
 const fixedScale=testing||launchOptions.get('quality')==='full'
 let quality=1
-function resize(){R.setPixelRatio(min(devicePixelRatio,1.8,Math.sqrt((isTouch?1790000:2950000)/(innerWidth*innerHeight)))*quality);R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:51;cam.updateProjectionMatrix()}
+// Fewer points in the picture on a phone where the game has been shut down.
+const lean=isTouch?watchOver():0
+function resize(){R.setPixelRatio(min(devicePixelRatio,1.8,Math.sqrt((isTouch?[1790000,1240000,860000][lean]:2950000)/(innerWidth*innerHeight)))*quality);R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:51;cam.updateProjectionMatrix()}
 onresize=resize;resize();cam.layers.enable(1)
 scene.fog=new T.FogExp2(0x567398,.006)
 scene.background=new T.Color(0x567398)
@@ -146,7 +152,8 @@ if(firn){firn.wrapS=firn.wrapT=T.RepeatWrapping;firn.anisotropy=isTouch?2:4}
 const climate={day:{value:0},night:{value:0},storm:{value:0},horizon:{value:new V(.34,.45,.61)},raySun:{value:new V(-1,.03,-.39)},cloudCover:{value:.56}}
 const daylight=R.isWebGLRenderer?createDaylight({R,scene,climate,clouds,coarse:isTouch}):null
 const sky=daylight?.sky??group(scene)
-let lastReflection=-1,previousEye=new V(),previousView=new T.Quaternion()
+let lastReflection=-1,idle=false;const taken=new V,carried={value:new T.Vector2}
+let previousEye=new V(),previousView=new T.Quaternion()
 // The mirror picture needs smaller copies of itself in every frame. Phones can
 // make those on the GPU for half floats, but not always for the packed format.
 let mirrored=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(640,384,{...R.isWebGLRenderer?deepColour(R,false):{},generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorView=new T.Matrix4(),reflectAim=new V
@@ -154,7 +161,12 @@ function reflect(){
 let w=Math.min(isTouch?514:850,Math.round(innerWidth*.54*quality))
 const height=Math.round(w/cam.aspect)
 const now=performance.now(),stable=previousEye.distanceToSquared(cam.position)<.045&&previousView.angleTo(cam.quaternion)<.024
-if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height&&stable&&now-lastReflection<(playing?31:46))return
+if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height){
+ // On a phone the picture is taken every other time. Whatever stands still is
+ // looked up where it was, and the car's own image is carried along with it.
+ if(stable&&now-lastReflection<(playing?31:46)||(idle=!idle)){carried.value.set(x-taken.x,z-taken.z);return false}
+}
+idle=false;carried.value.set(0,0);taken.set(x,0,z)
 lastReflection=now;previousEye.copy(cam.position);previousView.copy(cam.quaternion)
 target.setSize(w,height)
 mirrored.copy(cam);mirrored.far=atLake?430:130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.layers.enable(MIRROR);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
@@ -163,7 +175,7 @@ mirrorView.multiplyMatrices(mirrored.projectionMatrix,mirrored.matrixWorldInvers
 ground.visible=marks.visible=false
 frontUnit.aim(mirrored,body)
 R.setRenderTarget(target);R.render(scene,mirrored);R.setRenderTarget(null)
-ground.visible=marks.visible=true}
+ground.visible=marks.visible=true;return true}
 const hemi=new T.HemisphereLight(0xc0d8ff,0x48576c,1.21);scene.add(hemi)
 let sun=new T.DirectionalLight(0xffe6ca,1.31);sun.position.set(-5,5,7);scene.add(sun)
 const headlight=new T.SpotLight(0xffe6ba,0,65,.435,.74,1.6)
@@ -1263,7 +1275,9 @@ const land=daylight?groundMesh(isTouch):null,ground=land?.mesh??mesh(scene,new T
 if(land)scene.add(ground)
 ground.userData.noBatch=true
 // Shade the sky only after opaque surfaces populate the depth buffer.
-sky.renderOrder=2
+// Whatever hides the ground is drawn before it, since a pixel of ground is the
+// most expensive one there is. The sky comes last of all that is solid.
+ground.renderOrder=1;sky.renderOrder=2
 function artwork(name){
  let a=loader.load('./art/'+name+'.webp');a.colorSpace=T.SRGBColorSpace;a.anisotropy=4;return a}
 function letters(parent,word,w,h,d,x,y,z,face,bezel){
@@ -1354,6 +1368,8 @@ function bake(){
  captured=true
  if(!ground.material.uniforms.mixed.value){
   for(const [name,texture] of Object.entries(mixSurfaces(R,photos,worn,map,isTouch)))ground.material.uniforms[name].value=texture
+  // They have been baked into the new ones and nobody else asks for them.
+  photos.snowNormal.dispose();photos.iceNormal.dispose();if(worn){worn.dispose();worn.image.width=worn.image.height=0}
  }
  if(relight){relight=false;settled=false;daylight.gather(.8);yard.relight();snowmen.aim(daylight.uniforms.keyDir.value);blots.aim(daylight.uniforms.keyDir.value)}
  probe.position.set(x,1.25+lift,z);sky.position.copy(probe.position);car.visible=false
@@ -1371,9 +1387,10 @@ if(daylight){
  yard=yardLight({R,scene,coarse:isTouch,uniforms:daylight.uniforms,field:pack.texture,relief:terrain.texture,show:world.show})
  glare.yardMap.value=yard.map.texture;glare.sunMask.value=yard.sunMap.texture
  ground.material=snowfield({coarse:isTouch,climate,light:daylight,yard,textures:surfaces,field:pack.texture,relief:terrain.texture,plan:maps,tracks:wheelMarks,car:uni,
-  centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{axlePoints,seconds,...glare}})
+  centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{carried,axlePoints,seconds,...glare}})
 }
 const verge=daylight&&vergeDetail({scene,plan,footing,uniforms:ground.material.uniforms,coarse:isTouch})
+if(daylight&&track==='skogen')sunbeams({scene,uniforms:{...climate,...daylight.uniforms,seconds},lines,at:above,coarse:isTouch})
 const lightField={...climate,...shared,lampSites:lampField,center:uni.pos,forward:uni.dir,power:frontUnit.powerBeam,back:uni.rv,stop:uni.br,signalDir:uni.flash,flame:uni.flame,seconds}
 // The picture of the world, the air in front of it and what flies closest to
 // the lens. See film.js, air.js and grains.js.
@@ -1606,7 +1623,7 @@ function updateMotor(ignition=false,now){
   session:trip,model:models[choice],ignition,trim,boost:charged(trim,models[choice])?driveUnit.spool:0,
   rpm,rpmLimit:chassis.engine.limit,speed,gear:reverse?-1:gear,throttle:chassis.engine.electric&&footBrake?0:throttle*(1-chassis.tc),regen:chassis.regen,frontDrive:chassis.frontDrive,frontRPM:chassis.frontRPM,grip,slip,plough,heave,
   brake:footBrake,hand:handbrake()&&!chassis.engine.electric,high,flash:indicatorPhase(),impact,pop,
-  storm:climate.storm.value,camera:rig.view,inside:rig.inside?1:0,hurt:battered(),chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,air:place.air,calls:place.take()
+  storm:climate.storm.value,camera:rig.view,inside:rig.inside?1:0,hurt:battered(),chime,crash:noises.length?noises:null,alarm:wailing,siren:howling,pack:heat?others():null,air:place.air,calls:place.take()
  })
  impact=chime=pat=wailing=howling=0;noises=[]
 }
@@ -1630,7 +1647,7 @@ $('tag').textContent=tracks.find(t=>t.id===track).place
 document.body.classList.toggle('lake',atLake)
 // Nothing to win here, so nothing is said about it either.
 if(!trials.length)for(const el of [$('contests'),$('trialList'),$('trialList')?.previousElementSibling])if(el)el.hidden=true
-for(const b of document.querySelectorAll('[data-bana]')){b.setAttribute('aria-pressed',b.dataset.bana===track);b.onclick=()=>{if(b.dataset.bana===track){if(!$('glass').hidden)garage.close();return}if(travel(b.dataset.bana)){motor?.pause();document.body.classList.add('leaving')}}}
+for(const b of document.querySelectorAll('[data-bana]')){b.setAttribute('aria-pressed',b.dataset.bana===track);b.onclick=()=>{if(b.dataset.bana===track){if(!$('glass').hidden)garage.close();return}if(travel(b.dataset.bana)){motor?.pause();document.body.classList.add('leaving');leave(R)}}}
 $('go').onclick=()=>show(true);$('back').onclick=()=>show(false);$('reset').onclick=restart
 $('view').onclick=()=>{garage?.cycleCamera();document.activeElement?.blur?.()}
 $('mute').onclick=()=>{muted=blocked?false:!muted;sound()}
@@ -1790,7 +1807,7 @@ function followSnow(dt){
  body.position.y=heave
 }
 // The four challenges. They only look at how the car moves.
-const RESULTS=track==='kisa'?'brestall-kisa-1':skogen?'brestall-skogen-1':atLake?'brestall-ammern-1':'brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
+const RESULTS=folkrace||track==='roxen'?'brestall-'+track+'-1':skogen?'brestall-skogen-1':atLake?'brestall-ammern-1':'brestall-trials-1',referee=createTrials({edge:(x,z)=>-plan.paved(x,z),saved:(()=>{try{return JSON.parse(localStorage.getItem(RESULTS))}catch{return null}})(),
  keep:saved=>{try{localStorage.setItem(RESULTS,JSON.stringify(saved))}catch{}}})
 const board=scoreboard({get:$,again:t=>jumpTo(t.at)})
 let chime=0,bang=0,pat=0
@@ -2022,10 +2039,29 @@ function wail(p,dt){
 // Once a picture: what has come loose moves on, and what the car hit shows.
 function crashed(dt){
  Object.assign(mover,{x,z,yaw,vx,vz,omega})
+ if(heat){
+  mover.speed=speed
+  for(const e of heat.step(dt,mover)){
+   if(e.kind==='end'){const r=referee.award('heat',7-e.place,'Tre varv på '+shownTime(e.time)+(e.early?', tjuvstart':''),heat.nth(e.place)+' plats');chime=3+(r?.medal??0)}
+   else if(e.kind==='go')chime=2
+   else if(e.kind==='tick'||e.kind==='ready'||e.kind==='lap')chime=1
+   else if(e.kind==='out')hear('metal',5,e.car.x,e.car.z)
+  }
+  // Their wheels throw snow about as well.
+  crew.forEach((p,i)=>{
+   const v=hypot(p.vx,p.vz);if(v<4||hypot(p.x-cam.position.x,p.z-cam.position.z)>85)return
+   const s=sin(p.yaw),c=cos(p.yaw),skid=abs(p.vx*c-p.vz*s),back=p.size.tail-.7
+   for(thrown[i]+=dt*(isTouch?16:34)*min(1.4,.18+skid*.26+v*.012);thrown[i]>=1;thrown[i]--){
+    const side=(rnd()<.5?-1:1)*(p.size.w-.16),X=p.x-s*back+c*side,Z=p.z-c*back-s*side
+    fling(X,.12+.1*rnd(),Z,p.vx*.35-s*(1+2*rnd())+(rnd()-.5)*1.6,.7+1.9*rnd(),p.vz*.35-c*(1+2*rnd())+(rnd()-.5)*1.6)
+    if(rnd()<.45)mist.spawn(false,X,.24,Z,p.vx*.22+(rnd()-.5),.35+.5*rnd(),p.vz*.22+(rnd()-.5),.9+.6*rnd(),.20+.16*min(1,skid*.3),.9+.8*rnd())
+   }
+  })
+ }
  const flew=crash.settle(dt,mover,hull,cam.position);({vx,vz,omega}=mover);chassis.omega=omega
  // Light things don't end a slide.
  for(const k of flew)impact=max(impact,min(k.mass<60?1.1:3,k.force*heft(k.mass)))
- for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw();p.traced=false;shoved=true}if(p.struck>.8)wreck(p);p.struck=0;if(p.alarm>0)wail(p,dt)}
+ for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw();p.traced=false;shoved=true}if(p.struck>.8){heat?.hit(p,p.struck);wreck(p)}p.struck=0;if(p.alarm>0)wail(p,dt)}
  shards?.update(dt)
  if(sparks){
   // Steel on steel or stone. A blow throws them out from where it landed, and
@@ -2066,14 +2102,20 @@ function crashed(dt){
  if(film){const h=met.find(h=>h.kind==='tree'&&h.force>1.2);if(h&&loads.length<4)shower(h);if(loads.length)unload(dt)}
  met.length=0
 }
+const shownTime=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0').replace('.',',')
 function judge(dt){
  crashed(dt)
  const me={x,z,yaw,vx,vz,speed,slip,hand:handbrake(),impact}
- for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
+ if(!heat?.busy)for(const e of referee.update(dt,me))chime=e.kind==='end'?3+e.medal:e.kind==='point'?2:e.kind==='start'?1:chime
  if(swayPoles?.(dt,me))impact=max(impact,.9)
  const now=referee.view(),news=hunt.view(dt,!!referee.running)
- if(news?.fresh)chime=5
- board.draw(news??now)
+ if(news?.fresh)chime=5 // One more troll is down. The clock starts with the first of them.
+ if(trolls.length){
+  const n=trolls.reduce((a,t)=>a+(t.loose?1:0),0);hunted.show-=dt;if(hunted.n&&!hunted.done)hunted.time+=dt
+  if(n>hunted.n){hunted.n=n;hunted.show=4.2;chime=2;if(n===trolls.length&&!hunted.done){hunted.done=true;const r=referee.award('troll',max(1,600-hunted.time),'Alla trollen ligger ner');chime=3+(r?.medal??0)}}
+ }
+ const chase=hunted.show>0&&!hunted.done?{state:'run',t:trials.find(t=>t.id==='troll'),score:hunted.n+' av '+trolls.length,note:shownTime(hunted.time)+(hunted.n===1?', klockan går':''),bar:hunted.n/trolls.length,medal:0}:null
+ board.draw(news??chase??(heat?.busy?{t:trials[0],...heat.view()}:now))
  const {man,felled,score}=snowmen.update(dt,me)
  if(man!==null){impact=max(impact,1.6);vx*=.93;vz*=.93;hear('snow',7)}
  // The skittles are small. A slide goes on right through them.
@@ -2130,7 +2172,7 @@ function stand(dt=0){
  car.rotation.order='YXZ';car.position.set(x,lift,z);car.rotation.set(climb,yaw,bank)
 }
 const clock120=drivingClock()
-function reset(){clock120.reset();met.length=coming.length=shaken.length=0;crash?.reset();ruin?.reset();if(drifts){drifts.reset();terrain.heal();edge=0}crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.torn=null;p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=fallen.lid=steam.left=0;knock.reset();for(const g of [engineBay,innerSide])if(g){g.removeFromParent();for(const o of g.children){o.geometry.dispose();o.material.dispose()}}engineBay=innerSide=null;sparks?.clear();dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;stand();body.rotation.set(0,0,0)}
+function reset(){clock120.reset();met.length=coming.length=shaken.length=0;crash?.reset();heat?.reset(x,z);Object.assign(hunted,{n:0,time:0,show:0,done:false});ruin?.reset();if(drifts){drifts.reset();terrain.heal();edge=0}crush.nose=crush.rear=0;for(const p of sleds)if(p.moved){p.shed(false);p.alarm=0;p.car.own.awake.value=p.car.awake;damage.repair(p.car.group);p.torn=null;p.draw();p.moved=false}yard?.restore();shards?.clear();loads.length=0;if(damage){damage.repair(body);darken()}fallen.front=fallen.rear=fallen.lid=steam.left=0;knock.reset();for(const g of [engineBay,innerSide])if(g){g.removeFromParent();for(const o of g.children){o.geometry.dispose();o.material.dispose()}}engineBay=innerSide=null;sparks?.clear();dented.clear();peek.reset();feedback.stop();referee.reset();badges.reset();bang=0;album.clear();snowmen.stand();spruce?.clear();trip++;footBrake=false;body.userData.residue.value.set(.043,.043,0,0);chassis=chassisSet[choice];chassis.reset(trim);hull=Object.assign(forms[choice],{mass:chassis.mass,offset:chassis.offset,turn:chassis.inertia});driveUnit.reset(chassis.model);exhaustFlash.clear();rig.reset();signal=flash=axis=pedalDisplay=0;sticks.clear();if(body.userData.rs)body.userData.rs.rotation.z=0;lastReflection=-1;impact=0;clearTrail();pack.reset();heave=snowPitch=snowRoll=plough=body.position.y=0;for(let w of wheels){w.pickup.value=.058;w.lastX=null;w.bank=w.powder=w.sink=w.air=w.specks=0;w.pivot.position.y=w.radius} lampRig.reset();delayR=heavy=0;for(let w of wheels)w.pivot.rotation.y=0;[x,z,yaw]=zones[0].at;view=yaw;vx=vz=omega=steer=throttle=speed=slip=roll=pitch=0;rpm=chassis.rpm;gear=chassis.gear;grip=.5;reverse=false;stand();body.rotation.set(0,0,0)}
 function clearTrail(){previous=null;wheelMarks?.clear();mark=marks.count=0;grainPos.fill(0);mist.clear();flying?.clear();crumbs?.clear();breath=roofFlakes=roofMist=0;soot.reset();reek=sooty=0;stains?.clear()}
 // Obstacles sorted into squares of eight metres. Each is in every square that
 // it is within three metres of, so the badges can see what the car just missed.
@@ -2158,6 +2200,21 @@ const sleds=fleet?.sleds?.(obstacles.slice(standing))??[]
 // left of them afterwards.
 if(loose){watch(obstacles.filter(o=>o[4]==='shelter'));rig.ground=(x,z)=>max(above(x,z),loose.lid(x,z))-lift}
 const crash=createCrash({nearby,loose,parked:sleds,ground:(a,b)=>upon(above,a,b,.7),ice:(a,b)=>cl(-footing.at(a,b)*1.6,0,1)}),forms=models.map((m,i)=>formOf(m,winterModels[m]||classicSpecs[m]||nineties[m]||variants[m],chassisSet[i])),mover={},met=[]
+// The others in the heat in Kisa: five of the parked cars have a driver.
+const crew=folkrace?sleds.filter((p,i)=>guests[i]?.rival):[]
+const heat=crew.length?createHeat({cars:crew,line:lines[0].line,start:zones[0].at,finish:finishLine,plan}):null
+if(heat)startNumbers({cars:crew,canvas,numbers:guests.filter(g=>g.rival).map(g=>g.name.split('|')[1])})
+const thrown=crew.map(()=>0)
+// What is heard of the three nearest: how loud, from where, and how they rev.
+function others(){
+ return crew.map((p,i)=>{
+  const dx=p.x-cam.position.x,dz=p.z-cam.position.z,d=hypot(dx,dz),v=hypot(p.vx,p.vz),out=heat.crew[i].out,gears=[0,8,13,18.5,26];let g=1;while(g<4&&v>gears[g])g++
+  const rpm=out?0:v<1?1050+(heat.state==='count'?1500+900*sin(time*5+i*2):0):2300+3900*(v-gears[g-1]*.55)/(gears[g]-gears[g-1]*.55)
+  return [out?0:.62/(1+(d/9)**1.5),d>2?(cos(view)*dx-sin(view)*dz)/d*min(1,d/6):0,rpm/30*(1+.03*i),v<1?.25:.9]
+ }).sort((a,b)=>b[0]-a[0]).slice(0,3)
+}
+// The trolls in the woods, and how long it has taken since the first one fell.
+const trolls=skogen&&!folkrace&&world?world.kit.things.filter(t=>t.kind==='troll'):[],hunted={n:0,time:0,show:0,done:false}
 // How much shorter the car is after its crashes, and the size that is left.
 const crush={nose:0,rear:0};let hull=forms[0]
 // What the badges see: everything that still stands, where it stands now.
@@ -2651,10 +2708,15 @@ function drawFrame(dt){
  shade.update(cars[choice],playing?noDisplayCars:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
- stage.loading?yard.step(isTouch?2:8):yard.step()
+ if(stage.loading)yard.step(isTouch?2:8)
  scene.userData.bake()
- around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
- reflect()
+ // A phone gets the picture in the ice in one frame and the shadows and the
+ // surroundings in the next, so that no frame has to wait for all of them.
+ const mirroredNow=reflect()
+ if(!isTouch||!mirroredNow){
+  if(!stage.loading)yard.step()
+  around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
+ }
  frontUnit.aim(cam,body)
  world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
  land.prepare(cam);verge?.prepare(cam)
@@ -2734,7 +2796,7 @@ function tick(now){
   if(failures<400)requestAnimationFrame(tick)
  }
 }
-R.domElement.addEventListener?.('webglcontextlost',e=>{e.preventDefault();globalThis.curtain?.fail('Telefonens grafikminne tog slut')})
+R.domElement.addEventListener?.('webglcontextlost',e=>{e.preventDefault();lost(why=>globalThis.curtain?.fail(why))})
 function frame(now){
 if(demo){
  const done=demo.finished

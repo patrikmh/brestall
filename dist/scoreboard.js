@@ -4,6 +4,8 @@ import {shown} from './contests.js'
 // in front of, follows an attempt and shows how it went.
 const metals=['','Brons','Silver','Guld']
 export const icons={
+ troll:'<path d="M12 8.2c3.6 0 5.6 2.6 5.6 6.2S15.6 21 12 21s-5.6-3-5.6-6.6S8.400 8.2 12 8.2z"/><path d="M12 13.200c1.300.2 1.900 1.700 1.500 3.200h-3c-.4-1.500.2-3 1.500-3.200z" fill="currentColor"/><path d="M9.400 12.500h.1m5 0h.1" stroke-width="2.6"/><path d="M7 9.500 4.400 4.200l4 2.200L9.600 2.600 12 6l2.400-3.400 1.200 3.800 4-2.200L17 9.500"/>',
+ heat:'<path d="M4 21V3M4 4h16v10H4"/><path d="M4 4h4v3.3H4zM12 4h4v3.3h-4zM8 7.3h4v3.4H8zM16 7.3h4v3.4h-4zM4 10.7h4V14H4zM12 10.7h4V14h-4z" fill="currentColor" stroke="none"/>',
  rundan:'<path d="M5 21V4M5 4.6h11l-2.4 3.2L16 11H5"/><path d="M10 20.4c5 1.2 9.6-1.6 9.8-6.4"/><path d="M22 15.6l-2.2-2.8-2.8 2.2"/>',
  stolpen:'<circle cx="12" cy="12" r="1.9" fill="currentColor"/><path d="M19.6 8.4A8.4 8.4 0 1 0 20 14.6M20.2 3.6v5h-5"/>',
  portar:'<path d="M3.6 6h.1m8 0h.1M12 13h.1m8 0h.1M3.6 20h.1m8 0h.1" stroke-width="3.4"/><path d="M8 22c-1-6 9-5 8-10S6 8 8 2"/>',

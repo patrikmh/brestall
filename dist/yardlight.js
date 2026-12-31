@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {handOver} from './release.js'
 import {pass} from './film.js'
 import {skogen,atLake,atDepot} from './bana.js'
 import {site,siteGLSL,halls,masts,streetLamps,station,shelters,doorways,lampSites} from './site.js'
@@ -12,6 +13,10 @@ import {lanterns} from './ammern.js'
 //   alpha  how much of the sky the ground can see
 const {sin,cos,PI,sqrt,max,min}=Math
 export const CAST=3
+// The snow as a net with two metres between the knots. Only places are needed.
+function flatland(){
+ const g=new T.PlaneGeometry(site.w,site.h,site.w/2,site.h/2);g.deleteAttribute('normal');g.deleteAttribute('uv');return handOver(g)
+}
 const area={w:site.w,h:site.h}
 // Lamps under the canopies and on the walls, shared with the models of them.
 export const stationPanels=[-8,-3.45,0,3.45,8].flatMap(k=>[-1,1].map(s=>[station.x+s*3.35,4.33,station.z+k]))
@@ -91,7 +96,7 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   void main(){vec3 v=vec3(position.x,0.,-position.y)+vec3(SITE.x+SITE.z*.5,0.,SITE.y+SITE.w*.5);
    v.y=.714*texture2D(depthField,fieldUV(v.xz)).r+texture2D(relief,siteUV(v.xz)).r-.05;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}`,
   fragmentShader:'void main(){gl_FragColor=vec4(1.);}'})
- const country=new T.Scene(),field_=new T.Mesh(new T.PlaneGeometry(site.w,site.h,site.w/2,site.h/2),land)
+ const country=new T.Scene(),field_=new T.Mesh(flatland(),land)
  field_.frustumCulled=false;field_.layers.enableAll();country.add(field_)
  const common={depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}'}
  const place=`varying vec2 vUV;uniform sampler2D depthField,relief;${siteGLSL}

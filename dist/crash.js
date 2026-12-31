@@ -137,16 +137,27 @@ export function createCrash({nearby=()=>[],loose=null,parked=[],ground=()=>0,ice
   for(const p of parked){
    if(!p.moving)continue
    any=true
+   // Somebody drives this one, see rivals.js.
+   if(p.pilot)p.pilot(p,dt)
+   else{
    // Locked wheels. On bare ice there is little to stop them, and a car that
    // still turns while it slides keeps doing so.
    const slick=1-.72*ice(p.x,p.z),v=hypot(p.vx,p.vz),k=v>1e-4?max(0,1-3.1*slick*dt/v):0,w=abs(p.omega),q=w>1e-4?max(0,1-2.4*slick*dt/w):0
    p.vx*=k;p.vz*=k;p.omega*=q;p.x+=p.vx*dt;p.z+=p.vz*dt;p.yaw+=p.omega*dt
+   }
    for(const o of nearby(p.x,p.z)){
-    if(o.off)continue
+    // Cars are among the obstacles too, and this one is not in its own way.
+    // How they meet each other comes further down.
+    if(o.off||o.loose)continue
     lay(o)
     const h=overlap(p,still,p.vx,p.vz);if(!h)continue
     p.x+=h.nx*h.depth;p.z+=h.nz*h.depth;const s=bump(p,null,h);if(s>1){p.struck=max(p.struck,s);p.hit={x:h.x,z:h.z,nx:h.nx,nz:h.nz,wide:h.wide,speed:s}}
    }
+   // It takes down what stands loose in its way, like the player's car does.
+   if(p.pilot&&loose){p.cx=p.x;p.cz=p.z;loose.meet(p,(h,v,t)=>{
+    if(!t.gives){p.x+=h.nx*h.depth;p.z+=h.nz*h.depth;bump(p,null,h);return}
+    const j=min(t.take,.6*v*p.mass)/p.mass;p.vx+=h.nx*j;p.vz+=h.nz*j
+   })}
    for(const o of parked){
     if(o===p||abs(o.x-p.x)>6||abs(o.z-p.z)>6)continue
     const h=overlap(p,o,p.vx-o.vx,p.vz-o.vz);if(!h)continue

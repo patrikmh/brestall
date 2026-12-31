@@ -1,4 +1,4 @@
-import {barriers} from './kisa.js'
+import {barriers} from './forestplan.js'
 import {paint,paints as P} from './yardkit.js'
 
 export function flag(c,w,h){
@@ -16,7 +16,7 @@ export function arena(kit,text,sign){
  for(const s of [-1,1]){
   bridge.box(s*9,2.7,0,.24,5.4,.28,steel)
   for(let i=0;i<5;i++)bridge.cyl(s*9,.14+i*.26,0,.59,.245,i%2?white:black,{n:12})
-  bridge.print(0,5,s*.19,18.4,1.22,1024,flag,{ry:s>0?0:Math.PI,glow:.26})
+  bridge.print(0,5,s*.19,18.4,1.22,1024,flag,{ry:s>0?0:Math.PI,glow:.26,night:.7})
  }
  bridge.box(0,5,0,18.45,1.26,.36,black)
  for(const [x,a,b] of barriers){

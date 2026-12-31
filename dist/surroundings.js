@@ -3,9 +3,8 @@ import * as T from './three.module.js'
 import {paint,paints as P} from './yardkit.js'
 import {furnitureFront,travFront,showroomFront,showroomMetal} from './neighbours.js'
 import {halls,limit,lines,heaps,polygon,guards} from './site.js'
-import {loopName} from './kisa.js'
-import {kisa,skogen} from './bana.js'
-import * as ulrika from './kisa.js'
+import {skogen,folkrace} from './bana.js'
+import * as ulrika from './forestplan.js'
 import {elk} from './outskirts.js'
 import {guardRail,clods,clodTones,gabledHall} from './roadside.js'
 
@@ -21,7 +20,7 @@ export function trailMap(c,W,H){
  for(const {line,kind,name} of lines){
   c.beginPath()
   for(const [x,z] of line)c.lineTo(X(z),Y(x))
-  const loop=name===loopName
+  const loop=name===ulrika.loop
   c.lineWidth=H*(loop?.022:kind==='trail'?.009:.015)
   c.strokeStyle=loop?'#a12d19':'#8c9c6e';c.stroke()
  }
@@ -33,12 +32,12 @@ export function trailMap(c,W,H){
   c.fillText(name,u,v+H*(x>0?-.045:.08),W*.26)
  }
  c.textAlign='left';c.font='bold '+H*.10+'px Arial'
- c.fillText('ULRIKARUNDAN',W*.04,H*.15,W*.55)
+ c.fillText(ulrika.loop.toUpperCase(),W*.04,H*.15,W*.55)
 }
 export function bendMarkers(plan){
- if(!skogen||kisa)return []
- const way=lines.find(l=>l.name===loopName).line,markers=[]
- for(const [x,z,turn] of [[-18,278,1],[-27,257,-1],[-88,230,1],[-85,-356,1],[-80,-360,1],[-75,-362,1],
+ if(!skogen)return []
+ const way=lines.find(l=>l.name===ulrika.loop).line,markers=[]
+ for(const [x,z,turn] of ulrika.chevrons??[[-18,278,1],[-27,257,-1],[-88,230,1],[-85,-356,1],[-80,-360,1],[-75,-362,1],
    [32,-337,1],[36,-334,1],[56,-243,1],[55,-237,1],[6,-73,-1],[9,-69,-1],[48,233,-1]]){
   let best=Infinity,i=0
   for(let j=1;j<way.length-1;j++){
@@ -107,7 +106,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   }
  }})
  const depot=wayTo('Depot Mantorp',-1),preem=wayTo('Preem 24 h',1)
- if(kisa)arena(kit,text,sign);else if(skogen)woodSigns();else{
+ if(folkrace)arena(kit,text,sign);else if(skogen)woodSigns();else{
  sign(-91.4,133.6,0,[street('Runvägen')]);sign(-80.4,-70,PI/2,[street('Runvägen'),{...limit30('30'),y:2.2}]);sign(90,131.4,0,[street('Hedvägen')]);sign(110.8,108.4,-PI/2,[street('Hedvägen'),{...limit30('50'),y:2.2}]);sign(-40.6,-216.4,-.55,[street('Bygdevägen')]);sign(261.6,31.8,PI,[street('Hedvägen')])
  sign(-81.4,135.4,PI,[yieldTo]);sign(94.4,126,PI,[yieldTo]);sign(-28.8,150.2,0,[yieldTo]);sign(108.2,99.2,PI/2,[yieldTo]);sign(251,44.6,-PI/2,[yieldTo])
  sign(63.6,30.6,-PI/2,[preem]);sign(88.6,56.8,-2.2,[depot,{...preem,y:2.05}]);sign(112.2,129.6,-.2,[depot,{...preem,y:2.05}])
@@ -117,7 +116,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  // Along the way round by Ulrika. A sign stands to the right of those who are
  // meant to read it.
  function woodSigns(){
-  const way=lines.find(l=>l.name===loopName).line
+  const way=lines.find(l=>l.name===ulrika.loop).line
   const named=name=>({y:2.35,w:.55+name.length*.155,h:.44,px:Math.round(220+name.length*62),draw:text(name,'#ffffff','#1c5fae'),glow:.13})
   const trolls={y:2.62,w:.92,h:.80,shape:'warn',px:320,draw:(c,W,H)=>{c.clearRect(0,0,W,H);const t=(q,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(W/2,q*2);c.lineTo(W-q*1.73,H-q);c.lineTo(q*1.73,H-q);c.closePath();c.fill()};t(2,'#c4211c');t(W*.078,'#ffd21f')
    // A stooping fellow with a large nose, a tail and hair like a spruce.
@@ -221,6 +220,17 @@ export function surroundings({kit,rooms,coarse,at,plan}){
  }
  // A trail shelter at the start in Ulrika. Its back is sunk into the bank
  // between two spruces. Use the actual loop on the information board.
+ // What belongs to the race in Kisa: the gate over the start line, the lights
+ // beside it, the names on the houses and the loudspeakers.
+ function raceway(){
+  // The gate itself is in arena.js. Its start lamp and the lights on its legs.
+  const [x,z,wide]=ulrika.gantry,bulb=paint(0xff3a20,.4,0,'light',{night:2.6,glow:1.2}),off=paint(0x1c1512,.5,0,'plastic'),g=kit.at(x,0,z)
+  for(const s of [-1,1])kit.light(x+s*wide*.7,4.4,z,.34,1)
+  const l=g.at(wide-2,3.95,.1);for(const s of [-1,1])l.box(s*.4,.36,0,.05,.3,.05,P.zinc);l.box(0,0,0,1.3,.5,.2,P.black,{r:.03});for(let i=0;i<3;i++)for(const s of [-1,1])l.cyl(-.4+i*.4,0,s*.11,.14,.03,i?off:bulb,{rx:PI/2,n:12})
+  const [a,b,,d]=halls.cottage,p=kit.at(a,0,b-d,PI);p.box(0,2.72,.11,4.5,.56,.1,dark,{r:0});p.print(0,2.72,.17,4.4,.5,420,text('KAFFE · KORV · VÅFFLOR','#fff5dc','#7a1f18'),{glow:.2,night:.6});kit.light(a,2.6,b-d-.8,.7,1)
+  const [e,f,,h]=halls.school,s=kit.at(e,0,f-h,PI);s.box(0,2.66,.11,3.5,.5,.1,dark,{r:0});s.print(0,2.66,.17,3.4,.44,340,text('SEKRETARIAT','#14253f','#ffd21f'),{glow:.16})
+  const [m,n,,o]=halls.barn,v=kit.at(m,0,n-o,PI);v.box(0,1.75,.06,4.4,3.5,.1,paint(0x552018,.78,0,'wood'),{r:0});v.box(0,3.6,.1,4.8,.16,.2,trim,{r:0});v.print(0,4.1,.1,4.2,.52,380,text('BESIKTNING','#fff5dc','#204637'),{glow:.14});kit.light(m,3.4,n-o-.8,.6,1)
+ }
  function trailhead(){
   const [x,y,z]=trailShelter,g=kit.at(...trailShelter),f=g.at(0,0,0).fine()
   const pine=paint(0x24493a,.78,0,'wood'),sawn=paint(0xbf8951,.82,0,'wood')
@@ -335,7 +345,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
   }
   kit.repeat(tuft,rows,{fine:true,cast:false,near:coarse?30:52,most:coarse?64:160})
  }
- if(kisa){village();vergeGrass();return}
+ if(folkrace){village();bends();vergeGrass();raceway();return}
  if(skogen){village();trailhead();farmDetails();bends();vergeGrass();forestDetails(kit,at,coarse,text,trim,falu);return}
  cottage(halls.cottage,falu);barn(halls.barn)
  // The hamlets along the way round, and the church in Ulrika.
@@ -345,6 +355,7 @@ export function surroundings({kit,rooms,coarse,at,plan}){
    if(name==='church'||name==='tower')continue
    if(/barn|hay|mill$/.test(name))barn(hall);else cottage(hall,coat[ulrika.coats[name]],name==='cottage'||name==='yellow')
   }
+  if(!halls.church)return
   {
    const [x,z,w,d,h]=halls.church,g=gabled(halls.church,white,slate,4.8,.4)
    // Tall windows with light in them, and the door in the long side.
@@ -393,13 +404,13 @@ export function surroundings({kit,rooms,coarse,at,plan}){
 // In the snowbank on the outside of the driveable map. The last number
 // points the front of the prop towards the road, in both directions of travel.
 export const forestStops={
- bus:[12.54,322.66,2.12],carving:[1.17,284.17,-.62],ski:[-64.49,234.85,-.18],
- milk:[-122.8,141.87,-1.2],drain:[-127.44,102.04,-1.83],hay:[-109.44,-35.35,1.29],
- gate:[-98.22,-99.56,1.42],snag:[-80.59,-155.37,-1.62],berries:[-79.34,-226.96,1.73],
- stone:[-79.16,-325.64,-1.63],timber:[-37.69,-343.18,2.84],store:[40.61,-304.24,1.47],
- feeder:[44.07,-205.93,-1.85],honey:[10.84,-131.83,1.35],hive:[11.09,-74.24,-1.25],
- birds:[35.25,63.24,1.62],buck:[58.86,102.23,-1.46],birch:[70.35,171.68,-1.5],
- bog:[51.6,243.18,-1.61],wind:[58.42,290.64,-1.58],station:[58.91,331.61,-1.46]
+ bus:[11.23,322.98,2.12],carving:[1.62,283.06,-.62],ski:[-64.39,233.65,-.18],
+ milk:[-121.74,141.31,-1.2],drain:[-126.09,102.04,-1.83],hay:[-110.62,-35.54,1.29],
+ gate:[-99.4,-101.65,1.42],snag:[-79.39,-155.37,-1.62],berries:[-80.47,-226.56,1.73],
+ stone:[-77.81,-325.64,-1.63],timber:[-37.73,-341.98,2.84],store:[39.41,-304.19,1.47],
+ feeder:[45.27,-205.93,-1.85],honey:[9.65,-131.66,1.35],hive:[12.2,-74.69,-1.25],
+ birds:[34.19,65.56,1.62],buck:[60.06,102.23,-1.46],birch:[71.55,171.68,-1.5],
+ bog:[52.88,241.91,-1.61],wind:[59.62,290.64,-1.58],station:[60.26,331.61,-1.46]
 }
 
 function forestDetails(kit,at,coarse,text,trim,falu){

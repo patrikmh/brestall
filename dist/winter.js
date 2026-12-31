@@ -1,6 +1,6 @@
 import {site,halls,station,shelters,masts,trucks,zones,lines} from './site.js'
 import * as T from './three.module.js'
-import {kisa,skogen,atLake} from './bana.js'
+import {folkrace,skogen,atLake} from './bana.js'
 import {cleared,onBend,bank} from './trials.js'
 import {lakeSnow,ploughBank} from './lakesnow.js'
 
@@ -188,7 +188,7 @@ export function makeSnowpack(mask,plan,footing=null){
  }
  }
  if(atLake)lakeSnow({depth,plan,noise,seedNoise,roundDepth,W,H,X0,Z0});else fall()
- if(kisa)for(let j=0,k=0;j<H;j++)for(let i=0;i<W;i++,k++){
+ if(folkrace)for(let j=0,k=0;j<H;j++)for(let i=0;i<W;i++,k++){
   const d=plan.ground[(j>>1)*plan.W+(i>>1)]
   if(d<.3)depth[k]=Math.round(depth[k]*sat((d+1.1)/1.4)**2)
  }

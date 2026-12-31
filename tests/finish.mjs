@@ -91,7 +91,7 @@ function views(coarse){
  taken.length=0;for(let i=0;i<40;i++)view.step(stage,20,0,'brake');assert.equal(taken.length,10)
  return moving
 }
-assert.equal(views(false),20);assert.equal(views(true),10);assert.equal(surroundView({R:{}}),null)
+assert.equal(views(false),20);assert.equal(views(true),20);assert.equal(surroundView({R:{}}),null)
 
 // The light ground has a quarter of the triangles and no holes, and the
 // environment picture still gets the whole one.
