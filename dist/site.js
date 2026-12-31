@@ -10,7 +10,7 @@ import * as ulrika from './forestplan.js?v=72'
 import * as ammern from './ammern.js?v=72'
 export {follow,polygon}
 const other=atLake?ammern:null
-const {min,max,hypot,abs,floor,sin,cos,PI}=Math
+const {min,max,hypot,abs,floor,sin,cos,sqrt,PI}=Math
 export const site=skogen?ulrika.site:other?.site??{x0:-144,z0:-312,w:464,h:560}
 const midX=site.x0+site.w/2,midZ=site.z0+site.h/2
 
@@ -198,8 +198,8 @@ export function obstacles(){
  for(const [x,z,w,h] of Object.values(halls))add('wall',[x,z,w,h])
  for(const [x,z] of poles)add('pole',[x,z,.22,.22])
  if(!skogen)front(add)
- if(!skogen){for(const [x,z] of masts)add('mast',[x,z,.48,.48])
- for(const [x,z] of shelters)add('shelter',[x,z,2.68,1.44])}
+ for(const [x,z] of masts)if(x>-4000)add('mast',[x,z,.48,.48])
+ if(!skogen)for(const [x,z] of shelters)add('shelter',[x,z,2.68,1.44])
  for(const [x,z] of streetLamps)add('post',[x,z,.2,.2])
  if(!skogen)for(const [x,z] of flagpoles)add('post',[x,z,.2,.2])
  for(const [x,z,l,turn] of trucks)add('truck',turn?[x,z,l,1.3]:[x,z,1.3,l])
@@ -280,6 +280,8 @@ export function woods(plan){
   const spot=()=>{const [x,z]=inner[floor(rand()*inner.length)];return [x+.5*rand(),z+.5*rand()]},glade=on(some('glanta')),bog=(x,z)=>!glade(x,z)&&clear_(x,z)
   if(inner.length){plant(40,0,1,0,1,.86,17,25,8.6,4.4,glade,.1,spot);crooked(18,6,11,8,4.2,glade,spot);crooked(18,4,8,7,4,bog,spot);plant(150,0,1,0,1,.95,.7,1.7,2.2,2.4,(x,z)=>glade(x,z)||bog(x,z),0,spot)}
   for(let i=0;i<2600;i++){const x=x0+w*rand(),z=z0+h*rand(),e=plan.inside(x,z);if(e>-3&&e<9&&(e<1.2||open_(x,z)&&clear_(x,z))&&free(x,z,2.6,1.7)&&rand()<.55)out.push([x,z,.6+1.3*rand()**2,2,false])}
+  // Groves where a race track leaves room for them.
+  for(const [x,z,r,n] of ulrika.groves??[]){const at=q=>()=>{const a=2*PI*rand(),l=r*q*sqrt(rand());return [x+l*sin(a),z+l*cos(a)]};plant(n,0,1,0,1,.62,7,15,2.9,3.2,undefined,.22,at(1));plant(Math.ceil(n*.7),0,1,0,1,1,1.4,4.2,1.8,2.4,undefined,0,at(1.25))}
   // Reeds in dense patches round every tarn.
   for(const l of lakes)for(let i=0;i<620;i++){
    const j=floor(rand()*l.length),[a,b]=l[j],[c,d]=l[(j+1)%l.length],t=rand(),o=-2.6+3.6*rand(),k=hypot(c-a,d-b),x=a+(c-a)*t+(d-b)/k*o,z=b+(d-b)*t-(c-a)/k*o

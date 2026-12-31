@@ -9,12 +9,12 @@ import {createBodies,shape,turnOf} from './bodies.js'
 const {abs,cos,hypot,max,min,PI,sin}=Math
 const cell=8,key=(i,j)=>i*4096+j
 // What they are made of decides how they sound and what flies off them.
-export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',bonnet:'metal',trim:'plast',mirror:'plast',lamp:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass',bale:'soft',boat:'wood',tent:'soft',slab:'glass',tyre:'soft',drum:'metal',crate:'wood',block:'soft',board:'wood',log:'wood',round:'soft',twig:'wood',panel:'wood',lid:'shed',troll:'wood',canopy:'metal',yacht:'wood'}
+export const madeOf={stick:'plast',sign:'sign',barrier:'sign',bin:'metal',cage:'vagn',pillar:'pole',roof:'shed',gable:'shed',rack:'metal',cart:'vagn',bumper:'metal',bonnet:'metal',trim:'plast',mirror:'plast',lamp:'plast',table:'wood',bench:'wood',pallet:'wood',sandbox:'plast',bottle:'plast',sack:'soft',glass:'glass',bale:'soft',boat:'wood',tent:'soft',slab:'glass',tyre:'soft',drum:'metal',crate:'wood',block:'soft',board:'wood',log:'wood',round:'soft',twig:'wood',panel:'wood',lid:'shed',troll:'wood',canopy:'metal',yacht:'wood',trailer:'metal'}
 // What breaks off them, how much of it, and how large a part flies up.
 const debris={slab:['ice',14],crate:['wood',9],pallet:['wood',6],panel:['wood',10],lid:['wood',8],log:['wood',5],board:['wood',5],troll:['wood',12],twig:['straw',5],block:['lump',5],round:['straw',9],yacht:['wood',7]}
 // How much of the speed of the car it takes to pull something out of the snow,
 // as the push in newton seconds.
-const roots={sign:620,barrier:90,bin:120,bench:260,table:240,pillar:1500,sandbox:140,shelter:4300,stick:12,bale:700,boat:260,slab:240,tyre:26,drum:70,crate:70,block:90,board:40,log:180,round:520,twig:8,troll:150,hut:900,canopy:60,yacht:210}
+const roots={sign:620,barrier:90,bin:120,bench:260,table:240,pillar:1500,sandbox:140,shelter:4300,stick:12,bale:700,boat:260,slab:240,tyre:26,drum:70,crate:70,block:90,board:40,log:180,round:520,twig:8,troll:150,hut:900,canopy:60,yacht:210,trailer:900}
 
 // Where a thing has its middle and what the car can reach of it.
 export function footing(t){

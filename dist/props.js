@@ -1,6 +1,6 @@
 import * as T from './three.module.js'
 import {paint,paints as P,lettering} from './yardkit.js'
-import {skogen,atLake,atDepot} from './bana.js'
+import {skogen,atLake,atDepot,folkrace} from './bana.js'
 import {makeMedallion} from './badges.js'
 import {cityGross} from './retail.js'
 import {sibylla,meal,freight,trolleySign,pennants} from './delivery.js'
@@ -11,10 +11,10 @@ import {masts,streetLamps,shelters,planters,hedges,flagpoles,trucks,halls,upon} 
 const {sin,cos,PI,max,min,abs,floor}=Math
 export function props({kit,rooms,scene,coarse,at,climate,seconds}){
  let k=8123;const rand=()=>((k=(k*9301+49297)%233280)/233280)
- // On the lake a chequered plate takes the place of the parking sign.
- const parking=atLake?(c,w,h)=>{c.fillStyle='#f4f5f3';c.fillRect(0,0,w,h);c.fillStyle='#14171d';const q=w/6;for(let j=0;j<h/q;j++)for(let i=j%2;i<6;i+=2)c.fillRect(i*q,j*q,q,q)}:(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1a63ad');g.addColorStop(1,'#0d3f85');c.fillStyle='#eef2f2';c.fillRect(0,0,w,h);c.fillStyle=g;c.fillRect(9,9,w-18,h-18);c.font='900 268px Arial';c.fillStyle='#fbfdff';c.textAlign='center';c.fillText('P',w/2+3,h/2+96)}
+ // On the lake and in Kisa a chequered plate takes the place of the parking sign.
+ const parking=atLake||folkrace?(c,w,h)=>{c.fillStyle='#f4f5f3';c.fillRect(0,0,w,h);c.fillStyle='#14171d';const q=w/6;for(let j=0;j<h/q;j++)for(let i=j%2;i<6;i+=2)c.fillRect(i*q,j*q,q,q)}:(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1a63ad');g.addColorStop(1,'#0d3f85');c.fillStyle='#eef2f2';c.fillRect(0,0,w,h);c.fillStyle=g;c.fillRect(9,9,w-18,h-18);c.font='900 268px Arial';c.fillStyle='#fbfdff';c.textAlign='center';c.fillText('P',w/2+3,h/2+96)}
  // ── High masts with four floodlights ──
- if(atDepot)masts.forEach(([x,z],i)=>kit.at(x,0,z).pliant({id:'mast'},m=>{
+ if(atDepot||folkrace)masts.forEach(([x,z],i)=>kit.at(x,0,z).pliant({id:'mast'},m=>{
   const f=m.at(0,0,0).fine()
   m.cyl(0,.24,0,.46,.62,P.concrete,{r2:.4,n:18});m.cyl(0,.585,0,.25,.045,P.zinc,{n:16});m.cyl(0,8.2,0,.135,15.2,P.zinc,{r2:.07,n:12,caps:0})
   for(let b=0;b<8;b++){const a=b*PI/4;f.cyl(.205*sin(a),.63,.205*cos(a),.017,.1,P.zinc,{n:6});f.cyl(.205*sin(a),.62,.205*cos(a),.03,.028,P.zinc,{n:6})}
@@ -26,7 +26,7 @@ export function props({kit,rooms,scene,coarse,at,climate,seconds}){
    m.print(0,3.02,s*.187,.6,.76,256,parking,{ry:s<0?PI:0,glow:.16})
    m.cap(0,3.4,s*.165,.6,.07,.08,{nz:2,nx:8,over:.02});for(const y of [2.75,3.28])f.box(0,y,s*.09,.34,.035,.16,P.zinc)
   }
-  if(!atLake){
+  if(atDepot){
    const code='ABC'[Math.floor(i/3)]+(i%3+1)
    const area=lettering(code,'#ffec80','#102e56',{size:.76,rim:.038})
    for(const a of [-1,1]){

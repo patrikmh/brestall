@@ -164,14 +164,26 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms,mine);vertex(shader)
   shader.fragmentShader=`${coarse?'#define COARSE_LIGHT\n':''}${common}
-  uniform sampler2D plateMap;uniform vec4 plateAt,nameAt,sideAt;uniform vec3 sideTone;uniform vec2 pigment;uniform float awake,sideRow,braking;
+  uniform sampler2D plateMap;uniform vec4 plateAt,nameAt,sideAt;uniform vec3 sideTone;uniform vec2 pigment;uniform float awake,sideRow,braking;uniform vec4 livery;
   ${rime}
+  // A second colour that somebody has rolled on, for those who race: stripes
+  // from nose to tail, a pale lower half, a slanting tail or nose, or chequers.
+  float rolled(vec3 p,float w){
+   float x=abs(p.x),s=livery.w,y=p.y/frame.y;w=max(w,.004);
+   if(s<1.5)return smoothstep(-w,w,x-.10)*(1.-smoothstep(-w,w,x-.33))*(1.-smoothstep(.62,.70,x));
+   if(s<2.5){float d=p.y-(.60+.035*p.z)*frame.y;return max(1.-smoothstep(-w,w,d),smoothstep(-w,w,d-.035)*(1.-smoothstep(-w,w,d-.055)));}
+   if(s<3.5){float d=-p.z-.62*(p.y-.6);return max(smoothstep(-w,w,d-.78),smoothstep(-w,w,d-.60)*(1.-smoothstep(-w,w,d-.70)));}
+   if(s<4.5){float d=p.z-.45*(p.y-.6);return max(smoothstep(-w,w,d-.98),smoothstep(-w,w,d-.80)*(1.-smoothstep(-w,w,d-.90)));}
+   float band=smoothstep(-w,w,p.y-.40*frame.y)*(1.-smoothstep(-w,w,p.y-.40*frame.y-.20));vec2 c=vec2(x>.62?p.z:p.x,p.y-.40*frame.y)/.10,q=abs(fract(c*.5)-.5)-.25;
+   return band*mix(smoothstep(-w*9.,w*9.,-q.x*q.y*16.),.5,smoothstep(.03,.08,w));
+  }
   vec3 flake(vec3 p){p=fract(floor(p)*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
   `+shader.fragmentShader
    .replace('#include <color_fragment>',`
   int kind=int(made.x+.5);vec4 stuff=make_[kind];
   bool lining=!gl_FrontFacing&&(kind<4||kind==19);
-  if(kind>0)diffuseColor.rgb=tone[kind];
+  vec3 coatOf=diffuse;if(livery.w>.5)coatOf=mix(diffuse,livery.rgb,rolled(localPos,max(length(dFdx(localPos)),length(dFdy(localPos)))));
+  diffuseColor.rgb=kind>0?tone[kind]:coatOf;
   if(kind==14){
    vec2 u=vec2((made.y<1.5?localPos.x:-localPos.x)/.52+.5,(localPos.y-(made.y<1.5?plateAt.x:plateAt.y))/.112+.5);
    diffuseColor.rgb=texture2D(plateMap,vec2(clamp(u.x,.004,.996)*.5,plateAt.z+clamp(u.y,.02,.98)*plateAt.w)).rgb;
@@ -182,7 +194,7 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
    bool flank=abs(localNor.x)>.7;
    vec2 u=flank?vec2(localPos.x>0.?sideAt.y-localPos.z:localPos.z-sideAt.x,localPos.y-sideAt.z+sideAt.w*.5)/vec2(sideAt.y-sideAt.x,sideAt.w):vec2((nameAt.x-localPos.x)/nameAt.z+.5,(localPos.y-nameAt.y)/nameAt.w+.5);
    u=clamp(u,.006,.994);ink=smoothstep(.3,.7,texture2D(plateMap,flank?vec2(u.x,sideRow+u.y*plateAt.w*3.):vec2(.5+.5*u.x,plateAt.z+u.y*plateAt.w)).g)*(flank&&sideRow<0.?0.:1.);
-   kind=0;stuff=mix(make_[0],flank?make_[0]:make_[21],ink);diffuseColor.rgb=mix(diffuse,flank?sideTone:tone[21],ink);if(flank)ink=0.;
+   kind=0;stuff=mix(make_[0],flank?make_[0]:make_[21],ink);diffuseColor.rgb=mix(coatOf,flank?sideTone:tone[21],ink);if(flank)ink=0.;
   }
   if(lining){diffuseColor.rgb=localPos.y>frame.y+.12?vec3(.16,.155,.145):vec3(.022,.023,.026);stuff=vec4(.92,0.,0.,0.);}
 `)

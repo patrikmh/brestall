@@ -30,7 +30,7 @@ export const wallLamps=skogen?Object.entries(halls).flatMap(([k,[x,z,w,d]])=>/ba
 // kind 0 is a flood light with its strongest light out to the sides,
 // kind 1 a diffuse panel that shines straight down.
 const sites=[]
-if(!skogen)for(const [x,z] of masts)for(let k=0;k<4;k++)sites.push({at:[x+1.06*sin(k*PI/2),15.5,z+1.06*cos(k*PI/2)],power:.27,kind:0,channel:0,near:.35,far:66,cast:true})
+for(const [x,z] of masts)if(x>-4000)for(let k=0;k<4;k++)sites.push({at:[x+1.06*sin(k*PI/2),15.5,z+1.06*cos(k*PI/2)],power:.27,kind:0,channel:0,near:.35,far:66,cast:true})
 for(const [x,z,u,v] of streetLamps)sites.push({at:[x+u*1.4,7.9,z+v*1.4],power:.8,kind:0,channel:0,near:.3,far:33,cast:true})
 if(!skogen)for(const at of [...stationPanels,...truckPanels])sites.push({at,power:.4,kind:1,channel:2,near:.06,far:24,cast:true})
 if(!skogen)for(const [x,z] of shelters)for(const s of [-1,1])sites.push({at:[x+1.21*s,2.47,z+.28],power:.34,kind:1,channel:1,near:.05,far:14,cast:true})

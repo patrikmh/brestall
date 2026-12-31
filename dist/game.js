@@ -2068,6 +2068,7 @@ function crashed(dt){
  for(const k of flew)impact=max(impact,min(k.mass<60?1.1:3,k.force*heft(k.mass)))
  for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw();p.traced=false;shoved=true}if(p.struck>.8){heat?.hit(p,p.struck);wreck(p)}p.struck=0;if(p.alarm>0)wail(p,dt)}
  crew.forEach((p,i)=>rivalAt.value[i]?.set(p.x,p.z,sin(p.yaw),cos(p.yaw)))
+ passing?.forEach((o,i)=>{const p=i?crew[i-1]:{x,z,vx,vz};o.x=p.x;o.z=p.z;o.speed=hypot(p.vx,p.vz)})
  shards?.update(dt)
  if(sparks){
   // Steel on steel or stone. A blow throws them out from where it landed, and
@@ -2211,6 +2212,9 @@ const crew=folkrace?sleds.filter((p,i)=>guests[i]?.rival):[]
 const heat=crew.length?createHeat({cars:crew,line:lines[0].line,start:zones[0].at,finish:finishLine,plan}):null
 if(heat)startNumbers({cars:crew,canvas,numbers:guests.filter(g=>g.rival).map(g=>g.name.split('|')[1])})
 const thrown=crew.map(()=>0)
+// Whom the audience in the stand looks at: the one who plays, and the others.
+const passing=world?.crowd?[null,...crew].map(()=>({x:9999,z:9999,speed:0})):null
+if(passing)world.racing.list=passing
 // What is heard of the three nearest: how loud, from where, and how they rev.
 function others(){
  return crew.map((p,i)=>{
@@ -2725,7 +2729,7 @@ function drawFrame(dt){
   around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
  }
  frontUnit.aim(cam,body)
- world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
+ world.update(cam);world.crowd?.update(seconds.value,cam.position);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
  land.prepare(cam);verge?.prepare(cam)
  film.resize()
  cold=false

@@ -78,7 +78,8 @@ export const places={
   // The paddock, with what everybody has brought along.
   ['canopy',-124,34,.05,0],['canopy',-107,34,0,1],['canopy',-107,61,.06,2],
   ['drum',-106,29,0,0],['drum',-107,28.4,0,1],['drum',-106.6,30,0,2],['drum',-105.6,66,0,3],['drum',-106.6,66.8,0,0],['tyres',-106,39,0,4],['tyres',-107.1,39.6,0,3],['tyres',-106.4,40.8,0,4],['tyres',-128.6,76,0,4],['tyres',-129.6,77,0,3],
-  ['crates',-129,28,.2,5],['pallets',-129,40,.1,6],['crates',-112,104,.5,4],['pallets',-116,107,.2,5],['crates',-129,62,.1,4],['hut',-133,-6,.4,1]
+  ['crates',-129,28,.2,5],['pallets',-129,40,.1,6],['crates',-112,104,.5,4],['pallets',-116,107,.2,5],['crates',-129,62,.1,4],['hut',-133,-6,.4,1],
+  ['trailer',-128.2,12.6,1.45,0],['trailer',-105.6,54.6,.10,1],['trailer',-107.6,97.6,-.75,2]
  ]
 }
 // Beside the road, where a car that slides wide can reach them. There is one
@@ -135,6 +136,30 @@ export function clutter({kit,coarse,at,plan}){
   canopy(g,i){const cloth=paint([0xb3261e,0x1f4f95,0xe7e3d6,0x2c6a44,0xe08a1c][i%5],.8,0,'cloth'),w=1.5,h=2.05;g.loose({kind:'canopy',mass:19,hold:.7,metal:.7,drag:.75,grip:.4,boxes:[...[-1,1].flatMap(a=>[-1,1].map(b=>[a*w,h/2,b*w,.03,h/2,.03])),[0,h+.2,0,w,.2,w]]},t=>{
    for(const a of [-1,1])for(const b of [-1,1]){t.bar([a*w,0,b*w],[a*w,h,b*w],.022,P.zinc,5);t.bar([a*w,h-.5,b*w],[a*(w-.5),h-.02,b*w],.012,P.zinc,4)}
    for(let k=0;k<4;k++){const q=t.at(0,0,0,k*PI/2);for(const flip of [false,true])q.sheet([[[-w-.05,h,w+.05],[0,h,w+.02],[w+.05,h,w+.05]],[[-.02,h+.72,.02],[0,h+.72,.02],[.02,h+.72,.02]]],cloth,{flat:true,flip});q.box(0,h-.09,w+.05,2*w+.1,.24,.015,cloth,{r:0})}t.cap(0,h+.5,0,1.1,1.1,.20,{nx:5,nz:5,over:.02})})},
+  // What the racing cars came on: a low trailer with two axles, ramps at the
+  // back and a jockey wheel in front. The bar points along positive z.
+  trailer(g,i){
+   const tone=paint([0xb3261e,0x1f4f95,0x2c6a44][i%3],.5)
+   g.loose({kind:'trailer',mass:430,hold:1.6,metal:1,grip:.42,slick:.12,bounce:.08,boxes:[[0,.42,0,1.02,.16,2.1],[0,.46,2.7,.08,.08,.65]]},b=>{
+    const f=b.at(0,0,0).fine()
+    for(const s of [-1,1]){
+     b.box(s*.96,.52,0,.09,.13,4.2,P.zinc,{r:0});b.box(s*.60,.55,0,.46,.035,4.2,P.dull,{r:0});for(let k=-6;k<=6;k++)f.box(s*.60,.575,k*.32,.42,.012,.03,P.steel,{r:0})
+     // Wheels under their guards.
+     for(const z of [-.62,.18]){b.cyl(s*1.12,.29,z,.29,.18,P.rubber,{rz:PI/2,n:coarse?12:20});b.cyl(s*1.215,.29,z,.17,.012,P.steel,{rz:PI/2,n:12})}
+     b.sheet([-1.06,-.94,-.62,-.22,.18,.50,.62].map((z,k)=>[[s*1.01,[.36,.58,.68,.66,.68,.58,.36][k],z],[s*1.25,[.36,.58,.68,.66,.68,.58,.36][k],z]]),tone,{flip:s>0});b.sheet([-1.06,-.94,-.62,-.22,.18,.50,.62].map((z,k)=>[[s*1.01,[.36,.58,.68,.66,.68,.58,.36][k],z],[s*1.25,[.36,.58,.68,.66,.68,.58,.36][k],z]]),tone,{flip:s<0})
+     // A ramp that has been let down, and one that is still up.
+     if(s>0===i%2>0){b.box(s*.60,.31,-2.72,.42,.05,1.34,P.dull,{r:0,rx:-.36});for(let k=0;k<5;k++)f.box(s*.60,.34+.085*(k-2),-2.72+.24*(k-2),.40,.03,.03,P.steel,{r:0,rx:-.36})}else b.box(s*.60,1.12,-2.10,.42,1.2,.05,P.dull,{r:0,rx:.10})
+     f.box(s*.82,.44,-2.13,.24,.11,.04,P.reflex,{r:0});f.box(s*.82,.44,-2.155,.22,.09,.01,paint(0xb3161d,.3,0,'reflex'),{r:0})
+     b.bar([s*.90,.46,2.05],[0,.46,3.2],.05,P.zinc,5)
+    }
+    for(const z of [-2.05,-.7,.7,2.05])b.box(0,.47,z,1.9,.09,.08,P.zinc,{r:0});b.box(0,.62,2.06,1.7,.22,.05,tone,{r:0})
+    b.print(0,.44,-2.12,.52,.12,128,lettering(['MKR 418','TLP 902','DGS 375'][i%3],'#14161a','#f3f1ea',{size:.8}),{ry:PI});b.box(0,.47,3.32,.10,.11,.24,P.iron,{r:0});b.cyl(.13,.42,2.86,.024,.86,P.steel,{n:6});b.cyl(.13,.10,2.86,.10,.06,P.rubber,{rz:PI/2,n:10})
+    // The winch, a strap that hangs loose, and what they bring along.
+    b.cyl(0,.80,1.9,.07,.20,P.iron,{rz:PI/2,n:8});f.tube([[0,.80,1.84],[.12,.59,1.2],[.02,.585,.5],[.3,.585,-.1]],.012,paint(0xe8661a,.8,0,'cloth'),{n:4})
+    if(i%3!==1)for(let k=0;k<3;k++){b.cyl(-.55+.05*k,.68+.19*k,1.25+.04*k,.31,.18,P.rubber,{n:coarse?12:18});b.cyl(-.55+.05*k,.68+.19*k,1.25+.04*k,.17,.185,P.dull,{n:12})}else{b.box(.45,.86,1.2,.62,.52,.5,P.iron,{r:.02});f.cyl(.45,1.16,1.2,.10,.12,P.steel,{n:10})}
+    for(const s of [-1,1])b.cap(s*.60,.57,-.5,.44,2.5,.09,{nx:3,nz:9,over:.02})
+   })
+  },
   // Four walls and a roof, on runners. It all goes in different directions.
   hut(g,i,id){
    const group='hut'+id,m=[paint(0x7c1f18,.85,0,'wood'),paint(0x2f5b46,.85,0,'wood'),paint(0x32567e,.85,0,'wood')][i%3],w=1.05,h=1.9

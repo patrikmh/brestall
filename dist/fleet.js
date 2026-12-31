@@ -125,6 +125,8 @@ function shutSheet(models){
 const alarms=new Set(['estate','hatch','volt','cross'])
 const kilos={saloon:1320,estate:1470,van:1720,hatch:1060,volt:1810,cross:1640,rover:1680}
 // rows: place, model, colour, metallic, what it has been through and number.
+// A colour and which pattern it is painted in, see rolled() in fleetcoat.js.
+function livery(v){if(!v)return new T.Vector4(0,0,0,0);const c=new T.Color(v[0]);return new T.Vector4(c.r,c.g,c.b,v[1])}
 export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at,pack,coarse,canvas,std}){
  const models=await loaded,gpu=!!uniforms
  if(!models)return null
@@ -153,7 +155,7 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
   const levels=built.get(r.model),spots=nearest(kit.lights,r.x,r.z)
   const own={shutMap:{value:shut},plateMap:{value:plateMap},layer:{value:m.layer},wear:{value:new T.Vector4(r.dirt??.6,r.frost??.2,r.snow??.4,(i*.618)%1*7)},
    frame:{value:new T.Vector4(m.axle,m.belt,m.tall,m.screen[0])},turn:{value:new T.Vector2(cos(r.turn),sin(r.turn))},plateAt:{value:new T.Vector4(m.plate?.front?.[0]??9,m.plate?.rear?.[0]??9,1-(i+1)*rowHeight,rowHeight)},
-   nameAt:{value:new T.Vector4(...m.labels??[0,9,1,1])},sideAt:{value:new T.Vector4(...m.side??[0,1,9,1])},sideRow:{value:r.side?1-(used.length+3*painted.indexOf(r.side)+3)*rowHeight:-1},sideTone:{value:new T.Color(r.sideTone??0x1d2a3a)},
+   nameAt:{value:new T.Vector4(...m.labels??[0,9,1,1])},sideAt:{value:new T.Vector4(...m.side??[0,1,9,1])},sideRow:{value:r.side?1-(used.length+3*painted.indexOf(r.side)+3)*rowHeight:-1},sideTone:{value:new T.Color(r.sideTone??0x1d2a3a)},livery:{value:livery(r.livery)},
    ride:{value:new T.Vector4(0,0,0,0)},hub:{value:new T.Vector3(m.track,m.wheel,m.axle)},braking:{value:0},awake:{value:r.awake??0},spray:{value:textures.spray},flecks:{value:textures.flecks},crustMap:{value:textures.crust}}
   const body=bodyFinish({colour:r.colour,metallic:r.metallic??0,uniforms,own,spots,coarse}),glass=glassFinish({uniforms,own,spots,coarse})
   const put=(geometry,material,layer)=>{const o=new T.Mesh(geometry,material);o.userData.noBatch=true;o.matrixAutoUpdate=false;o.layers.set(layer);g.add(o);return o}
