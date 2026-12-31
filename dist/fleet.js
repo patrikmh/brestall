@@ -66,12 +66,12 @@ export function single(g){
 function gather(list){
  let n=0,m=0;for(const {g} of list){n+=g.n;m+=g.faces.length}
  const p=new Float32Array(n*3),q=new Int16Array(n*4),mark=new Uint8Array(n*4),faces=n>65535?new Uint32Array(m):new Uint16Array(m);let at=0,f=0
- for(const {g,mirror=1,move=[0,0,0]} of list){
+ for(const {g,mirror=1,move=[0,0,0],wheel=0} of list){
   for(let i=0;i<g.n;i++){
    const j=at+i
    p[j*3]=mirror*(g.p[i*3]+move[0]);p[j*3+1]=g.p[i*3+1]+move[1];p[j*3+2]=g.p[i*3+2]+move[2]
    q[j*4]=round(mirror*g.q[i*3]*32767);q[j*4+1]=round(g.q[i*3+1]*32767);q[j*4+2]=round(g.q[i*3+2]*32767)
-   mark[j*4]=g.kind[i];mark[j*4+1]=g.view[i];mark[j*4+2]=g.sky[i]
+   mark[j*4]=g.kind[i];mark[j*4+1]=g.view[i];mark[j*4+2]=g.sky[i];mark[j*4+3]=wheel
   }
   for(let i=0;i<g.faces.length;i+=3){
    faces[f++]=g.faces[i]+at;faces[f++]=g.faces[i+(mirror<0?2:1)]+at;faces[f++]=g.faces[i+(mirror<0?1:2)]+at
@@ -94,7 +94,7 @@ function plates(m){
 }
 function level(m,i){
  const l=m.levels[i],solid=single(l.solid),wheel=single(l.wheel),glass=l.glass&&single(l.glass),list=[{g:solid},{g:solid,mirror:-1},{g:single(l.one)},{g:plates(m)}]
- for(const mirror of [1,-1])for(const e of [1,-1])list.push({g:wheel,mirror,move:[m.track,m.wheel,e*m.axle]})
+ for(const mirror of [1,-1])for(const e of [1,-1])list.push({g:wheel,mirror,move:[m.track,m.wheel,e*m.axle],wheel:e>0?1:2})
  return {solid:gather(list),glass:glass&&gather([{g:glass},{g:glass,mirror:-1}])}
 }
 
@@ -154,7 +154,7 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
   const own={shutMap:{value:shut},plateMap:{value:plateMap},layer:{value:m.layer},wear:{value:new T.Vector4(r.dirt??.6,r.frost??.2,r.snow??.4,(i*.618)%1*7)},
    frame:{value:new T.Vector4(m.axle,m.belt,m.tall,m.screen[0])},turn:{value:new T.Vector2(cos(r.turn),sin(r.turn))},plateAt:{value:new T.Vector4(m.plate?.front?.[0]??9,m.plate?.rear?.[0]??9,1-(i+1)*rowHeight,rowHeight)},
    nameAt:{value:new T.Vector4(...m.labels??[0,9,1,1])},sideAt:{value:new T.Vector4(...m.side??[0,1,9,1])},sideRow:{value:r.side?1-(used.length+3*painted.indexOf(r.side)+3)*rowHeight:-1},sideTone:{value:new T.Color(r.sideTone??0x1d2a3a)},
-   awake:{value:r.awake??0},spray:{value:textures.spray},flecks:{value:textures.flecks},crustMap:{value:textures.crust}}
+   ride:{value:new T.Vector4(0,0,0,0)},hub:{value:new T.Vector3(m.track,m.wheel,m.axle)},braking:{value:0},awake:{value:r.awake??0},spray:{value:textures.spray},flecks:{value:textures.flecks},crustMap:{value:textures.crust}}
   const body=bodyFinish({colour:r.colour,metallic:r.metallic??0,uniforms,own,spots,coarse}),glass=glassFinish({uniforms,own,spots,coarse})
   const put=(geometry,material,layer)=>{const o=new T.Mesh(geometry,material);o.userData.noBatch=true;o.matrixAutoUpdate=false;o.layers.set(layer);g.add(o);return o}
   const near=[put(levels[0].solid,body,1),put(levels[0].glass,glass,1)],middle=[put(levels[1].solid,body,1),put(levels[1].glass,glass,1)],far=[put(levels[2].solid,body,1)]
@@ -226,7 +226,9 @@ export async function parkFleet({scene,R,rows,obstacles,uniforms,textures,kit,at
     const [a,b,t]=c.home,s=sin(this.yaw),k=cos(this.yaw),x=this.x-s*mid,z=this.z-k*mid
     c.x=x;c.z=z;c.turn=this.yaw;c.group.position.set(x,0,z);c.group.rotation.y=this.yaw
     // prepareWorld has locked everything that stands still, so ask for the matrix.
-    c.group.updateMatrix();c.group.updateMatrixWorld(true);c.own.turn.value.set(k,s);c.drape(x,z,this.yaw)
+    c.group.updateMatrix();c.group.updateMatrixWorld(true)
+    const l=this.live;if(l){c.own.ride.value.set(l.roll,l.steer,l.lean,l.nod);c.own.braking.value=l.brake}
+    c.own.turn.value.set(k,s);c.drape(x,z,this.yaw)
     turned.makeRotationY(this.yaw-t).setPosition(x,0,z).multiply(back.makeTranslation(-a,0,-b))
     for(const o of c.snow.flat()){o.matrix.copy(turned);o.matrixWorld.copy(turned)}
     box[0]=this.x;box[1]=this.z;box[2]=abs(k)*this.w+abs(s)*this.l;box[3]=abs(s)*this.w+abs(k)*this.l;this.moved=true

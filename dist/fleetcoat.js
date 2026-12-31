@@ -138,9 +138,22 @@ function lampUniforms(spots){
  return {lampSpot:{value:Array.from({length:LAMPS},(_,i)=>new T.Vector4(...spots[i]?.slice(0,4)??[0,9,0,0]))},
   lampWay:{value:Array.from({length:LAMPS},(_,i)=>{const s=spots[i];return new T.Vector4(+(s?.[4]===0),+(s?.[4]===1),+(s?.[4]===2),+!!s?.[5])})}}
 }
+// A car with somebody at the wheel: its wheels turn and steer, and the body
+// leans on them. ride: how far the wheels have rolled, which way they point,
+// and how the body leans to the side and forward. hub: where a wheel sits.
+export const ridingGLSL=`
+uniform vec4 ride;uniform vec3 hub;
+vec2 swing(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
+void riding(inout vec3 p,float wheel,float place,float side){
+ if(wheel>.5){
+  vec3 at=place*vec3(side*hub.x,hub.y,wheel<1.5?hub.z:-hub.z);p-=at;p.yz=swing(p.yz,ride.x);
+  if(wheel<1.5)p.zx=swing(p.zx,ride.y);p+=at;
+ }else{p.y-=place*.34;p.xy=swing(p.xy,ride.z);p.yz=swing(p.yz,ride.w);p.y+=place*.34;}
+}`
 const vertex=shader=>{
- shader.vertexShader=dentShift+'attribute vec4 mark;varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen,scarred;\n'+shader.vertexShader
-  .replace('#include <begin_vertex>','#include <begin_vertex>\nmade=mark.xy;skySeen=mark.z/255.;localPos=position-shift.xyz;scarred=1.-shift.w;localNor=normal;kitAt=(modelMatrix*vec4(position,1.)).xyz;')
+ shader.vertexShader=dentShift+ridingGLSL+'attribute vec4 mark;varying vec2 made;varying vec3 localPos,localNor,kitAt;varying float skySeen,scarred;\n'+shader.vertexShader
+  .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nriding(objectNormal,mark.w,0.,sign(position.x));')
+  .replace('#include <begin_vertex>','#include <begin_vertex>\nriding(transformed,mark.w,1.,sign(position.x));made=mark.xy;skySeen=mark.z/255.;localPos=position-shift.xyz;scarred=1.-shift.w;localNor=normal;kitAt=(modelMatrix*vec4(position,1.)).xyz;')
 }
 
 // uniforms: what the whole yard shares. own: values for this car.
@@ -151,7 +164,7 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms,mine);vertex(shader)
   shader.fragmentShader=`${coarse?'#define COARSE_LIGHT\n':''}${common}
-  uniform sampler2D plateMap;uniform vec4 plateAt,nameAt,sideAt;uniform vec3 sideTone;uniform vec2 pigment;uniform float awake,sideRow;
+  uniform sampler2D plateMap;uniform vec4 plateAt,nameAt,sideAt;uniform vec3 sideTone;uniform vec2 pigment;uniform float awake,sideRow,braking;
   ${rime}
   vec3 flake(vec3 p){p=fract(floor(p)*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
   `+shader.fragmentShader
@@ -279,7 +292,7 @@ export function bodyFinish({colour,metallic,uniforms,own,spots,coarse}){
  else if(kind==17||kind==11||kind==20)outgoingLight+=vec3(.5,.48,.44)*back*.5;
  if(scar>.35&&(kind==8||kind==9||kind==15||kind==17||kind==20||kind==11))outgoingLight=shatter(outgoingLight,q*vec2(38.,34.));
  else if(awake>0.){
-  if(kind==8)outgoingLight+=vec3(1.5,.024,.010)*awake*(.34*ribs+2.2*guide+.10)*(1.-.8*covered);
+  if(kind==8)outgoingLight+=vec3(1.5,.024,.010)*awake*(.34*ribs+2.2*guide+.10+braking*(.9+2.2*ribs))*(1.-.8*covered);
   else if(kind==15)outgoingLight+=vec3(2.6,2.75,3.)*awake;
   else if((kind==20||kind==11)&&localPos.z>frame.x)outgoingLight+=vec3(1.5,1.3,1.)*awake*(kind==20?2.6:.5);
  }

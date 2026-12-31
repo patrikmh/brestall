@@ -1340,6 +1340,8 @@ const guests=skogen?visitors:atLake?lakeFleet:[
  // Used cars in a row outside the dealer's hall.
  ...[['saloon','VIKA|2.0 GLi',0x7d1a1c,'NAO 118'],['hatch','TRANA|1.2',0x1d5a86,'OLF 604'],['estate','FALKA|2.4',0x2f3d33,'RPB 39C'],['rover','SKARV|2.5 D',0x27465c,'ESG 551'],['volt','LYS|60',0xc9ced2,'YKW 90B'],['cross','RIMNER|D',0x3a3f45,'TDH 247']]
   .map(([model,name,colour,number],i)=>({at:[116.6,173.6+5.9*i,pi/2],model,name,colour,metallic:.6,number,dirt:.35,frost:.42+.12*(i%3),snow:1,cover:'buried',askew:.03*sin(i*2.4)}))]
+// Where the others in the race are, for their shadows on the ground.
+const rivalAt={value:Array.from({length:5},()=>new T.Vector4(9999,9999,0,1))}
 const standing=obstacles.length,fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,pack,coarse:isTouch,canvas,std,rows:guests})
 // What hides out there. Those who have been found are remembered.
 const FOUND='brestall-paskagg-1',hunt=createHunt({saved:(()=>{try{return JSON.parse(localStorage.getItem(FOUND))}catch{return null}})(),
@@ -1387,7 +1389,7 @@ if(daylight){
  yard=yardLight({R,scene,coarse:isTouch,uniforms:daylight.uniforms,field:pack.texture,relief:terrain.texture,show:world.show})
  glare.yardMap.value=yard.map.texture;glare.sunMask.value=yard.sunMap.texture
  ground.material=snowfield({coarse:isTouch,climate,light:daylight,yard,textures:surfaces,field:pack.texture,relief:terrain.texture,plan:maps,tracks:wheelMarks,car:uni,
-  centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{carried,axlePoints,seconds,...glare}})
+  centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{carried,axlePoints,seconds,rivalAt,...glare}})
 }
 const verge=daylight&&vergeDetail({scene,plan,footing,uniforms:ground.material.uniforms,coarse:isTouch})
 if(daylight&&track==='skogen')sunbeams({scene,uniforms:{...climate,...daylight.uniforms,seconds},lines,at:above,coarse:isTouch})
@@ -2062,6 +2064,7 @@ function crashed(dt){
  // Light things don't end a slide.
  for(const k of flew)impact=max(impact,min(k.mass<60?1.1:3,k.force*heft(k.mass)))
  for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw();p.traced=false;shoved=true}if(p.struck>.8){heat?.hit(p,p.struck);wreck(p)}p.struck=0;if(p.alarm>0)wail(p,dt)}
+ crew.forEach((p,i)=>rivalAt.value[i]?.set(p.x,p.z,sin(p.yaw),cos(p.yaw)))
  shards?.update(dt)
  if(sparks){
   // Steel on steel or stone. A blow throws them out from where it landed, and

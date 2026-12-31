@@ -44,7 +44,7 @@ export function createHeat({cars,line,start,finish=start,plan,random=Math.random
  }
  function reset(x,z){
   state='idle';time=ready=0;early=false;place=0;order.length=0
-  for(const c of crew){c.p.pilot=null;c.stuck=c.back=c.wrong=0;c.hurt=0;c.out=false;c.lane=c.side;settle(c,c.p.x,c.p.z)}
+  for(const c of crew){c.p.pilot=null;c.p.live={roll:0,steer:0,lean:0,nod:0,brake:0};c.was=c.sway=c.dip=0;c.stuck=c.back=c.wrong=0;c.hurt=0;c.out=false;c.lane=c.side;settle(c,c.p.x,c.p.z)}
   settle(us,x,z);us.last=[x,z];us.near=false;us.lap=us.gates=0;us.off=0;us.warned=-9
  }
  const grid=[start[0],start[1]]
@@ -78,6 +78,13 @@ export function createHeat({cars,line,start,finish=start,plan,random=Math.random
   }
   p.vx=u*sin(p.yaw)+l*cos(p.yaw);p.vz=u*cos(p.yaw)-l*sin(p.yaw)
   p.x+=p.vx*dt;p.z+=p.vz*dt;p.yaw+=p.omega*dt
+  // What shows of it: the wheels roll, steer into the slide and lock up, and the
+  // body leans out of the corner, dips and comes back a little late.
+  const e_=c.p.live,fast=hypot(p.vx,p.vz),push=(u-c.was)/max(dt,.004);c.was=u
+  e_.roll=(e_.roll+u*dt/.31)%(2*PI);e_.steer+=(clamp(atan2(l,abs(u)+1.5)+p.omega*2.4/max(4,abs(u)),-.62,.62)*min(1,fast/2)-e_.steer)*min(1,9*dt)
+  const lean=clamp(u*p.omega*.0062,-.075,.075)+.006*sin(c.s*1.7+c.nerve*90)*min(1,fast/9),nod=clamp(-push*.0045,-.028,.028)+.005*sin(c.s*2.3+c.nerve*40)*min(1,fast/9)
+  c.sway+=((lean-e_.lean)*70-c.sway*9)*dt;e_.lean+=c.sway*dt;c.dip+=((nod-e_.nod)*90-c.dip*11)*dt;e_.nod+=c.dip*dt
+  e_.brake+=((state==='race'?push<-1.4&&u>2:true)-e_.brake)*min(1,14*dt)
   // The bank beside the track.
   const e=plan.inside(p.x,p.z)-1.3
   if(e<0){const dx=plan.inside(p.x+.5,p.z)-plan.inside(p.x-.5,p.z),dz=plan.inside(p.x,p.z+.5)-plan.inside(p.x,p.z-.5),d=hypot(dx,dz);if(d>.001){const nx=dx/d,nz=dz/d,v=p.vx*nx+p.vz*nz;p.x-=nx*e;p.z-=nz*e;if(v<0){p.vx-=nx*v*1.15;p.vz-=nz*v*1.15;p.vx*=.97;p.vz*=.97}}}

@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {pass} from './film.js'
 import {hazeGLSL,skyLightGLSL} from './daylight.js'
-import {skogen,atLake,atDepot} from './bana.js'
+import {skogen,atLake,atDepot,folkrace} from './bana.js'
 import {site,siteGLSL,lampSites,lampSitesGLSL,stops,doorways,station,countryGLSL} from './site.js'
 import {noiseGLSL} from './snowtex.js'
 import {crushedStoneGLSL,gravelGLSL,rockColourGLSL,ploughGLSL,iceDepthGLSL,iceSheetGLSL,iceDetailGLSL,lakePowderGLSL,snowFaceGLSL} from './frost.js'
@@ -222,6 +222,15 @@ varying vec3 v,lean;
 uniform sampler2D depthField,relief,planMap,kindMap,traffic,yardMap,sunMask,mixed,dents,driftMap,grainMap,reflection;
 uniform mat4 mirrorView;uniform vec2 carried;uniform vec3 carFoot,axlePoints,keyDir,keyTint,lampTint,shopTint,coldTint;
 uniform float day,night,storm,cloudCover,skyGain,seconds,fogDensity,lampNear;
+${folkrace?`// The others in the race are always on their way, so the sun is stopped by two
+// boxes for each: the body and the cabin. Its edge is as soft as it is long.
+uniform vec4 rivalAt[5];
+float boxShade(vec3 o,vec3 r,vec3 h){vec3 m=1./r,n=m*o,k=abs(m)*h;float a=max(max(-n.x-k.x,-n.y-k.y),-n.z-k.z),b=min(min(k.x-n.x,k.y-n.y),k.z-n.z);return b>0.?clamp((b-a)*2.6,0.,1.):0.;}
+float othersShade(vec4 at,vec3 w){
+ vec2 q=w.xz-at.xy;if(dot(q,q)>190.)return 1.;
+ vec3 o=vec3(q.x*at.w-q.y*at.z,w.y,q.x*at.z+q.y*at.w),r=vec3(keyDir.x*at.w-keyDir.z*at.z,max(keyDir.y,.02),keyDir.x*at.z+keyDir.z*at.w);r+=vec3(lessThan(abs(r),vec3(.001)))*.001;
+ return 1.-.97*max(boxShade(o-vec3(0.,.60,0.),r,vec3(.84,.30,2.10)),boxShade(o-vec3(0.,1.12,-.18),r,vec3(.68,.26,1.30)));
+}`:''}
 ${siteGLSL}${countryGLSL}${coarse?'':splineGLSL}${hazeGLSL}${skyLightGLSL}${snowGLSL}${trackGLSL}${carLightGLSL}${iceLampGLSL}
 ${atLake?iceDepthGLSL:''}
 const vec2 wind=vec2(.963,.27);
@@ -570,6 +579,7 @@ ${atDepot?` #ifndef COARSE
  // ── Light ──
  vec4 fixed_=texture2D(yardMap,plot);fixed_.rgb*=fixed_.rgb*2.;fixed_=mix(fixed_,vec4(0.,0.,0.,.9),abroad);
  float open=fixed_.a*pit,sunlit=texture2D(sunMask,plot).r;sunlit*=sunlit;sunlit=mix(sunlit,1.,abroad)*sunIn;
+ ${folkrace?'if(keyTint.g>.01&&d<90.)for(int i=0;i<5;i++)sunlit*=othersShade(rivalAt[i],v);':''}
  vec3 sky=skyLight(N)*skyGain;
  vec3 L=sky*open+skyLight(vec3(0.,1.,0.))*skyGain*.13*(1.-fixed_.a);
  // Light goes a few millimetres into snow and comes out blue on the far side.
