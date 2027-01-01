@@ -1,9 +1,9 @@
-import {limit,isles,detours} from './ammern.js'
+import {limit,isles,detours,cell,site} from './ammern.js'
 
 // The lake from above in a corner of the picture, with the shore striped in
 // red and white like on the map it was traced from. The still parts are drawn
 // once, so that every new position only costs one copy and an arrow.
-const view={x:-478,z:-398,w:956,h:812}
+const view=cell>1?{x:site.x0+110,z:site.z0+40,w:site.w-220,h:site.h-80}:{x:-478,z:-398,w:956,h:812}
 export function lakeMap({get}){
  const el=get('lakeMap'),c=el?.getContext?.('2d')
  if(!c||!el.style||!globalThis.document?.createElement)return null

@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 import {handOver} from './release.js'
 import {pass} from './film.js'
 import {skogen,atLake,atDepot} from './bana.js'
-import {site,siteGLSL,halls,masts,streetLamps,station,shelters,doorways,lampSites} from './site.js'
+import {site,cell,siteGLSL,halls,masts,streetLamps,station,shelters,doorways,lampSites} from './site.js'
 import {lanterns} from './ammern.js'
 
 // Light that stands still. Every mast, canopy lamp and patch of open sky is
@@ -15,9 +15,12 @@ const {sin,cos,PI,sqrt,max,min}=Math
 export const CAST=3
 // The snow as a net with two metres between the knots. Only places are needed.
 function flatland(){
- const g=new T.PlaneGeometry(site.w,site.h,site.w/2,site.h/2);g.deleteAttribute('normal');g.deleteAttribute('uv');return handOver(g)
+ const n=cell>1?24:2,g=new T.PlaneGeometry(site.w,site.h,site.w/n,site.h/n);g.deleteAttribute('normal');g.deleteAttribute('uv');return handOver(g)
 }
 const area={w:site.w,h:site.h}
+// On the large lake one picture of the shadows could not hold them all. There it
+// is only made of what lies this far from the car, and made anew on the way.
+const local=cell>1,NEAR=190
 // Lamps under the canopies and on the walls, shared with the models of them.
 export const stationPanels=[-8,-3.45,0,3.45,8].flatMap(k=>[-1,1].map(s=>[station.x+s*3.35,4.33,station.z+k]))
 export const truckPanels=[-5,-1.7,1.7,5].map(k=>[station.truck[0],4.6,station.truck[1]+k])
@@ -27,7 +30,7 @@ export const wallLamps=skogen?Object.entries(halls).flatMap(([k,[x,z,w,d]])=>/ba
 // kind 0 is a flood light with its strongest light out to the sides,
 // kind 1 a diffuse panel that shines straight down.
 const sites=[]
-if(!skogen)for(const [x,z] of masts)for(let k=0;k<4;k++)sites.push({at:[x+1.06*sin(k*PI/2),15.5,z+1.06*cos(k*PI/2)],power:.27,kind:0,channel:0,near:.35,far:66,cast:true})
+for(const [x,z] of masts)if(x>-4000)for(let k=0;k<4;k++)sites.push({at:[x+1.06*sin(k*PI/2),15.5,z+1.06*cos(k*PI/2)],power:.27,kind:0,channel:0,near:.35,far:66,cast:true})
 for(const [x,z,u,v] of streetLamps)sites.push({at:[x+u*1.4,7.9,z+v*1.4],power:.8,kind:0,channel:0,near:.3,far:33,cast:true})
 if(!skogen)for(const at of [...stationPanels,...truckPanels])sites.push({at,power:.4,kind:1,channel:2,near:.06,far:24,cast:true})
 if(!skogen)for(const [x,z] of shelters)for(const s of [-1,1])sites.push({at:[x+1.21*s,2.47,z+.28],power:.34,kind:1,channel:1,near:.05,far:14,cast:true})
@@ -67,7 +70,7 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
  const lit=atLake?lakeSites():sites,tall=atLake?34:18
  const W=skogen?Math.round((coarse?2.2:4.4)*area.w):coarse?1024:2048,H=Math.round(W*area.h/area.w)
  const plain={depthBuffer:false,type:T.HalfFloatType}
- const W2=W*2,H2=H*2,sum=new T.WebGLRenderTarget(W,H,plain)
+ const W2=local?4:W*2,H2=local?4:H*2,sum=new T.WebGLRenderTarget(W,H,plain)
  // The sun gets a finer map of its own. Its sums only exist while it moves.
  let sunSum=null
  const finish={depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:2}
@@ -89,6 +92,8 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
  }
  const work=depthTarget(),noon=depthTarget()
  for(const t of [sum,map,sunMap])wipe(t)
+ // The shadows are looked up where they are needed, so this says sun everywhere.
+ if(local){R.getClearColor(shade);const alpha=R.getClearAlpha();R.setClearColor(0xffffff,1);R.setRenderTarget(sunMap);R.clear();R.setRenderTarget(null);R.setClearColor(shade,alpha)}
  const solid=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
  // The snow itself also throws shadows when the sun is low.
  const land=new T.ShaderMaterial({colorWrite:false,side:T.DoubleSide,uniforms:{depthField:{value:field},relief:{value:relief}},
@@ -232,6 +237,17 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   if(!quiet||sunDone===sunCount){store.uniforms.source.value=sunSum.texture;store.uniforms.scale.value.set(2/sunDone,0,0,-1);pass(R,store,sunMap)}
   if(sunDone===sunCount){sunSum.dispose();sunSum=null}
  }
+ // Only what stands near the car. Those who stand in the way of a low sun may
+ // well be outside, so the view begins far up along the light.
+ const eye={x:0,z:0,at:null}
+ function sunNear(){
+  eye.at=[eye.x,eye.z];face(uniforms.keyDir.value,{x0:eye.x-NEAR,x1:eye.x+NEAR,z0:eye.z-NEAR,z1:eye.z+NEAR});ortho.near-=260;ortho.updateProjectionMatrix();depth(ortho,noon,false)
+  uniforms.yardSunView.value.copy(half).multiply(ortho.projectionMatrix).multiply(ortho.matrixWorldInverse);uniforms.yardSunInfo.value.set(1/depthSize[0],1/depthSize[1],.06,1)
+ }
+ function look(x,z){
+  eye.x=x;eye.z=z
+  if(local&&uniforms.yardSunInfo.value.w&&!sunQueue.length&&eye.at&&Math.hypot(x-eye.at[0],z-eye.at[1])>NEAR*.3)sunQueue.push(sunNear)
+ }
  // Until the tracing has finished the lamps shine through everything.
  function rough(){
   wipe(sum)
@@ -250,10 +266,10 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
  uniforms.yardSun.value=noon.depthTexture
  // calm: the old shadows stay until all of the new ones are ready.
  function relight(calm=false){
-  quiet=calm;sunQueue=uniforms.keyTint.value.length()>.002?Array.from({length:sunCount},(_,i)=>()=>sunTask(i)):[]
+  quiet=calm;sunQueue=uniforms.keyTint.value.length()>.002?local?[sunNear]:Array.from({length:sunCount},(_,i)=>()=>sunTask(i)):[]
   if(!sunQueue.length){
    uniforms.yardSunInfo.value.w=0
-   wipe(sunMap)
+   if(!local)wipe(sunMap)
   }
  }
  // Something has been knocked down or pushed away. The ground around it is
@@ -307,5 +323,5 @@ export function yardLight({R,scene,coarse,uniforms,field,relief,show=()=>{}}){
   return !sunQueue.length&&!lampTasks.length&&!queue.length
  }
  rough()
- return {map,sunMap,step,relight,retrace,restore,get ready(){return lampsDone&&!sunQueue.length}}
+ return {map,sunMap,step,look,relight,retrace,restore,get ready(){return lampsDone&&!sunQueue.length}}
 }

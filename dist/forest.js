@@ -6,7 +6,11 @@ import {CAST} from './yardlight.js'
 import {skogen,atLake} from './bana.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
-import {site,lampSites,country,wooded,upon} from './site.js'
+import {site,cell as grain,lampSites,country,wooded,upon,limit,halls} from './site.js'
+import {villages,plain as openness} from './roxen.js'
+// On the large lake every tree is drawn out to this distance, and beyond it only
+// the long pictures of whole stands along the shore.
+const AFAR=430
 
 // Spruces and pines under snow, birches in hoar frost, bushes in the fields and
 // reeds by the lake. Close by they are built from branches. Further off every
@@ -412,7 +416,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  // Trees beyond the map stand along the ridges, closest together near the bank.
  const all=trees.map(([x,z,h,type,solid,up=0],i)=>({x,z,y:(skogen?at(x,z)-min(.5,at(x,z)*.4):upon(at,x,z,.6))-.05+up,h,kind:type*2+i%2,own:true,solid,lean:null}))
  const cx=site.x0+site.w/2,cz=site.z0+site.h/2
- for(let i=0,n=coarse?620:1500,tries=0;i<n&&tries<n*9;tries++){
+ for(let i=0,n=grain>1?0:coarse?620:1500,tries=0;i<n&&tries<n*9;tries++){
   const a=rand()*2*PI,d=3+190*rand()**1.7,c=cos(a),q=sin(a),k=min((site.w/2)/max(.001,abs(c)),(site.h/2)/max(.001,abs(q))),x=cx+c*(k+d),z=cz+q*(k+d)
   if(rand()>wooded(x,z)+.03||wooded(x,z)<.02)continue
   const u=rand();i++;all.push({x,z,y:country(x,z)-.35,h:9+9*rand(),kind:(u<.5?0:u<.74?6:2)+i%2})
@@ -452,7 +456,7 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   g.setAttribute('instInfo',new T.InstancedBufferAttribute(d,4).setUsage(T.DynamicDrawUsage));m.count=0;m.frustumCulled=false;m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m);return {m,d}
  })
  const M=new T.Matrix4,Q=new T.Quaternion,P=new T.Vector3,S=new T.Vector3,Y=new T.Vector3(0,1,0)
- const ranked=treeOrder(all,skogen?(coarse?190:260):Infinity)
+ const ranked=treeOrder(all,grain>1?(coarse?AFAR+60:AFAR+160):skogen?(coarse?190:260):Infinity)
  let ox=1e9,oz=1e9,stale=false
  // Nearest first: the closest ones are built from branches as far as there is
  // room for them, and the pictures behind are hidden before they are shaded.
@@ -496,7 +500,28 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
   strip.scissorTest=false;strip.viewport.set(0,0,strip.width,strip.height);R.autoClear=auto;R.setClearColor(old,alpha);R.setRenderTarget(null);for(const m of plain)m.dispose()
   strip=develop(strip)
   const p=[],n=[],u=[],f=[],rims=[]
-  for(const [ring,D] of (coarse?[9,30,64,118,200,310]:[7,20,38,62,94,136,190,260,350]).entries()){
+  // A row of stands ends up here: places along a line, with nothing where it is
+  // open. The first rows by the large lake are only there for the far shore.
+  const put=(row,ring,middle)=>row.forEach((here,i)=>{
+   if(!here)return
+   const {x,z}=here,a=p.length/3,v=(ring%2)*.5,e=middle(x,z,i),inner=i===0||i===row.length-1||row[i-1]&&row[i+1]?1:0
+   for(const k of [0,1]){p.push(x,here.y+k*here.h*1.147*(inner?1:.42),z);n.push(e[0],k,e[1]);u.push(here.s/long*(ring%3===1?-1:1)+ring*.37,v+.004+k*.478);rims.push(inner+(here.front?2:0))}
+   if(i&&row[i-1])f.push(a-2,a,a-1,a-1,a,a+1)
+  })
+  if(grain>1){
+   const homes=Object.values(halls).filter(([x])=>x<8000),count=limit.length,every=2
+   for(const [ring,D] of (coarse?[7,20,42,74,118,176]:[6,16,30,50,76,108,148,196]).entries()){
+    const row=[],side=[];let s0=rand()*long
+    for(let i=0;i<=count;i+=every){
+     const [a,b]=limit[(i+count-3)%count],[c,d]=limit[(i+3)%count],[u_,v_]=limit[i%count],l=hypot(c-a,d-b)||1,o=D+5*sin(i*1.7+ring*2),x=u_+(d-b)/l*o,z=v_-(c-a)/l*o,open=openness(x,z)
+     side.push([-(d-b)/l,(c-a)/l]);s0+=hypot(c-a,d-b)/6*every*(1+.12*sin(i))
+     // Closed woods up the fault, and only groves out on the plain.
+     const thick=(1-open)+open*(.62*wooded(x,z)+.25*sin(i*.21+ring*1.3)),clear=villages.some(([q,w,r])=>hypot(q-x,w-z)<r*.92)||homes.some(([q,w,m,k])=>abs(q-x)<m+20&&abs(w-z)<k+20)
+     row.push(thick>.34&&!clear?{x,z,y:upon(at,x,z,.6)+country(x,z)-.8,h:(12.2+3.4*sin(i*.53+ring*1.9)+2*sin(i*1.31+ring))*(.62+.42*min(1,thick)),s:s0,front:D<62}:null)
+    }
+    put(row,ring,(x,z,i)=>side[i])
+   }
+  }else  for(const [ring,D] of (coarse?[9,30,64,118,200,310]:[7,20,38,62,94,136,190,260,350]).entries()){
    // Along the sides of the map and round its corners.
    const W=site.w/2,H=site.h/2,bow=D*PI/2,step=coarse?26:19,count=Math.round(4*(W+H+bow)/step),row=[];let s0=rand()*long
    for(let i=0;i<=count;i++){
@@ -509,19 +534,16 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
     row.push(here)
    }
    // Where a stand ends the trees are young, and thin out into the open.
-   row.forEach((here,i)=>{
-    if(!here)return
-    const {x,z}=here,l=hypot(x-cx,z-cz),a=p.length/3,v=(ring%2)*.5,e=[-(x-cx)/l,-(z-cz)/l],inner=i===0||i===row.length-1||row[i-1]&&row[i+1]?1:0
-    for(const k of [0,1]){p.push(x,here.y+k*here.h*1.18*(inner?1:.42),z);n.push(e[0],k,e[1]);u.push(here.s/long*(ring%3===1?-1:1)+ring*.37,v+.004+k*.492);rims.push(inner)}
-    if(i&&row[i-1])f.push(a-2,a,a-1,a-1,a,a+1)
-   })
+   put(row,ring,(x,z)=>{const l=hypot(x-cx,z-cz);return [-(x-cx)/l,-(z-cz)/l]})
   }
   const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('inner',new T.Float32BufferAttribute(rims,1));g.setIndex(f)
   const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...shared,strip:{value:strip.texture}},side:T.DoubleSide,alphaToCoverage:true,
-   vertexShader:'attribute float inner;varying float deep;varying vec3 w,face;varying vec2 uv_;void main(){deep=inner;w=position;face=normal;uv_=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-   fragmentShader:`varying float deep;varying vec3 w,face;varying vec2 uv_;uniform sampler2D strip;${lit}${edge}
+   vertexShader:'attribute float inner;varying float deep,seen;varying vec3 w,face;varying vec2 uv_;void main(){deep=mod(inner,2.);seen=inner>1.5?smoothstep('+(AFAR-70)+'.,'+AFAR+'.,distance(position.xz,cameraPosition.xz)):1.;w=position;face=normal;uv_=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+   fragmentShader:`varying float deep,seen;varying vec3 w,face;varying vec2 uv_;uniform sampler2D strip;${lit}${edge}
    void main(){
-    vec4 t=texture2D(strip,uv_);t.rgb/=max(t.a,.12);t.a=cover(t.a*smoothstep(.0,.55,deep+.25*sin(uv_.x*151.)*sin(uv_.x*67.)),.35);if(t.a<.08)discard;
+    // No tree reaches the top of the picture. In the small copies the foot of
+    // the other row shows there, as specks in the sky.
+    vec4 t=texture2D(strip,uv_);t.a*=1.-smoothstep(.885,.915,mod(uv_.y,.5)/.478);t.rgb/=max(t.a,.12);t.a=cover(t.a*seen*smoothstep(.0,.55,deep+.25*sin(uv_.x*151.)*sin(uv_.x*67.)),.35);if(t.a<.08)discard;
     float up=clamp(face.y,0.,1.),lump=sin(uv_.x*47.)*.5+sin(uv_.x*113.+2.)*.4;
     vec3 v=normalize(vec3(face.x,0.,face.z)),n=normalize(v*.6+vec3(v.z,0.,-v.x)*lump*.55+vec3(0.,.25+.45*up,0.));
     gl_FragColor=vec4(misted(shine(t.rgb*t.rgb,n,w,.26+.6*up,0.,.55),w),t.a);
@@ -533,9 +555,14 @@ export function forest({R,scene,uniforms,trees,at,coarse}){
  const groups=[[new T.ConeGeometry(.19,.86,7).translate(0,.55,0),t=>t.kind<2],[new T.CylinderGeometry(.006,.014,.62,5).translate(0,.3,0),birchy],[new T.IcosahedronGeometry(.17,0).scale(1,1.5,1).translate(0,.7,0),t=>birchy(t)&&t.h>8],
   [new T.CylinderGeometry(.009,.016,.62,5).translate(0,.3,0),piny],[new T.IcosahedronGeometry(.17,0).scale(1,1.3,1).translate(0,.77,0),piny],[new T.CylinderGeometry(.014,.034,.9,5).translate(0,.42,0),t=>t.kind>9]]
  for(const [g,test] of groups){
-  const mine=all.filter(t=>test(t)&&inMap(t)),m=new T.InstancedMesh(g,solid,mine.length)
-  mine.forEach((t,i)=>m.setMatrixAt(i,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.set(t.h*t.spread,t.h,t.h*t.spread))))
-  m.layers.set(CAST);m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m)
+  // On the large lake they are kept in squares, so that only those near the car
+  // have to be drawn when its shadows are.
+  const tiles=new Map;for(const t of all)if(test(t)&&inMap(t)){const key=grain>1?Math.floor(t.x/256)*64+Math.floor(t.z/256):0;tiles.has(key)?tiles.get(key).push(t):tiles.set(key,[t])}
+  for(const mine of tiles.values()){
+   const m=new T.InstancedMesh(g,solid,mine.length)
+   mine.forEach((t,i)=>m.setMatrixAt(i,M.compose(P.set(t.x,t.y,t.z),Q.setFromAxisAngle(Y,t.turn),S.set(t.h*t.spread,t.h,t.h*t.spread))))
+   m.layers.set(CAST);m.userData.noBatch=true;m.matrixAutoUpdate=false;scene.add(m)
+  }
  }
  // A tree of its own that can be put anywhere, standing or tied up in a net.
  // place tells it where in the light of the lamps it is.

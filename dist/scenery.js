@@ -13,10 +13,12 @@ import {CAST} from './yardlight.js'
 import {hazeGLSL,skyLightGLSL,keyGLSL} from './daylight.js'
 import {carLightGLSL} from './snowfield.js'
 import {parts} from './parts.js'
-import {skogen,atLake,atDepot} from './bana.js'
+import {skogen,atLake,atDepot,vidd,folkrace} from './bana.js'
 import {clutter} from './clutter.js'
 import {halls,site,poles} from './site.js'
 import {lakeside} from './lakeside.js'
+import {roxenside} from './roxenside.js'
+import {audience} from './arena.js'
 
 // Puts the whole place together and keeps the moving bits moving.
 const {PI,hypot,max}=Math
@@ -28,8 +30,10 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  if(!atLake)surroundings({kit,rooms,coarse,at,plan})
  outskirts({kit,coarse,at,plan})
  const shore=atLake?lakeside({kit,rooms,coarse,at,plan}):null,course=shore?.course??courses({kit,at})
+ if(vidd)roxenside({kit,coarse,at})
  if(poles.length)power(kit,coarse)
  clutter({kit,coarse,at,plan})
+ const racing={list:[]},crowd=folkrace?audience({kit,racers:()=>racing.list}):null
  kit.scars=scarArt(kit)
  kit.flush();rooms.flush()
  // A few Christmas trees are left in front of the shop.
@@ -109,5 +113,5 @@ export function buildWorld({R,scene,coarse,climate,uniforms,textures,plan,at,tre
  }
  // While shadows are traced nothing may be hidden.
  function show(on){kit.show(on);if(on)for(const s of swap){for(const m of s.near)m.visible=true;s.rough.visible=false}}
- return {kit,update,show,middle,course,woods,cart,far,cloth,rooms,breathe:shore?.breathe}
+ return {crowd,racing,kit,update,show,middle,course,woods,cart,far,cloth,rooms,breathe:shore?.breathe}
 }

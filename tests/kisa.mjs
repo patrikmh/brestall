@@ -45,4 +45,29 @@ const setup=()=>{const cars=rows.map(v=>({x:v.at[0],z:v.at[1],yaw:v.at[2],w:.87,
   if(cheat)assert(!events.includes('lap')&&!events.includes('end'),'a way across the field counts');else assert(events.includes('end')&&events.filter(e=>e==='lap').length===2,events.join())
  }
 }
-console.log('PASS five others race three laps in Kisa, '+Math.round(long)+' m round, and nobody can cut across')
+{
+ // Whoever drives off at once gets the others along, without a false start.
+ const {cars,heat}=setup(),me={x:sx,z:sz,yaw,vx:0,vz:0,speed:0},events=[];heat.step(1/60,me);me.speed=6
+ for(let i=0;i<90;i++){me.z-=.1;events.push(...heat.step(1/60,me).map(e=>e.kind));for(const p of cars)p.pilot?.(p,1/60)}
+ assert.deepEqual(events,['go']);assert.equal(heat.state,'race');assert(cars.every(p=>hypot(p.vx,p.vz)>1),'the others stay on the grid')
+}
+{
+ // The picture of a car goes where the car goes, although prepareWorld has
+ // locked everything that stood still when the game began.
+ const T=await import('../dist/three.module.js'),{prepareWorld}=await import('../dist/visibility.js'),scene=new T.Scene,group=new T.Group,panel=new T.Mesh;panel.matrixAutoUpdate=false;group.add(panel);scene.add(group)
+ prepareWorld(scene,[],new T.Object3D,new T.Object3D,false);const {readFileSync}=await import('node:fs'),text=readFileSync(new URL('../dist/fleet.js',import.meta.url),'utf8')
+ assert.match(text,/c\.group\.updateMatrix\(\);c\.group\.updateMatrixWorld\(true\)/);group.position.set(5,0,2);group.updateMatrix();group.updateMatrixWorld(true);assert.equal(panel.matrixWorld.elements[12],5)
+}
+// The masts, the trees and the trailers stand clear of the way round, and the
+// audience has a seat each.
+{
+ const {masts,groves}=await import('../dist/kisa.js'),{seats,stand}=await import('../dist/arena.js'),site=await import('../dist/site.js'),ground=site.survey()
+ assert.equal(masts.length,9)
+ for(const [x,z] of masts){assert(ground.paved(x,z)>4,`a mast stands ${ground.paved(x,z).toFixed(1)} m from the track at ${x}, ${z}`);assert(site.obstacles().some(o=>o[4]==='mast'&&o[0]===x&&o[1]===z),'a mast that can be driven through')}
+ for(const [x,z] of [[-90,88],[-90,-20],[-52,-54],[-49,6],[21,-16],[103,-25],[57,77],[39,120],[-63,118]])assert(masts.some(m=>Math.hypot(m[0]-x,m[1]-z)<62),`no light at ${x}, ${z}`)
+ const trees=site.woods(ground);for(const t of trees)assert(ground.paved(t[0],t[1])>1.4,'a tree on the track')
+ for(const [x,z,r,n] of groves)assert(trees.filter(t=>t[2]>6&&Math.hypot(t[0]-x,t[1]-z)<r+1).length>=n*.6,`a thin grove at ${x}, ${z}`)
+ assert(seats.length>36&&seats.length<70);assert.equal(new Set(seats.map(s=>s[0]+' '+s[1])).size,seats.length)
+ for(const [row,i,look] of seats)assert(row>=0&&row<stand.rows&&Math.abs(i*stand.seat)<stand.half&&look>=0&&look<5)
+}
+console.log('PASS five others race three laps in Kisa, '+Math.round(long)+' m round, can be seen doing it, and nobody can cut across')

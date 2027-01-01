@@ -1,8 +1,9 @@
-import {site,halls,station,shelters,masts,trucks,zones,lines} from './site.js'
+import {site,field,halls,station,shelters,masts,trucks,zones,lines} from './site.js'
 import * as T from './three.module.js'
 import {folkrace,skogen,atLake} from './bana.js'
 import {cleared,onBend,bank} from './trials.js'
 import {lakeSnow,ploughBank} from './lakesnow.js'
+import {wideSnow} from './widesnow.js'
 
 const {min,max,sin,cos,sqrt,abs,hypot,floor,exp}=Math
 const sat=x=>max(0,min(1,x)),lerp=(x,y,t)=>x+(y-x)*t
@@ -10,15 +11,16 @@ const W=site.w*4,H=site.h*4,X0=site.x0,Z0=site.z0,cm=.0028
 // The same 25 cm lattice is used by suspension, tyres, powder and terrain.
 // One byte per cell keeps dirty texture uploads small on phones.
 export function makeSnowpack(mask,plan,footing=null){
- const depth=new Uint8Array(W*H),unpacked=new Uint8Array(W*H)
- const texture=new T.DataTexture(depth,W,H,T.RedFormat)
- texture.magFilter=texture.minFilter=T.LinearFilter
- texture.unpackAlignment=1
  const seedNoise=(u,v)=>mask[(u&511)+((v&511)<<9)]
  function noise(x,z,frequency){
   let a=x*frequency,b=z*frequency,i=floor(a),j=floor(b)
   return lerp(lerp(seedNoise(i,j),seedNoise(i+1,j),a-i),lerp(seedNoise(i,j+1),seedNoise(i+1,j+1),a-i),b-j)/255
  }
+ if(field.round)return wideSnow(noise,seedNoise,plan)
+ const depth=new Uint8Array(W*H),unpacked=new Uint8Array(W*H)
+ const texture=new T.DataTexture(depth,W,H,T.RedFormat)
+ texture.magFilter=texture.minFilter=T.LinearFilter
+ texture.unpackAlignment=1
  let seed=90348,random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
  const roundDepth=h=>Math.round(h/cm)
  // How the snow has fallen, drifted and been ploughed at the depot. The lake has

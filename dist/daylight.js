@@ -94,14 +94,14 @@ vec3 heaven(vec3 n,float discs){
  c+=halo*above*mix(vec3(.53,.225,.058),vec3(.24,.194,.113),day)*(1.-night);
  // City glow catches the underside of low stratus. Stars fade with cloud and light.
  float scatter=exp(-abs(h-.087)*8.7)*above;
- float amber=pow(max(0.,dot(n,normalize(vec3(-.212,.09,-.958)))),5.);
+ float amber=pow(max(0.,dot(n,normalize(vec3(${vidd?'-.30,.09,.95':'-.212,.09,-.958'})))),5.);
  c+=vec3(.184,.072,.022)*(1.-day)*scatter*(.247+amber)*(.46+skyCol.r*.72);
  c+=vec3(.104,.052,.023)*above*halo*(1.-night)*smoothstep(.18,.68,skyCol.r);
  c+=above*day*(skyCol-.51)*.101;
  // The last daylight is a narrow warm horizon under the snow clouds.
  float duskSky=above*(1.-night)*(1.-day)*(1.-storm*.83);
  float gap=exp(-abs(h-.081)*10.4);
- float warm=pow(max(0.,dot(n,normalize(vec3(-.72,.091,-.74)))),3.);
+ float warm=pow(max(0.,dot(n,normalize(vec3(-.72,.091,${vidd?'.74':'-.74'})))),3.);
  c+=duskSky*gap*vec3(.284,.098,.029)*(.21+.79*warm);
  c+=vec3(.093,.037,.008)*night*cloudCover*scatter*(.54+.46*amber);
  c*=1.-duskSky*vec3(.136,.071,.003)*smoothstep(.028,.39,h);
@@ -115,7 +115,18 @@ vec3 heaven(vec3 n,float discs){
   // The sun turns red and dim on its way down through the haze.
   float height=smoothstep(.03,.26,raySun.y);
   light+=(1.-hidden)*(1.-night)*clear*(1.-storm)*mix(vec3(1.,.36,.12),vec3(1.),height)*(vec3(26.,17.5,10.2)*(.16+.84*height)*smoothstep(.99985,.99994,disc)+vec3(1.02,.74,.45)*pow(disc,900.)+vec3(.23,.15,.077)*pow(disc,90.));
-  float moon=max(0.,dot(n,normalize(vec3(-.32,.37,-.69))));
+${vidd?`  // Ice crystals in the cold air over the lake bend the sun by twenty-two
+  // degrees: a ring with a red inner edge, a bright false sun on each side of
+  // the real one, and a pillar above it when it stands low.
+  float frosty=(1.-hidden)*(1.-night)*clear*clear*(1.-storm)*smoothstep(.02,.10,raySun.y)*above;
+  if(frosty>.01&&disc>.80){
+   float off=degrees(acos(min(1.,disc)))-21.7,rise=(n.y-raySun.y)/.0175,out_=max(0.,off);
+   vec3 band=vec3(smoothstep(-.9,.0,off),smoothstep(-.45,.45,off),smoothstep(-.1,.95,off))*vec3(exp(-out_*.62),exp(-out_*.50),exp(-out_*.42));
+   float dogs=exp(-rise*rise*.55),side=atan(n.x*raySun.z-n.z*raySun.x,n.x*raySun.x+n.z*raySun.z);
+   light+=frosty*(band*(.085+.95*dogs)*vec3(1.05,.93,.82)+vec3(.030,.028,.026)*exp(-rise*rise*2.2)*smoothstep(4.,14.,off+21.7));
+   light+=frosty*(1.-height)*vec3(.55,.30,.13)*exp(-pow(degrees(side)/.55,2.))*exp(-max(0.,n.y-raySun.y)*9.)*step(raySun.y,n.y);
+  }
+`:''}  float moon=max(0.,dot(n,normalize(vec3(-.32,.37,${vidd?'.69':'-.69'}))));
   light+=night*clear*(vec3(2.1,2.5,2.9)*smoothstep(.99989,.99995,moon)+vec3(.021,.027,.037)*pow(moon,87.)+vec3(.05,.062,.08)*pow(moon,1500.));
   vec2 stars=vec2((.123+atan(n.x,-n.z)/6.283185)*567.,asin(clamp(n.y,-.999,.999))/3.141593*281.);
   vec2 seed=fract(floor(stars)*vec2(.3287,.27655));
@@ -144,10 +155,9 @@ vec3 skyLight(vec3 n){
  return max(vec3(0.),skySH[0]+skySH[1]*n.y+skySH[2]*n.z+skySH[3]*n.x+skySH[4]*n.x*n.y+skySH[5]*n.y*n.z
   +skySH[6]*(3.*n.z*n.z-1.)+skySH[7]*n.x*n.z+skySH[8]*(n.x*n.x-n.y*n.y));
 }`
-export const keyGLSL=`
-uniform highp sampler2DShadow yardSun;uniform highp mat4 yardSunView;uniform vec4 yardSunInfo;
-uniform vec3 keyDir,keyTint;
 // Shadow of the sun or the moon from buildings, masts and carts.
+export const shadeGLSL=`
+uniform highp sampler2DShadow yardSun;uniform highp mat4 yardSunView;uniform vec4 yardSunInfo;
 float yardShade(vec3 w,vec3 n){
  if(yardSunInfo.w<.5)return 1.;
  vec4 h=yardSunView*vec4(w+n*yardSunInfo.z,1.);
@@ -161,6 +171,7 @@ float yardShade(vec3 w,vec3 n){
   +texture(yardSun,s+vec3(-.7,.7,0.)*vec3(t,1.))+texture(yardSun,s+vec3(.7,.7,0.)*vec3(t,1.)));
  #endif
 }`
+export const keyGLSL=`uniform vec3 keyDir,keyTint;`+shadeGLSL
 
 // Every fogged material gets the coloured haze. The arrays are shared by
 // reference, so one update reaches all of them.
@@ -196,13 +207,15 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   void main(){gl_FragColor=vec4(heaven(normalize(v),1.),1.);}`}))
  scene.add(sky)
  // Six small faces for the light and one strip around the horizon for haze.
+ // Across Roxen one sees so far that the shore has to fade into the very foot
+ // of the sky, or it would shine against it at sunset.
  const N=16,atlas=new T.WebGLRenderTarget(N*6,N+2,{depthBuffer:false,magFilter:T.NearestFilter,minFilter:T.NearestFilter})
  const measure=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:look,
   vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`${heavens}
   void main(){
    vec2 p=gl_FragCoord.xy;vec3 d;
-   if(p.y>${N}.){float a=p.x/${N*6}.*6.283185;d=vec3(cos(a),p.y>${N+1}.?.11:.05,sin(a));}
+   if(p.y>${N}.){float a=p.x/${N*6}.*6.283185;d=vec3(cos(a),p.y>${N+1}.?${vidd?'.030:.012':'.11:.05'},sin(a));}
    else{
     float face=floor(p.x/${N}.);vec2 q=fract(p/${N}.)*2.-1.;
     d=face<1.?vec3(1.,q.y,-q.x):face<2.?vec3(-1.,q.y,q.x):face<3.?vec3(q.x,1.,-q.y):face<4.?vec3(q.x,-1.,q.y):face<5.?vec3(q.x,q.y,1.):vec3(-q.x,q.y,-1.);
@@ -262,7 +275,7 @@ export function createDaylight({R,scene,climate,clouds,coarse}){
   const sun=smooth(-.012,.13,height)*(hour>7&&hour<17?1:0),low=smooth(.03,.3,height)
   if(night>.5){
    const moon=.115*clear*smooth(.5,1,night)
-   uniforms.keyDir.value.set(-.32,.37,-.69).normalize()
+   uniforms.keyDir.value.set(-.32,.37,vidd?.69:-.69).normalize()
    uniforms.keyTint.value.set(.52,.7,1).multiplyScalar(moon)
    key.level=moon
   }else{

@@ -1,5 +1,5 @@
 import {folkrace,skogen,atLake} from './bana.js'
-import {site,lake,lines,polygon,yards} from './site.js'
+import {site,cell,lake,lines,polygon,yards} from './site.js'
 import {lakeFooting} from './lakesnow.js'
 
 // What lies under the car from place to place. The snow itself is patchy in
@@ -66,7 +66,7 @@ const round=lap.slice(1).map(([x,z],i)=>[...lap[i],x,z,4,.7])
 const span=l=>[min(...l.map(p=>p[0])),min(...l.map(p=>p[1])),max(...l.map(p=>p[0])),max(...l.map(p=>p[1]))]
 // On Ämmern it is worked out from the plan, with one cell to the metre.
 export function createFooting(random,plan=null){
- const n=atLake?1:2,W=site.w*n,H=site.h*n;let map=new Float32Array(W*H)
+ const n=1/cell,W=site.w*n,H=site.h*n;let map=new Float32Array(W*H)
  // Every edge wanders, in tongues of a couple of metres.
  const N=64,dice=Float32Array.from({length:N*N},random)
  const wave=(x,z)=>{const i=floor(x),j=floor(z),f=ease(x-i),g=ease(z-j),at=(a,b)=>dice[(a&63)+(b&63)*N];return mix(mix(at(i,j),at(i+1,j),f),mix(at(i,j+1),at(i+1,j+1),f),g)-.5}

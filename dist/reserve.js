@@ -236,7 +236,7 @@ export function reserveScenery({scene,group,mesh,box,cyl,label,canvas,std,flat,T
   for(const [x,z,u,v,w] of stops){const g=group(scene,x-u,0,z-v);g.rotation.y=Math.atan2(u,v);box(g,0,1,0,w,.3,.06,0xc32a20)}
  }
  // ── Car park ──
- if(!skogen)for(const [x,z] of masts){
+ for(const [x,z] of masts)if(x>-4000){
   cyl(scene,x,8,z,.11,15.4,steel,6);cyl(scene,x,.4,z,.42,.8,0x9a9287,8)
   for(let i=0;i<4;i++){const a=group(scene,x,15.9,z);a.rotation.y=i*PI/2;box(a,0,0,1,.8,.2,.6,dark);box(a,0,-.13,1,.76,.06,.56,white)}
  }

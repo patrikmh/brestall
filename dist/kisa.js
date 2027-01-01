@@ -28,6 +28,9 @@ export const glades=[
  {name:'Motorstadion',kind:'falt',line:[[-139,-68],[121,-68],[126,134],[-137,139]]},
  {kind:'glanta',line:[[-65,162],[52,162],[40,200],[-60,213]]}
 ]
+// Small groves on the infield and outside the corners, as place, size and how
+// many trees.
+export const groves=[[-28,52,14,13],[22,90,9,8],[83,60,9,8],[17,2,7,5],[-20,3,6,4],[-120,-56,13,11],[-8,-64,11,10],[94,-60,13,12],[112,108,15,16],[-92,132,9,7],[120,64,8,6],[38,-62,9,8]]
 export const lakes=[],mouths=[],portals=[],signs=[],walls=[]
 export const yards=[[[-131,12],[-110,12],[-106,25],[-106,72],[-103,90],[-102,111],[-134,111],[-134,78],[-131,60]]]
 // Red and white blocks along the straight: x, from z and to z.
@@ -37,12 +40,12 @@ export const gantry=[-90,56,9],finish=[-90,56],posts=[-1,1].map(s=>[gantry[0]+s*
 // The club house with the coffee, the secretariat and the workshop.
 export const halls={cottage:[-122,98.6,7,4,3.2],school:[-107,117,5.2,3.6,3.1],barn:[-125,118,8.4,4.6,4.6]}
 export const coats={cottage:'falu',school:'gul',barn:'falu'}
-export const doorways=[nowhere,nowhere-60],masts=[[nowhere,nowhere]],shelters=[[nowhere,nowhere]],flagpoles=[[nowhere,nowhere]],hedges=[[nowhere,nowhere,nowhere+9]]
+export const doorways=[nowhere,nowhere-60],masts=[[-70,12],[-70,84],[-62,-24],[-10,-14],[30,20],[88,-8],[40,58],[62,91],[-22,90]],shelters=[[nowhere,nowhere]],flagpoles=[[nowhere,nowhere]],hedges=[[nowhere,nowhere,nowhere+9]]
 export const station={x:nowhere,z:nowhere,truck:[nowhere-20,nowhere],totem:[nowhere-40,nowhere]}
 export const trucks=[],planters=[],poles=[],guards=[],bollards=[],shopRails=[]
-// Lights along the straight and round the track. The arm reaches in over it.
-export const streetLamps=[[-101,21,1,0],[-101,52,1,0],[-101,81,1,0],[-79,21,-1,0],
- [-94,-43,.86,.51],[-20,-16,-.9,-.44],[-49,41,.45,-.9],[19,-26,.2,.98],[73,-47,.18,.98],[118,2,-.99,-.16],[5,46,.96,.28],[91,90,-.97,.25],[37,130,.16,-.99],[-43,121,-.42,-.91],[-62,-64,.12,.99]]
+// Lamps in the paddock and where the road comes in. The track is lit from the
+// masts on the infield.
+export const streetLamps=[[-101,18,-1,0],[-101,54,-1,0],[-101,82,-1,0],[-136,92,.3,-.95]]
 export const heaps=[[-127,4,4,3,1.8],[-61,65,4,3,1.6],[102,65,5,4,2.1],[35,-43,5,3,1.8],[-115,130,4,3,1.7]]
 export const fences=[[-135,8,-135,74],[-66,134,70,134],[118,-41,118,48]]
 export const bales=[[-74,-37],[-72,-35],[-38,-30],[-39,-28],[90,-14],[91,-12],[65,96],[63,97],[32,26],[34,27],[-20,19],[-21,17]].map(([x,z])=>[x,z,0,0])
@@ -65,6 +68,6 @@ export const visitors=[
  {at:[-124,70,-1.57],model:'rover',name:'SKARV|3.0 D',colour:0x9c8f74,number:'CRT 628',dirt:.9,frost:.5,snow:.2,cover:'thawed',askew:-.02},
  {at:[...wreck],model:'saloon',name:'VIKA|1.6 GL',colour:0xa8641e,number:'OJD 013',dirt:1,frost:.5,snow:1,cover:'buried'},
  // The five others in the heat, two abreast on the grid. See rivals.js.
- ...[['saloon','VIKA|16',0xc62a1e,'KNA 016',.0],['hatch','TRANA|7',0xf0b41c,'KNA 007',.1],['estate','FALKA|45',0x1c56a8,'KNA 045',.0],['saloon','VIKA|33',0x2b8a4a,'KNA 033',.1],['hatch','TRANA|71',0xe8e6de,'KNA 071',.0]]
-  .map(([model,name,colour,number,frost],i)=>({at:[start[0]+[-3.1,3.1,-3.1,3.1,-3.1][i],start[1]+[-6,1,1,8,8][i],PI],model,name,colour,number,dirt:.9,frost,snow:0,awake:1,rival:i+1}))
+ ...[['saloon','VIKA|16',0xc62a1e,'KNA 016',.0,[0xe9e6da,1]],['hatch','TRANA|7',0xf0b41c,'KNA 007',.1,[0x15181d,3]],['estate','FALKA|45',0x1c56a8,'KNA 045',.0,[0xe9e6da,2]],['saloon','VIKA|33',0x2b8a4a,'KNA 033',.1,[0xf0c22c,4]],['hatch','TRANA|71',0xe8e6de,'KNA 071',.0,[0xb32018,5]]]
+  .map(([model,name,colour,number,frost,livery],i)=>({at:[start[0]+[-3.1,3.1,-3.1,3.1,-3.1][i],start[1]+[-6,1,1,8,8][i],PI],model,name,colour,number,livery,dirt:.75,frost,snow:0,awake:1,rival:i+1}))
 ]

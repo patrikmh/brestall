@@ -42,10 +42,11 @@ import {tailAssembly} from './tail.js'
 import {createAir} from './air.js'
 import {createAbove,makeGrains,landing} from './grains.js'
 import {makeSnowfall} from './snowfall.js'
+import {iceDust} from './icedust.js'
 import {createCockpit} from './cockpit.js'
 import {testDrive} from './testdrive.js'
 import {createEyes} from './eyes.js'
-import {track,tracks,skogen,atLake,atDepot,folkrace,moved,go as travel} from './bana.js'
+import {track,tracks,skogen,atLake,atDepot,folkrace,vidd,moved,go as travel} from './bana.js'
 import {createHeat} from './rivals.js'
 import {sunbeams} from './sunbeams.js'
 import {letGo,leave,lost,watchOver} from './release.js'
@@ -112,7 +113,10 @@ import {mergeGeometries} from './geometry.js'
 import * as T from './three.module.js'
 // Let the curtain start to move before everything is built in one go.
 await globalThis.curtain?.building()
-const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.16,900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
+const $=id=>document.getElementById(id),R=renderer(),scene=new T.Scene,cam=new T.PerspectiveCamera(54,1,.16,vidd?4200:900),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math,cl=(a,b,c)=>max(b,min(c,a)),mix=(a,b,t)=>a+(b-a)*t
+// The plain renderer keeps a whole place in one map, and Roxen is too large for
+// that. Such a phone gets the smaller lake.
+if(vidd&&!R.isWebGLRenderer)travel('ammern')
 document.body.prepend(R.domElement)
 const isTouch=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches
 const rig=chase()
@@ -169,7 +173,7 @@ if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height){
 idle=false;carried.value.set(0,0);taken.set(x,0,z)
 lastReflection=now;previousEye.copy(cam.position);previousView.copy(cam.quaternion)
 target.setSize(w,height)
-mirrored.copy(cam);mirrored.far=atLake?430:130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.layers.enable(MIRROR);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
+mirrored.copy(cam);mirrored.far=vidd?900:atLake?430:130;mirrored.updateProjectionMatrix();mirrored.layers.set(0);mirrored.layers.enable(MIRROR);mirrored.position.y*=-1;cam.getWorldDirection(reflectAim);reflectAim.y*=-1
 mirrored.lookAt(reflectAim.add(mirrored.position));mirrored.updateMatrixWorld()
 mirrorView.multiplyMatrices(mirrored.projectionMatrix,mirrored.matrixWorldInverse)
 ground.visible=marks.visible=false
@@ -1271,7 +1275,7 @@ const axlePoints={value:new V(.735,.73,1.385)}
 const maps=daylight?planTextures(plan):null,terrain=daylight?makeTerrain(R,isTouch,maps.map,plan):null,surfaces=daylight?snowTextures(R,isTouch):null
 maps?.lay(footing)
 const wheelMarks=daylight?wheelTracks(R,isTouch):null,seconds={value:0}
-const land=daylight?groundMesh(isTouch):null,ground=land?.mesh??mesh(scene,new T.PlaneGeometry(8,8),flat(0x9fb0c8))
+const land=daylight?vidd?groundMesh(isTouch,9,50):groundMesh(isTouch):null,ground=land?.mesh??mesh(scene,new T.PlaneGeometry(8,8),flat(0x9fb0c8))
 if(land)scene.add(ground)
 ground.userData.noBatch=true
 // Shade the sky only after opaque surfaces populate the depth buffer.
@@ -1340,6 +1344,8 @@ const guests=skogen?visitors:atLake?lakeFleet:[
  // Used cars in a row outside the dealer's hall.
  ...[['saloon','VIKA|2.0 GLi',0x7d1a1c,'NAO 118'],['hatch','TRANA|1.2',0x1d5a86,'OLF 604'],['estate','FALKA|2.4',0x2f3d33,'RPB 39C'],['rover','SKARV|2.5 D',0x27465c,'ESG 551'],['volt','LYS|60',0xc9ced2,'YKW 90B'],['cross','RIMNER|D',0x3a3f45,'TDH 247']]
   .map(([model,name,colour,number],i)=>({at:[116.6,173.6+5.9*i,pi/2],model,name,colour,metallic:.6,number,dirt:.35,frost:.42+.12*(i%3),snow:1,cover:'buried',askew:.03*sin(i*2.4)}))]
+// Where the others in the race are, for their shadows on the ground.
+const rivalAt={value:Array.from({length:5},()=>new T.Vector4(9999,9999,0,1))}
 const standing=obstacles.length,fleet=await parkFleet({scene,R,obstacles,uniforms:shared,textures:{spray:roadMap,flecks:drops,crust:firn},kit:world?.kit,at:above,pack,coarse:isTouch,canvas,std,rows:guests})
 // What hides out there. Those who have been found are remembered.
 const FOUND='brestall-paskagg-1',hunt=createHunt({saved:(()=>{try{return JSON.parse(localStorage.getItem(FOUND))}catch{return null}})(),
@@ -1387,7 +1393,7 @@ if(daylight){
  yard=yardLight({R,scene,coarse:isTouch,uniforms:daylight.uniforms,field:pack.texture,relief:terrain.texture,show:world.show})
  glare.yardMap.value=yard.map.texture;glare.sunMask.value=yard.sunMap.texture
  ground.material=snowfield({coarse:isTouch,climate,light:daylight,yard,textures:surfaces,field:pack.texture,relief:terrain.texture,plan:maps,tracks:wheelMarks,car:uni,
-  centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{carried,axlePoints,seconds,...glare}})
+  centre:land.centre,grid:land.N,reflection:target.texture,mirrorView,shade,extra:{carried,axlePoints,seconds,rivalAt,...glare}})
 }
 const verge=daylight&&vergeDetail({scene,plan,footing,uniforms:ground.material.uniforms,coarse:isTouch})
 if(daylight&&track==='skogen')sunbeams({scene,uniforms:{...climate,...daylight.uniforms,seconds},lines,at:above,coarse:isTouch})
@@ -1409,6 +1415,7 @@ if(world)rig.ground=(a,b)=>above(a,b)-lift
 // The snowfall. On the graphics card the flakes move by themselves. The
 // processor has its own, simpler set.
 const snowfall=film?makeSnowfall({above:foreground,light:lightField,coarse:isTouch}):null
+const crystals=film&&(vidd||folkrace)?iceDust({above:foreground,light:lightField,coarse:isTouch}):null
 const N=film?0:isTouch?8170:12840,flakes=new Float32Array(N*3),flakeType=new Float32Array(N)
 let numSnow=0,mode=2
 for(let i=0;i<N;i++){flakes[i*3]=rnd()*50-25;flakes[i*3+1]=rnd()*12;flakes[i*3+2]=rnd()*50-25;flakeType[i]=rnd()}
@@ -1418,9 +1425,9 @@ function skyChange(hour,weather){
  const storm=[0,.16,.12,1][mode],cloudCover=[.025,1,.62,1][mode]
  let a=(hour-7.5)*pi/9
  Object.assign(climate.day,{value:day});climate.night.value=night;climate.storm.value=storm;climate.cloudCover.value=cloudCover
- climate.raySun.value.set(cos(a),max(.026,.38*sin(a)),-.56).normalize()
+ climate.raySun.value.set(cos(a),max(.026,(vidd?.20:.38)*sin(a)),vidd?.56:-.56).normalize()
  climate.horizon.value.set(.34+.458*day-.259*night,.45+.413*day-.33*night,.61+.291*day-.396*night)
- scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?skogen?.0072:.0021:.00397)+storm*.0099+cloudCover*(daylight?.0005:.00137)
+ scene.fog.color.setRGB(...climate.horizon.value.toArray(),T.SRGBColorSpace);scene.fog.density=(daylight?skogen?.0072:vidd?.00085:.0021:.00397)+storm*.0099+cloudCover*(daylight?vidd?.0003:.0005:.00137)
  scene.background.copy(scene.fog.color)
  scene.userData.depotSign?.color.setHex(0xffe9bd).multiplyScalar(2.1).lerp(new T.Color(0x273342),T.MathUtils.smoothstep(day,.046,.928))
  hemi.color.set(0xc0d8ff).lerp(new T.Color(0xe4f0ff),day)
@@ -1448,6 +1455,7 @@ const gaze=new V
 function blizzard(dt){
  if(!playing||stage.leads)cam.getWorldDirection(gaze);else gaze.set(-sin(view),0,-cos(view))
  snowfall?.(dt,{amount:mode<2?0:mode===2?.5:1,storm:climate.storm.value,time,view:atan2(-gaze.x,-gaze.z),vx:playing?vx:0,vz:playing?vz:0,rush:playing&&!overlay?rig.stretch:0})
+ crystals?.(atan2(-gaze.x,-gaze.z))
  if(!numSnow)return
  let squall=climate.storm.value,wind=.31+squall*(4.1+1.6*sin(time*1.3)),lift=min(1,speed*.08)
  for(let j=0;j<numSnow;j++){
@@ -2047,6 +2055,7 @@ function crashed(dt){
    else if(e.kind==='tick'||e.kind==='ready'||e.kind==='lap')chime=1
    else if(e.kind==='out')hear('metal',5,e.car.x,e.car.z)
   }
+  crew.forEach(rut)
   // Their wheels throw snow about as well.
   crew.forEach((p,i)=>{
    const v=hypot(p.vx,p.vz);if(v<4||hypot(p.x-cam.position.x,p.z-cam.position.z)>85)return
@@ -2062,6 +2071,8 @@ function crashed(dt){
  // Light things don't end a slide.
  for(const k of flew)impact=max(impact,min(k.mass<60?1.1:3,k.force*heft(k.mass)))
  for(const p of sleds){if(p.moving||p.resting===false){p.resting=!p.moving;p.draw();p.traced=false;shoved=true}if(p.struck>.8){heat?.hit(p,p.struck);wreck(p)}p.struck=0;if(p.alarm>0)wail(p,dt)}
+ crew.forEach((p,i)=>rivalAt.value[i]?.set(p.x,p.z,sin(p.yaw),cos(p.yaw)))
+ passing?.forEach((o,i)=>{const p=i?crew[i-1]:{x,z,vx,vz};o.x=p.x;o.z=p.z;o.speed=hypot(p.vx,p.vz)})
  shards?.update(dt)
  if(sparks){
   // Steel on steel or stone. A blow throws them out from where it landed, and
@@ -2205,6 +2216,27 @@ const crew=folkrace?sleds.filter((p,i)=>guests[i]?.rival):[]
 const heat=crew.length?createHeat({cars:crew,line:lines[0].line,start:zones[0].at,finish:finishLine,plan}):null
 if(heat)startNumbers({cars:crew,canvas,numbers:guests.filter(g=>g.rival).map(g=>g.name.split('|')[1])})
 const thrown=crew.map(()=>0)
+// The ruts of the others. Where they cut a corner through the snow it is
+// pressed down for good, and the one who comes next has it easier.
+const treads=crew.map(()=>Array.from({length:4},()=>({x:NaN,z:0,rolled:0})))
+function rut(p,i){
+ if(!wheelMarks)return
+ const v=hypot(p.vx,p.vz),s=sin(p.yaw),c=cos(p.yaw),seen=v>.5&&hypot(p.x-x,p.z-z)<(isTouch?31:44),skid=abs(p.vx*c-p.vz*s)
+ treads[i].forEach((w,k)=>{
+  if(!seen){w.x=NaN;return}
+  const side=(k%2?1:-1)*(p.size.w-.17),along=k<2?.75-p.size.tail:p.size.nose-.75,X=p.x+s*along+c*side,Z=p.z+c*along-s*side,l=hypot(X-w.x,Z-w.z)
+  if(l<.10)return
+  if(l<3){
+   const deep=pack.sample(X,Z);w.rolled+=l
+   wheelMarks.add(4+i*4+k,w.x,w.z,X,Z,.20,min(1,.66+deep*1.6),min(1,skid*.17),w.rolled,cl(skid*.12,0,.6)*(k%2?1:-1),.35+min(.65,deep*4+skid*.08),'studded')
+   if(k<2&&deep>.03)pack.crush(X,Z,-(Z-w.z)/l,(X-w.x)/l,(k%2?1:-1)*.25)
+  }
+  w.x=X;w.z=Z
+ })
+}
+// Whom the audience in the stand looks at: the one who plays, and the others.
+const passing=world?.crowd?[null,...crew].map(()=>({x:9999,z:9999,speed:0})):null
+if(passing)world.racing.list=passing
 // What is heard of the three nearest: how loud, from where, and how they rev.
 function others(){
  return crew.map((p,i)=>{
@@ -2626,7 +2658,7 @@ function plume(dt){
   let age=breath/flow,jet=.96+.36*rnd()+load*3.27+exhaustFlash.energy*6.4+.22*pulse,across=(rnd()-.53)*(.58+load*1.52)+sin(time*7.9)*.26
   mist.spawn(true,ox+age*sn*jet,outlet.y+.02*rnd(),oz+age*cs*jet,
    sn*jet+cs*across+vx*.66+climate.storm.value*1.86,.086+rnd()*.37+load*.16,cs*jet-sn*across+vz*.66,
-   1.89+rnd()*.87+load*.19,(film?(playing?.52:.24)+.22*load:.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),(1.51+.73*rnd()+load*.61)*(film?1.12:1))
+   1.89+rnd()*.87+load*.19,(film?(playing?.31:.24)+.36*load:.65+.29*load)*(.84+.16*pulse)/(1.+speed*.057),(1.51+.73*rnd()+load*.61)*(film?1.12:1))
  }
  // A radiator that has been hit boils for a while.
  if(steam.left>0){
@@ -2708,6 +2740,7 @@ function drawFrame(dt){
  shade.update(cars[choice],playing?noDisplayCars:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
  scene.matrixWorldAutoUpdate=false
  wheelMarks.update(x,z)
+ yard.look(x,z)
  if(stage.loading)yard.step(isTouch?2:8)
  scene.userData.bake()
  // A phone gets the picture in the ice in one frame and the shadows and the
@@ -2718,7 +2751,7 @@ function drawFrame(dt){
   around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
  }
  frontUnit.aim(cam,body)
- world.update(cam);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
+ world.update(cam);world.crowd?.update(seconds.value,cam.position);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
  land.prepare(cam);verge?.prepare(cam)
  film.resize()
  cold=false
@@ -2839,7 +2872,7 @@ band();stage.camera(dt,{x,z,yaw,angle:a,lift:inspect.lift,zoom:inspect.zoom})
 sit(dt,a)
 sky.position.copy(cam.position)
 if(!playing)beam=approach(beam,high?1:0,26,dt)
-pack.flush(R)
+pack.follow?.(x,z);pack.flush(R)
 updateBeams(dt)
 if(!film)R.launchFloor(cam)
 uni.pos.value.set(x,z);uni.dir.value.set(-sin(yaw),-cos(yaw));seconds.value=time

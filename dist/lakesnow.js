@@ -1,4 +1,4 @@
-import {halls,trucks,zones,jetties,tip,site,stage} from './ammern.js'
+import {halls,trucks,zones,jetties,tip,site,cell,stage} from './ammern.js'
 
 // How the snow lies on Ämmern, on the lattice that winter.js keeps. The wind
 // has the whole lake to itself: it packs the snow in long drifts and sweeps
@@ -132,7 +132,7 @@ export function lakeSnow({depth,plan,noise,seedNoise,roundDepth,W,H,X0,Z0}){
 export function lakeFooting(plan,wave){
  const {W,H,shore,lane,packed}=plan,map=new Float32Array(W*H)
  for(let j=0,k=0;j<H;j++)for(let i=0;i<W;i++,k++){
-  const x=site.x0+i,z=site.z0+j,rough=wave(x*.07,z*.07)+.5*wave(x*.23+9,z*.23)
+  const x=site.x0+i*cell,z=site.z0+j*cell,rough=wave(x*.07,z*.07)+.5*wave(x*.23+9,z*.23)
   if(shore[k]<0){map[k]=lane[k*4+1]?.66*lane[k*4+1]/255:lane[k*4+2]?(.10+.12*rough)*lane[k*4+2]/255:0;continue}
   // The wind has packed the snow hard in places, and there the studs hold.
   let f=-.44+.32*rough+.30*packed[k]

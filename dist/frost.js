@@ -1,3 +1,5 @@
+import {folkrace} from './bana.js'
+import {field} from './site.js'
 // The forest has no car park. Reuse the three channels for old parking
 // manoeuvres for aggregate instead. The alpha channel still carries the
 // weather map. The height channel replaces asphalt green on the forest
@@ -52,7 +54,15 @@ export const gravelGLSL=`
  float sweep=bed*thaw*(1.-smoothstep(.035,.117,low))*(1.-loose);
  float spread=smoothstep(.20,.68,.38+scraped*.75+streak*.65+fine*.52+.15*(drift.b-.5));
  float exposed=sweep*(.25+.52*spread+.23*trackWear);
- // On the outside of each rut the tyres push gravel into damp snow.
+${folkrace?` // Heat after heat on the same line. It wanders a little between the edges,
+ // and has been polished down to dark gravel. What the tyres throw out lies
+ // as a loose string of stones on both sides of it.
+ float wander=abs(plan.z+1.15*sin(plan.w*.0207)+.55*sin(plan.w*.0531+1.3))+.75*(drift.b-.5)+.5*streak;
+ float raced=bed*(1.-smoothstep(1.5,3.9,wander))*(1.-soft);
+ float marbles=bed*smoothstep(2.9,3.7,wander)*(1.-smoothstep(4.0,5.0,wander))*(1.-soft);
+ exposed=max(exposed,raced*(.70+.30*spread));
+ trackWear=max(trackWear,raced*(.35+.55*smoothstep(.38,.62,wide+.5*streak)));
+`:''} // On the outside of each rut the tyres push gravel into damp snow.
  // Short windblown patches interrupt the long, darker wheel paths.
  // Follow the same signed centre as the snow displacement, also on the
  // left-hand side of a bend. One shoulder is often much looser than the other.
@@ -88,7 +98,7 @@ export const rockColourGLSL=`
   float chipHeight=textureGrad(mixed,bedUV,bedDx,bedDy).g;
   vec2 parallax=(turn*V.xz)/max(.37,V.y)*(chipHeight-.19)*(.007/5.15)*reliefFade;
   vec3 largeRock=textureGrad(traffic,bedUV+parallax,bedDx,bedDy).rgb;
-  float looseRock=min(1.,(1.-.65*trackWear)*(.31+.63*spread)+.42*shoulder+.22*fringe);
+  float looseRock=min(1.,${folkrace?'.62*marbles+':''}(1.-.65*trackWear)*(.31+.63*spread)+.42*shoulder+.22*fringe);
   float pebble=clamp(.23+.53*looseRock+.67*(cross_.b-.5)+.34*(wide-.5),.09,.92);
   float tone=mix(smallRock.b,largeRock.b,pebble);
   float flecks=(tone-.429)*middle;
@@ -103,7 +113,7 @@ export const rockColourGLSL=`
   float edgeRock=loose*(1.-soft)*bed*thaw;
   float quartz=smoothstep(.60,.88,largeRock.b)*reliefFade*smoothstep(.18,.63,spread+.45*(drift.b-.5));
   road=mix(road,vec3(.31,.255,.211)*(.82+.53*tone),quartz*(.29+.48*looseRock));
-  road*=1.-pressedRock*(.40-.26*pattern)+edgeRock*(.12+.43*flecks);
+${folkrace?'  road*=1.-.30*raced*(.7+.6*smoothstep(.3,.7,wide));\n':''}  road*=1.-pressedRock*(.40-.26*pattern)+edgeRock*(.12+.43*flecks);
   // Where wheels constantly pass, a wet, fine bed sits a little lower
   // than the stones. Short scraped streaks run around each bend.
   float wetBed=trackWear*thaw*(1.-soft)*(1.-.74*looseRock);
@@ -132,9 +142,11 @@ export const ploughGLSL=`
 export const iceDepthGLSL=`
 float iceDepth(vec2 uv){
  ivec2 last=textureSize(depthField,0)-1;
- vec2 p=clamp(uv*vec2(last+1)-.5,vec2(0.),vec2(last));
+ ${field.round?`// The map goes round and round, see widesnow.js.
+ vec2 p=uv*vec2(last+1)-.5,f=fract(p);
+ ivec2 a=ivec2(floor(p))&last,b=(a+1)&last;`:`vec2 p=clamp(uv*vec2(last+1)-.5,vec2(0.),vec2(last));
  ivec2 a=ivec2(p),b=min(a+1,last);
- vec2 f=fract(p);
+ vec2 f=fract(p);`}
  return mix(mix(texelFetch(depthField,a,0).r,texelFetch(depthField,ivec2(b.x,a.y),0).r,f.x),
             mix(texelFetch(depthField,ivec2(a.x,b.y),0).r,texelFetch(depthField,b,0).r,f.x),f.y);
 }`

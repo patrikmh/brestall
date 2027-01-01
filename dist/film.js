@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {vidd} from './bana.js'
 import {opticsGLSL} from './optics.js'
 
 // The world is drawn in linear light without an upper limit. Lamps, signs and
@@ -35,7 +36,9 @@ vec3 grade(vec3 c,vec2 at){
 
 // Metres along the view, from what the depth buffer holds. The near and far
 // planes are those of the camera in game.js.
-export const metresGLSL='float metres(float s){return .16*900./(900.-s*899.84);}'
+// Only Roxen can be seen across for kilometres.
+const farPlane=vidd?4200:900
+export const metresGLSL=`float metres(float s){return .16*${farPlane}./(${farPlane}.-s*${farPlane-.16});}`
 
 // How far out of focus something at a depth is, from nothing to one. Between
 // the first two numbers of the lens everything is sharp. The third says how

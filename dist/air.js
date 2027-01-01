@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {vidd} from './bana.js'
 import {pass,metresGLSL} from './film.js'
 import {shaftsGLSL} from './optics.js'
 import {snowRadiance,cloudLight} from './snowlight.js'
@@ -57,13 +58,14 @@ function wisps(R){
 // Loose snow that the wind drives along the ground in long, winding streaks.
 // It hovers a hand's breadth up, so the ground is seen to move behind it, and
 // it lies thicker the lower one looks across the yard.
+const reach=vidd?800:110
 const drifting=`
 uniform sampler2D driftMap,field,relief;
 vec4 snakes(vec3 ray,float farZ){
  vec3 P=eye+ray*farZ;
- if(P.y>2.4||farZ>110.)return vec4(0.);
+ if(P.y>2.4||farZ>${reach}.)return vec4(0.);
  // It follows the banks but does not climb the cars.
- float over=P.y<.06?0.:P.y-.714*textureLod(field,fieldUV(P.xz),0.).r-textureLod(relief,siteUV(P.xz),0.).x;
+ float over=P.y<.06?0.:P.y-.714*textureLod(field,fieldUV(P.xz),0.).r${vidd?'*(1.-smoothstep(180.,240.,farZ))':''}-textureLod(relief,siteUV(P.xz),0.).x;
  if(over>.7)return vec4(0.);
  const vec2 wind=vec2(.963,.27);
  vec2 p=P.xz+ray.xz*max(-1.5,.13/min(-.02,ray.y)),q=vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));
@@ -73,12 +75,12 @@ vec4 snakes(vec3 ray,float farZ){
  float level=log2(farZ*fine*inversesqrt(max(.05,-ray.y))*float(textureSize(driftMap,0).x)*.058)+.6;
  float snake=textureLod(driftMap,run*vec2(.017,.058),max(2.,level)).a*.72+textureLod(driftMap,(run-vec2(seconds*1.9,0.))*vec2(.029,.093)+.4,max(1.6,level+.68)).a*.5;
  float gust=smoothstep(.20,.44,textureLod(driftMap,(p-wind*seconds*4.2)*.0042,2.).b);
- float veil=smoothstep(.10,.80,snake)*(.10+.9*storm)*(.25+.75*gust)*(1.-smoothstep(60.,110.,farZ))*exp(-5.*max(0.,over-.05));
+ float veil=smoothstep(.10,.80,snake)*(${vidd?'.34+.66*storm':'.10+.9*storm'})*(${vidd?'.12+.88*gust':'.25+.75*gust'})*(1.-smoothstep(${vidd?'300.,800.':'60.,110.'},farZ))*exp(-5.*max(0.,over-.05));
  if(veil<.004)return vec4(0.);
  vec4 near=yardAt(P);float lit=textureLod(sunMask,siteUV(P.xz),0.).r;
  vec3 light=skyLight(vec3(0.,1.,0.))*skyGain*near.a+keyTint*max(.2,keyDir.y)*lit*lit+lampTint*near.r*.9+shopTint*near.g+coldTint*near.b
   +headlamps(P,vec3(-forward.x,0.,-forward.y),.55,day)*.8;
- return vec4(vec3(.83,.865,.905)*light,1.-exp(-veil*.24/max(.07,-ray.y)));
+ return vec4(vec3(.83,.865,.905)*light,1.-exp(-veil*.24/max(${vidd?'.11':'.07'},-ray.y)));
 }`
 
 export function createAir({R,coarse,film,rig,light,ground,drift}){

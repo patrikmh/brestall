@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {atDepot} from './bana.js'
+import {atDepot,folkrace} from './bana.js'
 
 // Fresh wheel tracks, in two square windows that follow the car: a sharp one
 // close by, where a texel is a centimetre and the tread can be read, and a
@@ -62,7 +62,7 @@ export function wheelTracks(R,coarse){
  const map=new T.WebGLRenderTarget(size,size*2,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
   wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:coarse?4:8})
  const info=spans.map(s=>new T.Vector4(0,0,s,0)),windows=spans.map((span,k)=>({span,cell:span/size,at:info[k],top:k*size,cx:null,cz:null}))
- const most=48,ends=new Float32Array(most*4),press=new Float32Array(most*4),twist=new Float32Array(most*4)
+ const most=folkrace?80:48,ends=new Float32Array(most*4),press=new Float32Array(most*4),twist=new Float32Array(most*4)
  const quad=new T.PlaneGeometry(1,1),geo=new T.InstancedBufferGeometry()
  geo.index=quad.index;geo.setAttribute('position',quad.attributes.position)
  for(const [name,data] of [['ends',ends],['press',press],['twist',twist]])geo.setAttribute(name,new T.InstancedBufferAttribute(data,4).setUsage(T.DynamicDrawUsage))
@@ -115,7 +115,7 @@ export function wheelTracks(R,coarse){
   const first=Math.min(count,size-from)
   for(const [a,b] of [[from,first],[0,count-first]])rows?wipe(0,top+a,size,b):wipe(a,top,b,size)
  }
- const last=Array.from({length:4},()=>[NaN,NaN,0,0]),{atan2,PI,hypot}=Math
+ const last=Array.from({length:folkrace?24:4},()=>[NaN,NaN,0,0]),{atan2,PI,hypot}=Math
  function clear(){for(const w of windows)w.cx=null;for(const l of last)l[0]=NaN;n=0}
  function add(wheel,x0,z0,x1,z1,width,depth,slide,rolled,side,loose,tyre='friction'){
   if(n>=most)return

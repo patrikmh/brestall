@@ -4,12 +4,12 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
-## Fem banor i version 71
+## Fem banor i version 72
 
 | Bana | Vad du gör där |
 |---|---|
-| **Kisa folkrace** | Tre varv på en grusbana, 910 m runt, mot fem andra bilar. Stanna på startplattan så släcks lamporna. Den som genar får inget varv. Du kan också köra ett varv på tid genom 16 kontroller. Det packade spåret ger bäst grepp. Banans form är påhittad för spelet |
-| **Roxen** | Drygt 50 hektar öppen is utan öar. I väster ligger Berg och Vreta kloster |
+| **Kisa folkrace** | Tre varv på en grusbana, 910 m runt, mot fem andra bilar. Stanna på startplattan så släcks lamporna. Den som genar får inget varv. Nio master lyser upp banan på kvällen, och snögubbarna på läktaren hoppar när bilarna kör förbi. Alla bilar lämnar spår i snön och lyser upp banan framför sig. Du kan också köra ett varv på tid genom 16 kontroller. Det packade spåret ger bäst grepp. Banans form är påhittad för spelet |
+| **Roxen** | Sjön i sin verkliga form, i skala ungefär 1:4,4. Det är nästan sex kilometer från Berg till Norsholm och 535 hektar is. Längs vägen finns slussarna i Berg, Stjärnorps slottsruin och Linköping med domkyrkan. Solen står i söder som i verkligheten. Klara dagar har den en halo med vädersolar, och vinden driver snön över isen. Strandlinjen kommer från kartdata i GSHHG |
 | **Trollskogen** | Bredare vägar med ljus mellan granarna. I **Trolljakten** kör du omkull femton troll så fort du kan |
 | **Ämmern** | Två fisketält i stället för sex |
 | **Parkeringen** | Som förut, med mer att köra sönder |

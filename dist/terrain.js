@@ -3,7 +3,7 @@ import {pass} from './film.js'
 import {noiseGLSL} from './snowtex.js'
 import {skogen,atLake} from './bana.js'
 import {letGo} from './release.js'
-import {site,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges} from './site.js'
+import {site,cell,siteGLSL,heaps,masts,flagpoles,doorways,halls,hedges} from './site.js'
 import {lakeSurface,landTexture} from './lakeland.js'
 
 // The snow that the car cannot drive over: the bank where the track ends, heaps
@@ -94,7 +94,7 @@ export function planTextures(plan){
 }
 
 export function makeTerrain(R,coarse,plan,survey){
- const W=coarse||atLake?site.w*2:site.w*3,H=W*site.h/site.w,dx=site.w/W,dz=site.h/H
+ const W=cell>1?site.w/3:coarse||atLake?site.w*2:site.w*3,H=W*site.h/site.w,step=max(1,cell),dx=site.w/W,dz=site.h/H
  const flat={depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}'}
  // Only the height and the dirt, so two channels are enough.
  const raw=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,format:T.RGFormat,depthBuffer:false})
@@ -107,11 +107,11 @@ export function makeTerrain(R,coarse,plan,survey){
   void main(){
    vec2 e=vec2(${(1/W).toFixed(8)},${(1/H).toFixed(8)});vec4 c=texture2D(raw,vUV);
    gl_FragColor=vec4(c.r,(texture2D(raw,vUV+vec2(e.x,0.)).r-texture2D(raw,vUV-vec2(e.x,0.)).r)/${(2*dx).toFixed(6)},
-    (texture2D(raw,vUV+vec2(0.,e.y)).r-texture2D(raw,vUV-vec2(0.,e.y)).r)/${(2*dz).toFixed(6)},c.g);${atLake?'\n   gl_FragColor.xyz+=texture2D(land,vUV+vec2('+(.5/site.w).toFixed(8)+','+(.5/site.h).toFixed(8)+')).xyz;':''}
+    (texture2D(raw,vUV+vec2(0.,e.y)).r-texture2D(raw,vUV-vec2(0.,e.y)).r)/${(2*dz).toFixed(6)},c.g);${atLake?'\n   gl_FragColor.xyz+=texture2D(land,vUV+vec2('+(.5*step/site.w).toFixed(8)+','+(.5*step/site.h).toFixed(8)+')).xyz;':''}
   }`})
  pass(R,draw,raw);pass(R,slope,out)
  // Heights for the few things that are placed on the banks from JavaScript.
- const w=site.w,h=site.h,small=new T.WebGLRenderTarget(w,h,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ const w=site.w/step,h=site.h/step,small=new T.WebGLRenderTarget(w,h,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  const read=new T.ShaderMaterial({...flat,uniforms:{raw:{value:raw.texture}},fragmentShader:'varying vec2 vUV;uniform sampler2D raw;void main(){float h=clamp(texture2D(raw,vUV).r/4.,0.,.9999)*255.;gl_FragColor=vec4(floor(h)/255.,fract(h),0.,1.);}'})
  pass(R,read,small)
  const bytes=new Uint8Array(w*h*4)
@@ -120,15 +120,15 @@ export function makeTerrain(R,coarse,plan,survey){
  const grid=new Float32Array(w*h);for(let k=0;k<w*h;k++)grid[k]=4*(bytes[k*4]+bytes[k*4+1]/255)/255
  const at=(i,j)=>{return grid[max(0,min(h-1,j))*w+max(0,min(w-1,i))]}
  function height(x,z){
-  const u=x-site.x0-.5,v=z-site.z0-.5,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j
+  const u=(x-site.x0)/step-.5,v=(z-site.z0)/step-.5,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j
   return (at(i,j)*(1-f)+at(i+1,j)*f)*(1-g)+(at(i,j+1)*(1-f)+at(i+1,j+1)*f)*g
  }
- return {texture:out.texture,height,...carver({R,raw,out,slope,grid,W,H,w,h})}
+ return {texture:out.texture,height,...carver({R,raw,out,slope,grid,W,H,w,h,step})}
 }
 
 // Digs in the height map. raw holds the heights, out has their slopes as well,
 // and grid is the coarse copy that JavaScript reads.
-function carver({R,raw,out,slope,grid,W,H,w,h}){
+function carver({R,raw,out,slope,grid,W,H,w,h,step}){
  const u={line:{value:new T.Vector4},info:{value:new T.Vector4}}
  const blade=(high,equation)=>new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,transparent:true,blending:T.CustomBlending,blendEquation:equation,blendSrc:T.OneFactor,blendDst:T.OneFactor,
   vertexShader:'varying vec2 vUV;void main(){vUV=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -158,8 +158,8 @@ function carver({R,raw,out,slope,grid,W,H,w,h}){
   if(c.lip>.02)part(raw,x0,z0,x1,z1,0,lift)
   part(raw,x0,z0,x1,z1,0,dig);part(out,x0,z0,x1,z1,2,slope)
   let gone=0
-  for(let j=max(0,Math.floor(z0-site.z0));j<=min(h-1,z1-site.z0);j++)for(let i=max(0,Math.floor(x0-site.x0));i<=min(w-1,x1-site.x0);i++){
-   const q=cut(site.x0+i+.5,site.z0+j+.5,c),k=j*w+i,was=grid[k];grid[k]=min(max(was,q.high),q.low);gone+=max(0,was-grid[k])
+  for(let j=max(0,Math.floor((z0-site.z0)/step));j<=min(h-1,(z1-site.z0)/step);j++)for(let i=max(0,Math.floor((x0-site.x0)/step));i<=min(w-1,(x1-site.x0)/step);i++){
+   const q=cut(site.x0+(i+.5)*step,site.z0+(j+.5)*step,c),k=j*w+i,was=grid[k];grid[k]=min(max(was,q.high),q.low);gone+=max(0,was-grid[k])
   }
   return gone
  }

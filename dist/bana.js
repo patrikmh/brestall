@@ -5,7 +5,7 @@ export const tracks=[
  {id:'skogen',name:'Trollskogen',place:'Grusvägarna norr om Ulrika'},
  {id:'ammern',name:'Ämmern',place:'Öppen is på sjön, utan bana'},
  {id:'kisa',name:'Kisa folkrace',place:'Folkrace på grus, sex bilar i heatet'},
- {id:'roxen',name:'Roxen',place:'Helt öppen is norr om Linköping'}
+ {id:'roxen',name:'Roxen',place:'Öppen is från Berg till Norsholm'}
 ]
 const KEY='brestall-bana',MOVED='brestall-flyttad'
 const page=globalThis.location,known=id=>tracks.some(t=>t.id===id)?id:null

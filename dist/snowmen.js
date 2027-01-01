@@ -46,9 +46,9 @@ function chunk(seed){
  }
  return g
 }
-const sizes=[[.38,.46],[.95,.345],[1.415,.235]] // Height of the middle and radius.
+export const sizes=[[.38,.46],[.95,.345],[1.415,.235]] // Height of the middle and radius.
 // What they have on their heads, standing on a head that ends at zero.
-const hats=[
+export const hats=[
  p=>{p.cyl(0,.012,0,.235,.024,felt,{n:22}).cyl(0,.155,0,.145,.27,felt,{r2:.158,n:22}).cyl(0,.065,0,.1505,.07,P.red,{r2:.1535,n:22,caps:0}).cap(0,.285,0,.25,.25,.05,{nx:5,nz:5,over:0})},
  p=>{const z=paint(0x9aa4ab,.4,.75,'zinc');p.cyl(0,.12,0,.172,.27,z,{r2:.122,n:20}).cyl(0,-.012,0,.18,.022,z,{n:20}).tube([[-.17,0,0],[-.13,-.1,.1],[0,-.15,.15],[.13,-.1,.1],[.17,0,0]],.006,P.zinc,{n:5}).cap(0,.25,0,.19,.19,.045,{nx:4,nz:4,over:0})},
  p=>{const red=paint(0xb3161d,.85,0,'cloth'),fur=paint(0xf4f4f0,.95,0,'cloth'),rows=[]
@@ -64,7 +64,7 @@ const hats=[
 const scarves=[0xb01c24,0x1f6b46,0xd9a21b,0x2456a6,0x7a2a6e,0xb3161d]
 // Rolled snow is darker where the balls meet and near the ground, and has
 // picked up a little grass and gravel on the way.
-function settle(g,i){
+export function settle(g,i){
  const p=g.attributes.position,n=g.attributes.normal,l=g.attributes.lamp,c=g.attributes.tint,k=g.attributes.trait,S=(a,b,v)=>{v=max(0,min(1,(v-a)/(b-a)));return v*v*(3-2*v)}
  for(let j=0;j<p.count;j++){
   const x=p.getX(j),y=p.getY(j),z=p.getZ(j),up_=n.getY(j),snow=Math.round(k.getY(j)*255)===10
@@ -87,10 +87,10 @@ function smudge(g){
  return g
 }
 // fine: as seen from close by. Far away nobody can tell the eyes and buttons.
-function figure(p,i,fine=true){
+export function figure(p,i,fine=true,foot=true){
  // Trampled snow round the foot, which runs out into the ground.
  const rings=fine?8:4,round=fine?25:13,pin=i===5
- p.sheet(Array.from({length:rings},(_,j)=>Array.from({length:round},(_,k)=>{
+ if(foot)p.sheet(Array.from({length:rings},(_,j)=>Array.from({length:round},(_,k)=>{
   const a=k/(round-1)*2*PI,t=j/(rings-1),R=.30+(.58+.10*sin(a*3+i*2)+.06*sin(a*5-i))*t;return [R*sin(a),.21*(1-t)**1.7-.045*t+.014*sin(a*7+i+t*5)*(1-t)*t*4,R*cos(a)]
  })),P.snow,{flip:true})
  sizes.forEach(([y,r],k)=>p.mesh(ball(r,i*1.7+k*2.3,fine?26:12),P.snow,{y,ry:i+k}))
