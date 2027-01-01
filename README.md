@@ -4,7 +4,7 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 
 [Karossmått och passning i version 55](docs/karossmatt.md) · [Hela garaget före och efter](docs/garage.md) · [De nio nya bilarnas fälgar](docs/vinterhjul.md)
 
-## Fem banor i version 72
+## Fem banor i version 73
 
 | Bana | Vad du gör där |
 |---|---|
@@ -17,6 +17,16 @@ Ett vinterspel för mobil och dator. Välj bland 20 bilar och kör fritt på par
 På alla banor finns nya saker som går sönder: däckstaplar, tunnor, lådor, lastpallar, snömurar, skyltar, stockar, rundbalar och skjul. Bilar som knuffas glider vidare och slår i andra saker. Var sakerna står bestäms i `clutter.js` och hur de går sönder i `breakables.js`.
 
 På en telefon ritas spegelbilden i isen varannan bild, och skuggor och omgivning i bilden emellan. Spelet tar också mindre minne. Om webbläsaren ändå stänger sidan mitt i en körning sänker spelet upplösningen lite på just den telefonen nästa gång. Det sköts i `release.js`.
+
+### Bildfrekvensen
+
+Målet är minst 30 bilder i sekunden på alla banor. Det sköts på tre sätt.
+
+- **Världen ritas med färre punkter än skärmen har.** Sista steget förstorar bilden med en kurva som håller kanterna skarpa, se `enlarged()` i `film.js`. På en telefon är det 16 % färre punkter än i version 72, med i stort sett samma skärpa.
+- **Farthållaren i `pace.js` mäter bildtiden.** Blir bilden långsammare än 30 per sekund sänker den punkterna inom någon sekund, och höjer dem igen när det finns marginal. Hjälper det inte att sänka går den tillbaka till full skärpa. Menyn och körningen har var sin nivå, och varje bana minns sin till nästa gång.
+- **Ljudet räknas ut i en egen tråd.** Det tog tidigare en tredjedel av processorns tid i varje bild om webbläsarens ljudtråd kom igång för sent.
+
+Välj **Visa** vid **Bildfrekvens** under V för att se bildfrekvensen och hur stor del av punkterna som används. På dator går det också med P. Det är bildfrekvensen på din egen enhet som räknas. Med `?quality=full` ändras punkterna aldrig. Kör `node tests/pace.mjs` när du har ändrat farthållaren.
 
 Provkör reglerna med `node tests/kisa.mjs`, `tests/kisaTrack.mjs`, `tests/roxen.mjs` och `tests/clutter.mjs`.
 

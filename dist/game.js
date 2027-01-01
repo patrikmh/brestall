@@ -110,6 +110,7 @@ import {makePowder,makeMist,makeCrumbs,throwsChips} from './powder.js'
 import {outlines} from './lettering.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {mergeGeometries} from './geometry.js'
+import {makePace} from './pace.js'
 import * as T from './three.module.js'
 // Let the curtain start to move before everything is built in one go.
 await globalThis.curtain?.building()
@@ -123,10 +124,23 @@ const rig=chase()
 const launchOptions=new URLSearchParams(globalThis.location?.search||'')
 const testing=launchOptions.get('test')==='30'
 const fixedScale=testing||launchOptions.get('quality')==='full'
-let quality=1
 // Fewer points in the picture on a phone where the game has been shut down.
 const lean=isTouch?watchOver():0
-function resize(){R.setPixelRatio(min(devicePixelRatio,1.8,Math.sqrt((isTouch?[1790000,1240000,860000][lean]:2950000)/(innerWidth*innerHeight)))*quality);R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:51;cam.updateProjectionMatrix()}
+// The screen has more points than the world is drawn with. The last pass draws it
+// up to size, see enlarged() in film.js, so what is laid on top of the picture
+// is always sharp, and a phone that gets warm can do with fewer points without
+// the screen being set up anew.
+const sizes={screen:0,world:0}
+function resize(){
+ const most=n=>Math.sqrt(n/(innerWidth*innerHeight)),finest=(ratio,points)=>min(devicePixelRatio,ratio,most(points))
+ if(isTouch&&R.isWebGLRenderer){sizes.screen=finest(2,[1900000,1300000,900000][lean]);sizes.world=min(sizes.screen,finest(1.8,[1790000,1240000,860000][lean])*.92)}
+ else sizes.screen=sizes.world=finest(1.8,isTouch?[1790000,1240000,860000][lean]:2950000)
+ R.setPixelRatio(sizes.screen);R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:51;cam.updateProjectionMatrix()
+}
+// Every place keeps what this device could manage there the last time.
+const PACE='brestall-takt-'+track,pace=makePace(testing?{}:{saved:(()=>{try{return JSON.parse(localStorage.getItem(PACE))}catch{return null}})(),
+ keep:levels=>{try{localStorage.setItem(PACE,JSON.stringify(levels))}catch{}}})
+const quality=()=>fixedScale?1:pace.level,worldShare=()=>sizes.world*quality()/sizes.screen
 onresize=resize;resize();cam.layers.enable(1)
 scene.fog=new T.FogExp2(0x567398,.006)
 scene.background=new T.Color(0x567398)
@@ -162,7 +176,7 @@ let previousEye=new V(),previousView=new T.Quaternion()
 // make those on the GPU for half floats, but not always for the packed format.
 let mirrored=new T.PerspectiveCamera(),target=new T.WebGLRenderTarget(640,384,{...R.isWebGLRenderer?deepColour(R,false):{},generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),mirrorView=new T.Matrix4(),reflectAim=new V
 function reflect(){
-let w=Math.min(isTouch?514:850,Math.round(innerWidth*.54*quality))
+let w=Math.min(isTouch?514:850,Math.round(innerWidth*.54*max(.7,quality())))
 const height=Math.round(w/cam.aspect)
 const now=performance.now(),stable=previousEye.distanceToSquared(cam.position)<.045&&previousView.angleTo(cam.quaternion)<.024
 if(isTouch&&lastReflection>=0&&target.width===w&&target.height===height){
@@ -2463,7 +2477,7 @@ previous.x=x;previous.z=z;previous.yaw=yaw}
 // Snow smoke, crumbs in the air and lumps that have landed.
 const mist=film?makePowder({R,air,coarse:isTouch,light:lightField,ground:snowOn,loader}):makeMist(lightField)
 const flying=film?makeGrains({above:foreground,light:lightField,most:isTouch?4200:9000}):null
-const crumbs=film?makeCrumbs({scene,light:lightField,focal:foreground.uniforms.focal,most:isTouch?420:1200}):null
+const crumbs=film?makeCrumbs({scene,light:lightField,focal:{get value(){return foreground.uniforms.focal.value*film.share}},most:isTouch?420:1200}):null
 // The processor moves its own crumbs one by one.
 const grains=film?0:isTouch?2180:4390,grainPos=new Float32Array(grains*3),grainVel=new Float32Array(grains*3)
 const grainChip=grains&&!atDepot?new Uint8Array(grains):null
@@ -2682,10 +2696,9 @@ function wake(dt){
  cam.getWorldDirection(aimed);const half=Math.tan(cam.fov*pi/360),{p,energy}=exhaustFlash
  Object.assign(passer.flame,{x:p.x,y:p.y,z:p.z,energy})
  watchers?.(dt,cam,x,z,climate.night.value)
- secrets.step(dt,Object.assign(passer,{x,z,vx,vz,speed,playing:playing&&!overlay,zoom:max(1,.8/half),tall:.5*R.domElement.height/half,night:climate.night.value,sky:mode}))
+ secrets.step(dt,Object.assign(passer,{x,z,vx,vz,speed,playing:playing&&!overlay,zoom:max(1,.8/half),tall:.5*R.domElement.height*(film?.share??1)/half,night:climate.night.value,sky:mode}))
 }
 // Resolve the 3D view in linear light before lens diffusion and the final display transform.
-let slow=0,headroom=0
 if(R.isWebGLRenderer){
  // Three computes attenuation before evaluating GGX. Skip the lighting
  // integral when attenuation or the clamped incident cosine is exactly zero.
@@ -2711,30 +2724,20 @@ let warming=0
 function warm(){
  if(warming===2)return true
  if(warming||!scene.userData.loaded())return false
- warming=1;updateWorld(car);film.resize()
+ warming=1;updateWorld(car);film.resize(worldShare())
  R.setRenderTarget(film.movie)
  const jobs=[R.compileAsync(scene,cam),wheelMarks.prepare(),air.prepare(cam),foreground.prepare()]
  R.setRenderTarget(null)
  Promise.race([Promise.all(jobs),new Promise(go=>setTimeout(go,20000))]).catch(()=>{}).then(()=>{warming=2})
  return false
 }
+let waited=0
 function drawFrame(dt){
  rig.update(cam,dt,playing&&!overlay,x,z,yaw,speed,time,beam,[0,.09,.63,1.24][mode])
  if(!film)return R.render(scene,cam)
  if(stage.loading&&!warm())return
- // Keep full scale at a stable 30 Hz. Recover one step at a time after a
- // sustained period of headroom, with a long dead band to avoid oscillation.
  // The frames behind the curtain say nothing about how fast the device is.
- if(stage.loading)slow=0;else if(dt>.034)slow+=dt;else slow=max(0,slow-dt*1.6)
- if(!fixedScale&&slow>2.6&&quality>.64){quality=max(.64,quality*.85);headroom=slow=0;resize()}
- if(quality<1&&playing&&!overlay){
-  if(dt>0&&dt<.021)headroom+=dt
-  else headroom=max(0,headroom-6*dt)
-  if(headroom>8){
-   quality=quality<.7?.85*.85:quality<.8?.85:1
-   headroom=slow=0;resize()
-  }
- }
+ if(!fixedScale&&!stage.loading)pace.frame(dt,playing&&!overlay,!yard.ready)
  // The mirror and main view use the same poses. Update transforms once.
  updateWorld(car);rig.turn(wheels,playing&&!overlay)
  shade.update(cars[choice],playing?noDisplayCars:cars.filter(Boolean),sun.position,lamp.position,x,z,sun.intensity,1-climate.day.value)
@@ -2747,13 +2750,15 @@ function drawFrame(dt){
  // surroundings in the next, so that no frame has to wait for all of them.
  const mirroredNow=reflect()
  if(!isTouch||!mirroredNow){
-  if(!stage.loading)yard.step()
+  // The lamps work out their shadows a little at a time. Every time takes a
+  // part of a picture, so a device that has nothing to spare takes them seldom.
+  if(!stage.loading&&(dt<.024||++waited>1)){waited=0;yard.step()}
   around.step(outside(),x,z,[beam.toFixed(1),uni.br.value,uni.rv.value].join())
  }
  frontUnit.aim(cam,body)
  world.update(cam);world.crowd?.update(seconds.value,cam.position);fleet?.update(cam);snowmen.view(cam.position);blots.flush()
  land.prepare(cam);verge?.prepare(cam)
- film.resize()
+ film.resize(worldShare())
  cold=false
  R.setRenderTarget(film.movie);R.render(scene,cam);R.setRenderTarget(null)
  verge?.finish();land.finish()
@@ -2761,8 +2766,9 @@ function drawFrame(dt){
  air.render(cam);film.develop();foreground.render(dt)
 }
 
+const shownRate={on:false,changed:null}
 select(max(0,models.indexOf(parked.model)))
-garage=openGarage({cars,feedback,onPedalFeel:sticks.setPedalFeel,onSteerFeel:sticks.setSteerFeel,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>{rig.view=i>2?0:i;seat=max(0,i-2)},seats:!!cockpit,onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
+garage=openGarage({cars,feedback,onPedalFeel:sticks.setPedalFeel,onSteerFeel:sticks.setSteerFeel,pick:n=>stage.refocus(()=>select(n)),onResults:()=>menu.results(),setPigment,choice:()=>choice,trimFor:i=>tunes[i],onSky(hour,mode){skyChange(hour,mode);menu.weather(hour,mode)},onCamera:i=>{rig.view=i>2?0:i;seat=max(0,i-2)},seats:!!cockpit,onRate(on){shownRate.on=on;shownRate.changed?.()},onMotion:i=>rig.intensity=[0,1,1.54][i],jump:jumpTo,best:()=>referee.saved,finds:secrets&&hunt.got,onPause:rest})
 $('albumLink').onclick=album.open;$('contests').onclick=garage.openTrials;menu.results();decorate()
 // The lake from above, in a corner of the picture.
 const overview=atLake?lakeMap({get:$}):null
@@ -2770,11 +2776,12 @@ const overview=atLake?lakeMap({get:$}):null
 // physics delta. The gauge is inactive by default and sends no measurements.
 function frameMeter(){
  const el=$('frameStats')
- let enabled=testing||launchOptions.get('fps')==='1'
+ let enabled=testing||launchOptions.get('fps')==='1'||shownRate.on
  let total=0,n=0,previous=null
  const times=new Float64Array(512)
  function clear(){total=n=0;previous=null;el.textContent='… FPS'}
- function toggle(){enabled=!enabled;el.hidden=!enabled;clear()}
+ function toggle(on=!enabled){enabled=on;el.hidden=!on;clear()}
+ shownRate.changed=()=>toggle(shownRate.on)
  el.hidden=!enabled
  if(enabled)clear()
  document.addEventListener?.('visibilitychange',clear)
@@ -2787,7 +2794,7 @@ function frameMeter(){
   times[n++]=ms;total+=ms
   if(total>=1000||n===times.length){
    const p95=times.subarray(0,n).sort()[Math.ceil(n*.95)-1]
-   el.textContent=Math.round(1000*n/total)+' FPS   '+(R.isWebGLRenderer?Math.round(quality*100)+' %':'CPU')+'\nP95 '+p95.toFixed(1).replace('.',',')+' ms'
+   el.textContent=Math.round(1000*n/total)+' FPS   '+(R.isWebGLRenderer?Math.round(quality()*100)+' %':'CPU')+'\nP95 '+p95.toFixed(1).replace('.',',')+' ms'
    total=n=0
   }
  }
