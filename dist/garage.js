@@ -20,7 +20,7 @@ const defaults=models.map((id,i)=>winterModels[id]?.paint??nineties[id]?.paint??
 export const factoryPaint=defaults.map(index=>palette[index][1])
 // Group the two body styles together without moving a saved garage slot.
 const displayOrder=[...winterOrder,940,945,850,855,744,745,244,245,144,145,544]
-export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onPedalFeel,onSteerFeel,onCamera,jump,best=()=>({}),finds=null,onPause,onResults=()=>{},seats=true}){
+export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,onSky,onMotion,onPedalFeel,onSteerFeel,onCamera,onRate=()=>{},jump,best=()=>({}),finds=null,onPause,onResults=()=>{},seats=true}){
  if(!document.querySelector)return
  const $=n=>document.getElementById(n),key='brestall-settings-1'
  let config={}
@@ -33,9 +33,9 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  const colors=cars.map((v,i)=>palette[config.colors?.[i]]?config.colors[i]:defaults[i])
  let pedalFeel=[0,1,2].includes(config.pedalFeel)?config.pedalFeel:0
  let steerFeel=[0,1,2].includes(config.steerFeel)?config.steerFeel:1
- let tach=config.tach===true
+ let tach=config.tach===true,rate=config.rate===true
  let camera=[0,1,2,3,4].includes(config.camera)&&(seats||config.camera<3)?config.camera:1
- const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,camera,vibration,pedalFeel,steerFeel}))}catch{}}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify({hour,mode,size,colors,motion,tach,rate,camera,vibration,pedalFeel,steerFeel}))}catch{}}
  function buttons(id,list,act){
   return list.map((name,i)=>{
    let b=document.createElement('button');b.textContent=name;b.onclick=()=>act(i)
@@ -69,6 +69,9 @@ export function openGarage({cars,feedback,pick,setPigment,choice,trimFor=()=>0,o
  buttons('chaseModes',['Nära','Följ','Överblick',...seats?['Förarplats','Vid rutan']:[]],changeCamera)
  onCamera(camera);select('chaseModes',camera)
  buttons('motion',['Av','Normal','Stark'],i=>{motion=i;onMotion(i);select('motion',i);save()})
+ const showRate=()=>{onRate(rate);select('rateView',+rate)}
+ buttons('rateView',['Dold','Visa'],i=>{rate=i===1;showRate();save()})
+ showRate()
  function setSteerFeel(i){
   steerFeel=i
   onSteerFeel?.(i)

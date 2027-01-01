@@ -305,6 +305,18 @@ if(typeof registerProcessor==='function'){
  })
 }
 
+// In a thread of its own, for a browser that cannot run it in the audio thread.
+// It renders the sections that the page asks for, see makeQueue().
+else if(typeof WorkerGlobalScope==='function'&&globalThis instanceof WorkerGlobalScope&&globalThis.name==='motor'){
+ let unit
+ globalThis.onmessage=({data:d})=>{
+  if(d.rate)unit=new Motor(d.rate)
+  else if(d.bank)unit.give(d.bank)
+  else if(d.section){const l=new Float32Array(d.section),r=new Float32Array(d.section);unit.write(l,r);globalThis.postMessage({l,r},[l.buffer,r.buffer])}
+  else unit.set(d)
+ }
+}
+
 // Only the page can fetch and unpack the recordings, see sounds.js.
 const sounds=()=>import('./sounds.js')
 // Begin with what the car that stands there needs, long before it is started.
@@ -341,7 +353,7 @@ export function backupWave(model,trim){
 // The media player starts on the actual tap. It keeps playing if an embedded
 // browser cannot run Web Audio. Switch only after its audio clock advances.
 export function createMotor(report=()=>{}){
- let ctx,master,primary,queued,next=0,timer,live=false,paused=false,latest,started=false
+ let ctx,master,primary,gate,queued,spare,taking=false,next=0,timer,live=false,paused=false,latest,started=false
  let wakeTime=0,lastHeard=0,clock=0,usingMedia=false,failed=false,attempt=0
  const media=document.getElementById('backupEngine')
  const mediaOK=!!media?.play
@@ -355,7 +367,7 @@ export function createMotor(report=()=>{}){
   asked.add(name)
   const bank=await sounds().then(m=>m.takeSound(name)).catch(()=>null)
   if(!bank)asked.delete(name)
-  else if(primary)primary.port.postMessage({bank},[bank.data.buffer])
+  else if(primary&&(!queued||taking))primary.port.postMessage({bank},[bank.data.buffer])
   else queued?.give(bank)
  }
  const stock=()=>Promise.all([supply('winter'),supply(tapeOf(latest?.model??745,latest?.trim??0))]).then(()=>supply('wreck')).then(()=>supply('around'))
@@ -383,13 +395,54 @@ export function createMotor(report=()=>{}){
    report('playing')
   }else if(now-Math.max(wakeTime,lastHeard)>850)report('blocked')
  }
- function makeQueue(){
+ // The sound is worked out somewhere else than where the picture is drawn. It
+ // takes a third of the time of every frame, which a phone cannot spare.
+ function apart(rate){
+  const worker=new Worker(new URL('./motor.js'+new URL(import.meta.url).search,import.meta.url),{type:'module',name:'motor'})
+  const own={pending:0,set:d=>worker.postMessage(d),give:b=>worker.postMessage({bank:b},[b.data.buffer]),ask(n){own.pending++;worker.postMessage({section:n})},end:()=>worker.terminate()}
+  worker.onmessage=({data:{l,r}})=>{own.pending--;if(queued===own&&audible())play(l,r)}
+  // Without threads the page has to do it after all.
+  worker.onerror=()=>{own.end();if(queued===own){queued=null;makeQueue(false,true)}}
+  worker.postMessage({rate})
+  return own
+ }
+ function play(l,r){
+  const b=ctx.createBuffer(2,l.length,ctx.sampleRate)
+  b.getChannelData(0).set(l);b.getChannelData(1).set(r)
+  const source=ctx.createBufferSource()
+  source.buffer=b;source.connect(spare)
+  scheduled.add(source)
+  source.onended=()=>scheduled.delete(source)
+  if(next<ctx.currentTime)next=ctx.currentTime+.004
+  source.start(next);next+=l.length/ctx.sampleRate
+  started=true
+ }
+ // broken: the audio thread has failed for good. Otherwise it is only late,
+ // and gets to take over as soon as it is ready.
+ function makeQueue(broken=false,here=false){
   if(!ctx||queued)return
-  if(primary){primary.disconnect();primary=null}
-  queued=new Motor(ctx.sampleRate)
+  if(broken&&primary){primary.disconnect();primary=null}
+  if(!spare){spare=ctx.createGain();spare.connect(master)}
+  spare.gain.cancelScheduledValues(0);spare.gain.value=1
+  if(gate)gate.gain.value=0
+  try{queued=here||typeof Worker!=='function'?null:apart(ctx.sampleRate)}catch{}
+  queued??=new Motor(ctx.sampleRate)
   prime()
   next=0
   asked.clear();stock()
+ }
+ // The audio thread has come to life while the queue was playing. Hand it the
+ // recordings first, and then fade from one to the other.
+ function takeOver(node){
+  taking=true;asked.clear()
+  Promise.race([stock(),new Promise(go=>setTimeout(go,4000))]).catch(()=>{}).then(()=>{
+   taking=false
+   if(primary!==node||!queued)return
+   const now=ctx.currentTime,old=queued;queued=null;old.end?.()
+   gate.gain.setTargetAtTime(1,now,.012);spare.gain.setTargetAtTime(0,now,.012)
+   for(const source of scheduled)source.stop?.(now+.09)
+   scheduled.clear();next=0
+  })
  }
  function pump(){
   if(!audible())return
@@ -400,17 +453,8 @@ export function createMotor(report=()=>{}){
     if(queued&&ctx.state==='running'){
      const n=Math.ceil(ctx.sampleRate*.032)
      if(next<ctx.currentTime)next=ctx.currentTime+.004
-     while(next<ctx.currentTime+.079){
-      const b=ctx.createBuffer(2,n,ctx.sampleRate)
-      queued.write(b.getChannelData(0),b.getChannelData(1))
-      const source=ctx.createBufferSource()
-      source.buffer=b;source.connect(master)
-      scheduled.add(source)
-      source.onended=()=>scheduled.delete(source)
-      source.start(next)
-      next+=n/ctx.sampleRate
-     }
-     started=true
+     if(queued.ask)while(queued.pending<8&&next+queued.pending*n/ctx.sampleRate<ctx.currentTime+.115)queued.ask(n)
+     else while(next<ctx.currentTime+.079){const l=new Float32Array(n),r=new Float32Array(n);queued.write(l,r);play(l,r)}
     }
    }catch{failed=true;started=false}
   }
@@ -421,14 +465,13 @@ export function createMotor(report=()=>{}){
    try{
     // The import map does not reach the audio thread, so take the version along.
     await ctx.audioWorklet.addModule(new URL('./motor.js'+new URL(import.meta.url).search,import.meta.url))
-    if(queued)return
     const node=new AudioWorkletNode(ctx,'snow-motor',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]})
-    primary=node
-    node.port.onmessage=()=>{if(primary===node){started=true;status()}}
-    node.onprocessorerror=()=>{started=false;makeQueue()}
+    primary=node;gate=ctx.createGain();gate.gain.value=queued?0:1
+    node.port.onmessage=()=>{if(primary!==node)return;if(queued)takeOver(node);else{started=true;status()}}
+    node.onprocessorerror=()=>{started=false;if(queued){primary=null;node.disconnect()}else makeQueue(true)}
     prime()
-    node.connect(master)
-    asked.clear();stock()
+    node.connect(gate);gate.connect(master)
+    if(!queued){asked.clear();stock()}
     return
    }catch{}
   }

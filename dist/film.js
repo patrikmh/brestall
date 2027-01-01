@@ -122,10 +122,30 @@ export function createFilm({R,coarse,rig,climate}){
   }`})
  const share=.86,sum=Array.from({length:levels},(_,i)=>share**i).reduce((a,b)=>a+b)
  const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader,defines:coarse?{}:{DEPTH_DETAIL:1},
-  uniforms:{...rig.U,...climate,lens,soft:{value:soft.texture},picture:{value:movie.texture},distZ:{value:movie.depthTexture},bloom:{value:stack[0].texture},bloomSum:{value:1/sum},air},
+  uniforms:{...rig.U,...climate,lens,soft:{value:soft.texture},picture:{value:movie.texture},distZ:{value:movie.depthTexture},bloom:{value:stack[0].texture},bloomSum:{value:1/sum},air,grown:{value:1}},
   fragmentShader:`varying vec2 vUV;uniform sampler2D picture,bloom,air,soft;uniform float bloomSum;
   ${metresGLSL}${focusGLSL}
   ${opticsGLSL}${gradeGLSL}
+  // The world is drawn with fewer points than the screen has, see resize(). A
+  // curve through four points each way keeps the edges, where the plain filter
+  // of the card would smear them. Five reads are enough, since the card mixes
+  // two points in one. Strong lamps are held back while they are mixed, and the
+  // outcome stays within what is there, or dark rings would form around them.
+  uniform float grown;
+  vec3 held(vec2 at){vec3 c=min(textureLod(picture,at,0.).rgb,vec3(64.));return c/(1.+max(c.r,max(c.g,c.b)));}
+  vec3 enlarged(vec2 uv){
+   // a: how strongly the curve bends. A half is usual. This makes up for what
+   // the browser smears when it fits the canvas to the glass.
+   vec2 n=vec2(textureSize(picture,0)),p=uv*n,c=floor(p-.5)+.5,f=p-c;const float a=1.1;
+   vec2 w0=-a*f*(1.-f)*(1.-f),w1=1.+f*f*((2.-a)*f-3.+a),w2=f*(a+f*(3.-2.*a+(a-2.)*f)),w3=-a*f*f*(1.-f);
+   vec2 w=w1+w2,mid=(c+w2/w)/n,lo=(c-1.)/n,hi=(c+2.)/n;
+   vec3 m=held(mid),l=held(vec2(lo.x,mid.y)),r=held(vec2(hi.x,mid.y)),d=held(vec2(mid.x,lo.y)),u=held(vec2(mid.x,hi.y));
+   float wl=w0.x*w.y,wr=w3.x*w.y,wd=w.x*w0.y,wu=w.x*w3.y,wm=w.x*w.y;
+   vec3 s=(m*wm+l*wl+r*wr+d*wd+u*wu)/(wm+wl+wr+wd+wu);
+   vec3 low=min(m,min(min(l,r),min(d,u))),high=max(m,max(max(l,r),max(d,u))),over=(high-low)*.30;
+   s=clamp(s,max(vec3(0.),low-over),high+over);
+   return s/max(vec3(.02),vec3(1.-max(s.r,max(s.g,s.b))));
+  }
   #ifdef DEPTH_DETAIL
   float Z(vec2 co){return metres(texture2D(distZ,co).x);}
   float cavity(){
@@ -175,9 +195,9 @@ export function createFilm({R,coarse,rig,climate}){
   #endif
   void main(){
    float zBuffer=texture2D(distZ,vUV).r;
-   vec3 still=texture2D(picture,vUV).rgb;
+   vec3 still=grown>1.01?enlarged(vUV):texture2D(picture,vUV).rgb;
    #ifdef DEPTH_DETAIL
-   if(shutter<.001)still=crisp(still);
+   if(shutter<.001&&grown<=1.01)still=crisp(still);
    #endif
    vec3 c=spinning(movingExposure(still,zBuffer),zBuffer);
    #ifdef DEPTH_DETAIL
@@ -198,8 +218,12 @@ export function createFilm({R,coarse,rig,climate}){
    gl_FragColor=vec4(display+(grain-.5)*.011,1.);
   }`})
  const size=new T.Vector2
- function resize(){
-  R.getDrawingBufferSize(size)
+ // share: how many points the world is drawn with along each side, as a part of
+ // those on the screen.
+ let share_=1
+ function resize(part=share_){
+  share_=part
+  R.getDrawingBufferSize(size);size.set(Math.max(2,Math.round(size.x*part)),Math.max(2,Math.round(size.y*part)));film.uniforms.grown.value=1/part
   if(movie.width===size.x&&movie.height===size.y)return
   movie.setSize(size.x,size.y)
   stack.forEach((t,i)=>t.setSize(Math.max(2,size.x>>i+1),Math.max(2,size.y>>i+1)));soft.setSize(stack[0].width,stack[0].height)
@@ -220,5 +244,5 @@ export function createFilm({R,coarse,rig,climate}){
   }
   pass(R,film,null)
  }
- return {movie,resize,develop,lens:lens.value,uniforms:film.uniforms}
+ return {movie,resize,develop,get share(){return share_},lens:lens.value,uniforms:film.uniforms}
 }
